@@ -29,6 +29,9 @@ class SetupError(Exception):
 	pass
 
 
+SUPPORTED_ACTIONS = frozenset({'%(action_)s', '%(action_mwl)s'})
+
+
 def validate_jail(jail):
 	if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', jail):
 		raise SetupError('invalid jail name')
@@ -83,31 +86,39 @@ def _check_pat(path, owner_uid):
 
 
 def _configuration_files(config_dir):
-	files = [config_dir / 'jail.conf', config_dir / 'jail.local']
+	files = [config_dir / 'jail.conf']
 	jail_dir = config_dir / 'jail.d'
 	if jail_dir.exists():
 		files.extend(sorted(jail_dir.glob('*.conf')))
+	files.append(config_dir / 'jail.local')
+	if jail_dir.exists():
 		files.extend(sorted(jail_dir.glob('*.local')))
 	return [path for path in files if _lstat(path, 'Fail2ban configuration') is not None]
 
 
-def _validate_configuration(config_dir, jail, owner_uid):
+def _validate_configuration(config_dir, jail, owner_uid, action_config_name):
+	parser = configparser.ConfigParser(interpolation=None, strict=False)
+	jail_dir = config_dir / 'jail.d'
 	for path in _configuration_files(config_dir):
 		info = _lstat(path, 'Fail2ban configuration')
 		if not stat.S_ISREG(info.st_mode) or info.st_uid != owner_uid or info.st_mode & 0o022:
 			raise SetupError('Fail2ban configuration must be a protected regular file owned by the installer user')
-		parser = configparser.ConfigParser(interpolation=None, strict=False)
 		try:
-			with path.open(encoding='utf-8') as stream:
-				parser.read_file(stream)
+			contents = path.read_text(encoding='utf-8')
+			file_parser = configparser.ConfigParser(interpolation=None, strict=False)
+			file_parser.read_string(contents, source=str(path))
+			parser.read_string(contents, source=str(path))
 		except (OSError, UnicodeError, configparser.Error):
 			raise SetupError('unable to safely inspect Fail2ban configuration') from None
-		default_action = parser.defaults().get('action')
-		if default_action is not None and default_action.strip() != '%(action_)s':
-			raise SetupError('custom default actions require the manual integration procedure')
-		section = parser._sections.get(jail, {})
-		if 'action' in section:
-			raise SetupError('an action is already configured for this jail; use the manual integration procedure')
+		if (path.parent == jail_dir and path.suffix == '.local' and path.name > action_config_name and
+				'action' in file_parser._sections.get(jail, {})):
+			raise SetupError('a later jail-specific action override would hide the Intruvia action; use the manual integration procedure')
+	if not parser.has_section(jail) or not parser.has_option(jail, 'action'):
+		raise SetupError('the effective action for this jail could not be determined; use the manual integration procedure')
+	action = parser.get(jail, 'action', raw=True).strip()
+	if action not in SUPPORTED_ACTIONS:
+		raise SetupError('the effective action is not a supported standard action (%(action_)s or %(action_mwl)s); use the manual integration procedure for custom actions')
+	return action
 
 
 def _run(command):
@@ -158,7 +169,7 @@ def install(jail, endpoint, paths=InstallPaths(), confirm_default_action=False, 
 	validate_jail(jail)
 	validate_endpoint(endpoint)
 	if not confirm_default_action:
-		raise SetupError('confirm that the jail currently uses the default action before installing')
+		raise SetupError('confirm that the jail uses a supported existing action before installing')
 	if owner_uid is None:
 		owner_uid = os.geteuid()
 	if service_uid is None:
@@ -172,7 +183,6 @@ def install(jail, endpoint, paths=InstallPaths(), confirm_default_action=False, 
 	if _lstat(paths.lib_dir, 'Intruvia library directory') is not None:
 		_check_directory(paths.lib_dir, 'Intruvia library directory', owner_uid)
 	_check_pat(paths.pat_file, service_uid)
-	_validate_configuration(paths.config_dir, jail, owner_uid)
 
 	action_config = jail_dir / ('intruvia-' + jail + '.local')
 	helper_target = paths.lib_dir / 'intruvia_notify.py'
@@ -180,6 +190,7 @@ def install(jail, endpoint, paths=InstallPaths(), confirm_default_action=False, 
 	for target in (action_config, helper_target, action_target):
 		if _lstat(target, 'Intruvia installation target') is not None:
 			raise SetupError('refusing to overwrite an existing Intruvia installation file')
+	existing_action = _validate_configuration(paths.config_dir, jail, owner_uid, action_config.name)
 
 	for source in (paths.source_dir / 'intruvia_notify.py', paths.source_dir / 'intruvia.py'):
 		info = _lstat(source, 'Intruvia source file')
@@ -190,9 +201,9 @@ def install(jail, endpoint, paths=InstallPaths(), confirm_default_action=False, 
 		action_contents = (paths.source_dir / 'intruvia.py').read_bytes()
 	except OSError:
 		raise SetupError('unable to read the Intruvia action/helper source') from None
-	config_contents = ('# Managed by Intruvia; the existing default firewall action remains first.\n'
+	config_contents = ('# Managed by Intruvia; the existing jail action remains first.\n'
 			'[' + jail + ']\n'
-			'action = %(action_)s\n'
+			'action = ' + existing_action + '\n'
 			'         intruvia.py[endpoint="' + endpoint + '"]\n').encode('utf-8')
 
 	if runner([client, '-t']).returncode != 0:
@@ -241,7 +252,7 @@ def main():
 	parser.add_argument('--jail', required=True, help='existing enabled Fail2ban jail name')
 	parser.add_argument('--endpoint', required=True, help='HTTPS Intruvia ingestion endpoint')
 	parser.add_argument('--confirm-default-action', action='store_true',
-			help='confirm the jail currently uses %%(action_)s and no custom action')
+			help='confirm the jail uses a supported existing action (%%(action_)s or %%(action_mwl)s)')
 	parser.add_argument('--service-user', default='root',
 			help='Fail2ban service account that owns the PAT file (default: root)')
 	args = parser.parse_args()
@@ -261,7 +272,7 @@ def main():
 		print('Intruvia Fail2ban setup refused: ' + str(error), file=sys.stderr)
 		return 1
 	print('Intruvia notifications enabled for jail %s; configuration: %s' % (args.jail, config_path))
-	print('Existing default firewall action remains first. Verify with fail2ban-client status %s.' % args.jail)
+	print('The existing jail action remains first. Verify with fail2ban-client status %s.' % args.jail)
 	return 0
 
 

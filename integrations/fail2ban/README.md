@@ -11,13 +11,13 @@ additive action template; its `ban()` callback is the Python equivalent of
 `actionban`. It does not use a shell or substitute `<matches>` or other values
 into a shell command. Start, stop, unban, reban and restored bans do not notify.
 
-## Quick setup for a standard jail
+## Quick setup for a supported jail action
 
 1. In Intruvia **Manage access**, create a machine with a stable instance ID. Copy the
    displayed command and one-time `event:ingest` token via a protected channel; use a
    separate machine/token for each reporting host.
 2. On the Fail2ban host, run the command in Bash. Paste the token when prompted, enter
-   the enabled jail name, and confirm its effective action is the standard `%(action_)s`.
+   the enabled jail name, and confirm Intruvia should be appended after its existing action.
    This requires Bash, curl, Python 3, sudo and a trusted HTTPS connection to Intruvia.
 
 The UI fills in your Intruvia origin. For example, replace `https://intruvia.example.org`
@@ -27,13 +27,21 @@ in both places below with your exact HTTPS origin:
 (set +x; umask 077; unset TOKEN; read -r -s -p 'Bearer token: ' TOKEN && printf '\n' && tmp=$(mktemp) && trap 'rm -f -- "$tmp"' EXIT && status=$(printf 'Authorization: Bearer %s\n' "$TOKEN" | curl -q --proto '=https' --fail --silent --show-error --max-time 60 --header @- --output "$tmp" --write-out '%{http_code}' 'https://intruvia.example.org/api/v1/fail2ban/install.py') && [ "$status" = 200 ] && printf '%s\n' "$TOKEN" | sudo python3 "$tmp" 'https://intruvia.example.org'; result=$?; unset TOKEN; exit "$result")
 ```
 
-The installer refuses custom actions, existing target files and unsafe paths; it appends
-the notification after the existing firewall action, validates and reloads Fail2ban, and
-rolls back newly created files on failure when safe. If reload or rollback cannot be
-confirmed, it retains the token and tells you to inspect the installation before retrying.
-The token is stored in a root-only file, not in the command, arguments, URL or jail
-configuration. A dedicated Fail2ban service account, private CA or custom jail action
-requires the manual procedure below.
+The installer reads jail configuration in Fail2ban's precedence order and supports the
+standard `%(action_)s` and `%(action_mwl)s` actions, whether inherited from `[DEFAULT]` or
+set on the selected jail. It preserves the effective action exactly and appends Intruvia
+last, so the existing firewall and any mail behavior remain enabled. Existing settings
+such as `bantime`, `findtime`, `ignoreip`, `mta`, `destemail`, `logtarget` and `dbpurgeage`
+are left untouched. Other custom action lists and a later jail-specific `*.local` override
+require the manual procedure below.
+
+The installer refuses existing target files and unsafe paths, validates and reloads
+Fail2ban, and rolls back only newly created files on failure when safe. Errors identify
+the failed setup stage without printing tokens or untrusted command output. If reload or
+rollback cannot be confirmed, it retains the token and tells you to inspect the
+installation before retrying. The token is stored in a root-only file, not in the command,
+arguments, URL or jail configuration. A dedicated Fail2ban service account or private CA
+also requires the manual procedure below.
 
 Confirm that both actions are active with `sudo fail2ban-client get sshd actions`. Test
 only in a disposable jail; do not ban a real administrator. See the [deployment guide](../../docs/DEPLOYMENT.md#connect-a-fail2ban-host)
@@ -41,9 +49,10 @@ for the surrounding deployment setup.
 
 ## Manual/custom configuration
 
-Use the manual path when a jail has a custom action list, a non-default firewall action,
-or needs private CA configuration. First provision a scoped PAT and stable server
-mapping through Intruvia **Manage access**.
+Use the manual path when the effective action is not exactly `%(action_)s` or
+`%(action_mwl)s`, when a later jail-specific `.local` file would override the installer,
+or when a dedicated service account or private CA is required. First provision a scoped
+PAT and stable server mapping through Intruvia **Manage access**.
 
 From this directory (also shipped under `intruvia/integrations/fail2ban/`), install:
 

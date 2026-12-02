@@ -51,12 +51,13 @@ class InstallTest(unittest.TestCase):
 				paths=self.paths, confirm_default_action=True, client='fail2ban-client',
 				runner=runner or self.runner, owner_uid=os.geteuid(), service_uid=os.geteuid())
 
-	def test_cli_help_formats_default_action(self):
+	def test_cli_help_lists_supported_actions(self):
 		result = subprocess.run([sys.executable, str(ROOT / 'install.py'), '--help'],
 				capture_output=True, text=True, check=False)
 
 		self.assertEqual(0, result.returncode, result.stderr)
 		self.assertIn('%(action_)s', result.stdout)
+		self.assertIn('%(action_mwl)s', result.stdout)
 
 	def test_success_adds_notification_after_default_and_preserves_existing_files(self):
 		original_config = self.config.read_bytes()
@@ -77,6 +78,48 @@ class InstallTest(unittest.TestCase):
 		self.assertEqual([['-t'], ['status', 'sshd'], ['-t'], ['reload'], ['get', 'sshd', 'actions']], self.commands)
 		self.assertNotIn('synthetic-secret-value', created_config.read_text())
 
+	def test_success_preserves_effective_custom_default_mwl_action(self):
+		custom_default = self.jail_dir / 'zz-custom.conf'
+		custom_default.write_text('[DEFAULT]\naction = %(action_mwl)s\n\n[sshd]\nenabled = true\nmode = aggressive\n')
+		custom_default.chmod(0o644)
+		original_custom_default = custom_default.read_bytes()
+		fail2ban_custom = self.config_dir / 'fail2ban.d'
+		fail2ban_custom.mkdir()
+		fail2ban_defaults = fail2ban_custom / '99-custom.conf'
+		fail2ban_defaults.write_text(
+				'[DEFAULT]\nlogtarget = SYSTEMD-JOURNAL\ndbpurgeage = 7d\ndbmaxmatches = 20\n')
+		fail2ban_defaults.chmod(0o644)
+		original_fail2ban_defaults = fail2ban_defaults.read_bytes()
+
+		created_config = self.install()
+
+		self.assertEqual(original_custom_default, custom_default.read_bytes())
+		self.assertEqual(original_fail2ban_defaults, fail2ban_defaults.read_bytes())
+		self.assertIn('action = %(action_mwl)s\n         intruvia.py[endpoint=', created_config.read_text())
+
+	def test_jail_specific_supported_action_takes_precedence_over_later_default(self):
+		self.config.write_text('[DEFAULT]\naction = %(action_)s\n\n[sshd]\nenabled = true\naction = %(action_)s\n')
+		self.config.chmod(0o644)
+		custom_default = self.jail_dir / 'zz-custom.conf'
+		custom_default.write_text('[DEFAULT]\naction = %(action_mwl)s\n')
+		custom_default.chmod(0o644)
+
+		created_config = self.install()
+
+		self.assertIn('action = %(action_)s\n         intruvia.py[endpoint=', created_config.read_text())
+
+	def test_jail_local_default_takes_precedence_over_jail_d_conf(self):
+		custom_default = self.jail_dir / 'zz-custom.conf'
+		custom_default.write_text('[DEFAULT]\naction = %(action_mwl)s\n')
+		custom_default.chmod(0o644)
+		jail_local = self.config_dir / 'jail.local'
+		jail_local.write_text('[DEFAULT]\naction = %(action_)s\n')
+		jail_local.chmod(0o644)
+
+		created_config = self.install()
+
+		self.assertIn('action = %(action_)s\n         intruvia.py[endpoint=', created_config.read_text())
+
 	def test_refuses_jail_specific_custom_action_without_changes(self):
 		custom = self.config_dir / 'jail.local'
 		custom.write_text('[sshd]\naction = custom-firewall\n')
@@ -89,11 +132,22 @@ class InstallTest(unittest.TestCase):
 		self.assertFalse((self.action_dir / 'intruvia.py').exists())
 		self.assertEqual([], self.commands)
 
-	def test_refuses_custom_default_action_without_changes(self):
-		self.config.write_text('[DEFAULT]\naction = %(action_mwl)s\n\n[sshd]\nenabled = true\n')
+	def test_refuses_later_jail_specific_override_without_changes(self):
+		custom = self.jail_dir / 'zz-custom.local'
+		custom.write_text('[sshd]\naction = %(action_)s\n')
+		custom.chmod(0o644)
+
+		with self.assertRaisesRegex(installer.SetupError, 'later jail-specific action override'):
+			self.install()
+
+		self.assertFalse(self.lib_dir.exists())
+		self.assertEqual([], self.commands)
+
+	def test_refuses_unsupported_effective_default_action_without_changes(self):
+		self.config.write_text('[DEFAULT]\naction = custom-firewall\n\n[sshd]\nenabled = true\n')
 		self.config.chmod(0o644)
 
-		with self.assertRaises(installer.SetupError):
+		with self.assertRaisesRegex(installer.SetupError, 'not a supported standard action'):
 			self.install()
 
 		self.assertFalse(self.lib_dir.exists())

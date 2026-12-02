@@ -127,6 +127,20 @@ class DownloadInstallTest(unittest.TestCase):
 		self.assertFalse(self.pat.exists())
 		self.assertFalse(self.config.exists())
 
+	def test_missing_terminal_reports_actionable_reason_without_secret(self):
+		terminal_error = io.StringIO()
+		with mock.patch.object(self.bootstrap.os, 'geteuid', return_value=0), \
+				mock.patch.object(self.bootstrap.shutil, 'which', return_value='/usr/bin/fail2ban-client'), \
+				mock.patch('builtins.open', side_effect=OSError('synthetic private path')), \
+				contextlib.redirect_stderr(terminal_error):
+			result = self.bootstrap.main(['https://intruvia.example.org'], io.StringIO(TOKEN + '\n'))
+
+		self.assertEqual(1, result)
+		self.assertIn('cannot open /dev/tty', terminal_error.getvalue())
+		self.assertNotIn('check the origin, PAT, terminal, and installation prerequisites', terminal_error.getvalue())
+		self.assertNotIn(TOKEN, terminal_error.getvalue())
+		self.assertFalse(self.pat.exists())
+
 	def test_invalid_origin_and_jail_refused_without_writes(self):
 		for origin in ('http://example.org', 'https://example.org/', 'https://user@example.org',
 				'https://example.org?x=1', 'https://example.org#fragment', 'https://example.org:99999',
@@ -181,7 +195,7 @@ class DownloadInstallTest(unittest.TestCase):
 
 	def test_custom_action_and_failed_validation_remove_new_pat(self):
 		(self.config_dir / 'jail.local').write_text('[sshd]\naction = custom\n')
-		with self.assertRaisesRegex(Exception, 'action is already configured'):
+		with self.assertRaisesRegex(Exception, 'not a supported standard action'):
 			self.setup_install()
 		self.assertFalse(self.pat.exists())
 		(self.config_dir / 'jail.local').unlink()
