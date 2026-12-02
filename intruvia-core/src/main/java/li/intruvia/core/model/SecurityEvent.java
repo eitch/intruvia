@@ -39,9 +39,14 @@ public record SecurityEvent(int schemaVersion, UUID id, String sequence, Source 
 		public Observer { Objects.requireNonNull(id); }
 	}
 
-	/** Closed v1 namespace; no arbitrary inbound JSON is retained. */
-	public record Attributes(Fail2ban fail2ban) {
-		public Attributes { Objects.requireNonNull(fail2ban); }
+	/** Closed v1 namespaces; exactly one source-specific typed bag is retained. */
+	public record Attributes(Fail2ban fail2ban, CrowdSec crowdsec) {
+		public Attributes(Fail2ban fail2ban) { this(fail2ban, null); }
+		public Attributes(CrowdSec crowdsec) { this(null, crowdsec); }
+		public Attributes {
+			if ((fail2ban == null) == (crowdsec == null))
+				throw new IllegalArgumentException("Exactly one source-specific attribute bag is required");
+		}
 	}
 
 	public record Fail2ban(String jail, Integer failures) {
@@ -51,6 +56,16 @@ public record SecurityEvent(int schemaVersion, UUID id, String sequence, Source 
 				throw new IllegalArgumentException("Invalid jail");
 			if (failures != null && failures < 0)
 				throw new IllegalArgumentException("Negative failures");
+		}
+	}
+
+	public record CrowdSec(Long alertId, String scenario) {
+		public CrowdSec {
+			if (alertId != null && alertId <= 0)
+				throw new IllegalArgumentException("Invalid CrowdSec alert ID");
+			if (scenario == null || scenario.isBlank() || scenario.codePointCount(0, scenario.length()) > 128 ||
+					scenario.codePoints().anyMatch(value -> Character.isISOControl(value) || value >= 0xd800 && value <= 0xdfff))
+				throw new IllegalArgumentException("Invalid CrowdSec scenario");
 		}
 	}
 

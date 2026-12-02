@@ -211,6 +211,7 @@ public class MachineAuthenticationTest {
 		try {
 			server.start();
 			URI uri = URI.create("http://127.0.0.1:" + connector.getLocalPort() + "/fail2ban/install.py");
+			URI crowdSecUri = URI.create("http://127.0.0.1:" + connector.getLocalPort() + "/crowdsec/events");
 			try (HttpClient client = HttpClient.newHttpClient()) {
 				URI launcherUri = URI.create("http://127.0.0.1:" + connector.getLocalPort() + "/fail2ban/setup.sh");
 				var launcher = client.send(HttpRequest.newBuilder(launcherUri).GET().build(),
@@ -220,6 +221,19 @@ public class MachineAuthenticationTest {
 				assertTrue(launcher.body().startsWith("#!/usr/bin/env bash"));
 				assertFalse(launcher.body().contains("synthetic-secret"));
 				check(client, uri, null, 401, null);
+				var unauthenticatedCrowdSec = HttpRequest.newBuilder(crowdSecUri).header("Content-Type", "application/json")
+						.POST(HttpRequest.BodyPublishers.ofString("not-json")).build();
+				var unauthorized = client.send(unauthenticatedCrowdSec, HttpResponse.BodyHandlers.ofString());
+				assertEquals(401, unauthorized.statusCode());
+				assertFalse(unauthorized.body().contains("not-json"));
+				var invalidScope = HttpRequest.newBuilder(crowdSecUri).header("Authorization", "Bearer " + denied)
+						.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("not-json")).build();
+				assertEquals(403, client.send(invalidScope, HttpResponse.BodyHandlers.ofString()).statusCode());
+				var authenticatedInvalidBody = HttpRequest.newBuilder(crowdSecUri).header("Authorization", "Bearer " + token)
+						.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build();
+				var invalidBody = client.send(authenticatedInvalidBody, HttpResponse.BodyHandlers.ofString());
+				assertEquals(400, invalidBody.statusCode());
+				assertTrue(invalidBody.body().contains("invalid_event"));
 				check(client, uri, "Bearer invalid", 401, null);
 				check(client, uri, "Bearer " + expired, 401, null);
 				check(client, uri, "Bearer " + future, 401, null);

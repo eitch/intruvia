@@ -6,9 +6,11 @@ import li.intruvia.rest.auth.MachineAuthenticationFilter;
 import li.intruvia.rest.ingest.Fail2banInstallResource;
 import li.intruvia.rest.ingest.Fail2banSetupResource;
 import li.intruvia.rest.ingest.Fail2banResource;
+import li.intruvia.rest.ingest.CrowdSecResource;
 import li.intruvia.rest.ingest.GlobalAdmissionFilter;
 import li.intruvia.rest.ingest.IngestExceptionMapper;
 import li.intruvia.rest.ingest.IngestionLimits;
+import li.intruvia.rest.ingest.InstanceAdmission;
 import li.intruvia.rest.read.EventsResource;
 import li.intruvia.rest.session.SessionResource;
 import li.intruvia.rest.session.AdministrationResource;
@@ -41,7 +43,9 @@ public class IntruviaRestApplication extends ResourceConfig {
 			Supplier<ServiceHandler> services, IngestionLimits limits, li.intruvia.rest.ingest.TokenBucket globalAdmission) {
 		this(handler, identities);
 		register(new GlobalAdmissionFilter(globalAdmission));
-		register(new Fail2banResource(services, identities, limits));
+		var admission = new InstanceAdmission(identities, limits);
+		register(new Fail2banResource(services, identities, limits, admission));
+		register(new CrowdSecResource(services, identities, limits, admission));
 		register(new Fail2banInstallResource());
 		register(new Fail2banSetupResource());
 		register(new EventsResource(services));

@@ -4,9 +4,6 @@ package li.intruvia.rest.ingest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -28,21 +25,25 @@ public final class Fail2banResource {
 	private final MachineIdentities identities;
 	private final IngestionLimits limits;
 	private final Fail2banRequestParser parser;
-	private final Map<String, TokenBucket> buckets = new ConcurrentHashMap<>();
+	private final InstanceAdmission admission;
 
 	public Fail2banResource(Supplier<ServiceHandler> services, MachineIdentities identities, IngestionLimits limits) {
+		this(services, identities, limits, new InstanceAdmission(identities, limits));
+	}
+
+	public Fail2banResource(Supplier<ServiceHandler> services, MachineIdentities identities, IngestionLimits limits,
+			InstanceAdmission admission) {
 		this.services = services;
 		this.identities = identities;
 		this.limits = limits;
 		this.parser = new Fail2banRequestParser(limits.bodyBytes());
-		identities.instances().values().forEach(instance -> this.buckets.put(instance,
-				new TokenBucket(limits.eventsPerSecond(), limits.burst())));
+		this.admission = admission;
 	}
 
 	@POST
 	public Response ingest(InputStream input, @Context SecurityContext security, @Context HttpHeaders headers) {
 		Identity identity = (Identity) security.getUserPrincipal();
-		int retry = bucket(identity.instanceId()).acquire();
+		int retry = this.admission.acquire(identity.instanceId());
 		if (retry > 0)
 			return IngestHttp.limited(retry);
 		var media = headers.getMediaType();
@@ -79,16 +80,5 @@ public final class Fail2banResource {
 		}
 	}
 
-	private record DuplicateResponse(UUID id, String sequence, boolean duplicate) {}
-
-	private TokenBucket bucket(String instanceId) {
-		TokenBucket bucket = this.buckets.get(instanceId);
-		if (bucket != null) return bucket;
-		synchronized (this.buckets) {
-			var active = new java.util.HashSet<>(this.identities.instances().values());
-			this.buckets.keySet().removeIf(value -> !active.contains(value));
-			return this.buckets.computeIfAbsent(instanceId,
-					ignored -> new TokenBucket(this.limits.eventsPerSecond(), this.limits.burst()));
-		}
-	}
+	private record DuplicateResponse(java.util.UUID id, String sequence, boolean duplicate) {}
 }

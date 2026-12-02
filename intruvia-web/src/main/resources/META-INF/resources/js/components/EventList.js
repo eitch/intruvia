@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {formatTime, locationText, hasCoordinates, unmappedReason} from '../utils/format.js';
-import {eventDetails} from './eventDetails.js';
+import {eventDetails, eventSourceName} from './eventDetails.js';
 
 export default class EventList {
 	constructor(root, showOnMap) { this.root = root; this.showOnMap = showOnMap; this.rows = new Map(); this.timers = new Map(); }
@@ -22,7 +22,8 @@ export default class EventList {
 		title.textContent = `${event.subject?.ip || 'Unknown IP'} · ${event.source?.instanceId || 'Unknown server'}`;
 		const summary = document.createElement('p');
 		summary.className = 'event-meta';
-		summary.textContent = `${formatTime(event.occurredAt)} · ${locationText(event.geo)}`;
+		const scenario = event.attributes?.crowdsec?.scenario;
+		summary.textContent = `${eventSourceName(event)}${scenario ? ` · ${scenario}` : ''} · ${formatTime(event.occurredAt)} · ${locationText(event.geo)}`;
 		const details = document.createElement('details');
 		const toggle = document.createElement('summary');
 		toggle.textContent = 'Event details';

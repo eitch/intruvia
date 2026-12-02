@@ -60,6 +60,10 @@
 			<div class="workspace">
 				<section class="map-card" aria-label="World event map">
 					<div id="map" tabindex="0" aria-label="Interactive world map"></div>
+					<ul class="map-legend" aria-label="Map event sources">
+						<li><span class="map-source-swatch source-fail2ban" aria-hidden="true"></span>Fail2ban</li>
+						<li><span class="map-source-swatch source-crowdsec" aria-hidden="true"></span>CrowdSec</li>
+					</ul>
 					<p class="caption">GeoIP estimates network location, not a person's physical location. Boundaries do not imply endorsement.</p>
 					<p class="caption">Map: Natural Earth 1:110m, public domain · Map library: <a href="https://leafletjs.com/">Leaflet 1.9.4</a>
 						(BSD-2-Clause) · Geolocation, when available: MaxMind.</p>
@@ -80,6 +84,8 @@
 				<div class="stat-card"><span class="stat-label">Countries</span><strong id="metric-countries" class="stat-value">0</strong><span class="stat-detail">with GeoIP results</span></div>
 				<div class="stat-card"><span class="stat-label">Cities</span><strong id="metric-cities" class="stat-value">0</strong><span class="stat-detail">with GeoIP results</span></div>
 				<div class="stat-card"><span class="stat-label">Servers</span><strong id="metric-servers" class="stat-value">0</strong><span class="stat-detail">reporting identities</span></div>
+				<div class="stat-card"><span class="stat-label">Fail2ban events</span><strong id="metric-source-fail2ban" class="stat-value">0</strong><span class="stat-detail">retained by source</span></div>
+				<div class="stat-card"><span class="stat-label">CrowdSec alerts</span><strong id="metric-source-crowdsec" class="stat-value">0</strong><span class="stat-detail">retained by source</span></div>
 				<div class="stat-card"><span class="stat-label">Jails</span><strong id="metric-jails" class="stat-value">0</strong><span class="stat-detail">reporting sources</span></div>
 				<div class="stat-card"><span class="stat-label">Mapped</span><strong id="metric-mapped" class="stat-value">0</strong><span class="stat-detail">with coordinates</span></div>
 				<div class="stat-card"><span class="stat-label">Failures</span><strong id="metric-failures" class="stat-value">0</strong><span class="stat-detail">reported by Fail2ban</span></div>
@@ -102,6 +108,8 @@
 					<p id="empty-top-cities" class="empty-state" hidden>No city data available.</p><ol id="top-cities" class="ranking-list"></ol></section>
 				<section class="panel-card ranking-panel" aria-labelledby="top-jails-title"><p class="eyebrow">FAIL2BAN</p><h3 id="top-jails-title">Jails</h3>
 					<p id="empty-top-jails" class="empty-state" hidden>No jail activity yet.</p><ol id="top-jails" class="ranking-list"></ol></section>
+				<section class="panel-card ranking-panel" aria-labelledby="top-scenarios-title"><p class="eyebrow">CROWDSEC</p><h3 id="top-scenarios-title">Scenarios</h3>
+					<p id="empty-top-scenarios" class="empty-state" hidden>No CrowdSec alerts yet.</p><ol id="top-scenarios" class="ranking-list"></ol></section>
 				<section class="panel-card ranking-panel" aria-labelledby="top-servers-title"><p class="eyebrow">REPORTING</p><h3 id="top-servers-title">Servers</h3>
 					<p id="empty-top-servers" class="empty-state" hidden>No server activity yet.</p><ol id="top-servers" class="ranking-list"></ol></section>
 				<section class="panel-card ranking-panel" aria-labelledby="geo-status-title"><p class="eyebrow">GEOGRAPHY</p><h3 id="geo-status-title">GeoIP outcomes</h3>

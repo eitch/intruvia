@@ -18,16 +18,18 @@ import java.util.Objects;
 
 /** Immutable metrics calculated from one retained event snapshot. */
 public record EventMetrics(long events, long uniqueIps, long countries, long cities, long servers, long jails, long mapped,
-		long failures, String firstOccurredAt, String lastOccurredAt, long last24h, long last7d,
+		long failures, Map<String, Long> sourceCounts, String firstOccurredAt, String lastOccurredAt, long last24h, long last7d,
 		Map<String, Long> geoStatuses, List<Ranking> topIps, List<Ranking> topCountries, List<Ranking> topCities,
-		List<Ranking> topJails, List<Ranking> topServers, List<HourBucket> hourlyActivity) {
+		List<Ranking> topJails, List<Ranking> topScenarios, List<Ranking> topServers, List<HourBucket> hourlyActivity) {
 
 	public EventMetrics {
 		geoStatuses = Collections.unmodifiableMap(new LinkedHashMap<>(geoStatuses));
+		sourceCounts = Collections.unmodifiableMap(new LinkedHashMap<>(sourceCounts));
 		topIps = List.copyOf(topIps);
 		topCountries = List.copyOf(topCountries);
 		topCities = List.copyOf(topCities);
 		topJails = List.copyOf(topJails);
+		topScenarios = List.copyOf(topScenarios);
 		topServers = List.copyOf(topServers);
 		hourlyActivity = List.copyOf(hourlyActivity);
 	}
@@ -54,7 +56,9 @@ public record EventMetrics(long events, long uniqueIps, long countries, long cit
 		private final Map<String, Counter> countries = new LinkedHashMap<>();
 		private final Map<CityIdentity, Counter> cities = new LinkedHashMap<>();
 		private final Map<String, Counter> jails = new LinkedHashMap<>();
+		private final Map<String, Counter> scenarios = new LinkedHashMap<>();
 		private final Map<String, Counter> servers = new LinkedHashMap<>();
+		private final Map<String, Long> sourceCounts = new LinkedHashMap<>();
 		private final EnumMap<GeoStatus, Long> geoStatuses = new EnumMap<>(GeoStatus.class);
 		private Instant first;
 		private Instant last;
@@ -104,10 +108,16 @@ public record EventMetrics(long events, long uniqueIps, long countries, long cit
 			add(this.ips, ip, ip, ip, country, occurredAt, event.occurredAt());
 			add(this.servers, event.source().instanceId(), event.source().instanceId(), event.source().instanceId(), null,
 					occurredAt, event.occurredAt());
+		this.sourceCounts.merge(event.source().type(), 1L, Long::sum);
+		if (event.attributes().fail2ban() != null) {
 			var jail = event.attributes().fail2ban().jail();
 			add(this.jails, jail, jail, jail, null, occurredAt, event.occurredAt());
 			if (event.attributes().fail2ban().failures() != null)
 				this.failures += event.attributes().fail2ban().failures();
+		} else {
+			var scenario = event.attributes().crowdsec().scenario();
+			add(this.scenarios, scenario, scenario, scenario, null, occurredAt, event.occurredAt());
+		}
 
 			this.geoStatuses.merge(geo.status(), 1L, Long::sum);
 			if (geo.latitude() != null && geo.longitude() != null)
@@ -132,9 +142,9 @@ public record EventMetrics(long events, long uniqueIps, long countries, long cit
 			for (var status : GeoStatus.values())
 				statuses.put(status.name(), this.geoStatuses.get(status));
 			return new EventMetrics(this.events, this.ips.size(), this.countries.size(), this.cities.size(), this.servers.size(),
-					this.jails.size(), this.mapped, this.failures, this.firstValue, this.lastValue, this.last24h, this.last7d,
-					statuses, ranking(this.ips), ranking(this.countries), ranking(this.cities), ranking(this.jails),
-					ranking(this.servers), hourlyActivity());
+					this.jails.size(), this.mapped, this.failures, this.sourceCounts, this.firstValue, this.lastValue, this.last24h,
+					this.last7d, statuses, ranking(this.ips), ranking(this.countries), ranking(this.cities), ranking(this.jails),
+					ranking(this.scenarios), ranking(this.servers), hourlyActivity());
 		}
 
 		private List<HourBucket> hourlyActivity() {

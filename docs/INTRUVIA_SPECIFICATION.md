@@ -4,14 +4,14 @@ Version: 1.1 · Date: 2026-09-29 · State: implementation contract; progress tra
 
 ## 1. Purpose and MVP boundary
 
-Intruvia is a self-hosted, read-only security-event viewer. Fail2ban instances on multiple servers report ban events to an authenticated API. Intruvia normalizes and persists each event, enriches its source IP using a local MaxMind database, and pushes it to authenticated browsers. A world map highlights each newly received, geolocated event immediately.
+Intruvia is a self-hosted, read-only security-event viewer. Fail2ban and CrowdSec instances on multiple servers report security events to authenticated APIs. Intruvia normalizes and persists each event, enriches its source IP using a local MaxMind database, and pushes it to authenticated browsers. A world map highlights each newly received, geolocated event immediately.
 
 The implementation must use Java, Strolch, JAX-RS, embedded Jetty, Maven, and a Vanilla JavaScript UI. The earlier conversation references the structure of Chronivaro, but its source code and dependency versions were not supplied. Reuse established project conventions when available; do not claim exact compatibility until task 001 verifies the build and runtime combination.
 
 ### Included
 
-- Fail2ban BAN notifications only, with per-server ingestion credentials.
-- Generic, versioned security-event envelope and a Fail2ban adapter.
+- Fail2ban BAN notifications and IP-scoped CrowdSec HTTP-plugin alerts, with per-server ingestion credentials.
+- Generic, versioned security-event envelope and typed Fail2ban/CrowdSec adapters.
 - Durable event history, retry deduplication, bounded history API.
 - Local MaxMind GeoLite2 City or GeoIP2 City enrichment for IPv4 and IPv6.
 - Authenticated world map, recent-event list, connection state, and live highlighting.
@@ -21,14 +21,15 @@ The implementation must use Java, Strolch, JAX-RS, embedded Jetty, Maven, and a 
 
 ### Explicitly deferred
 
-Global firewall or blocklist management; ban/unban commands; bidirectional control; unban ingestion and active-ban state; additional event sources; generic public ingestion API; agents beyond the small notification helper; correlation, advanced analytics, heatmaps, risk scoring, ASN enrichment, threat intelligence; alerting/email; event export; full-text search; multi-tenancy; HA/clustering; message brokers; mobile apps; automatic historical re-enrichment. A received ban is an observation, not proof of an attack or the current firewall state.
+Global firewall or blocklist management; ban/unban commands; bidirectional control; unban ingestion and active-ban state; additional event sources beyond Fail2ban and CrowdSec; generic public ingestion API; agents beyond the small notification helper; correlation, advanced analytics, heatmaps, risk scoring, ASN enrichment, threat intelligence; alerting/email; event export; full-text search; multi-tenancy; HA/clustering; message brokers; mobile apps; automatic historical re-enrichment. A received ban or alert is an observation, not proof of an attack or the current firewall state.
 
 ## 2. Architecture and module boundaries
 
 ```text
 Fail2ban action → notification helper → HTTPS POST
+CrowdSec HTTP notification plugin ────────────────┘
                                       ↓
-Jetty / JAX-RS → authentication → Fail2ban adapter → Strolch ingestion service
+Jetty / JAX-RS → authentication → source adapter → Strolch ingestion service
                                                        ↓ local GeoIP lookup
                                                        ↓ transactional commit
                                               durable Strolch event store
@@ -60,24 +61,26 @@ One immutable `SecurityEvent` describes one observation. Repeated bans of the sa
 | `schemaVersion` | Integer, initially 1 |
 | `id` | Server-generated UUID |
 | `sequence` | Monotonically increasing committed 64-bit integer, exposed as decimal string to JavaScript |
-| `source.type` | Namespaced string; MVP `fail2ban` |
+| `source.type` | Namespaced string; `fail2ban` or `crowdsec` |
 | `source.instanceId` | Stable configured server ID, resolved from authenticated credential |
 | `source.eventId` | Producer UUID, stable across all retries of the same notification |
 | `category` | MVP `network.security`; extensible vocabulary |
-| `action` | MVP `ban`; future adapters may use other names |
+| `action` | `ban` for Fail2ban; `alert` for CrowdSec |
 | `occurredAt` | Producer RFC 3339 time normalized to UTC |
 | `receivedAt` | Server UTC time at first successful ingestion |
 | `subject.ip` | Canonical literal IP address; IPv4-mapped IPv6 normalized consistently to IPv4 |
 | `observer.id` | Same configured server ID in MVP; observer means the host that performed the ban |
 | `attributes.fail2ban.jail` | Required string |
 | `attributes.fail2ban.failures` | Optional nonnegative integer |
+| `attributes.crowdsec.alertId` | Optional positive 64-bit CrowdSec alert ID |
+| `attributes.crowdsec.scenario` | Required CrowdSec scenario, at most 128 code points |
 | `geo.status` | `FOUND`, `NOT_FOUND`, `NON_PUBLIC`, `UNAVAILABLE`, or `ERROR` |
 | `geo.countryCode`, `countryName`, `region`, `city` | Optional strings |
 | `geo.latitude`, `longitude` | Both nullable; finite numbers in valid geographic ranges when present |
 | `geo.accuracyRadiusKm` | Optional nonnegative number |
 | `geo.provider`, `databaseEdition`, `databaseBuildAt`, `lookedUpAt` | Provenance; provider `maxmind` for attempted database lookups; nullable where unavailable |
 
-Use typed bags for envelope/source/subject/observer/geo fields and a versioned, size-limited namespaced attributes representation. Task 003 documents the exact mapping supported by the pinned Strolch release. Future adapters can map into this envelope without altering the Fail2ban API. Do not implement an extension plugin framework now. Unknown future schema versions fail clearly; missing optional fields are tolerated in the UI. Do not store raw matching log lines, passwords, or arbitrary inbound JSON.
+Use typed bags for envelope/source/subject/observer/geo fields and a versioned, size-limited namespaced attributes representation. Task 003 documents the exact mapping supported by the pinned Strolch release. The CrowdSec adapter accepts only IP-scoped alerts and retains the normalized IP, start time, scenario and optional alert ID; other producer metadata is discarded. Do not implement an extension plugin framework now. Unknown future schema versions fail clearly; missing optional fields are tolerated in the UI. Do not store raw matching log lines, passwords, or arbitrary inbound JSON.
 
 `EventStreamState` persists the last committed sequence and the minimum replay cursor. `IngestReceipt` stores `(instanceId, source.eventId)`, canonical validated payload digest, event ID, sequence, and expiry. Never include enrichment or server timestamps in the payload digest.
 
@@ -123,6 +126,12 @@ Offer a copyable, token-free installation command alongside each newly issued ma
 
 Generate eventId and timestamp once per invocation; reuse the exact payload for every retry. Retry network failures, `429`, and `5xx` at most three total attempts with jitter and an overall 15-second deadline; respect Retry-After within that deadline. Do not retry other `4xx`. Notification failure must not prevent the normal ban action. Log a concise local failure. A persistent offline queue and guaranteed delivery through long outages are deferred: events can be lost after bounded retries. Document this limitation prominently.
 
+### CrowdSec HTTP-plugin integration
+
+`POST /api/v1/crowdsec/events` accepts a bounded JSON array of CrowdSec Alert objects with `Content-Type: application/json` and the same machine `event:ingest` PAT. Validate the entire batch before processing; accept only `source.scope: "Ip"`, and retain normalized IP, `start_at`, `scenario` and the optional numeric alert `id`. Reject ranges, CIDRs and other source scopes; discard other alert metadata. Default limits are 256 KiB and 100 alerts per request. Commit alerts individually so a retry after a later commit failure deduplicates earlier committed alerts. Apply the same authenticated per-instance admission limit as Fail2ban. See [CrowdSec integration](../integrations/crowdsec/README.md) for plugin configuration and delivery limitations.
+
+A valid batch returns `200` with `{accepted, created, duplicates}` counts. An error after an earlier alert committed may leave that partial progress durable; retry the identical batch to recover safely. Malformed or unsupported alerts return `400`; changed payload for a previously accepted alert ID returns `409`; body limit returns `413`; wrong media type returns `415`; rate/capacity rejection returns `429` with `Retry-After`; persistence failure returns `503`. Error bodies use the same safe format as the Fail2ban endpoint.
+
 ## 5. MaxMind enrichment
 
 Use local City MMDB files, loaded through MaxMind's Java database reader. Provision/update downloads externally with `geoipupdate` and protected MaxMind credentials; there is no per-event external lookup or database download. City enrichment is sufficient for MVP; ASN requires a separate dataset and is deferred. See [Java API](https://maxmind.github.io/GeoIP2-java/) and [database updates](https://dev.maxmind.com/geoip/updating-databases/).
@@ -159,11 +168,13 @@ An expired cursor triggers a fresh snapshot and a visible “Some older live upd
 
 Use Vanilla JS ES modules and a pinned, locally packaged Leaflet build. Use a locally packaged, licensed simplified world-boundary GeoJSON layer as the default basemap, avoiding mandatory third-party tile traffic and secrets. Retain provenance and attribution for the chosen boundary dataset. No map build service is required.
 
-Show a full-world map, recent-event list, logged-in state, live/reconnecting/offline indicator, unmapped count, and degraded GeoIP notice. Each marker popup safely renders IP, server, jail, occurred/received time, location and accuracy when available. Use text nodes rather than injecting event HTML. Provide keyboard-accessible list entries and readable contrast.
+Show a full-world map, recent-event list, logged-in state, live/reconnecting/offline indicator, unmapped count, and degraded GeoIP notice. Distinguish Fail2ban and CrowdSec events visually and with text labels/legend; each marker popup safely renders IP, server, source, jail or scenario, occurred/received time, location and accuracy when available. Use text nodes rather than injecting event HTML. Provide keyboard-accessible list entries and readable contrast.
+
+The authenticated Dashboard summarizes retained events by source, ranks CrowdSec scenarios separately from Fail2ban jails, and shows the existing IP, geography, server, GeoIP-status and hourly-activity metrics. Source-specific counters remain distinct; CrowdSec alerts do not increment Fail2ban jail or failure metrics.
 
 On every newly applied geolocated event, immediately add its marker and start a conspicuous three-second pulse. Several events at identical coordinates retain independent identities and pulses; use staggered/concentric rings and a count at the shared location. Do not cluster away the new-event indication. Do not recenter the user's map on every event. Off-screen arrivals get an immediate list highlight and a “show on map” action. Under prefers-reduced-motion use a three-second high-contrast static halo instead of animation.
 
-Unmapped events enter the list immediately with a reason and increment the unmapped count; never manufacture a map point. Counts describe the current visible window only. Keep at most 1000 recent events/markers and evict the oldest by sequence. Snapshot and live paths use the same render model. Show an explicit rolling-window label; this is not an all-time dashboard. At visible foreground baseline load, target receipt-to-highlight <=100 ms at p95 and commit-to-highlight <=1 second at p95; these are acceptance targets, not measured claims.
+Unmapped events enter the list immediately with a reason and increment the unmapped count; never manufacture a map point. Map counts describe the current visible window only. Keep at most 1000 recent events/markers and evict the oldest by sequence. Snapshot and live paths use the same render model. Show an explicit rolling-window label. At visible foreground baseline load, target receipt-to-highlight <=100 ms at p95 and commit-to-highlight <=1 second at p95; these are acceptance targets, not measured claims.
 
 ## 9. Storage, configuration and operations
 
@@ -185,7 +196,7 @@ Graceful shutdown stops accepting writes, completes or rolls back in-flight tran
 
 Unit tests cover normalization, schema validation, timestamps, GeoIP partial/missing results, digest equivalence and authorization decisions. Use deterministic enrichment fixtures and licensed/test MMDB fixtures; tests never need live MaxMind credentials.
 
-Integration tests use actual Strolch persistence and embedded Jetty: concurrent duplicate requests, conflict, rollback, restart, retained receipts, strict read privileges, Origin rejection, session expiry, ordered replay, slow clients, and retention resync. A crash-window test commits without a dispatcher wakeup and proves catch-up delivery.
+Integration tests use actual Strolch persistence and embedded Jetty: concurrent duplicate requests, Fail2ban and CrowdSec ingestion, full-batch validation, partial-batch retry recovery, conflicting alert IDs, rollback, restart, retained receipts, strict read privileges, Origin rejection, session expiry, ordered replay, slow clients, and retention resync. A crash-window test commits without a dispatcher wakeup and proves catch-up delivery.
 
 Browser end-to-end test: two server credentials submit distinct public-IP fixture events; each produces exactly one persisted event and visible highlight without refresh; a repeated retry does not produce another pulse. Test overlapping points, IPv6, unmapped addresses, reconnect between snapshot and stream, reduced motion, and payload text that resembles HTML. Test foreground latency with 10 events/second sustained for five minutes, 100-event burst, two browsers and 100,000 retained events; record hardware, browser and measured p95. Backpressure must preserve durable events even if a browser needs to reconnect.
 

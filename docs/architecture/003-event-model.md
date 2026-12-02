@@ -21,6 +21,8 @@ parameters are removed when mapping nulls; absence on read restores null, never 
 | observer.id | `observer/id` | String | No |
 | attributes.fail2ban.jail | `attributes.fail2ban/jail` | String | No |
 | attributes.fail2ban.failures | `attributes.fail2ban/failures` | Integer | Yes |
+| attributes.crowdsec.alertId | `attributes.crowdsec/alertId` | Long | Yes |
+| attributes.crowdsec.scenario | `attributes.crowdsec/scenario` | String | No |
 | geo.status | `geo/status` | String | No |
 | geo.countryCode | `geo/countryCode` | String | Yes |
 | geo.countryName | `geo/countryName` | String | Yes |
@@ -41,10 +43,12 @@ Sequence is Long in storage and a validated decimal String in every DTO; no floa
 point conversion occurs. Events and receipts require positive sequences; stream cursors
 permit zero and minAfter cannot exceed head. Unknown event schema versions fail clearly.
 
-Attributes v1 is a closed typed namespace: `attributes.fail2ban` contains jail (1–128
-UTF-16 code units, no control characters) and optional nonnegative 32-bit failures.
-It cannot hold arbitrary JSON. Its serialized content is bounded by those fields
-(at most 2 KiB of escaped UTF-8 JSON); no raw log or credentials fields exist.
+Event source types are `fail2ban` and `crowdsec`; their actions are `ban` and `alert`,
+respectively. Attributes v1 is a closed typed namespace with exactly one source-specific
+bag. `attributes.fail2ban` contains jail (1–128 UTF-16 code units, no control characters)
+and optional nonnegative 32-bit failures. `attributes.crowdsec` contains an optional
+positive 64-bit alert ID and required scenario (1–128 code points, no control characters).
+Neither bag holds arbitrary JSON; no raw log, decision metadata or credentials are kept.
 A future namespace requires an explicit schema/model change, not a plugin framework.
 
 ## Other resources
@@ -61,9 +65,10 @@ timestamp is included in the future canonical payload digest. State starts at 0/
 
 ## API artifacts
 
-See `docs/api/v1.schema.json` (JSON Schema 2020-12, named definitions for event,
-Fail2ban request/response and errors) and `docs/api/event-v1.json` (complete synthetic
-IPv6 fixture with all provenance fields). The schema describes contracts, not live routes.
+See `docs/api/v1.schema.json` (JSON Schema 2020-12, named definitions for events,
+Fail2ban and CrowdSec requests/responses, and errors), `docs/api/event-v1.json` (Fail2ban
+fixture), and `docs/api/event-v1-crowdsec.json` (CrowdSec fixture). The schema describes
+contracts, not live routes.
 Request DTOs intentionally retain input strings; strict unknown-field rejection, input
 limits, age policy and IP normalization are task 006/010. `EventJson` is the shared
 record codec, not a request validator or registered JAX-RS provider.

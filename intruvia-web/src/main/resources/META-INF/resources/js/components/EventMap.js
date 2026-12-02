@@ -27,8 +27,11 @@ export default class EventMap {
 			this.locations.set(key, location);
 		}
 		location.ids.add(event.id);
+		const crowdsec = event.source?.type === 'crowdsec';
 		const marker = L.circleMarker(point, {
-			radius: 6, color: '#b8fff5', weight: 2, fillColor: '#42d4c2', fillOpacity: .9, className: 'event-marker'
+			radius: 6, color: crowdsec ? '#ffe0ae' : '#b8fff5', weight: 2,
+			fillColor: crowdsec ? '#ec8b43' : '#42d4c2', fillOpacity: .9,
+			className: crowdsec ? 'event-marker event-marker-crowdsec' : 'event-marker event-marker-fail2ban'
 		}).bindPopup(eventDetails(event)).addTo(this.markers);
 		this.byId.set(event.id, {marker, key});
 		this.updateCount(location);
@@ -50,8 +53,9 @@ export default class EventMap {
 		const entry = this.byId.get(event.id);
 		if (!entry) return;
 		const index = this.locations.get(entry.key).ids.size - 1;
+		const crowdsec = event.source?.type === 'crowdsec';
 		const ring = L.circleMarker(entry.marker.getLatLng(), {
-			radius: 14 + (index % 8) * 4, color: '#ffbd69', weight: 4, fill: false, interactive: false,
+			radius: 14 + (index % 8) * 4, color: crowdsec ? '#f3b4ff' : '#ffbd69', weight: 4, fill: false, interactive: false,
 			className: 'event-halo'
 		}).addTo(this.markers);
 		const element = ring.getElement();

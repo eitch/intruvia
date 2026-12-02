@@ -15,7 +15,7 @@ import java.util.UUID;
 import li.intruvia.core.model.SecurityEvent;
 
 /** Validated producer data only: no identity, enrichment, received time or allocated sequence. */
-public record Fail2banEvent(UUID eventId, Instant occurredAt, String ip, String jail, Integer failures) {
+public record Fail2banEvent(UUID eventId, Instant occurredAt, String ip, String jail, Integer failures) implements IngestEvent {
 	public Fail2banEvent {
 		Objects.requireNonNull(eventId);
 		Objects.requireNonNull(occurredAt);

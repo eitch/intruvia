@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.time.Instant;
 
 import com.google.gson.JsonParser;
 import li.strolch.model.Resource;
@@ -82,6 +83,23 @@ public class EventModelTest {
 		assertEquals(jail, restored.attributes().fail2ban().jail());
 		assertNull(restored.geo().latitude());
 		assertEquals(event, EventJson.read(EventJson.write(restored), SecurityEvent.class));
+	}
+
+	@Test
+	public void crowdSecAttributesRoundTripWithoutFail2banFields() throws Exception {
+		var payload = li.intruvia.core.ingest.CrowdSecEvent.normalize(42L, "2026-10-04T12:00:00Z", "Ip",
+				"203.0.113.42", "crowdsecurity/ssh-bf");
+		var geo = new SecurityEvent.Geo(GeoStatus.NOT_FOUND, null, null, null, null, null, null, null, null, null, null, null);
+		var event = payload.toEvent("crowdsec-prod", UUID.randomUUID(), 1, Instant.parse("2026-10-04T12:00:01Z"), geo);
+		var json = EventJson.write(event);
+		var resource = this.mapper.toResource(event);
+
+		assertTrue(json.contains("\"crowdsec\""));
+		assertFalse(json.contains("\"fail2ban\""));
+		assertTrue(resource.hasParameter("attributes.crowdsec", "scenario"));
+		assertFalse(resource.hasParameter("attributes.fail2ban", "jail"));
+		assertEquals(event, EventJson.read(json, SecurityEvent.class));
+		assertEquals(event, this.mapper.toEvent(xmlRoundTrip(resource)));
 	}
 
 	@Test

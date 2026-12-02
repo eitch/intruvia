@@ -12,8 +12,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import li.intruvia.core.ingest.CrowdSecEvent;
 import li.intruvia.core.ingest.IngestCommand;
 import li.intruvia.core.persistence.EventRepository;
+import li.intruvia.core.read.EventMetrics;
 import org.junit.Test;
 
 import static li.intruvia.core.model.ModelConstants.*;
@@ -119,6 +121,67 @@ public class IngestionHttpIT {
 	}
 
 	@Test(timeout = 60000)
+	public void crowdSecBatchesAreAuthenticatedIdempotentAndPersistedPerAlert() throws Exception {
+		try (var database = database(""); var app = new IntruviaApplication(database.runtime, 0);
+				var client = HttpClient.newHttpClient()) {
+			app.start();
+			String token = token(app, "producer", "event:ingest");
+			String first = crowdSecAlert(741, Instant.now(), "203.0.113.42", "Ip");
+			String second = crowdSecAlert(742, Instant.now(), "198.51.100.10", "Ip");
+			String batch = "[" + first + "," + second + "]";
+
+			check(sendCrowdSec(client, app, null, "not-json"), 401);
+			check(sendCrowdSec(client, app, token(app, "producer", "event:read"), batch), 403);
+			var created = check(sendCrowdSec(client, app, token, batch), 200);
+			assertEquals(2, created.get("accepted").getAsInt());
+			assertEquals(2, created.get("created").getAsInt());
+			assertEquals(0, created.get("duplicates").getAsInt());
+			var duplicate = check(sendCrowdSec(client, app, token, batch), 200);
+			assertEquals(0, duplicate.get("created").getAsInt());
+			assertEquals(2, duplicate.get("duplicates").getAsInt());
+
+			String conflict = crowdSecAlert(741, Instant.now(), "203.0.113.42", "Ip", "crowdsecurity/changed");
+			check(sendCrowdSec(client, app, token, "[" + conflict + "]"), 409);
+			String validBeforeInvalid = crowdSecAlert(743, Instant.now(), "203.0.113.43", "Ip");
+			String unsupportedScope = crowdSecAlert(744, Instant.now(), "203.0.113.44", "Range");
+			check(sendCrowdSec(client, app, token, "[" + validBeforeInvalid + "," + unsupportedScope + "]"), 400);
+			assertState(app, 2, "2");
+
+			Instant partialTime = Instant.now();
+			String partialFirst = crowdSecAlert(743, partialTime, "203.0.113.43", "Ip");
+			String partialSecond = crowdSecAlert(744, partialTime, "203.0.113.44", "Ip");
+			var rejected = new CrowdSecEvent(744L, partialTime, "203.0.113.44", "crowdsecurity/ssh-bf");
+			database.rejectReceipt(IngestCommand.receiptId("server-a", rejected.eventId()));
+			try {
+				check(sendCrowdSec(client, app, token, "[" + partialFirst + "," + partialSecond + "]"), 503);
+			} finally {
+				database.allowReceipt();
+			}
+			assertState(app, 3, "3");
+			var recovered = check(sendCrowdSec(client, app, token, "[" + partialFirst + "," + partialSecond + "]"), 200);
+			assertEquals(1, recovered.get("created").getAsInt());
+			assertEquals(1, recovered.get("duplicates").getAsInt());
+
+			check(send(client, app, token, payload(UUID.randomUUID(), Instant.now()), "application/json", false), 201);
+			assertState(app, 5, "5");
+			app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
+				try (var tx = app.agent().openTx(ctx.getCertificate(), "CrowdSecRead", true)) {
+					var events = new EventRepository().events(tx, 10);
+					var crowdSec = events.stream().filter(event -> event.source().type().equals("crowdsec")).toList();
+					assertEquals(4, crowdSec.size());
+					assertTrue(crowdSec.stream().allMatch(event -> event.source().instanceId().equals("server-a")));
+					assertEquals(741L, crowdSec.getFirst().attributes().crowdsec().alertId().longValue());
+					assertEquals("crowdsecurity/ssh-bf", crowdSec.getFirst().attributes().crowdsec().scenario());
+					var metrics = EventMetrics.aggregate(events, Instant.now());
+					assertEquals(Map.of("crowdsec", 4L, "fail2ban", 1L), metrics.sourceCounts());
+					assertEquals(1, metrics.jails());
+					assertEquals(4L, metrics.topScenarios().getFirst().count());
+				}
+			});
+		}
+	}
+
+	@Test(timeout = 60000)
 	public void perInstanceLimitsSurviveTokenRotationAndRefill() throws Exception {
 		try (var database = database("eventsPerSecond=1\nburst=1\n"); var app = new IntruviaApplication(database.runtime, 0);
 				var client = HttpClient.newHttpClient()) {
@@ -127,13 +190,18 @@ public class IngestionHttpIT {
 			String rotated = token(app, "producer", "event:ingest");
 			String second = token(app, "second", "event:ingest");
 			String payload = payload(UUID.randomUUID(), Instant.now());
+			String crowdSec = "[" + crowdSecAlert(751, Instant.now(), "203.0.113.45", "Ip") + "]";
 			// Invalid payloads also consume admission tokens; rotation cannot bypass the instance bucket.
 			check(send(client, app, token, "{", "application/json", false), 400);
+			check(sendCrowdSec(client, app, rotated, crowdSec), 429);
 			check(send(client, app, rotated, payload, "application/json", false), 429);
 			check(send(client, app, second, payload, "application/json", false), 201);
 			Thread.sleep(1100);
 			check(send(client, app, rotated, payload, "application/json", false), 201);
-			assertState(app, 2, "2");
+			check(sendCrowdSec(client, app, rotated, crowdSec), 429);
+			Thread.sleep(1100);
+			check(sendCrowdSec(client, app, rotated, crowdSec), 200);
+			assertState(app, 3, "3");
 		}
 	}
 
@@ -183,6 +251,27 @@ public class IngestionHttpIT {
 		var response = client.send(request.POST(publisher).build(), HttpResponse.BodyHandlers.ofString());
 		if (token != null) assertFalse("Credential reflected", response.body().contains(token));
 		return response;
+	}
+
+	private static HttpResponse<String> sendCrowdSec(HttpClient client, IntruviaApplication app, String token, String body)
+			throws Exception {
+		var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + app.port() + "/api/v1/crowdsec/events?instanceId=spoofed"))
+				.timeout(java.time.Duration.ofSeconds(15));
+		if (token != null) request.header("Authorization", "Bearer " + token);
+		request.header("Content-Type", "application/json");
+		var response = client.send(request.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+		if (token != null) assertFalse("Credential reflected", response.body().contains(token));
+		return response;
+	}
+
+	private static String crowdSecAlert(long id, Instant occurred, String ip, String scope) {
+		return crowdSecAlert(id, occurred, ip, scope, "crowdsecurity/ssh-bf");
+	}
+
+	private static String crowdSecAlert(long id, Instant occurred, String ip, String scope, String scenario) {
+		return """
+				{"id":%d,"scenario":"%s","start_at":"%s","source":{"scope":"%s","value":"%s"}}
+				""".formatted(id, scenario, occurred, scope, ip);
 	}
 
 	private static JsonObject check(HttpResponse<String> response, int status) {

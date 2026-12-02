@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "ed4f3a12-3170-4bdb-8fbd-7a8aa8a6cafe",
+  "sequence": "42",
+  "source": {
+    "type": "crowdsec",
+    "instanceId": "crowdsec-prod",
+    "eventId": "db2e46f8-b9e5-830e-9dc1-2690b72f4d51"
+  },
+  "category": "network.security",
+  "action": "alert",
+  "occurredAt": "2026-10-04T12:00:00Z",
+  "receivedAt": "2026-10-04T12:00:01Z",
+  "subject": {
+    "ip": "203.0.113.42"
+  },
+  "observer": {
+    "id": "crowdsec-prod"
+  },
+  "attributes": {
+    "crowdsec": {
+      "alertId": 42,
+      "scenario": "crowdsecurity/ssh-bf"
+    }
+  },
+  "geo": {
+    "status": "NON_PUBLIC",
+    "countryCode": null,
+    "countryName": null,
+    "region": null,
+    "city": null,
+    "latitude": null,
+    "longitude": null,
+    "accuracyRadiusKm": null,
+    "provider": null,
+    "databaseEdition": null,
+    "databaseBuildAt": null,
+    "lookedUpAt": null
+  }
+}

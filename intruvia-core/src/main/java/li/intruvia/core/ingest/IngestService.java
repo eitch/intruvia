@@ -98,7 +98,7 @@ public final class IngestService extends AbstractService<IngestArgument, IngestR
 		}
 	}
 
-	private IngestResult existing(StrolchTransaction tx, String instance, Fail2banEvent payload) {
+	private IngestResult existing(StrolchTransaction tx, String instance, IngestEvent payload) {
 		var receipt = this.repository.receipt(tx, IngestCommand.receiptId(instance, payload.eventId()));
 		if (receipt.isEmpty() || !Instant.parse(receipt.get().expiresAt()).isAfter(this.clock.instant()))
 			return null;

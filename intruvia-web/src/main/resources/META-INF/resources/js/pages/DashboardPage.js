@@ -61,6 +61,8 @@ export default class DashboardPage {
 			'metric-countries': data.countries,
 			'metric-cities': data.cities,
 			'metric-servers': data.servers,
+			'metric-source-fail2ban': data.sourceCounts?.fail2ban,
+			'metric-source-crowdsec': data.sourceCounts?.crowdsec,
 			'metric-jails': data.jails,
 			'metric-mapped': data.mapped,
 			'metric-failures': data.failures,
@@ -75,6 +77,8 @@ export default class DashboardPage {
 		this.renderRankings('top-countries', 'empty-top-countries', data.topCountries, data.events);
 		this.renderRankings('top-cities', 'empty-top-cities', data.topCities, data.events);
 		this.renderRankings('top-jails', 'empty-top-jails', data.topJails, data.events);
+		this.renderRankings('top-scenarios', 'empty-top-scenarios', data.topScenarios, data.sourceCounts?.crowdsec ?? 0,
+			'CrowdSec alerts');
 		this.renderRankings('top-servers', 'empty-top-servers', data.topServers, data.events);
 		this.renderGeoStatuses(data.geoStatuses);
 	}
@@ -120,7 +124,7 @@ export default class DashboardPage {
 		chart.append(svg);
 	}
 
-	renderRankings(listId, emptyId, entries, total) {
+	renderRankings(listId, emptyId, entries, total, shareLabel = 'retained events') {
 		const list = this.root.querySelector(`#${listId}`);
 		const empty = this.root.querySelector(`#${emptyId}`);
 		const rows = rankingRows(entries, total);
@@ -142,7 +146,7 @@ export default class DashboardPage {
 			const parts = [];
 			if (row.country) parts.push(row.country);
 			if (row.lastSeenAt) parts.push(`Last seen ${formatTime(row.lastSeenAt)}`);
-			parts.push(`${row.share}% of retained events`);
+			parts.push(`${row.share}% of ${shareLabel}`);
 			details.textContent = parts.join(' · ');
 			item.append(heading, details);
 			list.append(item);

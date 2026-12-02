@@ -5,11 +5,11 @@ import li.strolch.service.api.ServiceArgument;
 
 /** Producer data only. Identity is resolved by the service from its certificate. */
 public final class IngestArgument extends ServiceArgument {
-	public Fail2banEvent event;
+	public IngestEvent event;
 
 	public IngestArgument() {}
 
-	public IngestArgument(Fail2banEvent event) {
+	public IngestArgument(IngestEvent event) {
 		this.event = event;
 	}
 }

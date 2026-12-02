@@ -49,11 +49,23 @@ public final class EventModelMapper {
 		resource.setString(BAG_SOURCE, PARAM_EVENT_ID, value.source().eventId().toString());
 		resource.setString(BAG_SUBJECT, PARAM_IP, value.subject().ip());
 		resource.setString(BAG_OBSERVER, PARAM_ID, value.observer().id());
-		resource.setString(BAG_ATTRIBUTES_FAIL2BAN, PARAM_JAIL, value.attributes().fail2ban().jail());
-		if (value.attributes().fail2ban().failures() == null)
+		if (value.attributes().fail2ban() != null) {
+			resource.setString(BAG_ATTRIBUTES_FAIL2BAN, PARAM_JAIL, value.attributes().fail2ban().jail());
+			if (value.attributes().fail2ban().failures() == null)
+				resource.removeParameter(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES);
+			else
+				resource.setInteger(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES, value.attributes().fail2ban().failures());
+			resource.removeParameter(BAG_ATTRIBUTES_CROWDSEC, PARAM_ALERT_ID);
+			resource.removeParameter(BAG_ATTRIBUTES_CROWDSEC, PARAM_SCENARIO);
+		} else {
+			resource.removeParameter(BAG_ATTRIBUTES_FAIL2BAN, PARAM_JAIL);
 			resource.removeParameter(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES);
-		else
-			resource.setInteger(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES, value.attributes().fail2ban().failures());
+			resource.setString(BAG_ATTRIBUTES_CROWDSEC, PARAM_SCENARIO, value.attributes().crowdsec().scenario());
+			if (value.attributes().crowdsec().alertId() == null)
+				resource.removeParameter(BAG_ATTRIBUTES_CROWDSEC, PARAM_ALERT_ID);
+			else
+				resource.setLong(BAG_ATTRIBUTES_CROWDSEC, PARAM_ALERT_ID, value.attributes().crowdsec().alertId());
+		}
 		resource.setString(BAG_GEO, PARAM_STATUS, value.geo().status().name());
 		if (value.geo().countryCode() == null)
 			resource.removeParameter(BAG_GEO, PARAM_COUNTRY_CODE);
@@ -104,11 +116,23 @@ public final class EventModelMapper {
 
 	public SecurityEvent toEvent(Resource resource) {
 		requireType(resource, TYPE_SECURITY_EVENT);
+		String sourceType = resource.getString(BAG_SOURCE, PARAM_TYPE);
+		SecurityEvent.Attributes attributes = switch (sourceType) {
+			case "fail2ban" -> new SecurityEvent.Attributes(new SecurityEvent.Fail2ban(
+					resource.getString(BAG_ATTRIBUTES_FAIL2BAN, PARAM_JAIL),
+					resource.hasParameter(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES) ?
+							resource.getInteger(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES) : null));
+			case "crowdsec" -> new SecurityEvent.Attributes(new SecurityEvent.CrowdSec(
+					resource.hasParameter(BAG_ATTRIBUTES_CROWDSEC, PARAM_ALERT_ID) ?
+							resource.getLong(BAG_ATTRIBUTES_CROWDSEC, PARAM_ALERT_ID) : null,
+					resource.getString(BAG_ATTRIBUTES_CROWDSEC, PARAM_SCENARIO)));
+			default -> throw new IllegalArgumentException("Unsupported event source type: " + sourceType);
+		};
 		return new SecurityEvent(
 				resource.getInteger(BAG_ENVELOPE, PARAM_SCHEMA_VERSION),
 				UUID.fromString(resource.getId()),
 				Long.toString(resource.getLong(BAG_ENVELOPE, PARAM_SEQUENCE)),
-				new SecurityEvent.Source(resource.getString(BAG_SOURCE, PARAM_TYPE),
+				new SecurityEvent.Source(sourceType,
 						resource.getString(BAG_SOURCE, PARAM_INSTANCE_ID), UUID.fromString(resource.getString(BAG_SOURCE, PARAM_EVENT_ID))),
 				resource.getString(BAG_ENVELOPE, PARAM_CATEGORY),
 				resource.getString(BAG_ENVELOPE, PARAM_ACTION),
@@ -116,9 +140,7 @@ public final class EventModelMapper {
 				resource.getString(BAG_ENVELOPE, PARAM_RECEIVED_AT),
 				new SecurityEvent.Subject(resource.getString(BAG_SUBJECT, PARAM_IP)),
 				new SecurityEvent.Observer(resource.getString(BAG_OBSERVER, PARAM_ID)),
-				new SecurityEvent.Attributes(new SecurityEvent.Fail2ban(resource.getString(BAG_ATTRIBUTES_FAIL2BAN, PARAM_JAIL),
-						resource.hasParameter(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES) ?
-								resource.getInteger(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES) : null)),
+				attributes,
 				new SecurityEvent.Geo(
 				GeoStatus.valueOf(resource.getString(BAG_GEO, PARAM_STATUS)),
 				resource.hasParameter(BAG_GEO, PARAM_COUNTRY_CODE) ? resource.getString(BAG_GEO, PARAM_COUNTRY_CODE) : null,

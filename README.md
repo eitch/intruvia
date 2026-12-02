@@ -1,7 +1,7 @@
 <h1 align="center">Intruvia</h1>
-<p align="center"><strong>A clear, live view of Fail2ban activity across your servers.</strong></p>
+<p align="center"><strong>A clear, live view of security alerts across your servers.</strong></p>
 <p align="center">
-  Intruvia brings ban notifications together in an authenticated map and recent-events timeline.<br>
+  Intruvia brings Fail2ban and CrowdSec alerts together in an authenticated map and recent-events timeline.<br>
   Deploy Intruvia on your own infrastructure and keep event history and optional GeoIP data under your control.
 </p>
 <p align="center">
@@ -13,6 +13,8 @@
   <a href="docs/DEPLOYMENT.md"><strong>Deploy Intruvia →</strong></a>
   &nbsp;·&nbsp;
   <a href="integrations/fail2ban/README.md">Connect Fail2ban</a>
+  &nbsp;·&nbsp;
+  <a href="integrations/crowdsec/README.md">Connect CrowdSec</a>
 </p>
 <p align="center">
   <img src="docs/verification/020-capacity-1.png" alt="Intruvia map and recent-events dashboard displaying synthetic capacity-test data" width="100%">
@@ -30,19 +32,19 @@ The responsive interface pairs a live event map and timeline with a compact snap
 viewer accounts and reporting machines in searchable-at-a-glance tables, with focused overlay dialogs for account details,
 machine identity, token activity and edits. Clear counts and descriptions distinguish people who can view Intruvia from
 servers that can report events, and the tables adapt into cards on small screens.
-The authenticated Dashboard adds retained-event totals, busiest IPs, countries, cities, jails and servers, GeoIP outcomes,
+The authenticated Dashboard adds retained-event totals by source, busiest IPs, countries, cities, Fail2ban jails, CrowdSec scenarios and servers, GeoIP outcomes,
 and recent hourly activity; use the header navigation to switch between the Dashboard and map.
 
 ## How it works
 
-1. An additive Fail2ban action sends a notification when a new ban occurs.
+1. Fail2ban sends notifications on new bans, and CrowdSec's HTTP notification plugin can send IP-scoped alerts.
 2. Intruvia authenticates the reporting server, records the event, and attempts local IP geolocation.
 3. Signed-in viewers see the event and any available location details.
 
 ## Scope and limits
 
 - **Read-only by design.** Intruvia displays events; it does not issue ban or unban commands, manage firewall rules, or report current firewall state.
-- **Best-effort notifications.** The Fail2ban integration makes bounded retries but has no persistent offline queue. Events can be lost during outages; notification failure does not stop the normal ban action.
+- **Best-effort notifications.** Producer delivery can be interrupted by outages; CrowdSec delivery follows its notification plugin behavior, and the Fail2ban integration makes bounded retries without a persistent offline queue.
 - **Approximate locations.** GeoIP estimates a network location, not a person or precise address. Some IPs have no location, and the viewer works when GeoIP data is unavailable.
 - **Bounded history.** Events are retained for up to 30 days and 100,000 records, whichever limit is reached first; older history is removed as limits are reached.
 
@@ -59,7 +61,7 @@ displayed installation command and run it on the Fail2ban host, then paste the t
 the prompt. Return to the machine's **Install Fail2ban** action to copy the command later
 (HTTPS required). Tokens cannot be retrieved again; if needed, use **Rotate token** to
 create and install a replacement, then revoke the old token. Manage viewer and administrator
-accounts separately on the **Users** tab. The **GeoIP** tab shows database availability,
+accounts separately on the **Users** tab. For CrowdSec, configure its HTTP notification plugin with the same scoped machine credential and the `/api/v1/crowdsec/events` endpoint; see the [CrowdSec integration guide](integrations/crowdsec/README.md). The **GeoIP** tab shows database availability,
 known network count, build/load times, freshness, update failures and lookup outcomes.
 Administrators can also read the uncached `GET /api/v1/admin/geoip` status endpoint with
 their viewer session. See the [Fail2ban integration guide](integrations/fail2ban/README.md)

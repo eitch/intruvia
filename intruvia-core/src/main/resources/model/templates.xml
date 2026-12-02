@@ -25,6 +25,10 @@
             <Parameter Id="jail" Name="jail" Type="String" Value=""/>
             <Parameter Id="failures" Name="failures" Type="Integer" Value="0"/>
         </ParameterBag>
+        <ParameterBag Id="attributes.crowdsec" Name="attributes.crowdsec" Type="attributes.crowdsec">
+            <Parameter Id="alertId" Name="alertId" Type="Long" Value="0"/>
+            <Parameter Id="scenario" Name="scenario" Type="String" Value=""/>
+        </ParameterBag>
         <ParameterBag Id="geo" Name="geo" Type="geo">
             <Parameter Id="status" Name="status" Type="String" Value=""/>
             <Parameter Id="countryCode" Name="countryCode" Type="String" Value=""/>

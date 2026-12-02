@@ -7,6 +7,7 @@ import org.junit.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
@@ -91,6 +92,25 @@ public class EventMetricsTest {
 		assertNull(result.lastOccurredAt());
 		assertEquals(24, result.hourlyActivity().size());
 		assertEquals(0L, result.geoStatuses().get("ERROR").longValue());
+	}
+
+	@Test
+	public void aggregatesSourcesAndScenariosWithoutCountingCrowdSecAsJailsOrFailures() {
+		var fail2ban = event("1", "198.51.100.1", "host-a", "host-a", "ssh", "2026-03-15T10:00:00Z",
+				geo(GeoStatus.NOT_FOUND, null, null, null, null, null));
+		var crowdSec = new SecurityEvent(1, UUID.randomUUID(), "2",
+				new SecurityEvent.Source("crowdsec", "host-b", UUID.randomUUID()), "network.security", "alert",
+				"2026-03-15T11:00:00Z", "2026-03-15T11:00:00Z", new SecurityEvent.Subject("198.51.100.2"),
+				new SecurityEvent.Observer("host-b"),
+				new SecurityEvent.Attributes(new SecurityEvent.CrowdSec(12L, "crowdsecurity/ssh-bf")),
+				geo(GeoStatus.NOT_FOUND, null, null, null, null, null));
+
+		var result = EventMetrics.aggregate(List.of(fail2ban, crowdSec), NOW);
+
+		assertEquals(Map.of("fail2ban", 1L, "crowdsec", 1L), result.sourceCounts());
+		assertEquals(1, result.jails());
+		assertEquals(3L, result.failures());
+		assertEquals(List.of("crowdsecurity/ssh-bf"), result.topScenarios().stream().map(EventMetrics.Ranking::key).toList());
 	}
 
 	private static SecurityEvent event(String sequence, String ip, String jail, String server, String sourceEventId,

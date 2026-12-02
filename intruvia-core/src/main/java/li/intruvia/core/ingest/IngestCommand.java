@@ -22,12 +22,12 @@ public final class IngestCommand extends Command {
 	private final IngestReceipt receipt;
 	private final EventStreamState state;
 
-	public IngestCommand(StrolchTransaction tx, String instance, Fail2banEvent payload, SecurityEvent.Geo geo,
+	public IngestCommand(StrolchTransaction tx, String instance, IngestEvent payload, SecurityEvent.Geo geo,
 			Instant now, EventStreamState previous) {
 		this(tx, instance, payload, geo, now, previous, Duration.ofDays(30));
 	}
 
-	public IngestCommand(StrolchTransaction tx, String instance, Fail2banEvent payload, SecurityEvent.Geo geo,
+	public IngestCommand(StrolchTransaction tx, String instance, IngestEvent payload, SecurityEvent.Geo geo,
 			Instant now, EventStreamState previous, Duration receiptAge) {
 		super(tx);
 		long sequence = Math.addExact(Long.parseLong(previous.lastCommittedSequence()), 1);

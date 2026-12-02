@@ -12,6 +12,7 @@ public final class ModelConstants {
 	public static final String BAG_SUBJECT = "subject";
 	public static final String BAG_OBSERVER = "observer";
 	public static final String BAG_ATTRIBUTES_FAIL2BAN = "attributes.fail2ban";
+	public static final String BAG_ATTRIBUTES_CROWDSEC = "attributes.crowdsec";
 	public static final String BAG_GEO = "geo";
 	public static final String BAG_PARAMETERS = "parameters";
 	public static final String PARAM_SCHEMA_VERSION = "schemaVersion";
@@ -27,6 +28,8 @@ public final class ModelConstants {
 	public static final String PARAM_ID = "id";
 	public static final String PARAM_JAIL = "jail";
 	public static final String PARAM_FAILURES = "failures";
+	public static final String PARAM_ALERT_ID = "alertId";
+	public static final String PARAM_SCENARIO = "scenario";
 	public static final String PARAM_STATUS = "status";
 	public static final String PARAM_COUNTRY_CODE = "countryCode";
 	public static final String PARAM_COUNTRY_NAME = "countryName";
