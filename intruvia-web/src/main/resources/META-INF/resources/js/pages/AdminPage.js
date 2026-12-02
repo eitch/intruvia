@@ -16,13 +16,40 @@ export default class AdminPage {
 		this.installCommand = root.querySelector('#install-command');
 		this.installContainer = root.querySelector('#install-command-container');
 		this.installUnavailable = root.querySelector('#install-unavailable');
+		this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab')];
+		for (const tab of this.tabs) {
+			tab.addEventListener('click', () => this.selectTab(tab), {signal: this.controller.signal});
+			tab.addEventListener('keydown', (event) => this.tabKeydown(event), {signal: this.controller.signal});
+		}
 		root.querySelector('#create-user-form').addEventListener('submit', (event) => this.createUser(event),
 			{signal: this.controller.signal});
 		root.querySelector('#create-machine-form').addEventListener('submit', (event) => this.createMachine(event),
 			{signal: this.controller.signal});
 		root.querySelector('#copy-token').addEventListener('click', () => this.copyToken(), {signal: this.controller.signal});
+		root.querySelector('#dismiss-token').addEventListener('click', () => this.hideSecret(), {signal: this.controller.signal});
 		root.querySelector('#copy-install-command').addEventListener('click', () => this.copyInstallCommand(),
 			{signal: this.controller.signal});
+	}
+
+	selectTab(selected, focus = false) {
+		for (const tab of this.tabs) {
+			const active = tab === selected;
+			tab.setAttribute('aria-selected', String(active));
+			tab.tabIndex = active ? 0 : -1;
+			this.root.querySelector(`#${tab.getAttribute('aria-controls')}`).hidden = !active;
+		}
+		if (focus) selected.focus();
+	}
+
+	tabKeydown(event) {
+		let index = this.tabs.indexOf(event.currentTarget);
+		if (event.key === 'ArrowRight') index = (index + 1) % this.tabs.length;
+		else if (event.key === 'ArrowLeft') index = (index + this.tabs.length - 1) % this.tabs.length;
+		else if (event.key === 'Home') index = 0;
+		else if (event.key === 'End') index = this.tabs.length - 1;
+		else return;
+		event.preventDefault();
+		this.selectTab(this.tabs[index], true);
 	}
 
 	async load(message = null) {
@@ -47,6 +74,7 @@ export default class AdminPage {
 		try {
 			await api.createUser(Object.fromEntries(values), this.controller.signal);
 			form.reset();
+			form.closest('details').open = false;
 			this.status.textContent = 'Account created.';
 			await this.load('Account created.');
 		} catch (error) {
@@ -58,6 +86,7 @@ export default class AdminPage {
 
 	async createMachine(event) {
 		event.preventDefault();
+		if (!this.confirmReplaceSecret()) return;
 		const form = event.currentTarget;
 		const values = new FormData(form);
 		const button = form.querySelector('button[type="submit"]');
@@ -71,6 +100,7 @@ export default class AdminPage {
 			}, this.controller.signal);
 			form.reset();
 			form.querySelector('details').open = false;
+			form.closest('details').open = false;
 			this.revealToken(result.token);
 			this.status.textContent = `Machine ${result.username} is ready. Copy its token now.`;
 			await this.load(`Machine ${result.username} is ready. Copy its token now; it cannot be shown again.`);
@@ -116,7 +146,8 @@ export default class AdminPage {
 					this.handleError(error);
 				} finally { savePassword.disabled = false; }
 			});
-			item.append(passwordForm);
+			const management = this.details('Manage user');
+			management.append(passwordForm);
 
 			if (user.username !== this.username) {
 				const state = user.state === 'ENABLED' ? 'DISABLED' : 'ENABLED';
@@ -125,7 +156,7 @@ export default class AdminPage {
 					await api.setUserState(user.username, state, this.controller.signal);
 					await this.load(`Account ${user.username} updated.`);
 				}));
-				item.append(changeState);
+				management.append(changeState);
 			}
 			if (!user.roles.includes('Admin') && user.username !== this.username) {
 				const remove = this.button('Delete account');
@@ -134,8 +165,9 @@ export default class AdminPage {
 					await api.deleteUser(user.username, this.controller.signal);
 					await this.load(`Account ${user.username} deleted.`);
 				}));
-				item.append(remove);
+				management.append(remove);
 			}
+			item.append(management);
 			this.users.append(item);
 		}
 	}
@@ -172,9 +204,40 @@ export default class AdminPage {
 					this.handleError(error);
 				} finally { saveMapping.disabled = false; }
 			});
-			item.append(mappingForm);
+			const identity = this.details('Edit machine identity');
+			identity.append(mappingForm);
+			item.append(identity);
+
+			const install = this.details('Install Fail2ban');
+			install.className = 'admin-install';
+			const guidance = document.createElement('p');
+			guidance.className = 'caption';
+			guidance.textContent = 'Run on the Fail2ban host with an active token for this machine. Tokens cannot be recovered; ' +
+				'if you no longer have one, rotate the token and copy the new one.';
+			install.append(guidance);
+			const command = fail2banInstallCommand(window.location.origin);
+			if (command) {
+				const field = document.createElement('textarea');
+				field.readOnly = true;
+				field.rows = 4;
+				field.value = command;
+				field.setAttribute('aria-label', `Fail2ban installation command for ${machine.username}`);
+				const copy = this.button('Copy installation command');
+				copy.addEventListener('click', () => this.copyInstallCommand(field));
+				install.append(field, copy);
+			} else {
+				const unavailable = document.createElement('p');
+				unavailable.textContent = 'Connect to Intruvia using HTTPS to generate a secure installation command.';
+				install.append(unavailable);
+			}
+			item.append(install);
 
 			const tokens = document.createElement('ul');
+			if (machine.tokens.length === 0) {
+				const empty = document.createElement('li');
+				empty.textContent = 'No active tokens.';
+				tokens.append(empty);
+			}
 			for (const token of machine.tokens) {
 				const tokenItem = document.createElement('li');
 				const tokenDetails = document.createElement('span');
@@ -206,11 +269,18 @@ export default class AdminPage {
 			days.value = '365';
 			days.title = 'Enter 0 for practical non-expiry; maximum 3650 days.';
 			days.setAttribute('aria-label', `New token validity in days for ${machine.username}`);
-			const rotate = this.button('Create another token');
+			const rotate = this.button('Create new token');
 			rotate.type = 'submit';
-			rotateForm.append(name, days, rotate);
+			const nameLabel = document.createElement('label');
+			nameLabel.textContent = 'Token name';
+			nameLabel.append(name);
+			const daysLabel = document.createElement('label');
+			daysLabel.textContent = 'Validity in days (0 = practical non-expiry)';
+			daysLabel.append(days);
+			rotateForm.append(nameLabel, daysLabel, rotate);
 			rotateForm.addEventListener('submit', async (event) => {
 				event.preventDefault();
+				if (!this.confirmReplaceSecret()) return;
 				rotate.disabled = true;
 				try {
 					const result = await api.createMachineToken(machine.username,
@@ -221,7 +291,13 @@ export default class AdminPage {
 					this.handleError(error);
 				} finally { rotate.disabled = false; }
 			});
-			item.append(rotateForm);
+			const rotation = this.details('Rotate token');
+			const rotationGuidance = document.createElement('p');
+			rotationGuidance.className = 'caption';
+			rotationGuidance.textContent = 'Create and install a new token first, then revoke the old token above. ' +
+				'Existing tokens remain active until revoked or expired.';
+			rotation.append(rotationGuidance, rotateForm);
+			item.append(rotation);
 
 			if (machine.tokens.length === 0) {
 				const remove = this.button('Remove machine');
@@ -241,6 +317,10 @@ export default class AdminPage {
 		catch (error) { this.handleError(error); }
 	}
 
+	confirmReplaceSecret() {
+		return this.secret.hidden || window.confirm('Issuing a new token will discard the token currently displayed. Have you saved it securely?');
+	}
+
 	revealToken(token) {
 		this.secretValue.value = token;
 		const command = fail2banInstallCommand(window.location.origin);
@@ -258,13 +338,13 @@ export default class AdminPage {
 		this.secret.hidden = true;
 	}
 
-	async copyInstallCommand() {
+	async copyInstallCommand(field = this.installCommand) {
 		try {
-			await navigator.clipboard.writeText(this.installCommand.value);
+			await navigator.clipboard.writeText(field.value);
 			this.status.textContent = 'Installation command copied. Run it on the Fail2ban host.';
 		} catch {
-			this.installCommand.focus();
-			this.installCommand.select();
+			field.focus();
+			field.select();
 			this.status.textContent = 'Select and copy the installation command.';
 		}
 	}
@@ -285,6 +365,14 @@ export default class AdminPage {
 		button.type = 'button';
 		button.textContent = label;
 		return button;
+	}
+
+	details(label) {
+		const details = document.createElement('details');
+		const summary = document.createElement('summary');
+		summary.textContent = label;
+		details.append(summary);
+		return details;
 	}
 
 	handleError(error) {

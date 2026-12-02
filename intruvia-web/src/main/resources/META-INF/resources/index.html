@@ -37,17 +37,39 @@
 		<section id="admin" hidden aria-labelledby="admin-title">
 			<div class="toolbar"><h2 id="admin-title">Manage users and machines</h2><button id="back-to-events" type="button">Back to events</button></div>
 			<p id="admin-status" role="status" aria-live="polite"></p>
-			<div class="admin-grid">
-				<section class="admin-card" aria-labelledby="users-title"><h3 id="users-title">Viewer accounts</h3>
+			<div class="admin-tabs" role="tablist" aria-label="Access management">
+				<button id="users-tab" type="button" role="tab" aria-selected="true" aria-controls="users-panel">Users</button>
+				<button id="machines-tab" type="button" role="tab" aria-selected="false" aria-controls="machines-panel" tabindex="-1">Machines</button>
+			</div>
+			<section id="users-panel" class="admin-card" role="tabpanel" aria-labelledby="users-tab" tabindex="0">
+				<div class="toolbar"><h3 id="users-title">Users</h3></div>
+				<p class="caption">Viewer and administrator accounts with access to Intruvia.</p>
+				<ul id="admin-users" class="admin-list"></ul>
+				<details class="admin-create"><summary>Create user</summary>
 					<form id="create-user-form"><label>Username<input name="username" required minlength="3" maxlength="128" autocomplete="off"></label>
 						<label>First name<input name="firstName" required maxlength="128"></label>
 						<label>Last name<input name="lastName" required maxlength="128"></label>
 						<label>Account type<select name="kind"><option value="viewer">Viewer</option><option value="administrator">Administrator</option></select></label>
 						<label>Initial password<input name="password" type="password" autocomplete="new-password" required maxlength="1024"></label>
 						<button type="submit">Create account</button></form>
-					<ul id="admin-users" class="admin-list"></ul>
+				</details>
+			</section>
+			<section id="machines-panel" class="admin-card" role="tabpanel" aria-labelledby="machines-tab" tabindex="0" hidden>
+				<h3 id="machines-title">Machines</h3>
+				<p class="caption">Reporting hosts, their stable identities and ingestion tokens.</p>
+				<section id="issued-secret" class="issued-secret" hidden aria-labelledby="secret-title">
+					<h4 id="secret-title">New ingestion token</h4><p>Copy this token now. It cannot be shown again.</p>
+					<textarea id="issued-token" readonly rows="3" aria-label="New token, shown once"></textarea>
+					<button id="copy-token" type="button">Copy token</button> <button id="dismiss-token" type="button">Done</button>
+					<h4>Install on the Fail2ban host</h4>
+					<p>On the host, use Bash, curl, Python 3 and sudo. Run this command, paste the token when prompted,
+						then select an enabled jail and confirm its action.</p>
+					<p id="install-unavailable" hidden>Connect to Intruvia using HTTPS to generate a secure installation command.</p>
+					<div id="install-command-container" hidden><textarea id="install-command" readonly rows="4" aria-label="Fail2ban installation command"></textarea>
+						<button id="copy-install-command" type="button">Copy installation command</button></div>
 				</section>
-				<section class="admin-card" aria-labelledby="machines-title"><h3 id="machines-title">Machines and ingestion tokens</h3>
+				<ul id="admin-machines" class="admin-list"></ul>
+				<details class="admin-create"><summary>Add machine</summary>
 					<form id="create-machine-form"><label>Machine ID<input name="machineId" required minlength="3" maxlength="128"
 							pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,127}" autocomplete="off"></label>
 						<p class="caption">This stable ID defaults the machine username and instance ID; the token name defaults to its first 64 characters.</p>
@@ -61,19 +83,7 @@
 						<label>Token validity (days; 0 = practical non-expiry)<input name="validDays" type="number" min="0" max="3650" value="365" required></label>
 						<p class="caption">Practical non-expiry uses a finite framework limit of 9999-12-31 UTC. Long-lived tokens remain revocable.</p>
 						<button type="submit">Add machine</button></form>
-					<ul id="admin-machines" class="admin-list"></ul>
-				</section>
-			</div>
-			<section id="issued-secret" class="admin-card" hidden aria-labelledby="secret-title">
-				<h3 id="secret-title">New ingestion token</h3><p>Copy this token now. It cannot be shown again.</p>
-				<textarea id="issued-token" readonly rows="3" aria-label="New token, shown once"></textarea>
-				<button id="copy-token" type="button">Copy token</button>
-				<h4>Install on the Fail2ban host</h4>
-				<p>On the host, use Bash, curl, Python 3 and sudo. The jail must already be enabled and use the standard firewall action.
-					Run this command, paste the token when prompted, then enter the jail name and confirm its action.</p>
-				<p id="install-unavailable" hidden>Connect to Intruvia using HTTPS to generate a secure installation command.</p>
-				<div id="install-command-container" hidden><textarea id="install-command" readonly rows="4" aria-label="Fail2ban installation command"></textarea>
-					<button id="copy-install-command" type="button">Copy installation command</button></div>
+				</details>
 			</section>
 		</section>
 	</main>
