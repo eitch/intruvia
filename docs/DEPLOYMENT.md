@@ -499,6 +499,66 @@ The stable instance ID is mapped from the authenticated username, never a caller
 field or token label. No duplicate names/IDs; changes require restart. Rotation
 keeps the same owner and mapping. Missing origin/mapping disables that access.
 
+### Optional HTTP alerting
+
+Alert delivery is disabled unless `config/alerts.properties` enables at least one
+mode. Copy `config/alerts.properties.example` from the distribution to the external
+runtime's `config/alerts.properties` (for Compose, under `state/runtime/config`),
+edit it while Intruvia is stopped, and keep it owned by the application user with
+mode `0600`. Existing runtime files are never overwritten. The default agent role
+in the supplied `PrivilegeRoles.xml.example` includes the read-only `event:read`
+privilege needed by the poller. For an existing custom `PrivilegeRoles.xml`, add
+this privilege inside its existing `<Role name="agent">` if absent; do not copy
+the example over an initialized privilege file:
+
+```xml
+<Privilege name="event:read" policy="DefaultPrivilege"><AllAllowed>true</AllAllowed></Privilege>
+```
+
+For Gotify, use its [`POST /message` API](https://gotify.net/api-docs), Gotify's
+application-token header (`X-Gotify-Key`), and the `/message` endpoint rather than
+putting a token in the URL. Keep the token in the mode-`0600` file. Use HTTPS unless
+the destination is on a trusted local network. A generic endpoint may omit both
+authentication properties or provide a safe custom header name and value.
+
+```properties
+endpoint=https://gotify.example.org/message
+authentication.header.name=X-Gotify-Key
+authentication.header.value=REPLACE_WITH_GOTIFY_APPLICATION_TOKEN
+push.enabled=true
+push.title=Intruvia event
+push.priority=5
+summary.enabled=true
+summary.title=Intruvia summary
+summary.priority=5
+summary.intervalHours=24
+pollIntervalSeconds=5
+```
+
+`push.enabled` and `summary.enabled` are independent and both default to `false`.
+When enabled, event pushes include the event sequence, action/category, source,
+subject IP, Fail2ban jail or CrowdSec scenario, and occurrence time. Summaries count
+events since activation or the last successful summary; the interval is rolling
+(1–720 hours, default 24), not a calendar-time schedule. Priorities are 0–10
+(default 5), and polling is every 1–300 seconds (default 5). Restart Intruvia after
+editing the file.
+
+The worker reads only committed ordered event pages through the internal event-read
+service. First activation starts at the current event head, so old retained events
+are not sent. Its cursor and summary checkpoint are atomically persisted in the
+protected runtime file `data/alerts.state`; preserve it with the matching database
+backup. If retention removes events before the cursor, or a restored database has a
+lower head than the saved cursor, the worker warns and resynchronizes to the current
+head; alerts for skipped events cannot be recovered.
+
+HTTP requests have bounded connect/request timeouts and redirects are not followed.
+An unsuccessful event push is best effort: the event cursor advances and that push
+is not retried. Failed summaries retain their count and are retried on later polls.
+A crash after a successful send but before its checkpoint is saved can duplicate a
+push or summary; delivery is neither exactly-once nor a persistent offline queue.
+Failures never block ingestion. Logs omit destination URLs, credentials, response
+bodies and event details.
+
 Issue a PAT while stopped, with explicit UTC validity dates appropriate to your
 policy (the dates here are syntax examples, replace before running):
 

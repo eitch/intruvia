@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-02 · Task 036 security metrics dashboard complete
+Updated: 2026-12-02 · Task 037 configurable HTTP alerting completed
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
@@ -8,8 +8,8 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **36 / 36**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
-- Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`. Task 036 adds the event metrics dashboard and its authenticated, uncached metrics API; unit, Node and PostgreSQL-backed integration checks pass.
+- Completed: **37 / 37**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`. Task 036 adds the event metrics dashboard and its authenticated, uncached metrics API; unit, Node and PostgreSQL-backed integration checks pass. Task 037 adds optional Gotify-compatible HTTP pushes and recurring summaries, disabled by default, with local-HTTP and PostgreSQL-backed lifecycle verification.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
 
@@ -57,8 +57,25 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 034 | Show GeoIP database status in administration | 008, 031 | DONE | Immutable GeoIP status snapshot, guarded asynchronous startup count, immediate replacement count, admin-only uncached status API and independent safe-rendering GeoIP tab. 14 core tests, 5 PostgreSQL-backed `ViewerSessionIT` tests and 9 Node tests pass; Maven unit reactor and whitespace checks pass. Broad integration run had one unrelated session-limit threshold mismatch; see execution log. |
 | 035 | Persist viewer sessions by default | 011, 021 | DONE | Template and first-start provisioning enable persistence; absent and false template cases are covered by unit tests, with PostgreSQL-backed provisioner coverage. Existing runtimes remain untouched; manual opt-in/out and session-token backup protection are documented. Exact evidence follows. |
 | 036 | Add a security metrics dashboard | 012, 015, 034 | DONE | Authenticated event metrics API, deterministic aggregation, safe auto-refresh dashboard and map/dashboard navigation; unit, Node and PostgreSQL-backed `EventReadIT` checks pass. See execution log. |
+| 037 | Add configurable HTTP alerting | 002, 004, 012 | DONE | Optional Gotify-compatible event pushes and recurring summaries, protected state, and lifecycle-managed event polling; unit and PostgreSQL-backed delivery/lifecycle checks pass. See execution log below. |
 
 ## Execution log
+
+### 2026-12-02 — task 037 configurable HTTP alerting started
+
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 002, 004 and 012 are DONE; no other task is active. Counts: DONE 36 / 37, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 037, next task none while active.
+- Scope: add optional HTTP notifications for each new event, recurring summaries, or both, including Gotify-compatible JSON. Preserve existing installs, keep ingestion independent of delivery failures, and persist protected cursor/summary state. Acceptance and verification are pending.
+
+### 2026-12-02 — task 037 configurable HTTP alerting completed
+
+- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed. Dependencies 002, 004 and 012 are DONE. Counts: DONE 37 / 37, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: added disabled-by-default operator configuration for independent event pushes and rolling summaries, Gotify-compatible JSON/authentication, strict protected-file validation, bounded redirect-disabled HTTP delivery and atomic cursor/summary state. The lifecycle-managed poller uses committed pages through `EventReadService` as the application agent; the supplied agent role gains `event:read`. Existing operator-owned privilege files are not changed and require that additive grant if missing. README, deployment guide, specification and task acceptance criteria document modes, backup/state handling, failure semantics and non-replay/resynchronization behavior.
+- Unit verification: `JAVA_HOME=~/.sdkman/candidates/java/current PATH=~/.sdkman/candidates/maven/current/bin:$PATH mvn -B -pl intruvia-app -am -Dtest=AlertingConfigurationTest,AlertHttpDispatcherTest,AlertingWorkerTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit 0; all five reactor modules built and 11 focused alert tests passed.
+- PostgreSQL/application verification: `JAVA_HOME=~/.sdkman/candidates/java/current PATH=~/.sdkman/candidates/maven/current/bin:$PATH scripts/verify-postgresql.sh -Dit.test=AlertingIT` — exit 0 against PostgreSQL 18.7 (image digest `sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1`); all five Maven modules built, all 32 app unit tests passed and `AlertingIT` passed (1 test), verifying committed-event delivery, authentication/payload and shutdown.
+- Gotify reference and build: the official API docs were inspected and confirm `POST /message`, application-token authentication with `X-Gotify-Key`, and JSON message fields. The IDE project build completed successfully with no problems; IDE inspection reported no errors for changed Java files.
+- Regression fixes: PostgreSQL testing first exposed an over-strict requirement that existing runtime directories be exactly mode `0700`; it now rejects group/other writes while retaining owner-only alert/state files. The next run exposed the missing agent `event:read` grant; the shipped role and fixture were updated, and the complete rerun passed. Assertions were not weakened.
+- Final checks: focused alert tests rerun after endpoint/token redaction passed (11/11); IDE project build passed; `git diff --check` passed; README, deployment instructions, specification and backlog status were reviewed against the configured behavior and official Gotify API.
+- Limitations: no live Gotify server or production deployment was used; the HTTP contract and failures were tested against local HTTP servers. Existing operator-owned privilege files are intentionally not migrated; add `event:read` to the agent role if absent.
 
 ### 2026-12-02 — task 036 security metrics dashboard completed
 

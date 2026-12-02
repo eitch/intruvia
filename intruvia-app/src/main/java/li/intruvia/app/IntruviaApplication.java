@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.app;
 
+import li.intruvia.app.alert.AlertingConfiguration;
+import li.intruvia.app.alert.AlertingWorker;
 import li.intruvia.core.auth.MachineIdentities;
-import li.intruvia.rest.stream.EventStreamComponent;
-import li.intruvia.rest.stream.EventStreamServlet;
-import li.intruvia.rest.ingest.TokenBucket;
-import org.eclipse.jetty.ee10.websocket.jakarta.server.config.JakartaWebSocketServletContainerInitializer;
-import li.intruvia.rest.session.ViewerConfiguration;
-import li.intruvia.rest.session.ViewerSessions;
-import li.strolch.runtime.sessions.StrolchSessionHandler;
-import java.time.Clock;
 import li.intruvia.rest.IntruviaRestApplication;
 import li.intruvia.rest.ingest.IngestionLimits;
-import li.strolch.service.api.ServiceHandler;
-import org.eclipse.jetty.server.ConnectionLimit;
+import li.intruvia.rest.ingest.TokenBucket;
+import li.intruvia.rest.session.ViewerConfiguration;
+import li.intruvia.rest.session.ViewerSessions;
+import li.intruvia.rest.stream.EventStreamComponent;
+import li.intruvia.rest.stream.EventStreamServlet;
 import li.strolch.agent.api.ComponentState;
 import li.strolch.agent.api.StrolchAgent;
 import li.strolch.agent.api.StrolchBootstrapper;
 import li.strolch.agent.api.StrolchVersion;
+import li.strolch.runtime.sessions.StrolchSessionHandler;
+import li.strolch.service.api.ServiceHandler;
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee10.servlet.ServletHolder;
+import org.eclipse.jetty.ee10.websocket.jakarta.server.config.JakartaWebSocketServletContainerInitializer;
+import org.eclipse.jetty.server.ConnectionLimit;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.glassfish.jersey.servlet.ServletContainer;
@@ -28,6 +29,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.Properties;
 
 /** Owns the HTTP and Strolch lifecycles. */
@@ -36,6 +38,7 @@ public final class IntruviaApplication implements AutoCloseable {
 	private final StrolchAgent agent;
 	private final Server server;
 	private final ViewerSessions viewers;
+	private final AlertingWorker alerting;
 	private final ServerConnector connector;
 	private final String bindAddress;
 	private boolean closed;
@@ -57,19 +60,24 @@ public final class IntruviaApplication implements AutoCloseable {
 		MachineIdentities identities;
 		IngestionLimits limits;
 		ViewerConfiguration viewer;
+		AlertingConfiguration alertingConfiguration;
 		Path identityFile = runtime.resolve("config/machine-identities.conf");
 		try {
 			identities = MachineIdentities.load(identityFile);
 			viewer = ViewerConfiguration.load(runtime.resolve("config/viewer.properties"));
 			limits = IngestionLimits.load(runtime.resolve("config/ingestion.properties"));
+			alertingConfiguration = AlertingConfiguration.load(runtime.resolve("config/alerts.properties"));
 		} catch (IOException e) {
-			throw new IllegalArgumentException("Cannot load external identity/viewer/ingestion configuration");
+			throw new IllegalArgumentException("Cannot load external identity/viewer/ingestion/alert configuration");
 		}
 		Properties version = new Properties();
 		version.setProperty("groupId", "li.intruvia");
 		version.setProperty("artifactId", "intruvia-app");
 		version.setProperty("artifactVersion", "0.0.1");
 		this.agent = new StrolchBootstrapper(new StrolchVersion(version)).setupByRoot("production", runtime.toFile());
+		this.alerting = alertingConfiguration.enabled()
+				? AlertingWorker.create(alertingConfiguration, runtime.resolve("data/alerts.state"), this.agent, clock)
+				: null;
 		PersistenceConfiguration.validate(this.agent.getStrolchConfiguration());
 		RuntimeConfiguration.validateSessions(this.agent.getStrolchConfiguration());
 		this.server = new Server();
@@ -110,6 +118,7 @@ public final class IntruviaApplication implements AutoCloseable {
 		if (this.agent.getContainer().getState() != ComponentState.STARTED)
 			throw new IllegalStateException("Strolch did not start");
 		this.server.start();
+		if (this.alerting != null) this.alerting.start();
 		logger.info("Intruvia started on {}:{} (Strolch STARTED)", this.bindAddress, port());
 	}
 
@@ -167,6 +176,7 @@ public final class IntruviaApplication implements AutoCloseable {
 	public synchronized void close() throws Exception {
 		if (this.closed)
 			return;
+		if (this.alerting != null) this.alerting.close();
 		this.requests.drain();
 		this.agent.getContainer().getComponent(EventStreamComponent.class).quiesce();
 		this.closed = true;

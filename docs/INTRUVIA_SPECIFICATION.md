@@ -1,6 +1,6 @@
 # Intruvia — implementation specification
 
-Version: 1.1 · Date: 2026-09-29 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md. Strolch PAT integration pending (task 005 reopened).
+Version: 1.2 · Date: 2026-12-02 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md. Strolch PAT integration pending (task 005 reopened).
 
 ## 1. Purpose and MVP boundary
 
@@ -18,10 +18,11 @@ The implementation must use Java, Strolch, JAX-RS, embedded Jetty, Maven, and a 
 - Browser administration of viewer accounts, producer identities, and scoped ingestion tokens.
 - Reconnect recovery, basic operational diagnostics, bounded storage and queues.
 - Installation guidance and an additive Fail2ban notification action.
+- Optional generic HTTP event pushes and recurring summaries, including Gotify-compatible JSON.
 
 ### Explicitly deferred
 
-Global firewall or blocklist management; ban/unban commands; bidirectional control; unban ingestion and active-ban state; additional event sources beyond Fail2ban and CrowdSec; generic public ingestion API; agents beyond the small notification helper; correlation, advanced analytics, heatmaps, risk scoring, ASN enrichment, threat intelligence; alerting/email; event export; full-text search; multi-tenancy; HA/clustering; message brokers; mobile apps; automatic historical re-enrichment. A received ban or alert is an observation, not proof of an attack or the current firewall state.
+Global firewall or blocklist management; ban/unban commands; bidirectional control; unban ingestion and active-ban state; additional event sources beyond Fail2ban and CrowdSec; generic public ingestion API; agents beyond the small notification helper; correlation, advanced analytics, heatmaps, risk scoring, ASN enrichment, threat intelligence; email; event export; full-text search; multi-tenancy; HA/clustering; message brokers; mobile apps; automatic historical re-enrichment. A received ban or alert is an observation, not proof of an attack or the current firewall state.
 
 ## 2. Architecture and module boundaries
 
@@ -33,10 +34,10 @@ Jetty / JAX-RS → authentication → source adapter → Strolch ingestion servi
                                                        ↓ local GeoIP lookup
                                                        ↓ transactional commit
                                               durable Strolch event store
-                                                       ↓ committed sequence
-                                             WebSocket stream component
-                                                       ↓ WSS
-                                       Vanilla JS map + recent-event list
+                                                   ↙               ↘
+                                  WebSocket stream component   optional HTTP alert worker
+                                         ↓ WSS                       ↓ JSON POST
+                            Vanilla JS map + recent events     Gotify / generic endpoint
 ```
 
 Use one application process and one Strolch realm. Run behind a TLS reverse proxy or configure Jetty TLS; bind to loopback by default for standalone use. The Compose deployment explicitly binds on its trusted private network and publishes only the proxy, not Jetty or PostgreSQL. No external broker or separate frontend server.
@@ -192,7 +193,49 @@ Compose first start generates a high-entropy administrator password in memory, s
 
 Graceful shutdown stops accepting writes, completes or rolls back in-flight transactions, closes sockets and components, and closes GeoIP readers. PostgreSQL unavailable means no successful acknowledgement and no live event. Crash after commit before push is repaired by durable replay. Backup/restore preserves events, receipts and stream state together; restoring an older backup requires clients to resnapshot when their cursor exceeds head.
 
-## 10. Verification and release gate
+### Optional HTTP alerting
+
+Alerting is disabled by default and adds neither a public management API nor a
+database schema. Operators enable per-event push, recurring summaries, or both in
+the external protected `config/alerts.properties`. The endpoint must be HTTP(S);
+the optional authentication header is validated against unsafe names/values. Gotify
+uses `POST /message` with `X-Gotify-Key` and JSON fields `title`, `message`, and
+numeric `priority`. Request connect timeout is three seconds, request timeout is
+five seconds, and redirects are disabled. The worker never logs destination URLs,
+credentials, response bodies, or event details.
+
+The supported settings are:
+
+| Setting | Default | Bounds / meaning |
+|---|---|---|
+| `endpoint` | unset | Required when either alert mode is enabled; HTTP or HTTPS URL with host, no user-info or fragment |
+| `authentication.header.name` / `.value` | unset | Both omitted for no authentication, otherwise a safe HTTP header and ASCII value |
+| `push.enabled` | `false` | Independently sends one JSON message for each newly observed committed event |
+| `push.title` / `push.priority` | `Intruvia event` / `5` | Title up to 100 characters; priority 0–10 |
+| `summary.enabled` | `false` | Independently sends recurring event-count summaries |
+| `summary.title` / `summary.priority` | `Intruvia summary` / `5` | Title up to 100 characters; priority 0–10 |
+| `summary.intervalHours` | `24` | Rolling interval from activation/last successful summary; 1–720 hours |
+| `pollIntervalSeconds` | `5` | Worker poll period; 1–300 seconds |
+
+The lifecycle-managed worker polls the existing ordered `EventReadService` as the
+SYSTEM agent and requires that role's `event:read` privilege. The shipped role
+template grants only this additional read privilege; existing operator-owned role
+files are not rewritten and must be updated manually if the grant is absent. The
+first cursor starts at the current event head, avoiding historical replay. Subsequent
+pages contain only committed events, and the cursor plus summary checkpoint are
+atomically stored in owner-only `data/alerts.state`.
+
+Event sends are best effort: after an HTTP/network failure the cursor still advances,
+so that individual notification is not retried; ingestion never waits on or fails
+because of alert delivery. Failed summaries retain their count and retry on later
+polls. A successful send followed by a crash before checkpoint persistence can
+produce a duplicate. Retention gaps and restored databases whose head is behind the
+saved cursor resynchronize to the current head with a warning; skipped events are
+lost, and no exactly-once or durable offline-delivery guarantee is made. Preserve
+the runtime state with the matching database backup. The full operator procedure is
+in the [deployment guide](DEPLOYMENT.md#optional-http-alerting).
+
+## 11. Verification and release gate
 
 Unit tests cover normalization, schema validation, timestamps, GeoIP partial/missing results, digest equivalence and authorization decisions. Use deterministic enrichment fixtures and licensed/test MMDB fixtures; tests never need live MaxMind credentials.
 
@@ -202,7 +245,7 @@ Browser end-to-end test: two server credentials submit distinct public-IP fixtur
 
 Release requires tasks 001–022 complete, successful clean Maven verification, restart/backup/restore evidence, reproducible deployment, documented credentials/database provisioning, and explicit notification-delivery limitations. This specification does not claim implementation or tests already exist.
 
-## 11. Reference basis and unresolved implementation details
+## 12. Reference basis and unresolved implementation details
 
 The user has fixed the scope and stack. This document selects concrete MVP defaults for persistence, retention, transport and UI to remove ambiguity. Task 001 verifies exact versions and integration APIs against an available sibling project or upstream sample; task 003 fixes the exact Strolch parameter mapping. Neither task may broaden scope silently.
 

@@ -41,6 +41,13 @@ and recent hourly activity; use the header navigation to switch between the Dash
 2. Intruvia authenticates the reporting server, records the event, and attempts local IP geolocation.
 3. Signed-in viewers see the event and any available location details.
 
+## Optional outbound alerts
+
+Intruvia can also send Gotify-compatible JSON notifications to an operator-configured HTTP(S) endpoint. Enable per-event
+push notifications, recurring summaries (hourly through every 30 days), or both; this integration is disabled by
+default and does not affect event ingestion when a destination is unavailable. See the [deployment guide](docs/DEPLOYMENT.md#optional-http-alerting)
+for the protected runtime configuration, Gotify token header, retry semantics and delivery limitations.
+
 ## Scope and limits
 
 - **Read-only by design.** Intruvia displays events; it does not issue ban or unban commands, manage firewall rules, or report current firewall state.
