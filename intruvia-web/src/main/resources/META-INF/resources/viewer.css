@@ -282,7 +282,15 @@ details > summary::marker { color: var(--accent); }
 .admin-install { margin: .8rem 0; }
 .admin-install textarea { width: 100%; }
 #install-unavailable { color: var(--warning); }
-#users-panel:focus-visible, #machines-panel:focus-visible { outline-offset: 4px; }
+#users-panel:focus-visible, #machines-panel:focus-visible, #geoip-panel:focus-visible { outline-offset: 4px; }
+.geoip-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin: 1.2rem 0; }
+.geoip-details > div { min-width: 0; padding: .8rem; background: #0d1a26; border: 1px solid var(--border); border-radius: .7rem; }
+.geoip-details dt { color: #9eb1c0; font-size: .75rem; font-weight: 700; }
+.geoip-details dd { margin: .35rem 0 0; overflow-wrap: anywhere; }
+.geoip-lookups { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; margin: .7rem 0 0; padding: 0; list-style: none; }
+.geoip-lookups li { display: flex; justify-content: space-between; gap: .5rem; padding: .7rem; color: #c4d2de; background: #0d1a26; border: 1px solid var(--border); border-radius: .65rem; font-size: .82rem; }
+#geoip-state { font-size: clamp(.85rem, 1.2vw, 1.45rem); overflow-wrap: anywhere; }
+#geoip-loaded-at { font-size: clamp(.85rem, 1.2vw, 1.45rem); overflow-wrap: anywhere; }
 dialog { max-height: min(90dvh, 60rem); padding: 0; color: var(--text); background: linear-gradient(160deg, #142536, #0d1925); border: 1px solid #3b566d; border-radius: 1rem; box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 58%); }
 dialog::backdrop { background: rgb(3 9 15 / 78%); backdrop-filter: blur(5px); }
 .admin-dialog { width: min(44rem, calc(100vw - 2rem)); overflow: auto; }
@@ -349,6 +357,8 @@ dialog::backdrop { background: rgb(3 9 15 / 78%); backdrop-filter: blur(5px); }
 	.admin-list form input { width: 100%; }
 	.admin-panel-heading { align-items: flex-start; }
 	.admin-panel-heading > button { flex: 0 0 auto; }
+	.geoip-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.geoip-lookups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.admin-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 	.admin-table, .admin-table tbody { display: block; width: 100%; }
 	.admin-table tbody tr { display: block; margin: .7rem 0; padding: .3rem .85rem; background: #0d1a26; border: 1px solid var(--border); border-radius: .75rem; }

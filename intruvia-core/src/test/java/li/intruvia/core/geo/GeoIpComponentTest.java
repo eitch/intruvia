@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -316,6 +317,65 @@ public class GeoIpComponentTest {
 			assertTrue(Files.exists(staged(path)));
 		} finally {
 			component.destroy();
+		}
+	}
+
+	@Test
+	public void statusReportsMetadataNetworkCountsLookupsAndUpdateFailures() throws Exception {
+		Path path = database(Map.of("8.8.8.8", fullRecord(47.1, 9.5), "2606:4700:4700::1111", fullRecord(0, 0)));
+		GeoIpComponent component = start(path);
+		try {
+			GeoIpComponent.Status status = component.status();
+			assertTrue(status.configured());
+			assertTrue(status.available());
+			assertEquals("GeoIP2-City", status.databaseEdition());
+			assertEquals("Intruvia synthetic test", status.description());
+			assertEquals(Integer.valueOf(6), status.ipVersion());
+			assertEquals(List.of("en"), status.languages());
+			assertTrue(status.nodeCount() > 0);
+			assertEquals(Instant.ofEpochSecond(SyntheticCityDatabase.BUILD_EPOCH), status.databaseBuildAt());
+			assertEquals(NOW, status.lastSuccessfulLoadAt());
+			assertEquals(java.time.Duration.ofDays(14), status.staleAfter());
+			assertEquals(60, status.updateIntervalSeconds());
+			assertTrue(status.stale());
+
+			long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+			while (!Long.valueOf(2).equals(component.status().networkCount()) && System.nanoTime() < deadline)
+				Thread.sleep(10);
+			assertEquals(Long.valueOf(2), component.status().networkCount());
+
+			assertEquals(GeoStatus.FOUND, component.enrich("8.8.8.8").status());
+			assertEquals(GeoStatus.NOT_FOUND, component.enrich("8.8.4.4").status());
+			assertEquals(GeoStatus.NON_PUBLIC, component.enrich("192.0.2.1").status());
+			status = component.status();
+			assertEquals(Long.valueOf(1), status.lookups().get(GeoStatus.FOUND));
+			assertEquals(Long.valueOf(1), status.lookups().get(GeoStatus.NOT_FOUND));
+			assertEquals(Long.valueOf(1), status.lookups().get(GeoStatus.NON_PUBLIC));
+
+			SyntheticCityDatabase.write(staged(path), Map.of("8.8.8.8", fullRecord(1, 2),
+					"9.9.9.9", fullRecord(3, 4), "2606:4700:4700::1111", fullRecord(5, 6)));
+			assertTrue(component.replaceStagedDatabase());
+			status = component.status();
+			assertEquals(Long.valueOf(3), status.networkCount());
+			assertEquals("Intruvia synthetic test", status.description());
+
+			Files.writeString(staged(path), "not a database");
+			assertFalse(component.replaceStagedDatabase());
+			status = component.status();
+			assertTrue(status.updateFailed());
+			assertEquals(NOW, status.lastUpdateFailureAt());
+			assertEquals(Long.valueOf(3), status.networkCount());
+		} finally {
+			stop(component);
+		}
+
+		GeoIpComponent unconfigured = start(null);
+		try {
+			assertFalse(unconfigured.status().configured());
+			assertFalse(unconfigured.status().available());
+			assertNull(unconfigured.status().networkCount());
+		} finally {
+			stop(unconfigured);
 		}
 	}
 

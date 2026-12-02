@@ -62,13 +62,14 @@
 			</div>
 		</section>
 		<section id="admin" class="admin-page" hidden aria-labelledby="admin-title">
-			<div class="toolbar page-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h2 id="admin-title">Users &amp; machines</h2>
-				<p class="admin-intro">Manage who can view security activity and which servers can report it.</p></div>
+			<div class="toolbar page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h2 id="admin-title">Administration</h2>
+				<p class="admin-intro">Manage viewer access, reporting machines, and GeoIP database status.</p></div>
 				<button id="back-to-events" class="button-ghost" type="button">Back to events</button></div>
 			<p id="admin-status" class="notice notice-info" role="status" aria-live="polite"></p>
-			<div class="admin-tabs" role="tablist" aria-label="Access management">
+			<div class="admin-tabs" role="tablist" aria-label="Administration">
 				<button id="users-tab" type="button" role="tab" aria-selected="true" aria-controls="users-panel">Users</button>
 				<button id="machines-tab" type="button" role="tab" aria-selected="false" aria-controls="machines-panel" tabindex="-1">Machines</button>
+				<button id="geoip-tab" type="button" role="tab" aria-selected="false" aria-controls="geoip-panel" tabindex="-1">GeoIP</button>
 			</div>
 			<section id="users-panel" class="admin-card" role="tabpanel" aria-labelledby="users-tab" tabindex="0">
 				<div class="admin-panel-heading"><div><p class="eyebrow">VIEWER ACCESS</p><h3 id="users-title">Users <span id="users-count" class="count-chip">0</span></h3>
@@ -129,6 +130,32 @@
 						<div class="dialog-actions"><button class="button-ghost" type="button" data-close-dialog>Cancel</button>
 							<button class="button-primary" type="submit">Add machine</button></div></form>
 				</dialog>
+			</section>
+			<section id="geoip-panel" class="admin-card" role="tabpanel" aria-labelledby="geoip-tab" tabindex="0" hidden>
+				<div class="admin-panel-heading"><div><p class="eyebrow">DATABASE STATUS</p><h3>GeoIP database</h3>
+					<p class="caption">Local database availability, freshness and lookup outcomes. Network locations are approximate.</p></div>
+					<button id="geoip-refresh" class="button-ghost" type="button">Refresh status</button></div>
+				<p id="geoip-message" class="notice notice-info" role="status" aria-live="polite">Select this tab to load status.</p>
+				<div class="stats-grid" aria-label="GeoIP summary">
+					<div class="stat-card"><span class="stat-label">Database</span><strong id="geoip-state" class="stat-value">Unknown</strong><span class="stat-detail">Current availability</span></div>
+					<div class="stat-card"><span class="stat-label">Known networks</span><strong id="geoip-network-count" class="stat-value">Unknown</strong><span class="stat-detail">IPv4 and IPv6 records</span></div>
+					<div class="stat-card"><span class="stat-label">Database age</span><strong id="geoip-age" class="stat-value">Unknown</strong><span class="stat-detail">Time since database build</span></div>
+					<div class="stat-card"><span class="stat-label">Last loaded</span><strong id="geoip-loaded-at" class="stat-value">Unknown</strong><span class="stat-detail">Most recent successful load</span></div>
+				</div>
+				<dl class="geoip-details">
+					<div><dt>Edition</dt><dd id="geoip-edition">Unknown</dd></div>
+					<div><dt>Description</dt><dd id="geoip-description">Unknown</dd></div>
+					<div><dt>IP version</dt><dd id="geoip-ip-version">Unknown</dd></div>
+					<div><dt>Languages</dt><dd id="geoip-languages">Unknown</dd></div>
+					<div><dt>Tree nodes</dt><dd id="geoip-node-count">Unknown</dd></div>
+					<div><dt>Database build</dt><dd id="geoip-built-at">Unknown</dd></div>
+					<div><dt>Stale threshold</dt><dd id="geoip-stale-after">Unknown</dd></div>
+					<div><dt>Update interval</dt><dd id="geoip-update-interval">Unknown</dd></div>
+					<div><dt>Update status</dt><dd id="geoip-update-state">Unknown</dd></div>
+					<div><dt>Last update failure</dt><dd id="geoip-last-update-failure">Unknown</dd></div>
+				</dl>
+				<h4>Lookup outcomes</h4>
+				<ul id="geoip-lookups" class="geoip-lookups"></ul>
 			</section>
 			<dialog id="admin-detail-dialog" class="admin-dialog admin-detail-dialog" aria-labelledby="admin-detail-title"></dialog>
 		</section>

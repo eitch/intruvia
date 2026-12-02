@@ -15,6 +15,7 @@ export const setUserState = (username, state, signal) => request(`/api/v1/admin/
 export const deleteUser = (username, signal) => request(`/api/v1/admin/users/${encodeURIComponent(username)}`,
 	{method: 'DELETE', signal});
 export const getMachines = (signal) => request('/api/v1/admin/machines', {signal});
+export const getGeoIp = (signal) => request('/api/v1/admin/geoip', {signal});
 export const createMachine = (machine, signal) => request('/api/v1/admin/machines', {method: 'POST', body: machine, signal});
 export const setMachineIdentity = (username, instanceId, signal) => request(`/api/v1/admin/machines/${encodeURIComponent(username)}`,
 	{method: 'PUT', body: {instanceId}, signal});

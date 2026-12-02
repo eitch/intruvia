@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-02 · Task 033 user and machine administration completed
+Updated: 2026-12-02 · Task 034 GeoIP administration status completed
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
@@ -8,7 +8,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **33 / 33**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **34 / 34**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
@@ -54,8 +54,23 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 031 | Usable access administration | 023, 029, 030 | DONE | Separate accessible user/machine lists, later installer access, additive token rotation and one-time secret protection; browser and installer checks passed, see execution log. |
 | 032 | Refresh the Intruvia web interface | 031 | DONE | [Design](architecture/032-ui-redesign.md), [verification and screenshots](verification/032-ui-redesign.txt), [login](verification/032-login.png), [viewer](verification/032-viewer.png), [admin](verification/032-admin.png). Dark responsive login/viewer/access console, four bounded-snapshot metrics, themed map/event details, and differentiated admin actions; Maven, installer and 015/016/023/032 browser checks passed. |
 | 033 | Clarify user and machine administration | 032 | DONE | [Desktop screenshot](verification/033-admin-tables-desktop.png), [mobile screenshot](verification/033-admin-tables-mobile.png). Responsive user/machine tables, create/detail dialogs and shared confirmation dialog; Maven, Node, admin/UI browser regressions and whitespace checks passed. See execution log. |
+| 034 | Show GeoIP database status in administration | 008, 031 | DONE | Immutable GeoIP status snapshot, guarded asynchronous startup count, immediate replacement count, admin-only uncached status API and independent safe-rendering GeoIP tab. 14 core tests, 5 PostgreSQL-backed `ViewerSessionIT` tests and 9 Node tests pass; Maven unit reactor and whitespace checks pass. Broad integration run had one unrelated session-limit threshold mismatch; see execution log. |
 
 ## Execution log
+
+### 2026-12-02 — task 034 completed
+
+- Agent: Junie. Transition: IN_PROGRESS → DONE after all task acceptance checks passed. Dependencies 008 and 031 are DONE. Counts: DONE 34 / 34, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: added an immutable GeoIP status snapshot with configured/available state, database metadata, node/network counts, build/load age, freshness threshold, update failure time and per-`GeoStatus` lookup counters. Startup network counting is interruptible and generation-guarded on a memory-mapped reader; staged replacement counts during validation and publishes with the swap. Added admin-only uncached `GET /api/v1/admin/geoip`, a lazy/independent GeoIP administration tab with refresh and safe text rendering, pure format helpers, README/developer docs and task 034 backlog entries. The operator diagnostics contract is unchanged.
+- Core/Node: `mvn -pl intruvia-core -am -Dtest=GeoIpComponentTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit 0, 14 tests passed. Node `v26.13.0`, `node --test intruvia-web/src/test` — exit 0, 9 tests passed.
+- Reactor/integration: `mvn -pl intruvia-core,intruvia-rest,intruvia-app -am test` — exit 0 across five reactor modules. `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=ViewerSessionIT` — exit 0 with PostgreSQL 18.7, 5/5 integration tests passed (401 anonymous, 403 viewer, 200 admin, no-store response and no runtime path exposure).
+- Additional full integration attempt: `scripts/verify-postgresql.sh -pl intruvia-app -am -Dtest=ViewerSessionIT -Dsurefire.failIfNoSpecifiedTests=false` ran 57 integration tests: 56 passed and `RuntimeOperationsIT.preflightRejectsMissingDbIdentityAndUnboundedSessions` failed because it expects 1441 minutes to be rejected while `RuntimeConfiguration.validateSessions` accepts values through 10080. This session-limit mismatch is unrelated to task 034; the task-specific `ViewerSessionIT` rerun passes.
+- Quality: `git diff --check` — exit 0. No browser screenshot or packaged-app smoke test was required by task 034.
+
+### 2026-12-02 — task 034 started
+
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 008 and 031 are DONE; no other task is active. Counts: DONE 33 / 34, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 034, next task none while active.
+- Scope: expose GeoIP metadata, counts and lookup/update state through an administrator-only endpoint and an independent administration tab. Preserve the existing diagnostics contract; the initial network count runs asynchronously and replacement validation counts networks during its existing pass. Acceptance and verification are pending.
 
 ### 2026-12-02 — task 033 completed
 

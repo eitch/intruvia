@@ -2,6 +2,7 @@
 import * as api from '../api/viewer.js';
 import ConfirmDialog from '../components/ConfirmDialog.js';
 import {fail2banInstallCommand} from './fail2banInstall.js';
+import GeoIpPanel from './admin/GeoIpPanel.js';
 import MachineDialog from './admin/MachineDialog.js';
 import {renderMachineTable} from './admin/MachineTable.js';
 import UserDialog from './admin/UserDialog.js';
@@ -27,7 +28,12 @@ export default class AdminPage {
 		this.createMachineDialog = root.querySelector('#create-machine-dialog');
 		this.detailDialog = root.querySelector('#admin-detail-dialog');
 		this.confirmDialog = new ConfirmDialog(root);
-		this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab')];
+		this.geoIpTab = root.querySelector('#geoip-tab');
+		this.geoIpRefresh = root.querySelector('#geoip-refresh');
+		this.geoIpPanel = new GeoIpPanel(root.querySelector('#geoip-panel'));
+		this.geoIpLoaded = false;
+		this.geoIpLoading = false;
+		this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab'), this.geoIpTab];
 		this.userData = [];
 		this.machineData = [];
 		this.activeDetail = null;
@@ -37,6 +43,7 @@ export default class AdminPage {
 			tab.addEventListener('click', () => this.selectTab(tab), {signal: this.controller.signal});
 			tab.addEventListener('keydown', (event) => this.tabKeydown(event), {signal: this.controller.signal});
 		}
+		this.geoIpRefresh.addEventListener('click', () => this.loadGeoIp(), {signal: this.controller.signal});
 		root.querySelector('#create-user').addEventListener('click', () => this.openCreateDialog(this.createUserDialog),
 			{signal: this.controller.signal});
 		root.querySelector('#create-machine').addEventListener('click', () => this.openCreateDialog(this.createMachineDialog),
@@ -63,6 +70,7 @@ export default class AdminPage {
 			this.root.querySelector(`#${tab.getAttribute('aria-controls')}`).hidden = !active;
 		}
 		if (focus) selected.focus();
+		if (selected === this.geoIpTab && !this.geoIpLoaded) this.loadGeoIp();
 	}
 
 	tabKeydown(event) {
@@ -90,6 +98,30 @@ export default class AdminPage {
 			this.refreshOpenDetail();
 		} catch (error) {
 			this.handleError(error);
+		}
+	}
+
+	async loadGeoIp() {
+		if (this.geoIpLoading || this.controller.signal.aborted) return;
+		this.geoIpLoading = true;
+		this.geoIpRefresh.disabled = true;
+		this.geoIpPanel.loading();
+		try {
+			const status = await api.getGeoIp(this.controller.signal);
+			if (this.controller.signal.aborted) return;
+			this.geoIpPanel.render(status);
+			this.geoIpLoaded = true;
+		} catch (error) {
+			if (error.name === 'AbortError') return;
+			if (error.status === 401) {
+				this.sessionEnded();
+				return;
+			}
+			this.geoIpPanel.renderError(error.status === 403 ? 'Administrator access is required.' :
+				'Unable to load GeoIP status. Try again.');
+		} finally {
+			this.geoIpLoading = false;
+			if (this.geoIpRefresh.isConnected) this.geoIpRefresh.disabled = false;
 		}
 	}
 

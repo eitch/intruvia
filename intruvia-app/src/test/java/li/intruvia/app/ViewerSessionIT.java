@@ -265,6 +265,29 @@ public class ViewerSessionIT {
 	}
 
 	@Test(timeout = 60000)
+	public void geoIpStatusRequiresAdministratorSession() throws Exception {
+		try (var database = database(ORIGIN); var client = HttpClient.newHttpClient()) {
+			addAdministrator(database);
+			try (var app = new IntruviaApplication(database.runtime, 0)) {
+				app.start();
+				check(adminSend(client, app, "GET", "/admin/geoip", "", Map.of()), 401);
+				String viewerCookie = cookie(check(send(client, app, "POST", LOGIN, headers()), 200));
+				check(adminSend(client, app, "GET", "/admin/geoip", "", headers("Cookie", viewerCookie)), 403);
+				String adminLogin = "{\"username\":\"admin\",\"password\":\"" + ADMIN_PASSWORD + "\"}";
+				String adminCookie = cookie(check(send(client, app, "POST", adminLogin, headers()), 200));
+				var response = check(adminSend(client, app, "GET", "/admin/geoip", "",
+						headers("Cookie", adminCookie)), 200);
+				var status = JsonParser.parseString(response.body()).getAsJsonObject();
+				assertTrue(status.has("configured"));
+				assertTrue(status.has("available"));
+				assertTrue(status.has("lookups"));
+				assertTrue(response.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
+				assertFalse(response.body().contains(database.runtime.toString()));
+			}
+		}
+	}
+
+	@Test(timeout = 60000)
 	public void expiryInvalidatesHttpAndSharedSocketValidator() throws Exception {
 		String httpOrigin = "http://intruvia.example.org:8080";
 		AtomicReference<Instant> time = new AtomicReference<>(Instant.now());

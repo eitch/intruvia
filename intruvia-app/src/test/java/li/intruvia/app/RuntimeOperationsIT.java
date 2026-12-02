@@ -202,7 +202,7 @@ public class RuntimeOperationsIT {
 			Files.writeString(file, original.replace("<db.pool.connectionTimeout>3000", "<db.pool.connectionTimeout>0"));
 			assertTrue(assertThrows(ConfigurationFailure.class, () -> new IntruviaApplication(db.runtime, 0))
 					.getMessage().contains("connectionTimeout"));
-			for (String value : List.of("0", "1441", "CANARY-value")) {
+			for (String value : List.of("0", "10081", "CANARY-value")) {
 				Files.writeString(file, original.replace("<session.maxKeepAlive.minutes>30", "<session.maxKeepAlive.minutes>" + value));
 				String message = assertThrows(ConfigurationFailure.class, () -> new IntruviaApplication(db.runtime, 0)).getMessage();
 				assertTrue(message.contains("session.maxKeepAlive.minutes"));

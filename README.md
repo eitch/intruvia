@@ -57,8 +57,11 @@ displayed installation command and run it on the Fail2ban host, then paste the t
 the prompt. Return to the machine's **Install Fail2ban** action to copy the command later
 (HTTPS required). Tokens cannot be retrieved again; if needed, use **Rotate token** to
 create and install a replacement, then revoke the old token. Manage viewer and administrator
-accounts separately on the **Users** tab. See the [Fail2ban integration guide](integrations/fail2ban/README.md) for
-custom configurations. Never replace the jail's existing firewall action or put the
+accounts separately on the **Users** tab. The **GeoIP** tab shows database availability,
+known network count, build/load times, freshness, update failures and lookup outcomes.
+Administrators can also read the uncached `GET /api/v1/admin/geoip` status endpoint with
+their viewer session. See the [Fail2ban integration guide](integrations/fail2ban/README.md)
+for custom configurations. Never replace the jail's existing firewall action or put the
 token in a command argument or URL.
 
 ## Project links

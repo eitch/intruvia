@@ -94,6 +94,7 @@ public final class IntruviaApplication implements AutoCloseable {
 		this.viewers = new ViewerSessions(() -> this.agent.getContainer().getComponent(StrolchSessionHandler.class), viewer, clock);
 		api.viewers(this.viewers, () -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities);
 		api.register(new li.intruvia.rest.ops.DiagnosticsResource(this.viewers, this::diagnosticSnapshot));
+		api.register(new li.intruvia.rest.session.GeoIpStatusResource(this.viewers, this::geoIpStatusSnapshot));
 		JakartaWebSocketServletContainerInitializer.configure(context,
 				(servletContext, container) -> {});
 		context.addServlet(new ServletHolder(new EventStreamServlet(
@@ -134,11 +135,25 @@ public final class IntruviaApplication implements AutoCloseable {
 						string(geo.lastSuccessfulLoadAt()), geo.databaseAge() == null ? null : geo.databaseAge().getSeconds(),
 						geo.stale(), geo.updateFailed()), stream.limits());
 	}
+	private Object geoIpStatusSnapshot() {
+		var status = this.agent.getContainer().getComponent(li.intruvia.core.geo.GeoIpComponent.class).status();
+		java.util.Map<String, Long> lookups = new java.util.LinkedHashMap<>();
+		status.lookups().forEach((key, value) -> lookups.put(key.name(), value));
+		return new GeoIpStatus(status.configured(), status.available(), status.databaseEdition(), status.description(),
+				status.ipVersion(), status.languages(), status.nodeCount(), status.networkCount(), string(status.databaseBuildAt()),
+				string(status.lastSuccessfulLoadAt()), status.databaseAge() == null ? null : status.databaseAge().getSeconds(),
+				status.staleAfter().getSeconds(), status.stale(), status.updateIntervalSeconds(), status.updateFailed(),
+				string(status.lastUpdateFailureAt()), java.util.Map.copyOf(lookups));
+	}
 	private static String string(java.time.Instant value) { return value == null ? null : value.toString(); }
 	private record Diagnostics(li.intruvia.rest.ops.RuntimeDiagnostics.Counts ingestion, int streamConnections,
 			long queueDisconnects, GeoDiagnostics geoIp, li.intruvia.rest.stream.StreamLimits streamLimits) {}
 	private record GeoDiagnostics(boolean available, String databaseEdition, String databaseBuildAt,
 			String lastSuccessfulLoadAt, Long databaseAgeSeconds, boolean stale, boolean updateFailed) {}
+	private record GeoIpStatus(boolean configured, boolean available, String databaseEdition, String description,
+			Integer ipVersion, java.util.List<String> languages, Long nodeCount, Long networkCount, String databaseBuildAt,
+			String lastSuccessfulLoadAt, Long databaseAgeSeconds, long staleAfterSeconds, boolean stale,
+			long updateIntervalSeconds, boolean updateFailed, String lastUpdateFailureAt, java.util.Map<String, Long> lookups) {}
 
 	StrolchAgent agent() {
 		return this.agent;

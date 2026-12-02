@@ -167,6 +167,16 @@ legitimate zero coordinates are preserved. GeoIP is approximate network location
 a person's physical location. See the [administrator guide](./DEPLOYMENT.md#geoip-fail2ban-and-retention)
 for provisioning and updates, and the [enrichment policy and fixtures](./architecture/007-geoip-enrichment.md).
 
+Administrators can inspect the live component snapshot in **Manage access → GeoIP**, or
+request `GET /api/v1/admin/geoip` with an administrator viewer session. The response is
+uncached and includes edition/description, IP and node metadata, known network count,
+build/load timestamps, age and stale threshold, update interval/failure state/time, and
+lookup counts by `GeoStatus`. It does not expose database paths or exception details;
+the existing operator-only `/api/v1/diagnostics` contract is unchanged. The startup
+network scan runs asynchronously, so `networkCount` is `null` until it completes;
+validated replacements publish their count with the reader swap. The browser requests
+status independently when the GeoIP tab is selected and can refresh it on demand.
+
 ## Atomic ingestion service
 
 Validated Fail2ban events are processed by a Strolch service. Application code invokes
