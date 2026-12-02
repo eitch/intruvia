@@ -334,3 +334,13 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** Accessible tabs separate user and machine lists, with creation and management actions available without obscuring the lists. Every listed machine offers the token-free installation command on HTTPS and clear HTTPS guidance otherwise; explain that an unrecoverable token must be newly issued. Token rotation is readily available, continues to show its secret only once, and preserves existing API and identity behavior. Browser tests cover tabs, subsequent installation access, rotation, secret lifecycle and HTTP/HTTPS handling; document the workflow and record exact checks and limitations.
 
 **Completion evidence:** Focused browser/UI checks, build and documentation results, and any unrun checks in the status ledger.
+
+## 032 — Refresh the Intruvia web interface
+
+**Dependencies:** 031
+
+**Scope:** Redesign the existing Vanilla JavaScript login, event viewer, map, recent-event list and access-administration screens with a cohesive, responsive visual system. Add a compact event summary and visual styling hooks while preserving existing behavior, API contracts, IDs, labels, accessibility semantics and security boundaries. Use local assets and system fonts only; do not add inline styles or external dependencies.
+
+**Acceptance criteria:** Login, viewer and administration have a polished, consistent appearance at desktop and mobile widths, including clear status/notice treatments, readable event rows, map and Leaflet controls, admin tabs/cards and primary/secondary/destructive actions. The event summary reports rolling-window event count, mapped count, unique source IPs and servers. Existing IDs and button labels, safe text rendering, `[hidden]` behavior, reduced-motion support, keyboard focus visibility, admin tab behavior and direct `details` children of the user/machine panels remain intact. No external fonts/CDNs or inline style attributes are introduced. Existing application/browser checks and the Fail2ban installer UI test pass; capture visual evidence for login, viewer and administration, and record exact checks and any unrun checks in the status ledger.
+
+**Completion evidence:** Exact focused browser, UI and package checks, screenshots for the three screens, and any unrun checks recorded in the status ledger.

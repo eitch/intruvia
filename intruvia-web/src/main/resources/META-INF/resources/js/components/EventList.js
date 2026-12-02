@@ -18,8 +18,10 @@ export default class EventList {
 		row.dataset.eventId = event.id;
 		this.rows.set(event.id, row);
 		const title = document.createElement('strong');
+		title.className = 'event-title';
 		title.textContent = `${event.subject?.ip || 'Unknown IP'} · ${event.source?.instanceId || 'Unknown server'}`;
 		const summary = document.createElement('p');
+		summary.className = 'event-meta';
 		summary.textContent = `${formatTime(event.occurredAt)} · ${locationText(event.geo)}`;
 		const details = document.createElement('details');
 		const toggle = document.createElement('summary');
@@ -29,11 +31,13 @@ export default class EventList {
 		if (hasCoordinates(event)) {
 			const button = document.createElement('button');
 			button.type = 'button';
+			button.className = 'button-ghost';
 			button.textContent = 'Show on map';
 			button.addEventListener('click', () => this.showOnMap(event));
 			row.append(button);
 		} else {
 			const reason = document.createElement('p');
+			reason.className = 'event-meta event-unmapped';
 			reason.textContent = `Unmapped: ${unmappedReason(event)}`;
 			row.append(reason);
 		}

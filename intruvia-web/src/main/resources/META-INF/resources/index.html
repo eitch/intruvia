@@ -11,38 +11,66 @@
 	<script type="module" src="./js/app.js"></script>
 </head>
 <body>
-	<header><div><h1>Intruvia</h1><p>Security observations across your servers</p></div>
-		<div id="account" hidden><span id="username"></span> <button id="manage" type="button" hidden>Manage access</button>
-			<button id="logout" type="button">Log out</button></div>
+	<header class="site-header">
+		<div class="brand-lockup">
+			<span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" focusable="false">
+				<path d="M20 3 34 8v10c0 9-5.8 15.2-14 19C11.8 33.2 6 27 6 18V8l14-5Z" fill="none" stroke="currentColor" stroke-width="2.5"/>
+				<path d="m13.5 20 4.2 4.2L27 15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+			</svg></span>
+			<div><h1>Intruvia</h1><p>Security observations across your servers</p></div>
+		</div>
+		<div id="account" class="account-menu" hidden><span id="username" class="user-chip"></span>
+			<button id="manage" class="button-ghost" type="button" hidden>Manage access</button>
+			<button id="logout" class="button-ghost" type="button">Log out</button></div>
 	</header>
-	<main>
-		<p id="status" role="status" aria-live="polite">Checking viewer session…</p>
-		<section id="login" hidden aria-labelledby="login-title">
-			<h2 id="login-title">Sign in to view events</h2>
-			<form><label>Username<input name="username" autocomplete="username" required maxlength="128"></label>
+	<main class="page-shell">
+		<p id="status" class="connection-status" role="status" aria-live="polite">Checking viewer session…</p>
+		<section id="login" class="login-card" hidden aria-labelledby="login-title">
+			<div class="login-intro">
+				<p class="eyebrow">SECURE EVENT CONSOLE</p>
+				<h2 id="login-title">Sign in to view events</h2>
+				<p>See important security activity across your reporting servers in one clear, live view.</p>
+				<div class="login-signal" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+				<p class="login-caption">Private by design · Hosted on your infrastructure</p>
+			</div>
+			<form class="login-form"><label>Username<input name="username" autocomplete="username" required maxlength="128"></label>
 				<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-				<button type="submit">Sign in</button></form>
+				<button class="button-primary" type="submit">Sign in</button></form>
 		</section>
 		<section id="viewer" hidden aria-label="Event snapshot">
-			<div class="toolbar"><h2>Recent observations</h2><button id="refresh" type="button">Refresh snapshot</button></div>
-			<p id="recovery-notice" role="status"></p><p id="away-notice" role="status"></p>
-			<p id="window"></p><p id="geo-notice" role="status"></p>
-			<div class="workspace"><section aria-label="World event map"><div id="map" tabindex="0" aria-label="Interactive world map"></div>
-				<p class="caption">GeoIP estimates network location, not a person's physical location. Boundaries do not imply endorsement.</p>
-				<p class="caption">Map: Natural Earth 1:110m, public domain · Map library: <a href="https://leafletjs.com/">Leaflet 1.9.4</a>
-					(BSD-2-Clause) · Geolocation, when available: MaxMind.</p></section>
-				<section class="recent" aria-labelledby="recent-title"><h3 id="recent-title">Recent events</h3><p id="empty" hidden>No events in this snapshot.</p>
-					<ol id="events"></ol></section></div>
+			<div class="toolbar page-heading"><div><p class="eyebrow">LIVE SECURITY OVERVIEW</p><h2>Recent observations</h2></div>
+				<button id="refresh" class="button-ghost" type="button">Refresh snapshot</button></div>
+			<p id="recovery-notice" class="notice notice-warning" role="status"></p>
+			<p id="away-notice" class="notice notice-info" role="status"></p>
+			<section class="stats-grid" aria-label="Snapshot summary">
+				<div class="stat-card"><span class="stat-label">Events</span><strong id="stat-events" class="stat-value">0</strong><span class="stat-detail">in this snapshot</span></div>
+				<div class="stat-card"><span class="stat-label">Mapped</span><strong id="stat-mapped" class="stat-value">0</strong><span class="stat-detail">with GeoIP coordinates</span></div>
+				<div class="stat-card"><span class="stat-label">Unique IPs</span><strong id="stat-ips" class="stat-value">0</strong><span class="stat-detail">distinct source addresses</span></div>
+				<div class="stat-card"><span class="stat-label">Servers</span><strong id="stat-servers" class="stat-value">0</strong><span class="stat-detail">reporting identities</span></div>
+			</section>
+			<p id="window" class="notice notice-muted"></p><p id="geo-notice" class="notice notice-warning" role="status"></p>
+			<div class="workspace">
+				<section class="map-card" aria-label="World event map">
+					<div id="map" tabindex="0" aria-label="Interactive world map"></div>
+					<p class="caption">GeoIP estimates network location, not a person's physical location. Boundaries do not imply endorsement.</p>
+					<p class="caption">Map: Natural Earth 1:110m, public domain · Map library: <a href="https://leafletjs.com/">Leaflet 1.9.4</a>
+						(BSD-2-Clause) · Geolocation, when available: MaxMind.</p>
+				</section>
+				<section class="recent panel-card" aria-labelledby="recent-title"><div class="panel-heading"><div>
+					<p class="eyebrow">LATEST ACTIVITY</p><h3 id="recent-title">Recent events</h3></div></div>
+					<p id="empty" class="empty-state" hidden>No events in this snapshot.</p><ol id="events"></ol></section>
+			</div>
 		</section>
-		<section id="admin" hidden aria-labelledby="admin-title">
-			<div class="toolbar"><h2 id="admin-title">Manage users and machines</h2><button id="back-to-events" type="button">Back to events</button></div>
-			<p id="admin-status" role="status" aria-live="polite"></p>
+		<section id="admin" class="admin-page" hidden aria-labelledby="admin-title">
+			<div class="toolbar page-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h2 id="admin-title">Manage users and machines</h2></div>
+				<button id="back-to-events" class="button-ghost" type="button">Back to events</button></div>
+			<p id="admin-status" class="notice notice-info" role="status" aria-live="polite"></p>
 			<div class="admin-tabs" role="tablist" aria-label="Access management">
 				<button id="users-tab" type="button" role="tab" aria-selected="true" aria-controls="users-panel">Users</button>
 				<button id="machines-tab" type="button" role="tab" aria-selected="false" aria-controls="machines-panel" tabindex="-1">Machines</button>
 			</div>
 			<section id="users-panel" class="admin-card" role="tabpanel" aria-labelledby="users-tab" tabindex="0">
-				<div class="toolbar"><h3 id="users-title">Users</h3></div>
+				<div class="panel-heading"><div><p class="eyebrow">VIEWER ACCESS</p><h3 id="users-title">Users</h3></div></div>
 				<p class="caption">Viewer and administrator accounts with access to Intruvia.</p>
 				<ul id="admin-users" class="admin-list"></ul>
 				<details class="admin-create"><summary>Create user</summary>
@@ -51,22 +79,22 @@
 						<label>Last name<input name="lastName" required maxlength="128"></label>
 						<label>Account type<select name="kind"><option value="viewer">Viewer</option><option value="administrator">Administrator</option></select></label>
 						<label>Initial password<input name="password" type="password" autocomplete="new-password" required maxlength="1024"></label>
-						<button type="submit">Create account</button></form>
+						<button class="button-primary" type="submit">Create account</button></form>
 				</details>
 			</section>
 			<section id="machines-panel" class="admin-card" role="tabpanel" aria-labelledby="machines-tab" tabindex="0" hidden>
-				<h3 id="machines-title">Machines</h3>
+				<div class="panel-heading"><div><p class="eyebrow">INGESTION SOURCES</p><h3 id="machines-title">Machines</h3></div></div>
 				<p class="caption">Reporting hosts, their stable identities and ingestion tokens.</p>
 				<section id="issued-secret" class="issued-secret" hidden aria-labelledby="secret-title">
 					<h4 id="secret-title">New ingestion token</h4><p>Copy this token now. It cannot be shown again.</p>
 					<textarea id="issued-token" readonly rows="3" aria-label="New token, shown once"></textarea>
-					<button id="copy-token" type="button">Copy token</button> <button id="dismiss-token" type="button">Done</button>
+					<button id="copy-token" class="button-ghost" type="button">Copy token</button> <button id="dismiss-token" class="button-ghost" type="button">Done</button>
 					<h4>Install on the Fail2ban host</h4>
 					<p>On the host, use Bash, curl, Python 3 and sudo. Run this command, paste the token when prompted,
 						then select an enabled jail and confirm its action.</p>
 					<p id="install-unavailable" hidden>Connect to Intruvia using HTTPS to generate a secure installation command.</p>
 					<div id="install-command-container" hidden><textarea id="install-command" readonly rows="4" aria-label="Fail2ban installation command"></textarea>
-						<button id="copy-install-command" type="button">Copy installation command</button></div>
+						<button id="copy-install-command" class="button-ghost" type="button">Copy installation command</button></div>
 				</section>
 				<ul id="admin-machines" class="admin-list"></ul>
 				<details class="admin-create"><summary>Add machine</summary>
@@ -82,7 +110,7 @@
 						</details>
 						<label>Token validity (days; 0 = practical non-expiry)<input name="validDays" type="number" min="0" max="3650" value="365" required></label>
 						<p class="caption">Practical non-expiry uses a finite framework limit of 9999-12-31 UTC. Long-lived tokens remain revocable.</p>
-						<button type="submit">Add machine</button></form>
+						<button class="button-primary" type="submit">Add machine</button></form>
 				</details>
 			</section>
 		</section>

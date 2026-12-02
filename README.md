@@ -26,6 +26,8 @@
 | See new ban notifications on a world map and in a recent-events list. | Bring reporting servers together in one authenticated viewer. | Store history in PostgreSQL and optionally enrich IPs with a locally supplied MaxMind City database. |
 
 Map assets are bundled, so the viewer does not require an external tile service, browser API key, or frontend CDN.
+The responsive interface pairs a live event map and timeline with a compact snapshot summary; access administration keeps
+viewer accounts and reporting machines in separate, keyboard-accessible views.
 
 ## How it works
 

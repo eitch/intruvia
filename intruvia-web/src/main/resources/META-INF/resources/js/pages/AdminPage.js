@@ -159,7 +159,7 @@ export default class AdminPage {
 				management.append(changeState);
 			}
 			if (!user.roles.includes('Admin') && user.username !== this.username) {
-				const remove = this.button('Delete account');
+				const remove = this.button('Delete account', 'danger');
 				remove.addEventListener('click', () => this.perform(async () => {
 					if (!window.confirm(`Delete the account ${user.username}?`)) return;
 					await api.deleteUser(user.username, this.controller.signal);
@@ -244,7 +244,7 @@ export default class AdminPage {
 				const expiry = token.validTo === '9999-12-31T23:59:59Z' ?
 					'practically does not expire (through 9999-12-31 UTC)' : `expires ${new Date(token.validTo).toLocaleString()}`;
 				tokenDetails.textContent = `${token.name} · ${expiry} · ${token.privileges.join(', ')}`;
-				const revoke = this.button('Revoke token');
+				const revoke = this.button('Revoke token', 'danger');
 				revoke.addEventListener('click', () => this.perform(async () => {
 					if (!window.confirm(`Revoke the token ${token.name} for ${machine.username}?`)) return;
 					await api.revokeMachineToken(machine.username, token.tokenId, this.controller.signal);
@@ -300,7 +300,7 @@ export default class AdminPage {
 			item.append(rotation);
 
 			if (machine.tokens.length === 0) {
-				const remove = this.button('Remove machine');
+				const remove = this.button('Remove machine', 'danger');
 				remove.addEventListener('click', () => this.perform(async () => {
 					if (!window.confirm(`Remove machine ${machine.username}?`)) return;
 					await api.deleteMachine(machine.username, this.controller.signal);
@@ -360,9 +360,10 @@ export default class AdminPage {
 		}
 	}
 
-	button(label) {
+	button(label, variant = 'ghost') {
 		const button = document.createElement('button');
 		button.type = 'button';
+		button.className = `button-${variant}`;
 		button.textContent = label;
 		return button;
 	}

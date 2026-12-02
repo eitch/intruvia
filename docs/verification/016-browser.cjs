@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 
 (async () => {
 	const root = process.cwd();
-	const output = path.join(root, 'docs/verification');
+	const output = process.env.INTRUVIA_BROWSER_OUTPUT_DIR || path.join(root, 'docs/verification');
 	const fixtureLog = fs.createWriteStream(path.join(output, '016-browser-fixture.txt'));
 	const fixture = spawn(path.join(process.env.JAVA_HOME, 'bin/java'), ['-cp',
 		'target/test-classes:target/classes:target/intruvia/lib/*:' + process.env.JUNIT_JAR,
@@ -68,8 +68,8 @@ const assert = require('node:assert/strict');
 			}).observe(document, {subtree: true, childList: true, attributes: true, attributeFilter: ['class']});
 		});
 		await page.goto(origin);
-		await page.locator('[name=username]').fill('viewer');
-		await page.locator('[name=password]').fill('viewer-test-password');
+		await page.locator('#login [name=username]').fill('viewer');
+		await page.locator('#login [name=password]').fill('viewer-test-password');
 		await page.getByRole('button', {name: 'Sign in', exact: true}).click();
 		await page.getByText('Live · Showing recent events.', {exact: true}).waitFor();
 		assert.equal(await page.locator('#events > li').count(), 1000);

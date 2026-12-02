@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 
 (async () => {
 	const root = process.cwd();
-	const output = path.join(root, 'docs/verification');
+	const output = process.env.INTRUVIA_BROWSER_OUTPUT_DIR || path.join(root, 'docs/verification');
 	const fixtureLog = fs.createWriteStream(path.join(output, '015-browser-fixture.txt'));
 	const fixture = spawn(path.join(process.env.JAVA_HOME, 'bin/java'), ['-cp',
 		'target/test-classes:target/classes:target/intruvia/lib/*:' + process.env.JUNIT_JAR,
@@ -39,17 +39,17 @@ const assert = require('node:assert/strict');
 		await page.goto(origin);
 		await page.locator('#login:not([hidden])').waitFor();
 		await page.screenshot({path: path.join(output, '015-login.png')});
-		await page.locator('[name=username]').fill('viewer');
-		await page.locator('[name=password]').fill('wrong');
+		await page.locator('#login [name=username]').fill('viewer');
+		await page.locator('#login [name=password]').fill('wrong');
 		await page.getByRole('button', {name: 'Sign in', exact: true}).click();
 		await page.getByText('Sign-in failed. Check your credentials.').waitFor();
-		await page.locator('[name=password]').fill('viewer-test-password');
+		await page.locator('#login [name=password]').fill('viewer-test-password');
 		await page.getByRole('button', {name: 'Sign in', exact: true}).click();
 		await page.waitForFunction(() => document.querySelectorAll('#events > li').length === 1000);
 		assert.match(await page.locator('#window').innerText(), /1,000.*1,000/);
 		assert.match(await page.locator('#window').innerText(), /Older events omitted/);
 		assert.equal(await page.locator('#username').innerText(), 'viewer');
-		assert.equal(await page.locator('[name=password]').inputValue(), '');
+		assert.equal(await page.locator('#login [name=password]').inputValue(), '');
 		assert.ok(await page.locator('#map svg path').count() > 170);
 		assert.equal(await page.locator('#map .leaflet-interactive').count(), 167);
 		assert.match(await page.locator('#geo-notice').innerText(), /degraded GeoIP/);
@@ -90,12 +90,12 @@ const assert = require('node:assert/strict');
 		assert.equal(await page.locator('#events > li').count(), 0);
 		assert.equal(await page.locator('#map svg').count(), 0);
 		// Real HTTP permissions, not client role simulation.
-		await page.locator('[name=username]').fill('denied');
-		await page.locator('[name=password]').fill('viewer-test-password');
+		await page.locator('#login [name=username]').fill('denied');
+		await page.locator('#login [name=password]').fill('viewer-test-password');
 		await page.getByRole('button', {name: 'Sign in', exact: true}).click();
 		await page.getByText(/Access denied/).waitFor();
 		assert.ok(await page.locator('#viewer').isHidden());
-		await page.locator('[name=username]').fill('viewer');
+		await page.locator('#login [name=username]').fill('viewer');
 		await page.getByRole('button', {name: 'Sign in', exact: true}).click();
 		await page.waitForFunction(() => document.querySelectorAll('#events > li').length === 1000);
 		await page.setViewportSize({width: 390, height: 844});

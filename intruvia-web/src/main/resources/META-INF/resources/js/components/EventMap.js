@@ -6,7 +6,7 @@ export default class EventMap {
 	constructor(root, boundaries) {
 		this.map = L.map(root, {minZoom: 0, maxZoom: 12, zoomSnap: .25, worldCopyJump: false});
 		this.map.fitBounds([[-60, -180], [85, 180]]);
-		L.geoJSON(boundaries, {interactive: false, style: {color: '#758f9d', weight: 1, fillColor: '#f6f2e7', fillOpacity: 1}}).addTo(this.map);
+		L.geoJSON(boundaries, {interactive: false, style: {color: '#3b5669', weight: 1, fillColor: '#172a39', fillOpacity: 1}}).addTo(this.map);
 		this.markers = L.layerGroup().addTo(this.map);
 		this.byId = new Map();
 		this.locations = new Map();
@@ -28,7 +28,7 @@ export default class EventMap {
 		}
 		location.ids.add(event.id);
 		const marker = L.circleMarker(point, {
-			radius: 6, color: '#73370b', weight: 2, fillColor: '#ed9b35', fillOpacity: .85
+			radius: 6, color: '#b8fff5', weight: 2, fillColor: '#42d4c2', fillOpacity: .9, className: 'event-marker'
 		}).bindPopup(eventDetails(event)).addTo(this.markers);
 		this.byId.set(event.id, {marker, key});
 		this.updateCount(location);
@@ -51,7 +51,7 @@ export default class EventMap {
 		if (!entry) return;
 		const index = this.locations.get(entry.key).ids.size - 1;
 		const ring = L.circleMarker(entry.marker.getLatLng(), {
-			radius: 14 + (index % 8) * 4, color: '#b52b00', weight: 4, fill: false, interactive: false,
+			radius: 14 + (index % 8) * 4, color: '#ffbd69', weight: 4, fill: false, interactive: false,
 			className: 'event-halo'
 		}).addTo(this.markers);
 		const element = ring.getElement();

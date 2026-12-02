@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-02 · Task 029 Fail2ban onboarding output follow-up completed
+Updated: 2026-12-02 · Task 032 web interface refresh completed
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
@@ -8,7 +8,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **31 / 31**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **32 / 32**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
@@ -52,8 +52,23 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 029 | Downloadable Fail2ban onboarding | 018, 023, 028 | DONE | Short token-free browser command downloads a credential-free public launcher; readable setup sections, protected installer flow, and default SSH setup are covered by Python, Node, REST packaging, and app authentication tests. See latest execution-log entry. |
 | 030 | Machine-first provisioning and long-lived tokens | 005, 023, 029 | DONE | Machine-ID defaults, optional overrides, 3650-day/practical non-expiring PAT issuance and rotation, browser flows, and PostgreSQL restart/revocation lifecycle passed; see execution log. |
 | 031 | Usable access administration | 023, 029, 030 | DONE | Separate accessible user/machine lists, later installer access, additive token rotation and one-time secret protection; browser and installer checks passed, see execution log. |
+| 032 | Refresh the Intruvia web interface | 031 | DONE | [Design](architecture/032-ui-redesign.md), [verification and screenshots](verification/032-ui-redesign.txt), [login](verification/032-login.png), [viewer](verification/032-viewer.png), [admin](verification/032-admin.png). Dark responsive login/viewer/access console, four bounded-snapshot metrics, themed map/event details, and differentiated admin actions; Maven, installer and 015/016/023/032 browser checks passed. |
 
 ## Execution log
+
+### 2026-12-02 — task 032 completed
+
+- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed; dependency 031 remains DONE. Counts: DONE 32 / 32, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: redesigned the login, viewer, map/recent-event timeline and user/machine administration with a self-contained dark visual system, responsive layout, keyboard focus/reduced-motion styling, and distinct primary/secondary/destructive actions. Added rolling-window event/mapped/IP/server metrics without changing authentication, APIs, labels or existing page selectors. Updated README and [design/verification evidence](verification/032-ui-redesign.txt).
+- Toolchain/build: `bash docs/verification/032-run-ui-browser.sh` — exit 0 with OpenJDK 25.0.5.0+8-tem and Maven 3.10.0; PostgreSQL-backed Maven `verify` passed across all five reactor modules, including `ApplicationIT`. The task-specific Chromium harness passed populated metrics, responsive checks, admin selector hooks and no-JavaScript-error checks; screenshots are retained under `docs/verification/032-*.png`.
+- Browser regressions: the same runner passed `015-browser-smoke.cjs` and `016-browser.cjs` using a disposable output directory; 016 measured live-event p95 receipt-to-frame latency at 29.7 ms. `INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/023-run-admin-browser.sh` — exit 0; all seven admin-browser checks passed, and the archived 023 output was preserved.
+- Installer/quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed; `git diff --check` — exit 0. Non-fatal GeoIP-unavailable/update/lookup warnings were emitted because test fixtures have no GeoIP database.
+- Harness maintenance and failures corrected: 015/016 now accept a temporary output directory and scope login fields to `#login` to avoid hidden administration form inputs; 023's two stale launcher URL expectations now match `/setup.sh`, while authenticated `/install.py` endpoint checks remain intact. Initial runs exposed those stale selectors/expectations; final full browser reruns passed. No tests remain unrun for task 032; no release or deployment was performed.
+
+### 2026-12-02 — task 032 started
+
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependency 031 is DONE; no other task is active. Counts: DONE 31 / 32, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 032, next task none while active.
+- Scope: refresh the login, viewer, map/event list and access-administration visuals; add rolling-window summary metrics and consistent action/map styling while preserving UI behavior and selectors. Acceptance and verification are pending.
 
 ### 2026-12-02 — task 029 Fail2ban onboarding output follow-up completed
 

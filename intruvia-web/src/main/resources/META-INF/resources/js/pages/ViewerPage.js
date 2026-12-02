@@ -97,7 +97,19 @@ export default class ViewerPage {
 		this.renderSummary();
 	}
 	renderSummary() {
-		const unmapped = this.model.items.filter((event) => !hasCoordinates(event)).length;
+		let mapped = 0;
+		const ips = new Set();
+		const servers = new Set();
+		for (const event of this.model.items) {
+			if (hasCoordinates(event)) mapped++;
+			if (event.subject?.ip) ips.add(event.subject.ip);
+			if (event.source?.instanceId) servers.add(event.source.instanceId);
+		}
+		this.root.querySelector('#stat-events').textContent = formatNumber(this.model.items.length);
+		this.root.querySelector('#stat-mapped').textContent = formatNumber(mapped);
+		this.root.querySelector('#stat-ips').textContent = formatNumber(ips.size);
+		this.root.querySelector('#stat-servers').textContent = formatNumber(servers.size);
+		const unmapped = this.model.items.length - mapped;
 		this.root.querySelector('#window').textContent =
 			`Rolling window: ${formatNumber(this.model.items.length)} of at most ${formatNumber(1000)} recent events · ` +
 			`${formatNumber(unmapped)} unmapped. ${this.model.truncated ? 'Older events omitted. ' : ''}Counts describe this window only.`;
