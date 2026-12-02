@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-02 · Task 034 GeoIP administration status completed
+Updated: 2026-12-02 · Task 035 viewer session persistence completed
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
@@ -8,7 +8,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **34 / 34**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **35 / 35**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
@@ -55,8 +55,22 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 032 | Refresh the Intruvia web interface | 031 | DONE | [Design](architecture/032-ui-redesign.md), [verification and screenshots](verification/032-ui-redesign.txt), [login](verification/032-login.png), [viewer](verification/032-viewer.png), [admin](verification/032-admin.png). Dark responsive login/viewer/access console, four bounded-snapshot metrics, themed map/event details, and differentiated admin actions; Maven, installer and 015/016/023/032 browser checks passed. |
 | 033 | Clarify user and machine administration | 032 | DONE | [Desktop screenshot](verification/033-admin-tables-desktop.png), [mobile screenshot](verification/033-admin-tables-mobile.png). Responsive user/machine tables, create/detail dialogs and shared confirmation dialog; Maven, Node, admin/UI browser regressions and whitespace checks passed. See execution log. |
 | 034 | Show GeoIP database status in administration | 008, 031 | DONE | Immutable GeoIP status snapshot, guarded asynchronous startup count, immediate replacement count, admin-only uncached status API and independent safe-rendering GeoIP tab. 14 core tests, 5 PostgreSQL-backed `ViewerSessionIT` tests and 9 Node tests pass; Maven unit reactor and whitespace checks pass. Broad integration run had one unrelated session-limit threshold mismatch; see execution log. |
+| 035 | Persist viewer sessions by default | 011, 021 | DONE | Template and first-start provisioning enable persistence; absent and false template cases are covered by unit tests, with PostgreSQL-backed provisioner coverage. Existing runtimes remain untouched; manual opt-in/out and session-token backup protection are documented. Exact evidence follows. |
 
 ## Execution log
+
+### 2026-12-02 — task 035 completed
+
+- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed. Dependencies 011 and 021 are DONE. Counts: DONE 35 / 35, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: shipped `PrivilegeConfig.xml.example` with `persistSessions=true`; first-start provisioning enforces exactly one true parameter and inserts it if an older template omits it, without touching initialized operator-owned configs. Added unit coverage for missing/false values and a fresh-install assertion that the generated config contains exactly one enabled parameter. Architecture/deployment docs explain default restoration, disabling, manual updates for existing runtimes, and encrypted/access-restricted backups of `sessions.xml` because it contains live session tokens.
+- Unit reactor: Java 25.0.5.0+8-tem, Maven 3.10.0; `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am test` — exit 0 across five modules; all 21 app tests passed, including 9 `FirstStartProvisionerTest` cases and `RuntimeConfigurationTest`.
+- PostgreSQL integration: `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirstStartProvisionerIT` — exit 0; all five reactor modules succeeded, 3/3 `FirstStartProvisionerIT` tests and all 21 app unit tests passed. PostgreSQL 18.7 image digest: `sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1`.
+- Quality: `git diff --check` — exit 0. No remaining acceptance checks are unrun; existing initialized runtimes require the documented manual config edit to gain persistence.
+
+### 2026-12-02 — task 035 started
+
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 011 and 021 are DONE; no other task is active. Counts: DONE 34 / 35, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 035, next task none while active.
+- Scope: enable Strolch viewer-session persistence by default in shipped templates and first-start provisioning. Preserve existing operator-owned runtime configurations; document the manual update and protected `config/sessions.xml` backup handling. Acceptance and verification are pending.
 
 ### 2026-12-02 — task 034 completed
 

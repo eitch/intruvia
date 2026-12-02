@@ -129,6 +129,30 @@ public class FirstStartProvisionerTest {
 	}
 
 	@Test
+	public void provisionedPrivilegeConfigEnablesSessionPersistence() throws Exception {
+		Path templates = temporary.newFolder("templates").toPath();
+		Path config = Files.createDirectory(templates.resolve("config"));
+		for (String value : new String[]{null, "false"}) {
+			String persistenceParameter = value == null ? "" : "<Parameter name=\"persistSessions\" value=\"" + value + "\"/>";
+			Files.writeString(config.resolve("PrivilegeConfig.xml.example"),
+					"<Privilege><Container><Parameters><Parameter name=\"secretKey\" value=\"CHANGE-ME\"/>"
+							+ "<Parameter name=\"secretSalt\" value=\"CHANGE-ME\"/>" + persistenceParameter
+							+ "</Parameters></Container></Privilege>");
+			var provisioned = ProvisioningFiles.xml(FirstStartProvisioner.privilegeConfig(templates));
+			var parameters = provisioned.getElementsByTagName("Parameter");
+			int persistSessionsCount = 0;
+			for (int i = 0; i < parameters.getLength(); i++) {
+				var parameter = (org.w3c.dom.Element) parameters.item(i);
+				if (parameter.getAttribute("name").equals("persistSessions")) {
+					assertEquals("true", parameter.getAttribute("value"));
+					persistSessionsCount++;
+				}
+			}
+			assertEquals(1, persistSessionsCount);
+		}
+	}
+
+	@Test
 	public void rejectsMissingAmbiguousOrMalformedViewerRecords() {
 		byte[] missing = "<Users><User userId=\"operator\" username=\"operator\" password=\"hash\"/></Users>"
 				.getBytes(StandardCharsets.UTF_8);

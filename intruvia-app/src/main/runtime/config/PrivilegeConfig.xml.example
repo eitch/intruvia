@@ -21,6 +21,7 @@
 			<Parameter name="secretKey" value="CHANGE-ME"/>
 			<Parameter name="secretSalt" value="CHANGE-ME"/>
 			<Parameter name="autoPersistOnUserChangesData" value="true" />
+			<Parameter name="persistSessions" value="true"/>
 		</Parameters>
 		<EncryptionHandler class="li.strolch.privilege.handler.DefaultEncryptionHandler">
 			<Parameters>

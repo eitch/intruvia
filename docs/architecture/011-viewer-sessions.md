@@ -27,9 +27,14 @@ Task 014 must call `validateUpgrade(headers)` before upgrade, retain the credent
 only server-side, revalidate it through `validateToken` during socket lifetime,
 and close the socket when validation fails. This task verifies the shared
 validator after logout/expiry; it does not implement or claim socket closure yet.
-A restart follows framework session persistence settings; without persisted
-sessions browsers must log in again. Never persist browser credentials in
-localStorage, sessionStorage, URLs or JavaScript application state.
+Session persistence is enabled by default with
+`<Parameter name="persistSessions" value="true"/>`. Strolch stores active
+sessions, including live session tokens, in `config/sessions.xml` and restores
+them on startup. Existing external runtimes are not changed automatically: add
+the parameter to their `PrivilegeConfig.xml` to enable persistence, or set its
+value to `false` to disable it; browsers must log in again after a restart when
+it is disabled. Never persist browser credentials in localStorage,
+sessionStorage, URLs or JavaScript application state.
 
 Inspected framework sources at
 `/home/eitch/src/git/atx-dev/strolch`, HEAD

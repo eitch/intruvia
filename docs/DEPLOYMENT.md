@@ -275,8 +275,10 @@ sha256sum /protected/backup/database.dump /protected/backup/runtime.tar.gz > /pr
 Check every exit status. Keep `.env`, proxy settings/state, and bundle/image identity
 separately in the encrypted backup set. Record time, release/JAR hashes, and
 `snapshot cursor/minAfter`. Protect IP history, password/PAT hashes, and privilege
-secrets. Back up or reprovision licensed MMDB files. Restart the app and reopen ingress
-only after readiness.
+secrets. When session persistence is enabled, `runtime/config/sessions.xml` contains
+live session tokens; protect it like the other privilege files and include it in the
+encrypted, access-restricted backup. Back up or reprovision licensed MMDB files.
+Restart the app and reopen ingress only after readiness.
 
 ##### Restore into a fresh project
 
@@ -430,7 +432,12 @@ and `PrivilegeUsers.xml.example` in runtime/config to their `.xml` names. Retain
 third-party notices. Replace the two `CHANGE-ME` values with two independent random
 secrets (for example generated with `openssl rand -hex 32`), using a protected
 editor. Preserve these values across upgrades/restores. Keep configuration files
-0600 and directories 0700. XML values must be escaped when editing.
+0600 and directories 0700. XML values must be escaped when editing. In
+`PrivilegeConfig.xml`, set `<Parameter name="persistSessions" value="true"/>`
+inside the container's `<Parameters>` element to retain viewer sessions across
+restarts; set it to `false` if this is not desired. Existing runtimes are not
+updated automatically when installing a new release, so apply this change
+manually while Intruvia is stopped.
 
 Add these roles inside `PrivilegeRoles.xml`'s existing `<Roles>` element:
 

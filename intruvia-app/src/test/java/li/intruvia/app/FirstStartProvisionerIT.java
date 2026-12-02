@@ -76,6 +76,17 @@ public class FirstStartProvisionerIT {
 						"runMigrationsOnStart", "pollMigrations"))
 					assertTrue(flag, strolch.contains("<" + flag + ">false</" + flag + ">"));
 				assertEquals("origin=" + ORIGIN + "\n", Files.readString(config.resolve("viewer.properties")));
+				var parameters = ProvisioningFiles.xml(Files.readAllBytes(config.resolve("PrivilegeConfig.xml")))
+						.getElementsByTagName("Parameter");
+				int persistSessionsCount = 0;
+				for (int i = 0; i < parameters.getLength(); i++) {
+					Element parameter = (Element) parameters.item(i);
+					if (parameter.getAttribute("name").equals("persistSessions")) {
+						assertEquals("true", parameter.getAttribute("value"));
+						persistSessionsCount++;
+					}
+				}
+				assertEquals(1, persistSessionsCount);
 				String[] secretsValues = privilegeSecrets(config.resolve("PrivilegeConfig.xml"));
 				assertNotEquals(secretsValues[0], secretsValues[1]);
 				assertEquals(64, secretsValues[0].length());

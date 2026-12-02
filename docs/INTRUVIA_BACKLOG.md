@@ -364,3 +364,13 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** The GeoIP component exposes an immutable, lock-consistent status snapshot with configured/available flags, edition, description, IP version, languages, node/network counts, build/load times, age, stale threshold/state, update interval/failure state/time and counters by `GeoStatus`. Initial counting does not delay startup, is interruptible and its result is discarded if its reader has been replaced; replacement count is available immediately after a successful swap. A protected `GET /api/v1/admin/geoip` returns uncached JSON to administrators, denies anonymous sessions and viewer-only sessions, and contains no local paths or exception details. The administration UI adds an independently loaded/refreshed GeoIP tab, handles unavailable/unconfigured/error states, and renders all status values as text. Core tests cover asynchronous and replacement counts, metadata, counters, update failures and unconfigured state; REST integration tests cover 401/403/200; pure UI-format tests cover counts, age and status labels. README and developer reference document the panel and endpoint; exact checks and any unavailable tests are recorded in the ledger.
 
 **Completion evidence:** Focused core, REST/application integration and Node tests, relevant Maven verification, documentation review, and whitespace checks, with exact commands/results and any unrun checks recorded in the ledger.
+
+## 035 — Persist viewer sessions by default
+
+**Dependencies:** 011, 021
+
+**Scope:** Enable Strolch viewer-session persistence in shipped runtime templates and first-start provisioning. Preserve existing operator-owned runtime configurations and document the manual change for existing deployments.
+
+**Acceptance criteria:** New and first-start-provisioned `PrivilegeConfig.xml` files contain exactly one `persistSessions=true` parameter. Viewer sessions survive application restarts by default; operators can disable this by setting the parameter to `false`. Existing runtime configuration is not rewritten automatically. Manual provisioning and coordinated backup documentation explain the protected `config/sessions.xml` file and its live session tokens. Unit and PostgreSQL-backed provisioning checks pass where available, and exact results and unavailable checks are recorded in the ledger.
+
+**Completion evidence:** Exact focused unit and integration test results, relevant Maven verification, documentation review, and whitespace checks, including explicit unrun checks.

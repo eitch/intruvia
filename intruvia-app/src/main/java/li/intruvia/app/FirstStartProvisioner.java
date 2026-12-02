@@ -166,12 +166,13 @@ final class FirstStartProvisioner {
 		ProvisioningFiles.forceDirectory(stage);
 	}
 
-	private static byte[] privilegeConfig(Path templates) throws Exception {
+	static byte[] privilegeConfig(Path templates) throws Exception {
 		Document document = ProvisioningFiles.xml(ProvisioningFiles.template(templates, "PrivilegeConfig.xml.example"));
 		String key = secret();
 		String salt;
 		do salt = secret(); while (key.equals(salt));
 		Set<String> required = new java.util.HashSet<>(Set.of("secretKey", "secretSalt"));
+		boolean persistSessionsFound = false;
 		var parameters = document.getElementsByTagName("Parameter");
 		for (int i = 0; i < parameters.getLength(); i++) {
 			Element parameter = (Element) parameters.item(i);
@@ -179,9 +180,31 @@ final class FirstStartProvisioner {
 			if (name.equals("secretKey") || name.equals("secretSalt")) {
 				if (!required.remove(name) || !parameter.getAttribute("value").equals("CHANGE-ME")) throw ProvisioningFiles.failure();
 				parameter.setAttribute("value", name.equals("secretKey") ? key : salt);
+			} else if (name.equals("persistSessions")) {
+				if (persistSessionsFound) throw ProvisioningFiles.failure();
+				parameter.setAttribute("value", "true");
+				persistSessionsFound = true;
 			}
 		}
 		if (!required.isEmpty()) throw ProvisioningFiles.failure();
+		if (!persistSessionsFound) {
+			var containers = document.getElementsByTagName("Container");
+			if (containers.getLength() != 1) throw ProvisioningFiles.failure();
+			Element container = (Element) containers.item(0);
+			Element containerParameters = null;
+			var children = container.getChildNodes();
+			for (int i = 0; i < children.getLength(); i++) {
+				if (children.item(i) instanceof Element element && element.getTagName().equals("Parameters")) {
+					if (containerParameters != null) throw ProvisioningFiles.failure();
+					containerParameters = element;
+				}
+			}
+			if (containerParameters == null) throw ProvisioningFiles.failure();
+			Element parameter = document.createElement("Parameter");
+			parameter.setAttribute("name", "persistSessions");
+			parameter.setAttribute("value", "true");
+			containerParameters.appendChild(parameter);
+		}
 		return ProvisioningFiles.xml(document);
 	}
 
