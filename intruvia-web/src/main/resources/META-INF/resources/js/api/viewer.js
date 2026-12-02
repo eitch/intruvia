@@ -5,6 +5,7 @@ export const getSession = (signal) => request('/api/v1/session', {signal});
 export const login = (username, password, signal) => request('/api/v1/session', {method: 'POST', body: {username, password}, signal});
 export const logout = (signal) => request('/api/v1/session', {method: 'DELETE', signal});
 export const getSnapshot = (signal) => request('/api/v1/events/snapshot?limit=1000', {signal});
+export const getMetrics = (signal) => request('/api/v1/events/metrics', {signal});
 export const getWorldBoundaries = (signal) => request('./data/world-110m.geojson', {signal});
 export const getUsers = (signal) => request('/api/v1/admin/users', {signal});
 export const createUser = (user, signal) => request('/api/v1/admin/users', {method: 'POST', body: user, signal});

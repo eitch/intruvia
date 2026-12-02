@@ -7,6 +7,7 @@ import li.strolch.model.Resource;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.search.ResourceSearch;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -40,6 +41,14 @@ final class EventReadSearch extends ResourceSearch {
 		});
 		var mapper = new EventModelMapper();
 		return candidates.stream().sorted(order).map(mapper::toEvent).toList();
+	}
+
+	List<SecurityEvent> all(StrolchTransaction tx) {
+		types(TYPE_SECURITY_EVENT);
+		var mapper = new EventModelMapper();
+		var events = new ArrayList<SecurityEvent>();
+		search(tx).forEach(resource -> events.add(mapper.toEvent(resource)));
+		return List.copyOf(events);
 	}
 
 	private static long sequence(Resource resource) {

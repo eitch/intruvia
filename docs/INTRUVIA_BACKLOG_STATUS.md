@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-02 · Task 035 viewer session persistence completed
+Updated: 2026-12-02 · Task 036 security metrics dashboard complete
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
@@ -8,8 +8,8 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **35 / 35**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
-- Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`.
+- Completed: **36 / 36**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`. Task 036 adds the event metrics dashboard and its authenticated, uncached metrics API; unit, Node and PostgreSQL-backed integration checks pass.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
 
@@ -56,8 +56,18 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 033 | Clarify user and machine administration | 032 | DONE | [Desktop screenshot](verification/033-admin-tables-desktop.png), [mobile screenshot](verification/033-admin-tables-mobile.png). Responsive user/machine tables, create/detail dialogs and shared confirmation dialog; Maven, Node, admin/UI browser regressions and whitespace checks passed. See execution log. |
 | 034 | Show GeoIP database status in administration | 008, 031 | DONE | Immutable GeoIP status snapshot, guarded asynchronous startup count, immediate replacement count, admin-only uncached status API and independent safe-rendering GeoIP tab. 14 core tests, 5 PostgreSQL-backed `ViewerSessionIT` tests and 9 Node tests pass; Maven unit reactor and whitespace checks pass. Broad integration run had one unrelated session-limit threshold mismatch; see execution log. |
 | 035 | Persist viewer sessions by default | 011, 021 | DONE | Template and first-start provisioning enable persistence; absent and false template cases are covered by unit tests, with PostgreSQL-backed provisioner coverage. Existing runtimes remain untouched; manual opt-in/out and session-token backup protection are documented. Exact evidence follows. |
+| 036 | Add a security metrics dashboard | 012, 015, 034 | DONE | Authenticated event metrics API, deterministic aggregation, safe auto-refresh dashboard and map/dashboard navigation; unit, Node and PostgreSQL-backed `EventReadIT` checks pass. See execution log. |
 
 ## Execution log
+
+### 2026-12-02 — task 036 security metrics dashboard completed
+
+- Agent: Junie. Transition: TODO → IN_PROGRESS → DONE after acceptance checks passed. Dependencies 012, 015 and 034 are DONE. Counts: DONE 36 / 36, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: added immutable deterministic metrics aggregation and a viewer-protected `GET /api/v1/events/metrics` endpoint with no-store JSON. Added the dashboard view with safe text rendering, deadline/abort handling, visible-page-only automatic refresh, ranked metrics and hourly activity; accessible map/dashboard navigation leaves administration intact, and the brand navigates to the map. Added core, PostgreSQL integration and dashboard formatting tests, plus README/developer/backlog documentation.
+- Maven unit reactor: `mvn test` — exit 0 across all five modules; all 21 `intruvia-app` tests passed.
+- PostgreSQL integration: `scripts/verify-postgresql.sh -Dit.it=EventReadIT` — exit 0 against PostgreSQL 18.7 (image digest `sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1`); all 5 `EventReadIT` tests and the full Maven verification passed.
+- Node: Node `v26.13.0`, `node --test intruvia-web/src/test` — exit 0, 12/12 tests passed. `node --check` passed for `DashboardPage.js`, `dashboardFormat.js`, `app.js` and `viewer.js`.
+- Quality: `git diff --check` — exit 0. No task acceptance checks remain unrun.
 
 ### 2026-12-02 — task 035 completed
 

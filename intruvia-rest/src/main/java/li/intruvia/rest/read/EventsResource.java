@@ -29,6 +29,24 @@ public final class EventsResource {
 	}
 
 	@GET
+	@Path("metrics")
+	public Response metrics(@Context UriInfo uri, @Context SecurityContext security) {
+		if (!uri.getQueryParameters().isEmpty())
+			return IngestHttp.error(400, "invalid_request", "Event metrics do not accept query parameters");
+		var identity = (Identity) security.getUserPrincipal();
+		var result = this.services.get().doService(identity.certificate(), new EventMetricsService(),
+				new EventReadArgument(true, 0, null, 1000));
+		if (result.getState() == ServiceResultState.ACCESS_DENIED)
+			return IngestHttp.error(403, "viewer_access_denied", "Event read permission required");
+		return switch (result.outcome()) {
+			case OK -> IngestHttp.json(200, result.body());
+			case INVALID -> IngestHttp.error(400, "invalid_request", "Invalid event metrics request");
+			case EXPIRED -> IngestHttp.error(503, "events_unavailable", "Event metrics unavailable");
+			case UNAVAILABLE -> IngestHttp.error(503, "events_unavailable", "Event metrics unavailable");
+		};
+	}
+
+	@GET
 	public Response history(@Context UriInfo uri, @Context SecurityContext security) {
 		return read(uri, security, false);
 	}

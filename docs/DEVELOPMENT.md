@@ -265,6 +265,13 @@ headers cannot authenticate reads. Responses are uncached. Automatic retention i
 and [v1 schemas](./api/v1.schema.json). Verify with Java 25 and
 `scripts/verify-postgresql.sh`.
 
+For retained-event metrics, request `GET /api/v1/events/metrics` with no query
+parameters. The response is uncached JSON containing totals, top IP/country/city/jail/
+server rankings, GeoIP outcome counts, first/last occurrence, 24-hour and 7-day totals,
+and 24 ordered hourly buckets in UTC. The route requires the same viewer cookie and
+`event:read` privilege as the event snapshot; invalid parameters return `400` and
+unavailable reads return `503`.
+
 
 ## Bounded event retention
 

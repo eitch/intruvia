@@ -5,6 +5,10 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Intruvia · Security observations</title>
+	<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
+	<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+	<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+	<meta name="theme-color" content="#08121d">
 	<link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
 	<link rel="stylesheet" href="./viewer.css">
 	<script defer src="./vendor/leaflet/leaflet.js"></script>
@@ -12,14 +16,18 @@
 </head>
 <body>
 	<header class="site-header">
-		<div class="brand-lockup">
+		<a id="brand-home" class="brand-lockup" href="#map" aria-label="Intruvia map home">
 			<span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" focusable="false">
 				<path d="M20 3 34 8v10c0 9-5.8 15.2-14 19C11.8 33.2 6 27 6 18V8l14-5Z" fill="none" stroke="currentColor" stroke-width="2.5"/>
 				<path d="m13.5 20 4.2 4.2L27 15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
 			</svg></span>
-			<div><h1>Intruvia</h1><p>Security observations across your servers</p></div>
-		</div>
+			<span class="brand-copy"><h1>Intruvia</h1><span>Security observations across your servers</span></span>
+		</a>
 		<div id="account" class="account-menu" hidden><span id="username" class="user-chip"></span>
+			<nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
+				<button id="nav-map" class="button-ghost" type="button" aria-current="page">Map</button>
+				<button id="nav-dashboard" class="button-ghost" type="button">Dashboard</button>
+			</nav>
 			<button id="manage" class="button-ghost" type="button" hidden>Manage access</button>
 			<button id="logout" class="button-ghost" type="button">Log out</button></div>
 	</header>
@@ -59,6 +67,45 @@
 				<section class="recent panel-card" aria-labelledby="recent-title"><div class="panel-heading"><div>
 					<p class="eyebrow">LATEST ACTIVITY</p><h3 id="recent-title">Recent events</h3></div></div>
 					<p id="empty" class="empty-state" hidden>No events in this snapshot.</p><ol id="events"></ol></section>
+			</div>
+		</section>
+		<section id="dashboard" class="dashboard-page" hidden aria-labelledby="dashboard-title">
+			<div class="toolbar page-heading"><div><p class="eyebrow">SECURITY METRICS</p><h2 id="dashboard-title">Dashboard</h2>
+				<p class="dashboard-intro">Activity across all retained security events.</p></div>
+				<button id="dashboard-refresh" class="button-ghost" type="button">Refresh metrics</button></div>
+			<p id="dashboard-status" class="notice notice-info" role="status" aria-live="polite">Metrics have not been loaded yet.</p>
+			<section class="stats-grid dashboard-stats" aria-label="Retained event totals">
+				<div class="stat-card"><span class="stat-label">Events</span><strong id="metric-events" class="stat-value">0</strong><span class="stat-detail">retained events</span></div>
+				<div class="stat-card"><span class="stat-label">Unique IPs</span><strong id="metric-ips" class="stat-value">0</strong><span class="stat-detail">source addresses</span></div>
+				<div class="stat-card"><span class="stat-label">Countries</span><strong id="metric-countries" class="stat-value">0</strong><span class="stat-detail">with GeoIP results</span></div>
+				<div class="stat-card"><span class="stat-label">Cities</span><strong id="metric-cities" class="stat-value">0</strong><span class="stat-detail">with GeoIP results</span></div>
+				<div class="stat-card"><span class="stat-label">Servers</span><strong id="metric-servers" class="stat-value">0</strong><span class="stat-detail">reporting identities</span></div>
+				<div class="stat-card"><span class="stat-label">Jails</span><strong id="metric-jails" class="stat-value">0</strong><span class="stat-detail">reporting sources</span></div>
+				<div class="stat-card"><span class="stat-label">Mapped</span><strong id="metric-mapped" class="stat-value">0</strong><span class="stat-detail">with coordinates</span></div>
+				<div class="stat-card"><span class="stat-label">Failures</span><strong id="metric-failures" class="stat-value">0</strong><span class="stat-detail">reported by Fail2ban</span></div>
+				<div class="stat-card"><span class="stat-label">Last 24 hours</span><strong id="metric-last24h" class="stat-value">0</strong><span class="stat-detail">events</span></div>
+				<div class="stat-card"><span class="stat-label">Last 7 days</span><strong id="metric-last7d" class="stat-value">0</strong><span class="stat-detail">events</span></div>
+			</section>
+			<p id="dashboard-range" class="notice notice-muted"></p>
+			<section class="panel-card dashboard-activity" aria-labelledby="activity-title">
+				<div class="panel-heading"><div><p class="eyebrow">WHEN IT HAPPENED</p><h3 id="activity-title">Hourly activity</h3></div>
+					<p class="caption">The last 24 UTC hours</p></div>
+				<div id="dashboard-chart" class="activity-chart"></div>
+				<ul id="dashboard-hour-labels" class="visually-hidden"></ul>
+			</section>
+			<div class="dashboard-rankings">
+				<section class="panel-card ranking-panel" aria-labelledby="top-ips-title"><p class="eyebrow">SOURCES</p><h3 id="top-ips-title">Most active IPs</h3>
+					<p id="empty-top-ips" class="empty-state" hidden>No IP activity yet.</p><ol id="top-ips" class="ranking-list"></ol></section>
+				<section class="panel-card ranking-panel" aria-labelledby="top-countries-title"><p class="eyebrow">GEOGRAPHY</p><h3 id="top-countries-title">Countries</h3>
+					<p id="empty-top-countries" class="empty-state" hidden>No country data available.</p><ol id="top-countries" class="ranking-list"></ol></section>
+				<section class="panel-card ranking-panel" aria-labelledby="top-cities-title"><p class="eyebrow">GEOGRAPHY</p><h3 id="top-cities-title">Cities</h3>
+					<p id="empty-top-cities" class="empty-state" hidden>No city data available.</p><ol id="top-cities" class="ranking-list"></ol></section>
+				<section class="panel-card ranking-panel" aria-labelledby="top-jails-title"><p class="eyebrow">FAIL2BAN</p><h3 id="top-jails-title">Jails</h3>
+					<p id="empty-top-jails" class="empty-state" hidden>No jail activity yet.</p><ol id="top-jails" class="ranking-list"></ol></section>
+				<section class="panel-card ranking-panel" aria-labelledby="top-servers-title"><p class="eyebrow">REPORTING</p><h3 id="top-servers-title">Servers</h3>
+					<p id="empty-top-servers" class="empty-state" hidden>No server activity yet.</p><ol id="top-servers" class="ranking-list"></ol></section>
+				<section class="panel-card ranking-panel" aria-labelledby="geo-status-title"><p class="eyebrow">GEOGRAPHY</p><h3 id="geo-status-title">GeoIP outcomes</h3>
+					<ul id="geo-statuses" class="geo-status-list"></ul></section>
 			</div>
 		</section>
 		<section id="admin" class="admin-page" hidden aria-labelledby="admin-title">

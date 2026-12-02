@@ -13,13 +13,15 @@ import java.util.Map;
 final class StaticPageServlet extends HttpServlet {
 	private static final Map<String, String> CONTENT_TYPES = Map.of(
 			"html", "text/html;charset=UTF-8", "js", "text/javascript;charset=UTF-8",
-			"css", "text/css;charset=UTF-8", "geojson", "application/geo+json;charset=UTF-8", "png", "image/png");
+			"css", "text/css;charset=UTF-8", "geojson", "application/geo+json;charset=UTF-8", "png", "image/png",
+			"svg", "image/svg+xml", "ico", "image/x-icon");
 
 	@Override
 	protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
 		String path = request.getRequestURI();
 		if ("/".equals(path)) path = "/index.html";
-		if (!path.matches("/(index\\.html|viewer\\.css|js/[A-Za-z0-9/]+\\.js|data/world-110m\\.geojson|" +
+		if (!path.matches("/(index\\.html|viewer\\.css|favicon\\.(svg|ico)|apple-touch-icon\\.png|" +
+				"js/[A-Za-z0-9/]+\\.js|data/world-110m\\.geojson|" +
 				"vendor/leaflet/(leaflet\\.(js|css)|images/[a-z0-9-]+\\.png))")) {
 			response.sendError(HttpServletResponse.SC_NOT_FOUND);
 			return;

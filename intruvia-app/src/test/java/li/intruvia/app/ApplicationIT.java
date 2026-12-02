@@ -55,7 +55,8 @@ public class ApplicationIT {
 				assertTrue(page.headers().firstValue("Content-Type").orElseThrow().startsWith("text/html"));
 				assertEquals(page.body(), get(client, port, "/index.html").body());
 				for (String path : new String[]{"/js/app.js", "/js/pages/ViewerPage.js", "/viewer.css",
-						"/vendor/leaflet/leaflet.js", "/vendor/leaflet/leaflet.css", "/data/world-110m.geojson"}) {
+						"/vendor/leaflet/leaflet.js", "/vendor/leaflet/leaflet.css", "/data/world-110m.geojson",
+						"/favicon.svg", "/favicon.ico", "/apple-touch-icon.png"}) {
 					var asset = get(client, port, path);
 					assertEquals(path, 200, asset.statusCode());
 					assertEquals("nosniff", asset.headers().firstValue("X-Content-Type-Options").orElseThrow());

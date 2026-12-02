@@ -30,6 +30,8 @@ The responsive interface pairs a live event map and timeline with a compact snap
 viewer accounts and reporting machines in searchable-at-a-glance tables, with focused overlay dialogs for account details,
 machine identity, token activity and edits. Clear counts and descriptions distinguish people who can view Intruvia from
 servers that can report events, and the tables adapt into cards on small screens.
+The authenticated Dashboard adds retained-event totals, busiest IPs, countries, cities, jails and servers, GeoIP outcomes,
+and recent hourly activity; use the header navigation to switch between the Dashboard and map.
 
 ## How it works
 

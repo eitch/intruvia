@@ -186,6 +186,7 @@ public class EventReadIT {
 				var client = HttpClient.newHttpClient()) {
 			app.start();
 			String cookie = login(client, app, "viewer");
+			seedMetrics(app);
 			var handler = app.agent().getPrivilegeHandler().getPrivilegeHandler();
 			var owner = handler.authenticate("issuer", "viewer-test-password".toCharArray(), false);
 			String pat = handler.createPersonalAccessToken(owner, "read-route", ZonedDateTime.now().minusMinutes(1),
@@ -195,7 +196,7 @@ public class EventReadIT {
 					li.strolch.privilege.model.Usage.ANY, false);
 			var policy = handler.authenticate("policydenied", "viewer-test-password".toCharArray(), "intruvia-viewer",
 					li.strolch.privilege.model.Usage.ANY, false);
-			for (String path : List.of("/events/snapshot", "/events?after=0")) {
+			for (String path : List.of("/events/snapshot", "/events?after=0", "/events/metrics")) {
 				get(client, app, "", path, 401);
 				get(client, app, "IntruviaSession=" + pat, path, 401);
 				get(client, app, "IntruviaSession=" + api.getAuthToken(), path, 401);
@@ -208,6 +209,22 @@ public class EventReadIT {
 				request = HttpRequest.newBuilder(uri(app, path)).header("Cookie", cookie).header("Origin", "https://evil.example").GET().build();
 				assertEquals(403, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
 			}
+			var metrics = get(client, app, cookie, "/events/metrics", 200);
+			assertEquals(3, metrics.get("events").getAsInt());
+			assertEquals(2, metrics.get("uniqueIps").getAsInt());
+			assertEquals(1, metrics.get("countries").getAsInt());
+			assertEquals(1, metrics.get("cities").getAsInt());
+			assertEquals(2, metrics.get("servers").getAsInt());
+			assertEquals(2, metrics.get("jails").getAsInt());
+			assertEquals(2, metrics.get("mapped").getAsInt());
+			assertEquals(6, metrics.get("failures").getAsInt());
+			assertEquals(3, metrics.get("last24h").getAsInt());
+			assertEquals(3, metrics.get("last7d").getAsInt());
+			assertEquals(2, metrics.getAsJsonObject("geoStatuses").get("FOUND").getAsInt());
+			assertEquals(1, metrics.getAsJsonObject("geoStatuses").get("NOT_FOUND").getAsInt());
+			assertEquals(24, metrics.getAsJsonArray("hourlyActivity").size());
+			assertEquals(2, metrics.getAsJsonArray("topIps").get(0).getAsJsonObject().get("count").getAsInt());
+			get(client, app, cookie, "/events/metrics?limit=1", 400);
 			var certificate = handler.authenticate("viewer", "viewer-test-password".toCharArray(), false);
 			assertEquals(EventReadResult.Outcome.INVALID, readResult(app, certificate, new EventReadArgument(false, -1, null, 1)).outcome());
 			var realm = new EventReadArgument(true, 0, null, 1);
@@ -297,6 +314,28 @@ public class EventReadIT {
 		assertEquals(result.getMessage(), EventReadResult.Outcome.OK, result.outcome());
 		return result;
 	}
+	private static void seedMetrics(IntruviaApplication app) throws Exception {
+		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
+			try (var tx = app.agent().openTx(ctx.getCertificate(), "MetricsFixture", false).rollbackOnFailure()) {
+				EventStreamLock.acquire(tx);
+				var repository = new EventRepository();
+				var now = Instant.now();
+				var found = new SecurityEvent.Geo(GeoStatus.FOUND, "US", "United States", null, "Boston", 42.0, -71.0,
+						null, null, null, null, null);
+				var missing = new SecurityEvent.Geo(GeoStatus.NOT_FOUND, null, null, null, null, null, null, null, null,
+						null, null, null);
+				repository.addEvent(tx, new Fail2banEvent(UUID.randomUUID(), now.minusSeconds(120), "198.51.100.10", "sshd", 2)
+						.toEvent("server-a", UUID.randomUUID(), 1, now, found));
+				repository.addEvent(tx, new Fail2banEvent(UUID.randomUUID(), now.minusSeconds(60), "198.51.100.10", "sshd", 3)
+						.toEvent("server-a", UUID.randomUUID(), 2, now, found));
+				repository.addEvent(tx, new Fail2banEvent(UUID.randomUUID(), now.minusSeconds(20), "198.51.100.11", "web", 1)
+						.toEvent("server-b", UUID.randomUUID(), 3, now, missing));
+				repository.updateStreamState(tx, new EventStreamState("3", "0"));
+				tx.commitOnClose();
+			}
+		});
+	}
+
 	private static void seed(IntruviaApplication app, long first, long last, long minimum) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "ReadFixture", false).rollbackOnFailure()) {

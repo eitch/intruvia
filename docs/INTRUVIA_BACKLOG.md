@@ -374,3 +374,13 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** New and first-start-provisioned `PrivilegeConfig.xml` files contain exactly one `persistSessions=true` parameter. Viewer sessions survive application restarts by default; operators can disable this by setting the parameter to `false`. Existing runtime configuration is not rewritten automatically. Manual provisioning and coordinated backup documentation explain the protected `config/sessions.xml` file and its live session tokens. Unit and PostgreSQL-backed provisioning checks pass where available, and exact results and unavailable checks are recorded in the ledger.
 
 **Completion evidence:** Exact focused unit and integration test results, relevant Maven verification, documentation review, and whitespace checks, including explicit unrun checks.
+
+## 036 — Add a security metrics dashboard
+
+**Dependencies:** 012, 015, 034
+
+**Scope:** Add an authenticated dashboard over retained security events with totals, most active IPs/countries/cities/jails/servers, GeoIP outcomes, time windows and hourly activity. Add a protected metrics API using the existing event-read privilege, a dashboard view with automatic refresh, and clear map/dashboard navigation; the Intruvia brand navigates to the map.
+
+**Acceptance criteria:** Core aggregation is deterministic and covers totals, unique values, rankings, first/last occurrence, last-24-hour and last-7-day totals, GeoIP status counts and 24 hourly buckets; absent country/city data is excluded from those rankings, and future events do not enter hourly buckets. `GET /api/v1/events/metrics` rejects all query parameters, requires viewer authentication and `event:read`, returns no-store JSON, and maps invalid/unavailable results to 400/503. Dashboard rendering uses text-only DOM APIs, displays useful empty/loading/error states, treats 401/403 as an ended session, aborts timed-out work and refreshes only while visible. The brand navigates to the map and accessible navigation switches between map and dashboard without breaking administration or login/logout. Core unit tests cover aggregation edge cases, REST integration tests cover 401/403/200/400 and seeded GeoIP metrics, and Node tests cover dashboard formatting; relevant module tests and PostgreSQL-backed `EventReadIT` pass where available. README, developer reference, and exact checks/unrun checks are recorded in the status ledger.
+
+**Completion evidence:** Exact focused core, REST/application integration and Node test results, relevant Maven verification, documentation review, and whitespace checks, including explicit unrun checks.
