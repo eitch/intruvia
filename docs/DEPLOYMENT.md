@@ -81,14 +81,19 @@ credentials on an initialized database.
 After the first administrator login, use **Manage access** to create a machine for each
 reporting server and assign its stable instance ID. Copy the displayed installation
 command to the Fail2ban host, run it in Bash, and paste the one-time token when prompted.
-Enter the already enabled jail name and confirm its standard firewall action. The host
-needs Bash, curl, Python 3, sudo and an HTTPS connection to Intruvia; the token must be
-transferred securely and never entered into a command argument, URL or shell history.
+Enter the already enabled jail name and confirm the installer should preserve its current
+action list and append Intruvia last. The host needs Bash, curl, Python 3, sudo and an
+HTTPS connection to Intruvia; the token must be transferred securely and never entered
+into a command argument, URL or shell history.
 
-The command downloads the installer directly from Intruvia, protects the token file,
-preserves the firewall action, validates and reloads Fail2ban. It refuses existing files
-and nonstandard configurations. For the command and custom-action or dedicated-user
-alternatives, see the [Fail2ban integration guide](../integrations/fail2ban/README.md).
+The command downloads the installer directly from Intruvia and protects the token file.
+It reads Fail2ban's effective jail action using its configuration precedence, supports
+`%(action_)s` and `%(action_mwl)s`, preserves that action (including firewall and mail
+behavior), then appends Intruvia. It validates and reloads Fail2ban, refuses existing files,
+unsupported custom actions and later jail-specific overrides, and gives fixed,
+stage-specific failure guidance without exposing credentials. For custom-action,
+dedicated-user or private-CA alternatives, see the
+[Fail2ban integration guide](../integrations/fail2ban/README.md).
 Notifications are best-effort and have no offline queue.
 
 #### Test ingestion connectivity

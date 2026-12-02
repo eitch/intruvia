@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-11-21 · Task 023 arbitrary application UID/GID follow-up completed
+Updated: 2026-12-01 · Task 029 Fail2ban installer follow-up completed
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
@@ -49,10 +49,27 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 026 | Allow HTTP origins and persist actionable startup diagnostics | 023, 025 | DONE | HTTP/HTTPS origin and cookie tests, safe persistent startup diagnostics, packaged-entrypoint failure checks, PostgreSQL-backed Maven verify and HTTP Compose/Caddy configuration checks passed; see execution log below. |
 | 027 | Publish version-qualified Docker tags | 023, 024 | DONE | Both workflows publish major, minor and full-version tags, plus mutable `latest` only for non-SNAPSHOT versions; SNAPSHOT suffix detection is case-insensitive. Stable/SNAPSHOT/qualified versions and tag/push failures are covered. Prior and follow-up evidence is retained below. |
 | 028 | Simplify deployment onboarding and Fail2ban setup | 018, 021 | DONE | Release-bundle setup sequence, attached first-start exit/password behavior, subsequent Compose startup, PostgreSQL integration and packaged Compose checks passed; no release was published; see execution log. |
-| 029 | Downloadable Fail2ban onboarding | 018, 023, 028 | DONE | Authenticated packaged installer, token-free UI command, isolated Fail2ban, TLS command and browser/download checks passed; see execution log. |
+| 029 | Downloadable Fail2ban onboarding | 018, 023, 028 | DONE | Follow-up preserves supported effective actions including `%(action_mwl)s`, adds secret-safe diagnostics and verifies precedence/rollback; see latest execution entry. |
 | 030 | Machine-first provisioning and long-lived tokens | 005, 023, 029 | DONE | Machine-ID defaults, optional overrides, 3650-day/practical non-expiring PAT issuance and rotation, browser flows, and PostgreSQL restart/revocation lifecycle passed; see execution log. |
 
 ## Execution log
+
+### 2026-12-01 — task 029 Fail2ban installer follow-up completed
+
+- Agent: Junie. Transition: IN_PROGRESS → DONE after follow-up acceptance checks passed. Dependencies 018, 023 and 028 remain DONE; task 030 is unchanged. No task remains active.
+- Changes: the installer resolves the supported effective jail action in Fail2ban file order and gives an explicit jail action retaining `%(action_)s` or `%(action_mwl)s` before Intruvia. It leaves unrelated jail and `fail2ban.d` settings untouched, refuses unsupported actions or later jail-specific overrides, and gives fixed stage/path/terminal diagnostics without printing credentials or subprocess output. README, deployment guide, specification and task acceptance were updated.
+- Reproducer history: before the fix, the focused suite ran 26 tests and failed 5 as expected: supported jail/default actions were rejected, the override/custom-action diagnostics were generic, and missing `/dev/tty` was reported only as a catch-all. The first post-fix focused rerun had one failure because an older test asserted the superseded custom-action wording; the assertion was updated. The final full suite below passed.
+- Toolchain: initialized SDKMAN Java 25.0.5.0+8-tem and Maven 3.10.0; `java -version` reported OpenJDK 25.0.5 and `mvn -version` reported Maven 3.10.0 with that JDK.
+- Fail2ban: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 37 tests passed. `command -v fail2ban-client` — exit 1; live Fail2ban validation/action smoke was unavailable because the executable is not installed. No host configuration was changed.
+- UI/package/quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0, archive/checksum tests passed; `git diff --check` — exit 0; IDE incremental build — success, no problems. Maven compilation/tests were not run because implementation changes are Python/documentation only.
+- No release, image publication or external deployment performed. Specification and backlog updated to document supported action semantics and manual-path limits. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+
+### 2026-12-01 — task 029 reopened for Fail2ban installer follow-up
+
+- Agent: Junie. Transition: DONE → IN_PROGRESS at the user's request; dependencies 018, 023 and 028 remain DONE. No other task is active.
+- Scope: support a common custom default action such as `%(action_mwl)s` without dropping its mail/firewall behavior, while adding Intruvia notification; provide clear, secret-safe setup failure diagnostics and preserve rollback safeguards.
+- Prior task 029 completion evidence is retained below. Follow-up acceptance checks and verification are pending.
+- Counts: DONE 29 / 30, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, next task none.
 
 ### 2026-11-21 — task 023 reopened for arbitrary application UID/GID
 
