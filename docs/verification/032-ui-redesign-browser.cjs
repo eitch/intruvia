@@ -83,8 +83,8 @@ async function withFixture(mainClass, pattern, visit) {
 			await page.locator('#admin:not([hidden])').waitFor();
 			await page.getByText('Changes take effect immediately. Ingestion tokens are shown only when created.',
 				{exact: true}).waitFor();
-			assert.equal(await page.locator('#users-panel > details').count(), 1);
-			assert.equal(await page.locator('#machines-panel > details').count(), 1);
+			assert.equal(await page.locator('#users-panel #admin-users').count(), 1);
+			assert.equal(await page.locator('#machines-panel #admin-machines').count(), 1);
 			await page.screenshot({path: path.join(output, '032-admin.png')});
 			screenshots.push('032-admin.png');
 			await page.setViewportSize({width: 390, height: 844});

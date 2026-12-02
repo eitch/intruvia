@@ -27,7 +27,9 @@
 
 Map assets are bundled, so the viewer does not require an external tile service, browser API key, or frontend CDN.
 The responsive interface pairs a live event map and timeline with a compact snapshot summary; access administration keeps
-viewer accounts and reporting machines in separate, keyboard-accessible views.
+viewer accounts and reporting machines in searchable-at-a-glance tables, with focused overlay dialogs for account details,
+machine identity, token activity and edits. Clear counts and descriptions distinguish people who can view Intruvia from
+servers that can report events, and the tables adapt into cards on small screens.
 
 ## How it works
 

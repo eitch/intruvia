@@ -38,8 +38,6 @@ const assert = require('node:assert/strict');
 			if (['POST', 'PUT', 'DELETE'].includes(request.method()))
 				mutations.push({method: request.method(), csrf: request.headers()['x-intruvia-csrf']});
 		});
-		let acceptDialog = true;
-		page.on('dialog', (dialog) => { void (acceptDialog ? dialog.accept() : dialog.dismiss()); });
 		async function signIn(username, password) {
 			await page.locator('#login:not([hidden])').waitFor();
 			await page.locator('#login [name=username]').fill(username);
@@ -48,8 +46,13 @@ const assert = require('node:assert/strict');
 			await page.locator('#account:not([hidden])').waitFor();
 			assert.equal(await page.locator('#username').innerText(), username);
 		}
-		const user = () => page.locator('#admin-users > li').filter({hasText: 'browser-viewer'});
-		const machine = (username = 'browser-machine') => page.locator('#admin-machines > li').filter({hasText: username});
+		const user = () => page.locator('#admin-users > tr').filter({hasText: 'browser-viewer'});
+		const machine = (username = 'browser-machine') => page.locator('#admin-machines > tr').filter({hasText: username});
+		const userDialog = page.locator('#admin-detail-dialog');
+		const machineDialog = page.locator('#admin-detail-dialog');
+		const manageUser = () => user().getByRole('button', {name: 'Manage user browser-viewer'});
+		const manageMachine = (username = 'browser-machine') =>
+			machine(username).getByRole('button', {name: `Manage machine ${username}`});
 		await page.goto(origin);
 		await signIn('admin', 'admin-test-password');
 		await page.locator('#manage:not([hidden])').waitFor();
@@ -68,41 +71,47 @@ const assert = require('node:assert/strict');
 		await page.keyboard.press('Home');
 		assert.equal(await page.locator('#users-tab').getAttribute('aria-selected'), 'true');
 
-		await page.locator('#users-panel > details > summary').click();
+		await page.getByRole('button', {name: 'Create user', exact: true}).click();
+		await page.locator('#create-user-dialog[open]').waitFor();
 		await page.locator('#create-user-form [name=username]').fill('browser-viewer');
 		await page.locator('#create-user-form [name=firstName]').fill('Browser');
 		await page.locator('#create-user-form [name=lastName]').fill('Viewer');
 		await page.locator('#create-user-form [name=password]').fill('browser-initial-password');
 		await page.getByRole('button', {name: 'Create account', exact: true}).click();
 		await user().waitFor();
-		await user().getByText('Manage user', {exact: true}).click();
-		await user().getByLabel('New password for browser-viewer').fill('browser-updated-password');
-		await user().getByRole('button', {name: 'Set password', exact: true}).click();
-		await page.getByText('Password updated for browser-viewer.', {exact: true}).waitFor();
-		await user().getByRole('button', {name: 'Disable account', exact: true}).click();
-		await page.getByText('Account browser-viewer updated.', {exact: true}).waitFor();
-		await page.waitForFunction(() => [...document.querySelectorAll('#admin-users > li')]
-			.some((item) => item.textContent.includes('browser-viewer') && item.textContent.includes('DISABLED')));
-		await user().getByText('Manage user', {exact: true}).click();
-		await user().getByRole('button', {name: 'Enable account', exact: true}).click();
-		await page.getByText('Account browser-viewer updated.', {exact: true}).waitFor();
-		await page.waitForFunction(() => [...document.querySelectorAll('#admin-users > li')]
-			.some((item) => item.textContent.includes('browser-viewer') && item.textContent.includes('ENABLED')));
+		await manageUser().click();
+		await userDialog.getByLabel('New password for browser-viewer').fill('browser-updated-password');
+		await userDialog.getByRole('button', {name: 'Set password', exact: true}).click();
+		await page.waitForFunction(() => document.querySelector('#admin-detail-dialog [data-dialog-status]')
+			?.textContent === 'Password updated for browser-viewer.');
+		await userDialog.getByRole('button', {name: 'Disable account', exact: true}).click();
+		await page.waitForFunction(() => document.querySelector('#admin-detail-dialog [data-dialog-status]')
+			?.textContent === 'Account browser-viewer updated.');
+		assert.equal(await user().locator('[data-label="Status"]').innerText(), 'Disabled');
+		await userDialog.getByRole('button', {name: 'Enable account', exact: true}).click();
+		await page.waitForFunction(() => document.querySelector('#admin-detail-dialog [data-dialog-status]')
+			?.textContent === 'Account browser-viewer updated.');
+		assert.equal(await user().locator('[data-label="Status"]').innerText(), 'Enabled');
+		await userDialog.getByRole('button', {name: 'Close user details'}).click();
 
 		await page.locator('#machines-tab').click();
-		await page.locator('#machines-panel > details > summary').click();
+		await page.getByRole('button', {name: 'Add machine', exact: true}).click();
+		await page.locator('#create-machine-dialog[open]').waitFor();
 		await page.locator('#create-machine-form [name=machineId]').fill('browser-default');
 		await page.locator('#create-machine-form [name=validDays]').fill('400');
-		await page.getByRole('button', {name: 'Add machine', exact: true}).click();
+		await page.locator('#create-machine-form').getByRole('button', {name: 'Add machine', exact: true}).click();
 		const defaultMachine = machine('browser-default');
 		await defaultMachine.waitFor();
-		const defaultDetails = await defaultMachine.innerText();
-		assert.ok(defaultDetails.includes('browser-default · ENABLED · browser-default'));
-		assert.ok(defaultDetails.includes('browser-default · expires'));
+		assert.equal(await defaultMachine.locator('[data-label="Instance ID"]').innerText(), 'browser-default');
+		await manageMachine('browser-default').click();
+		const defaultDetails = await machineDialog.innerText();
+		assert.ok(defaultDetails.includes('browser-default'));
+		assert.ok(defaultDetails.includes('Expires'));
+		await machineDialog.getByRole('button', {name: 'Close machine details'}).click();
 		assert.equal(await page.locator('#create-machine-form [name=machineId]').inputValue(), '');
-		assert.equal(await page.locator('#create-machine-form details').getAttribute('open'), null);
+		assert.equal(await page.locator('#create-machine-dialog').getAttribute('open'), null);
 
-		await page.locator('#machines-panel > details > summary').click();
+		await page.getByRole('button', {name: 'Add machine', exact: true}).click();
 		await page.locator('#create-machine-form [name=machineId]').fill('browser-source');
 		await page.locator('#create-machine-form details summary').click();
 		await page.locator('#create-machine-form [name=username]').fill('browser-machine');
@@ -110,21 +119,23 @@ const assert = require('node:assert/strict');
 		await page.locator('#create-machine-form [name=tokenName]').fill('fail2ban');
 		await page.locator('#create-machine-form [name=validDays]').fill('30');
 		const pendingSecret = await page.locator('#issued-token').inputValue();
-		acceptDialog = false;
-		await page.getByRole('button', {name: 'Add machine', exact: true}).click();
+		await page.locator('#create-machine-form').getByRole('button', {name: 'Add machine', exact: true}).click();
+		await page.locator('.confirm-dialog[open]').waitFor();
+		await page.locator('.confirm-dialog').getByRole('button', {name: 'Cancel', exact: true}).click();
 		assert.equal(await page.locator('#issued-token').inputValue(), pendingSecret);
 		assert.equal(await machine().count(), 0);
-		acceptDialog = true;
-		await page.getByRole('button', {name: 'Add machine', exact: true}).click();
+		await page.waitForFunction(() => document.querySelector('#create-machine-dialog').open);
+		assert.ok(await page.locator('#create-machine-dialog').evaluate((dialog) => dialog.open));
+		await page.locator('#create-machine-form').getByRole('button', {name: 'Add machine', exact: true}).click();
+		await page.locator('.confirm-dialog[open]').waitFor();
+		await page.locator('.confirm-dialog').getByRole('button', {name: 'Replace token', exact: true}).click();
 		await machine().waitFor();
-		const overriddenDetails = await machine().innerText();
-		assert.ok(overriddenDetails.includes('browser-machine · ENABLED · browser-server'));
-		assert.ok(overriddenDetails.includes('fail2ban · expires'));
+		assert.equal(await machine().locator('[data-label="Instance ID"]').innerText(), 'browser-server');
 		assert.equal(await page.locator('#create-machine-form [name=machineId]').inputValue(), '');
 		assert.equal(await page.locator('#create-machine-form [name=username]').inputValue(), '');
 		assert.equal(await page.locator('#create-machine-form [name=instanceId]').inputValue(), '');
 		assert.equal(await page.locator('#create-machine-form [name=tokenName]').inputValue(), '');
-		assert.equal(await page.locator('#create-machine-form details').getAttribute('open'), null);
+		assert.equal(await page.locator('#create-machine-dialog').getAttribute('open'), null);
 		await page.getByText('Machine browser-machine is ready. Copy its token now; it cannot be shown again.',
 			{exact: true}).waitFor();
 		const firstToken = await page.locator('#issued-token').inputValue();
@@ -132,11 +143,12 @@ const assert = require('node:assert/strict');
 		if (!(await page.locator('#install-command-container').isHidden()) ||
 			!(await page.locator('#install-unavailable').isVisible()))
 			throw new Error('HTTP administration must not offer an insecure installer command');
-		if (!(await machine().innerText()).includes('event:ingest'))
+		await manageMachine().click();
+		if (!(await machineDialog.innerText()).includes('event:ingest'))
 			throw new Error('Machine token list does not show the restricted ingestion scope');
-		await machine().getByText('Install Fail2ban', {exact: true}).click();
-		assert.ok(await machine().getByText('Connect to Intruvia using HTTPS to generate a secure installation command.').isVisible());
-		assert.equal(await machine().locator('textarea').count(), 0);
+		assert.ok(await machineDialog.getByText('Connect to Intruvia using HTTPS to generate a secure installation command.').isVisible());
+		assert.equal(await machineDialog.locator('textarea').count(), 0);
+		await machineDialog.getByRole('button', {name: 'Close machine details'}).click();
 		await page.getByRole('button', {name: 'Back to events', exact: true}).click();
 		assert.ok(await page.locator('#issued-secret').isHidden());
 		assert.equal(await page.locator('#issued-token').inputValue(), '');
@@ -160,28 +172,28 @@ const assert = require('node:assert/strict');
 		await page.locator('#machines-tab').click();
 		await machine().waitFor();
 		assert.equal(await page.locator('#issued-token').inputValue(), '');
-		await machine().getByText('Install Fail2ban', {exact: true}).click();
-		const laterCommand = await machine().getByLabel('Fail2ban installation command for browser-machine').inputValue();
+		await manageMachine().click();
+		const laterCommand = await machineDialog.getByLabel('Fail2ban installation command for browser-machine').inputValue();
 		assert.ok(laterCommand.includes('https://intruvia.example.org/api/v1/fail2ban/setup.sh'));
 		assert.ok(!laterCommand.includes(firstToken));
-		assert.ok(await machine().getByText(/Tokens cannot be recovered/).isVisible());
-		await machine().getByRole('button', {name: 'Copy installation command', exact: true}).click();
+		assert.ok(await machineDialog.getByText(/Tokens cannot be recovered/).isVisible());
+		await machineDialog.getByRole('button', {name: 'Copy installation command', exact: true}).click();
 		assert.equal(await page.evaluate(() => window.copiedText), laterCommand);
 
-		await machine().getByText('Edit machine identity', {exact: true}).click();
-		await machine().getByLabel('Instance ID for browser-machine').fill('browser-server-updated');
-		await machine().getByRole('button', {name: 'Save machine identity', exact: true}).click();
-		await page.getByText('Identity updated for browser-machine; ingestion uses it immediately.', {exact: true}).waitFor();
-		if (!(await machine().innerText()).includes('browser-server-updated'))
+		await machineDialog.getByLabel('Instance ID for browser-machine').fill('browser-server-updated');
+		await machineDialog.getByRole('button', {name: 'Save machine identity', exact: true}).click();
+		await page.waitForFunction(() => document.querySelector('#admin-detail-dialog [data-dialog-status]')
+			?.textContent === 'Identity updated for browser-machine; ingestion uses it immediately.');
+		if (!(await machineDialog.innerText()).includes('browser-server-updated'))
 			throw new Error('Machine identity was not updated in the management list');
 
-		await machine().getByText('Rotate token', {exact: true}).click();
-		await machine().getByLabel('New token name for browser-machine').fill('rotation');
-		await machine().getByLabel('New token validity in days for browser-machine').fill('0');
-		await machine().getByRole('button', {name: 'Create new token', exact: true}).click();
-		await page.getByText('New token for browser-machine created. Copy it now; it cannot be shown again.',
+		await machineDialog.getByLabel('New token name for browser-machine').fill('rotation');
+		await machineDialog.getByLabel('New token validity in days for browser-machine').fill('0');
+		await machineDialog.getByRole('button', {name: 'Create new token', exact: true}).click();
+		await page.locator('#admin-status').getByText('New token for browser-machine created. Copy it now; it cannot be shown again.',
 			{exact: true}).waitFor();
-		assert.ok((await machine().innerText()).includes('practically does not expire (through 9999-12-31 UTC)'));
+		await manageMachine().click();
+		assert.ok((await machineDialog.innerText()).includes('Practically does not expire (through 9999-12-31 UTC)'));
 		const rotatedToken = await page.locator('#issued-token').inputValue();
 		if (!rotatedToken.includes(':') || rotatedToken.length < 40 || rotatedToken === firstToken)
 			throw new Error('Token rotation did not issue a distinct one-time secret');
@@ -203,42 +215,54 @@ const assert = require('node:assert/strict');
 		const deniedDownload = await page.request.get(`${origin}/api/v1/fail2ban/install.py`,
 			{headers: {Authorization: 'Bearer invalid'}});
 		assert.equal(deniedDownload.status(), 401);
-		const installCommand = await page.locator('#install-command').inputValue();
-		assert.ok(await page.locator('#install-command-container').isVisible());
+		const installCommand = await machineDialog.getByLabel('Fail2ban installation command for browser-machine').inputValue();
 		assert.ok(installCommand.includes('https://intruvia.example.org/api/v1/fail2ban/setup.sh'));
 		assert.ok(!installCommand.includes(firstToken) && !installCommand.includes(rotatedToken));
-		await page.getByRole('button', {name: 'Copy installation command', exact: true}).click();
+		await machineDialog.getByRole('button', {name: 'Copy installation command', exact: true}).click();
 		assert.equal(await page.evaluate(() => window.copiedText), installCommand);
-		const visibleMachine = await machine().innerText();
+		const visibleMachine = await machineDialog.innerText();
 		if (visibleMachine.includes(firstToken) || visibleMachine.includes(rotatedToken))
 			throw new Error('A plaintext token was included in the machine list');
+		await machineDialog.getByRole('button', {name: 'Close machine details'}).click();
 		await page.getByRole('button', {name: 'Done', exact: true}).click();
 		assert.ok(await page.locator('#issued-secret').isHidden());
 		assert.equal(await page.locator('#issued-token').inputValue(), '');
-		await machine().getByText('Install Fail2ban', {exact: true}).click();
-		assert.equal(await machine().getByLabel('Fail2ban installation command for browser-machine').inputValue(), laterCommand);
+		await manageMachine().click();
+		assert.equal(await machineDialog.getByLabel('Fail2ban installation command for browser-machine').inputValue(), laterCommand);
 
-		await machine().locator('ul > li').filter({hasText: 'fail2ban'})
+		const firstTokenRow = machineDialog.locator('.token-table tbody > tr').filter({hasText: 'fail2ban'});
+		await firstTokenRow.getByRole('button', {name: 'Revoke token', exact: true}).click();
+		await page.locator('.confirm-dialog[open]').waitFor();
+		await page.locator('.confirm-dialog').getByRole('button', {name: 'Cancel', exact: true}).click();
+		await page.waitForFunction(() => document.querySelector('#admin-detail-dialog').open);
+		assert.equal(await machineDialog.locator('.token-table tbody > tr').filter({hasText: 'fail2ban'}).count(), 1);
+		await machineDialog.locator('.token-table tbody > tr').filter({hasText: 'fail2ban'})
 			.getByRole('button', {name: 'Revoke token', exact: true}).click();
-		await page.getByText('Token fail2ban revoked.', {exact: true}).waitFor();
+		await page.locator('.confirm-dialog').getByRole('button', {name: 'Revoke token', exact: true}).click();
+		await page.locator('#admin-status').getByText('Token fail2ban revoked.', {exact: true}).waitFor();
 		assert.equal((await page.request.get(`${origin}/api/v1/fail2ban/install.py`,
 			{headers: {Authorization: `Bearer ${firstToken}`}})).status(), 401);
 		assert.equal((await page.request.get(`${origin}/api/v1/fail2ban/install.py`,
 			{headers: {Authorization: `Bearer ${rotatedToken}`}})).status(), 200);
-		await machine().locator('ul > li').filter({hasText: 'rotation'})
+		await machineDialog.locator('.token-table tbody > tr').filter({hasText: 'rotation'})
 			.getByRole('button', {name: 'Revoke token', exact: true}).click();
-		await page.getByText('Token rotation revoked.', {exact: true}).waitFor();
+		await page.locator('.confirm-dialog').getByRole('button', {name: 'Revoke token', exact: true}).click();
+		await page.locator('#admin-status').getByText('Token rotation revoked.', {exact: true}).waitFor();
 		assert.equal((await page.request.get(`${origin}/api/v1/fail2ban/install.py`,
 			{headers: {Authorization: `Bearer ${rotatedToken}`}})).status(), 401);
-		await machine().getByRole('button', {name: 'Remove machine', exact: true}).click();
+		await machineDialog.getByRole('button', {name: 'Remove machine', exact: true}).click();
+		await page.locator('.confirm-dialog').getByRole('button', {name: 'Remove machine', exact: true}).click();
 		await page.getByText('Machine browser-machine removed.', {exact: true}).waitFor();
-		await defaultMachine.locator('ul > li').filter({hasText: 'browser-default'})
+		await manageMachine('browser-default').click();
+		await machineDialog.locator('.token-table tbody > tr').filter({hasText: 'browser-default'})
 			.getByRole('button', {name: 'Revoke token', exact: true}).click();
-		await page.getByText('Token browser-default revoked.', {exact: true}).waitFor();
-		await defaultMachine.getByRole('button', {name: 'Remove machine', exact: true}).click();
+		await page.locator('.confirm-dialog').getByRole('button', {name: 'Revoke token', exact: true}).click();
+		await page.locator('#admin-status').getByText('Token browser-default revoked.', {exact: true}).waitFor();
+		await machineDialog.getByRole('button', {name: 'Remove machine', exact: true}).click();
+		await page.locator('.confirm-dialog').getByRole('button', {name: 'Remove machine', exact: true}).click();
 		await page.getByText('Machine browser-default removed.', {exact: true}).waitFor();
-		if (await page.locator('#admin-machines > li').count() !== 1 ||
-			(await page.locator('#admin-machines > li').first().innerText()) !== 'No machines have been configured.')
+		if (await page.locator('#admin-machines > tr').count() !== 1 ||
+			(await page.locator('#admin-machines > tr').first().innerText()) !== 'No machines have been configured.')
 			throw new Error('Machine removal did not update the management list');
 
 		await page.getByRole('button', {name: 'Back to events', exact: true}).click();
@@ -260,8 +284,14 @@ const assert = require('node:assert/strict');
 		await page.locator('#admin:not([hidden])').waitFor();
 		await page.locator('#users-tab').click();
 		await user().waitFor();
-		await user().getByText('Manage user', {exact: true}).click();
-		await user().getByRole('button', {name: 'Delete account', exact: true}).click();
+		await manageUser().click();
+		await userDialog.getByRole('button', {name: 'Delete account', exact: true}).click();
+		await page.locator('.confirm-dialog[open]').waitFor();
+		await page.locator('.confirm-dialog').getByRole('button', {name: 'Cancel', exact: true}).click();
+		await page.waitForFunction(() => document.querySelector('#admin-detail-dialog').open);
+		assert.equal(await user().count(), 1);
+		await userDialog.getByRole('button', {name: 'Delete account', exact: true}).click();
+		await page.locator('.confirm-dialog').getByRole('button', {name: 'Delete account', exact: true}).click();
 		await page.getByText('Account browser-viewer deleted.', {exact: true}).waitFor();
 		if (await user().count() !== 0) throw new Error('Viewer deletion did not update the management list');
 		assert.deepEqual(errors, []);

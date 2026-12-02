@@ -62,7 +62,8 @@
 			</div>
 		</section>
 		<section id="admin" class="admin-page" hidden aria-labelledby="admin-title">
-			<div class="toolbar page-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h2 id="admin-title">Manage users and machines</h2></div>
+			<div class="toolbar page-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h2 id="admin-title">Users &amp; machines</h2>
+				<p class="admin-intro">Manage who can view security activity and which servers can report it.</p></div>
 				<button id="back-to-events" class="button-ghost" type="button">Back to events</button></div>
 			<p id="admin-status" class="notice notice-info" role="status" aria-live="polite"></p>
 			<div class="admin-tabs" role="tablist" aria-label="Access management">
@@ -70,21 +71,30 @@
 				<button id="machines-tab" type="button" role="tab" aria-selected="false" aria-controls="machines-panel" tabindex="-1">Machines</button>
 			</div>
 			<section id="users-panel" class="admin-card" role="tabpanel" aria-labelledby="users-tab" tabindex="0">
-				<div class="panel-heading"><div><p class="eyebrow">VIEWER ACCESS</p><h3 id="users-title">Users</h3></div></div>
-				<p class="caption">Viewer and administrator accounts with access to Intruvia.</p>
-				<ul id="admin-users" class="admin-list"></ul>
-				<details class="admin-create"><summary>Create user</summary>
-					<form id="create-user-form"><label>Username<input name="username" required minlength="3" maxlength="128" autocomplete="off"></label>
+				<div class="admin-panel-heading"><div><p class="eyebrow">VIEWER ACCESS</p><h3 id="users-title">Users <span id="users-count" class="count-chip">0</span></h3>
+					<p class="caption">Viewer and administrator accounts with access to Intruvia.</p></div>
+					<button id="create-user" class="button-primary" type="button">Create user</button></div>
+				<div class="table-scroll"><table class="admin-table"><thead><tr><th scope="col">Name</th><th scope="col">Username</th>
+					<th scope="col">Account type</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+					<tbody id="admin-users"></tbody></table></div>
+				<dialog id="create-user-dialog" class="admin-dialog" aria-labelledby="create-user-title">
+					<div class="dialog-heading"><div><p class="eyebrow">NEW VIEWER ACCESS</p><h2 id="create-user-title">Create user</h2></div>
+						<button class="button-ghost dialog-close" type="button" data-close-dialog aria-label="Close create user dialog">Close</button></div>
+					<p class="caption">Create an account and choose whether it can also administer access.</p>
+					<p class="dialog-status" data-dialog-status role="status" aria-live="polite"></p>
+					<form id="create-user-form" class="dialog-form"><label>Username<input name="username" required minlength="3" maxlength="128" autocomplete="off"></label>
 						<label>First name<input name="firstName" required maxlength="128"></label>
 						<label>Last name<input name="lastName" required maxlength="128"></label>
 						<label>Account type<select name="kind"><option value="viewer">Viewer</option><option value="administrator">Administrator</option></select></label>
 						<label>Initial password<input name="password" type="password" autocomplete="new-password" required maxlength="1024"></label>
-						<button class="button-primary" type="submit">Create account</button></form>
-				</details>
+						<div class="dialog-actions"><button class="button-ghost" type="button" data-close-dialog>Cancel</button>
+							<button class="button-primary" type="submit">Create account</button></div></form>
+				</dialog>
 			</section>
 			<section id="machines-panel" class="admin-card" role="tabpanel" aria-labelledby="machines-tab" tabindex="0" hidden>
-				<div class="panel-heading"><div><p class="eyebrow">INGESTION SOURCES</p><h3 id="machines-title">Machines</h3></div></div>
-				<p class="caption">Reporting hosts, their stable identities and ingestion tokens.</p>
+				<div class="admin-panel-heading"><div><p class="eyebrow">INGESTION SOURCES</p><h3 id="machines-title">Machines <span id="machines-count" class="count-chip">0</span></h3>
+					<p class="caption">Reporting hosts, their stable identities and ingestion tokens.</p></div>
+					<button id="create-machine" class="button-primary" type="button">Add machine</button></div>
 				<section id="issued-secret" class="issued-secret" hidden aria-labelledby="secret-title">
 					<h4 id="secret-title">New ingestion token</h4><p>Copy this token now. It cannot be shown again.</p>
 					<textarea id="issued-token" readonly rows="3" aria-label="New token, shown once"></textarea>
@@ -96,9 +106,15 @@
 					<div id="install-command-container" hidden><textarea id="install-command" readonly rows="4" aria-label="Fail2ban installation command"></textarea>
 						<button id="copy-install-command" class="button-ghost" type="button">Copy installation command</button></div>
 				</section>
-				<ul id="admin-machines" class="admin-list"></ul>
-				<details class="admin-create"><summary>Add machine</summary>
-					<form id="create-machine-form"><label>Machine ID<input name="machineId" required minlength="3" maxlength="128"
+				<div class="table-scroll"><table class="admin-table"><thead><tr><th scope="col">Machine</th><th scope="col">Instance ID</th>
+					<th scope="col">Status</th><th scope="col">Tokens</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+					<tbody id="admin-machines"></tbody></table></div>
+				<dialog id="create-machine-dialog" class="admin-dialog" aria-labelledby="create-machine-title">
+					<div class="dialog-heading"><div><p class="eyebrow">NEW INGESTION SOURCE</p><h2 id="create-machine-title">Add machine</h2></div>
+						<button class="button-ghost dialog-close" type="button" data-close-dialog aria-label="Close add machine dialog">Close</button></div>
+					<p class="caption">Provision a stable reporting identity and issue its first ingestion token.</p>
+					<p class="dialog-status" data-dialog-status role="status" aria-live="polite"></p>
+					<form id="create-machine-form" class="dialog-form"><label>Machine ID<input name="machineId" required minlength="3" maxlength="128"
 							pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,127}" autocomplete="off"></label>
 						<p class="caption">This stable ID defaults the machine username and instance ID; the token name defaults to its first 64 characters.</p>
 						<details><summary>Advanced overrides</summary>
@@ -110,9 +126,11 @@
 						</details>
 						<label>Token validity (days; 0 = practical non-expiry)<input name="validDays" type="number" min="0" max="3650" value="365" required></label>
 						<p class="caption">Practical non-expiry uses a finite framework limit of 9999-12-31 UTC. Long-lived tokens remain revocable.</p>
-						<button class="button-primary" type="submit">Add machine</button></form>
-				</details>
+						<div class="dialog-actions"><button class="button-ghost" type="button" data-close-dialog>Cancel</button>
+							<button class="button-primary" type="submit">Add machine</button></div></form>
+				</dialog>
 			</section>
+			<dialog id="admin-detail-dialog" class="admin-dialog admin-detail-dialog" aria-labelledby="admin-detail-title"></dialog>
 		</section>
 	</main>
 </body>

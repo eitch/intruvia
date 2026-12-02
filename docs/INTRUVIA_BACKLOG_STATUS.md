@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-02 · Task 032 web interface refresh completed
+Updated: 2026-12-02 · Task 033 user and machine administration completed
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
@@ -8,7 +8,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **32 / 32**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **33 / 33**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
@@ -53,8 +53,22 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 030 | Machine-first provisioning and long-lived tokens | 005, 023, 029 | DONE | Machine-ID defaults, optional overrides, 3650-day/practical non-expiring PAT issuance and rotation, browser flows, and PostgreSQL restart/revocation lifecycle passed; see execution log. |
 | 031 | Usable access administration | 023, 029, 030 | DONE | Separate accessible user/machine lists, later installer access, additive token rotation and one-time secret protection; browser and installer checks passed, see execution log. |
 | 032 | Refresh the Intruvia web interface | 031 | DONE | [Design](architecture/032-ui-redesign.md), [verification and screenshots](verification/032-ui-redesign.txt), [login](verification/032-login.png), [viewer](verification/032-viewer.png), [admin](verification/032-admin.png). Dark responsive login/viewer/access console, four bounded-snapshot metrics, themed map/event details, and differentiated admin actions; Maven, installer and 015/016/023/032 browser checks passed. |
+| 033 | Clarify user and machine administration | 032 | DONE | [Desktop screenshot](verification/033-admin-tables-desktop.png), [mobile screenshot](verification/033-admin-tables-mobile.png). Responsive user/machine tables, create/detail dialogs and shared confirmation dialog; Maven, Node, admin/UI browser regressions and whitespace checks passed. See execution log. |
 
 ## Execution log
+
+### 2026-12-02 — task 033 completed
+
+- Junie: IN_PROGRESS → DONE after all acceptance criteria passed. Dependency 032 is DONE; no other task is active. Counts: DONE 33 / 33, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: user and machine administration now uses responsive tables and titled panels with descriptions/counts; creation, details and management use native overlay dialogs. Shared in-page confirmations preserve cancellation state and focus behavior, while the coordinator retains API calls, action status, security restrictions, one-time secrets and existing Fail2ban flows. README, backlog and browser verification coverage were updated; desktop/mobile screenshots are saved at `docs/verification/033-admin-tables-desktop.png` and `docs/verification/033-admin-tables-mobile.png`.
+- Node: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/admin-format.test.mjs` — exit 0, 3/3 tests passed. `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed.
+- Browser/package: `INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/023-run-admin-browser.sh` — exit 0; updated admin create/user/machine/token and installation flows passed. `bash docs/verification/032-run-ui-browser.sh` — exit 0; UI redesign regression passed. `bash docs/verification/033-run-admin-tables-browser.sh` — exit 0; tables, dialog Escape/focus, confirmation cancellation, mobile no-overflow and screenshots passed. All runners verified OpenJDK 25.0.5 and Maven 3.10.0, and their Maven reactor package/tests passed.
+- Quality: `git diff --check` — exit 0. No required acceptance checks remain unrun. The first 023 browser attempt exposed its stale expectation for an inline installer link; the harness was updated to check the command in the machine detail dialog and passed on rerun. Initial standalone Node attempts used the old shell-default runtime or the wrong working directory; the project Node 26 runtime and repository-root context resolved those setup issues.
+
+### 2026-12-02 — task 033 started
+
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependency 032 is DONE; no other task is active. Counts: DONE 32 / 33, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 033, next task none while active.
+- Scope: replace user and machine list items with responsive tables, move create/detail management into overlay dialogs, centralize confirmation UI, and preserve existing security, API and Fail2ban behavior. Acceptance and verification are pending.
 
 ### 2026-12-02 — task 032 completed
 
