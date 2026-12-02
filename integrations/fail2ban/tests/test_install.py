@@ -43,21 +43,21 @@ class InstallTest(unittest.TestCase):
 
 	def runner(self, command):
 		self.commands.append(command[1:])
-		stdout = 'iptables-multiport\nintruvia' if command[1:] == ['get', 'sshd', 'actions'] else ''
+		stdout = 'The jail sshd has the following actions:\nnftables, sendmail-whois-lines, intruvia' \
+				if command[1:] == ['get', 'sshd', 'actions'] else ''
 		return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr='')
 
 	def install(self, runner=None):
 		return installer.install('sshd', 'https://intruvia.example.org/api/v1/fail2ban/events',
-				paths=self.paths, confirm_default_action=True, client='fail2ban-client',
+				paths=self.paths, client='fail2ban-client',
 				runner=runner or self.runner, owner_uid=os.geteuid(), service_uid=os.geteuid())
 
-	def test_cli_help_lists_supported_actions(self):
+	def test_cli_help_documents_ssh_jail_default(self):
 		result = subprocess.run([sys.executable, str(ROOT / 'install.py'), '--help'],
 				capture_output=True, text=True, check=False)
 
 		self.assertEqual(0, result.returncode, result.stderr)
-		self.assertIn('%(action_)s', result.stdout)
-		self.assertIn('%(action_mwl)s', result.stdout)
+		self.assertIn('default: sshd', result.stdout)
 
 	def test_success_adds_notification_after_default_and_preserves_existing_files(self):
 		original_config = self.config.read_bytes()
@@ -70,13 +70,34 @@ class InstallTest(unittest.TestCase):
 
 		self.assertEqual(original_config, self.config.read_bytes())
 		self.assertEqual(original_custom, custom_jail.read_bytes())
-		self.assertEqual('[sshd]\naction = %(action_)s\n         intruvia.py[endpoint="https://intruvia.example.org/api/v1/fail2ban/events"]\n',
+		self.assertEqual('[sshd]\nenabled = true\naction = %(action_)s\n         intruvia.py[endpoint="https://intruvia.example.org/api/v1/fail2ban/events"]\n',
 				created_config.read_text().split('\n', 1)[1])
 		self.assertEqual(b'trusted intruvia.py\n', (self.action_dir / 'intruvia.py').read_bytes())
 		self.assertEqual(b'trusted intruvia_notify.py\n', (self.lib_dir / 'intruvia_notify.py').read_bytes())
 		self.assertEqual(0o644, (created_config.stat().st_mode & 0o777))
-		self.assertEqual([['-t'], ['status', 'sshd'], ['-t'], ['reload'], ['get', 'sshd', 'actions']], self.commands)
+		self.assertEqual([['-t'], ['-t'], ['reload'], ['get', 'sshd', 'actions']], self.commands)
 		self.assertNotIn('synthetic-secret-value', created_config.read_text())
+
+	def test_install_enables_ssh_without_requiring_an_active_jail(self):
+		self.config.write_text('[DEFAULT]\naction = %(action_)s\n\n[sshd]\nenabled = false\n')
+		self.config.chmod(0o644)
+
+		created_config = self.install()
+
+		self.assertIn('[sshd]\nenabled = true\naction = %(action_)s', created_config.read_text())
+		self.assertNotIn(['status', 'sshd'], self.commands)
+
+	def test_reinstall_reuses_identical_managed_files(self):
+		created_config = self.install()
+		original_config = created_config.read_bytes()
+		original_action = (self.action_dir / 'intruvia.py').read_bytes()
+		original_helper = (self.lib_dir / 'intruvia_notify.py').read_bytes()
+
+		self.assertEqual(created_config, self.install())
+
+		self.assertEqual(original_config, created_config.read_bytes())
+		self.assertEqual(original_action, (self.action_dir / 'intruvia.py').read_bytes())
+		self.assertEqual(original_helper, (self.lib_dir / 'intruvia_notify.py').read_bytes())
 
 	def test_success_preserves_effective_custom_default_mwl_action(self):
 		custom_default = self.jail_dir / 'zz-custom.conf'
@@ -132,16 +153,16 @@ class InstallTest(unittest.TestCase):
 		self.assertFalse((self.action_dir / 'intruvia.py').exists())
 		self.assertEqual([], self.commands)
 
-	def test_refuses_later_jail_specific_override_without_changes(self):
+	def test_installs_without_overwriting_existing_jail_d_configuration(self):
 		custom = self.jail_dir / 'zz-custom.local'
-		custom.write_text('[sshd]\naction = %(action_)s\n')
+		custom.write_text('[other]\nenabled = true\n')
 		custom.chmod(0o644)
+		original = custom.read_bytes()
 
-		with self.assertRaisesRegex(installer.SetupError, 'later jail-specific action override'):
-			self.install()
+		created_config = self.install()
 
-		self.assertFalse(self.lib_dir.exists())
-		self.assertEqual([], self.commands)
+		self.assertTrue(created_config.exists())
+		self.assertEqual(original, custom.read_bytes())
 
 	def test_refuses_unsupported_effective_default_action_without_changes(self):
 		self.config.write_text('[DEFAULT]\naction = custom-firewall\n\n[sshd]\nenabled = true\n')
@@ -166,7 +187,7 @@ class InstallTest(unittest.TestCase):
 		self.assertFalse(self.lib_dir.exists())
 		self.assertEqual([], self.commands)
 
-	def test_refuses_unsafe_endpoint_pat_and_unconfirmed_action(self):
+	def test_refuses_unsafe_endpoint_and_pat(self):
 		for endpoint in ('http://intruvia.example.org/api/v1/fail2ban/events',
 				'https://intruvia.example.org/api/v1/fail2ban/events?token=secret',
 				'https://intruvia.example.org/api/v1/fail2ban/events\"\n[action]'):
@@ -177,9 +198,6 @@ class InstallTest(unittest.TestCase):
 		with self.assertRaises(installer.SetupError):
 			self.install()
 		self.pat_file.chmod(0o600)
-		with self.assertRaises(installer.SetupError):
-			installer.install('sshd', 'https://intruvia.example.org/api/v1/fail2ban/events',
-					paths=self.paths, confirm_default_action=False, owner_uid=os.geteuid())
 		self.assertFalse(self.lib_dir.exists())
 		self.assertEqual([], self.commands)
 
@@ -194,7 +212,7 @@ class InstallTest(unittest.TestCase):
 		with self.assertRaises(installer.SetupError):
 			self.install(fail_new_configuration)
 
-		self.assertEqual([['-t'], ['status', 'sshd'], ['-t']], calls)
+		self.assertEqual([['-t'], ['-t']], calls)
 		self.assertFalse(self.lib_dir.exists())
 		self.assertFalse((self.action_dir / 'intruvia.py').exists())
 		self.assertFalse((self.jail_dir / 'intruvia-sshd.local').exists())
@@ -220,21 +238,94 @@ class InstallTest(unittest.TestCase):
 		self.assertEqual(2, calls.count(['reload']))
 		self.assertEqual('opaque-id:synthetic-secret-value\n', self.pat_file.read_text())
 
-	def test_refuses_if_action_not_active_after_reload_and_rolls_back(self):
+	def test_missing_action_after_reload_restarts_selected_jail_and_verifies(self):
 		calls = []
 
-		def missing_action(command):
+		def action_appears_after_restart(command):
+			calls.append(command[1:])
+			gets = calls.count(['get', 'sshd', 'actions'])
+			stdout = ('The jail sshd has the following actions:\nnftables, sendmail-whois-lines' if gets == 1 else
+					'The jail sshd has the following actions:\nintruvia, nftables, sendmail-whois-lines') \
+					if command[1:] == ['get', 'sshd', 'actions'] else ''
+			return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr='')
+
+		created_config = self.install(action_appears_after_restart)
+
+		self.assertTrue(created_config.exists())
+		self.assertEqual([['-t'], ['-t'], ['reload'], ['get', 'sshd', 'actions'],
+				['restart', 'sshd'], ['get', 'sshd', 'actions']], calls)
+
+	def test_action_matching_requires_a_complete_action_name(self):
+		for output in ('The jail sshd has the following actions:', 'not-intruvia', 'intruvia-helper',
+				'nftables, intruvia-backup', 'nftables, xintruvia'):
+			with self.subTest(output=output):
+				self.assertFalse(installer._reports_intruvia_action(output))
+		for output in ('intruvia', 'intruvia.py', 'nftables, intruvia, sendmail-whois-lines',
+				'nftables, intruvia.py[endpoint="https://example.org"]'):
+			with self.subTest(output=output):
+				self.assertTrue(installer._reports_intruvia_action(output))
+
+	def test_action_query_failure_does_not_restart_and_rolls_back(self):
+		calls = []
+
+		def failed_query(command):
+			calls.append(command[1:])
+			status = int(command[1:] == ['get', 'sshd', 'actions'])
+			return subprocess.CompletedProcess(command, status, stdout='', stderr='')
+
+		with self.assertRaisesRegex(installer.SetupError, 'unable to verify'):
+			self.install(failed_query)
+
+		self.assertNotIn(['restart', 'sshd'], calls)
+		self.assertEqual(2, calls.count(['reload']))
+		self.assertFalse((self.jail_dir / 'intruvia-sshd.local').exists())
+
+	def test_action_matching_does_not_accept_a_substring(self):
+		calls = []
+
+		def misleading_action_name(command):
+			calls.append(command[1:])
+			if command[1:] == ['get', 'sshd', 'actions']:
+				stdout = 'not-intruvia' if calls.count(['get', 'sshd', 'actions']) == 1 else 'intruvia'
+			else:
+				stdout = ''
+			return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr='')
+
+		self.install(misleading_action_name)
+
+		self.assertIn(['restart', 'sshd'], calls)
+		self.assertEqual(2, calls.count(['get', 'sshd', 'actions']))
+
+	def test_failed_jail_restart_rolls_back_with_targeted_restart(self):
+		calls = []
+
+		def fail_first_restart(command):
+			calls.append(command[1:])
+			stdout = 'iptables-multiport' if command[1:] == ['get', 'sshd', 'actions'] else ''
+			failed = command[1:] == ['restart', 'sshd'] and calls.count(['restart', 'sshd']) == 1
+			return subprocess.CompletedProcess(command, int(failed), stdout=stdout, stderr='')
+
+		with self.assertRaisesRegex(installer.SetupError, 'could not restart the selected jail'):
+			self.install(fail_first_restart)
+
+		self.assertEqual(2, calls.count(['restart', 'sshd']))
+		self.assertEqual(1, calls.count(['reload']))
+		self.assertFalse((self.jail_dir / 'intruvia-sshd.local').exists())
+
+	def test_missing_action_after_restart_rolls_back_with_targeted_restart(self):
+		calls = []
+
+		def never_reports_action(command):
 			calls.append(command[1:])
 			stdout = 'iptables-multiport' if command[1:] == ['get', 'sshd', 'actions'] else ''
 			return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr='')
 
-		with self.assertRaises(installer.SetupError):
-			self.install(missing_action)
+		with self.assertRaisesRegex(installer.SetupError, 'did not report'):
+			self.install(never_reports_action)
 
-		self.assertFalse(self.lib_dir.exists())
-		self.assertFalse((self.action_dir / 'intruvia.py').exists())
+		self.assertEqual(2, calls.count(['restart', 'sshd']))
+		self.assertEqual(1, calls.count(['reload']))
 		self.assertFalse((self.jail_dir / 'intruvia-sshd.local').exists())
-		self.assertEqual(2, calls.count(['reload']))
 
 
 if __name__ == '__main__':

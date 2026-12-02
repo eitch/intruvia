@@ -51,6 +51,7 @@
 				<filtering>false</filtering>
 				<includes>
 					<include>download-install.py</include>
+					<include>setup.sh</include>
 					<include>install.py</include>
 					<include>intruvia.py</include>
 					<include>intruvia_notify.py</include>

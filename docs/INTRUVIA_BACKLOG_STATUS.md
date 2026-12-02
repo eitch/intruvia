@@ -1,14 +1,14 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-01 · Task 029 Fail2ban installer follow-up completed
+Updated: 2026-12-02 · Task 029 Fail2ban onboarding output follow-up completed
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
 ## Execution state
 
-- Current task: **None — all numbered tasks are complete**.
-- Next task: **None — backlog complete**.
-- Completed: **30 / 30**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Current task: **None**.
+- Next task: **None**.
+- Completed: **31 / 31**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
@@ -49,10 +49,52 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 026 | Allow HTTP origins and persist actionable startup diagnostics | 023, 025 | DONE | HTTP/HTTPS origin and cookie tests, safe persistent startup diagnostics, packaged-entrypoint failure checks, PostgreSQL-backed Maven verify and HTTP Compose/Caddy configuration checks passed; see execution log below. |
 | 027 | Publish version-qualified Docker tags | 023, 024 | DONE | Both workflows publish major, minor and full-version tags, plus mutable `latest` only for non-SNAPSHOT versions; SNAPSHOT suffix detection is case-insensitive. Stable/SNAPSHOT/qualified versions and tag/push failures are covered. Prior and follow-up evidence is retained below. |
 | 028 | Simplify deployment onboarding and Fail2ban setup | 018, 021 | DONE | Release-bundle setup sequence, attached first-start exit/password behavior, subsequent Compose startup, PostgreSQL integration and packaged Compose checks passed; no release was published; see execution log. |
-| 029 | Downloadable Fail2ban onboarding | 018, 023, 028 | DONE | Follow-up preserves supported effective actions including `%(action_mwl)s`, adds secret-safe diagnostics and verifies precedence/rollback; see latest execution entry. |
+| 029 | Downloadable Fail2ban onboarding | 018, 023, 028 | DONE | Short token-free browser command downloads a credential-free public launcher; readable setup sections, protected installer flow, and default SSH setup are covered by Python, Node, REST packaging, and app authentication tests. See latest execution-log entry. |
 | 030 | Machine-first provisioning and long-lived tokens | 005, 023, 029 | DONE | Machine-ID defaults, optional overrides, 3650-day/practical non-expiring PAT issuance and rotation, browser flows, and PostgreSQL restart/revocation lifecycle passed; see execution log. |
+| 031 | Usable access administration | 023, 029, 030 | DONE | Separate accessible user/machine lists, later installer access, additive token rotation and one-time secret protection; browser and installer checks passed, see execution log. |
 
 ## Execution log
+
+### 2026-12-02 — task 029 Fail2ban onboarding output follow-up completed
+
+- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed. Dependencies 018, 023 and 028 remain DONE; tasks 030 and 031 remain DONE. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: added a credential-free public `/fail2ban/setup.sh` resource while retaining machine authentication on `/fail2ban/install.py`. The UI command is shortened to download the whole launcher to a private temporary file, require verified HTTPS and HTTP 200, then execute it; the launcher prompts for the hidden token and safely downloads/runs the authenticated setup. Setup output now has readable sections for changes, existing configuration, service impact and confirmation, with clear success verification and failure guidance. Updated deployment/specification/backlog documentation.
+- Fail2ban: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 57 tests passed, including real controlling-PTY token entry, token secrecy, download/TLS/status failures, cleanup and exit propagation. `bash -n integrations/fail2ban/setup.sh` — exit 0.
+- UI: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed, including a real verified local-TLS launcher download and fail-closed untrusted TLS behavior.
+- Java/package/auth: with OpenJDK 25.0.5 and Maven 3.10.0, `mvn -pl intruvia-rest,intruvia-app -am -Dtest=Fail2banSetupResourceTest,MachineAuthenticationTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit 0; 2 launcher resource/package tests and 3 application authentication tests passed. Maven emitted Jersey provider-registration warnings, but the route/auth tests passed. Full `mvn verify` was not run.
+- Quality: IDE incremental build succeeded; final IDE error-level lint reported no findings; `git diff --check` — exit 0. Warning-level lint surfaced weak/existing inspection warnings; new Java response/resource warnings were corrected. A live Fail2ban host smoke was not run and no host configuration was changed.
+- No release, image publication or external deployment performed.
+
+### 2026-12-02 — task 029 reopened for readable Fail2ban onboarding
+
+- Agent: Junie. Transition: DONE → IN_PROGRESS at the user's request; dependencies 018, 023 and 028 remain DONE. Tasks 030 and 031 remain DONE. Counts: DONE 30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, next task none while active.
+- Scope: format the Fail2ban setup prompts and diagnostics into readable sections and replace the long embedded shell command with a short HTTPS launcher download. Preserve the authenticated installer endpoint, token confidentiality, TLS checks, idempotence and rollback; verification pending.
+
+### 2026-12-02 — task 029 Fail2ban action verification follow-up completed
+
+- Agent: Junie. Transition: IN_PROGRESS → DONE after scoped acceptance checks passed. Dependencies 018, 023 and 028 remain DONE; tasks 030 and 031 remain DONE. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: the installer now recognizes comma-separated action lists reported by Fail2ban 1.0.x as well as one-action-per-line output. It requires an exact `intruvia` or `intruvia.py` entry, preventing substring matches; regression fixtures include the real action-list heading, successful reload and targeted-restart paths. README documents the supported output format.
+- Reproducer: before the fix, `PYTHONDONTWRITEBYTECODE=1 python3 integrations/fail2ban/tests/test_install.py` ran 20 tests and exited 1: 10 passed, 2 failed and 8 errored because the comma-separated action was rejected. After the fix, `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 53 tests passed.
+- Toolchain/quality: `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0 using that JDK. IDE incremental build succeeded; IDE error-level lint reported no findings; `git diff --check` — exit 0. Maven compilation/tests were not run because changes are Python and documentation only.
+- Live smoke: `command -v fail2ban-client` — exit 1; a live Fail2ban smoke was unavailable. Tests ran against isolated fixtures; no host configuration was changed.
+
+### 2026-12-02 — task 029 reopened for Fail2ban action verification
+
+- Agent: Junie. Transition: DONE → IN_PROGRESS at the user's request; dependencies 018, 023 and 028 remain DONE. Task 030 and 031 remain DONE. Counts: DONE 30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, next task none while active.
+- Scope: fix the action-list parser for Fail2ban 1.0.2's comma-separated output, prove it with regression tests, preserve exact-name matching and the existing restart/rollback safeguards. Verification pending.
+
+### 2026-12-02 — task 031 completed
+
+- Agent: Junie. Transition: IN_PROGRESS → DONE; dependencies 023, 029 and 030 remain DONE. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: keyboard-accessible user/machine tabs and list-first actions; each machine offers the token-free HTTPS installer and additive token rotation with explicit old-token revocation guidance. One-time tokens can be dismissed, are cleared on leaving administration, and cannot be replaced without confirmation. README and deployment guide explain the workflow.
+- Toolchain: the initial uninitialized shell reported `java: command not found`. After SDKMAN selection, `java -version` reported Temurin 25.0.5 and `mvn -version` reported Maven 3.10.0 using that JDK.
+- Browser/build: `source "${SDKMAN_DIR:-$HOME/.sdkman}/bin/sdkman-init.sh" && sdk use java 25.0.5.0+8-tem && sdk use maven 3.10.0 && java -version && mvn -version && INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/023-run-admin-browser.sh` — exit 0; Maven package succeeded for all five modules and Chromium 158.0.8127.88 passed the real-application/PostgreSQL admin flow, tab keyboard navigation, later installation access, overlapping tokens and individual revocation, dismissal/leave clearing, viewer denial and CSRF checks. HTTPS UI origin was simulated by rewriting the client origin against the HTTP fixture; an end-to-end browser session over real HTTPS was not run.
+- Installer/quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed, including verified real local TLS download; IDE incremental build — success; IDE error-level lint on changed HTML/CSS/JS/browser test — no reported problems; `git diff --check` — exit 0. Maven `verify` integration suite was not rerun; no release or deployment performed. Existing uncommitted task 029 work was preserved.
+
+### 2026-12-02 — task 031 started
+
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 023, 029 and 030 are DONE; no other task is active. Scope and acceptance are recorded in the numbered backlog.
+- Verification pending. Counts: DONE 30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 031, next task none.
 
 ### 2026-12-01 — task 029 Fail2ban installer follow-up completed
 
@@ -1055,3 +1097,46 @@ A failed check keeps the task incomplete. If a previously completed task needs r
 - Deployment/package checks: `bash scripts/verify-compose-startup.sh` — exit 0; fresh extracted bundle checksum, attached one-time first start, normal `docker compose up -d`, health, restart and offline password reset passed. `bash scripts/test-deployment-tarball.sh` — exit 0; bundle contents/checksums passed. Documentation validation — exit 0; checked local links/anchors and shell syntax in eight documents, release-command ordering, no build/Python setup in the Compose happy path, and two distinct 128-bit passwords in a mode-0600 `.env` using the documented OpenSSL/sed commands. `bash -n scripts/verify-compose-startup.sh` and `git diff --check` — exit 0.
 - Corrected verification harness attempts: an intermediate test edit tried to use `Process` as `AutoCloseable` and failed compilation; it was reverted because Java `Process` is not `AutoCloseable`, then the test passed. The first documentation-order assertion matched `docker compose up -d` as a prefix of the database command; it was corrected to compare exact command lines, and the full documentation validation passed. No assertions were weakened.
 - Release limitation: GitHub's public releases API confirms the versioned archive and checksum asset naming pattern, but no image or release was built or published in this task. A future release must include this entrypoint change before the attached first-start behavior is available from its downloadable bundle; no live deployment was run.
+
+### 2026-12-02 — task 029 interactive terminal follow-up completed
+
+- Junie: DONE → IN_PROGRESS → DONE at the user's request to resolve the reported `/dev/tty` refusal. Dependencies 018, 023 and 028 remain DONE; task 030 is unchanged. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Previous completion evidence is retained above.
+- Changes: the bootstrap opens `/dev/tty` as separate read-only and write-only streams, avoiding unsupported random-access behavior while preserving the PAT-on-standard-input flow. The README now requires an interactive shell/SSH session with a controlling terminal. Existing confirmation, installation safeguards, rollback and secret-safe diagnostics are unchanged.
+- Regression evidence: a new `pty.fork()` test runs the real bootstrap with the PAT on a separate pipe, enters the jail and confirmation through its controlling terminal, confirms setup success and verifies the PAT is not echoed. Its first post-change run exposed only that the test child used `os._exit()` without flushing captured stdout; explicit test-harness flushes fixed that, and the focused regression passed.
+- Toolchain: initialized SDKMAN Java 25.0.5.0+8-tem and Maven 3.10.0; `java -version` reported OpenJDK 25.0.5 and `mvn -version` reported Maven 3.10.0 with that JDK.
+- Final checks: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, 38 tests passed; `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0; `git diff --check` — exit 0; IDE incremental build — success, no problems.
+- Unrun: live Fail2ban smoke was unavailable because `fail2ban-client` is not installed; no host configuration was changed. Maven compilation/tests were not run because the implementation changes are Python/documentation only.
+
+### 2026-12-02 — task 029 guided setup completed
+
+- Junie: DONE → IN_PROGRESS → DONE at the user's request to make every installer step understandable after the jail prompt appeared blank. Dependencies 018, 023 and 028 remain DONE; task 030 is unchanged. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Previous completion evidence is retained above.
+- Revised scope: discover active jails, explain choosing one and preserving its action, guide confirmation and post-install verification, and clarify safe recovery from download errors without exposing the PAT or subprocess output.
+- Changes: the bootstrap now lists validated active jail names from `fail2ban-client status`, supports numbered or named selection, single-jail Enter, invalid-choice retry and cancellation, then explains the preserved action, root-only PAT file, validation/reload, and confirmation. Success prints concrete commands to inspect jail actions/status and directs operators to service logs if either action is absent. The UI command labels its hidden-token, HTTPS download and root setup stages, gives safe actionable recovery guidance, propagates failures and removes its private downloaded file. README and deployment instructions document the flow.
+- Regression evidence: before correction, the new missing-terminal test failed because the test host had no real `fail2ban-client`; an intermediate attempt to mock the status output had a syntax error. The fixture now supplies a successful status response so the assertion reaches the intended missing-terminal path. Focused guided-flow tests passed 7/7; final `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` passed all 43 tests.
+- Final checks: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0, tarball and SHA-256 checks passed; IDE incremental build — success, no problems; `git diff --check` — exit 0; backlog count/current-task consistency assertions passed.
+- Toolchain: initialized SDKMAN Java 25.0.5.0+8-tem and Maven 3.10.0; `java -version` reported OpenJDK 25.0.5 and `mvn -version` reported Maven 3.10.0 with that JDK. Maven compilation/tests were not run because implementation changes are Python, JavaScript and documentation.
+- Unrun: live Fail2ban smoke was unavailable because `fail2ban-client` is not installed; no host configuration was changed.
+
+### 2026-12-02 — task 029 reload-action recovery in progress
+
+- Junie: DONE → IN_PROGRESS at the user's request after setup rolled back because Fail2ban did not report the new Intruvia action after reload. Dependencies 018, 023 and 028 remain DONE; later tasks remain completed. Counts: DONE 30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, no next task while active.
+- Scope: confirm action-list command errors fail safely; if a successful reload leaves Intruvia absent, restart only the selected jail and verify again. If restart is attempted, remove owned files and restart that jail for rollback; delete the newly written PAT only after confirmed rollback and absence of the configuration. Warn operators before confirmation that restarting a jail can temporarily remove and restore bans.
+- Implementation and verification are pending.
+
+### 2026-12-02 — task 029 reload-action recovery completed
+
+- Junie: IN_PROGRESS → DONE after implementation and verification. Dependencies 018, 023 and 028 remain DONE; tasks 030 and 031 remain completed. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: after a successful reload the installer checks that the selected jail reports Intruvia. If not, it restarts only that jail and verifies again; it never restarts the full Fail2ban service. If recovery fails after a jail restart, it removes only its owned files and targets that jail for rollback, retaining the PAT unless rollback is confirmed and the installed jail configuration is absent. The prompt and operator guides warn that restarting the selected jail may temporarily remove and restore bans, without Intruvia notifications for restored bans; backlog acceptance criteria record these safeguards.
+- Python regression: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 50 tests passed, including missing action after reload, action-query failure, targeted restart success/failure, restart rollback and PAT-retention cases.
+- UI/package/quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0, archive and SHA-256 checks passed; `git diff --check` — exit 0.
+- Build/toolchain: SDKMAN-selected OpenJDK 25.0.5 and Maven 3.10.0 verified; IDE incremental build succeeded with no problems; IDE lint at error severity found no errors. Warning-level Python inspections reported warnings, chiefly exception-constructor argument and naming/protected-member inspections.
+- Unrun: live/isolated Fail2ban smoke was unavailable because both `fail2ban-client` and the Fail2ban Python package are absent. Maven compilation/tests were not run because implementation changes are Python and documentation. No host configuration, release or image was changed.
+
+### 2026-12-02 — task 029 default SSH setup follow-up completed
+
+- Junie: IN_PROGRESS → DONE after the user requested Enter-to-accept defaults, a simple SSH jail configuration and idempotent installation. Dependencies 018, 023 and 028 remain DONE; tasks 030 and 031 remain DONE. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: the bootstrap no longer queries for active jails or requires a jail selection. It creates a separate `/etc/fail2ban/jail.d/intruvia-sshd.local` configuration with `[sshd] enabled = true`, preserves a supported existing action and adds Intruvia; existing files in `jail.d` are listed with a warning that their load order may override the generated settings. Enter accepts the defaults, while `n` cancels. Identical managed files are reused, conflicting/modified files are not overwritten, and a previous PAT is restored on failure when rollback is safe. Updated the UI command, Fail2ban README, deployment guide, specification, backlog acceptance criteria and this ledger.
+- Python regression: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 52 tests passed, including Enter/default and cancellation, existing-file warning, no active-jail query, repeated setup, PAT rotation/restoration, rollback and secret-handling cases.
+- UI and quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed, including exact command/documentation matching and verified-TLS token flow. `git diff --check` — exit 0. IDE error-level lint on the changed Python installer and tests — no errors.
+- Toolchain: SDKMAN-selected `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0 using that JDK. Maven compilation/tests were not run because changes are Python, JavaScript and documentation.
+- Unrun/not changed: neither `fail2ban-client` nor the Fail2ban Python package is installed, so a live or isolated Fail2ban service smoke was unavailable. No host configuration, release or image was changed.

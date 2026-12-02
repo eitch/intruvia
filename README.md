@@ -45,12 +45,15 @@ Map assets are bundled, so the viewer does not require an external tile service,
 Follow the [deployment guide](docs/DEPLOYMENT.md) to download and start the release bundle with Compose.
 Compose administrators can select a non-root application UID/GID in `.env`; both default to `10001`. Changing the
 identity for an initialized bundle requires a stopped, backed-up ownership migration described in the deployment guide.
-After the first administrator login, use **Manage access** to create a machine and issue
+After the first administrator login, use **Manage access** and the **Machines** tab to create a machine and issue
 its one-time, `event:ingest` token. Enter a stable machine ID; it defaults the username and
 instance ID, with optional advanced overrides. Tokens may last up to 3650 days; `0` uses
 the practical finite expiry `9999-12-31 23:59:59 UTC` and remains revocable. Copy the
 displayed installation command and run it on the Fail2ban host, then paste the token at
-the prompt. See the [Fail2ban integration guide](integrations/fail2ban/README.md) for
+the prompt. Return to the machine's **Install Fail2ban** action to copy the command later
+(HTTPS required). Tokens cannot be retrieved again; if needed, use **Rotate token** to
+create and install a replacement, then revoke the old token. Manage viewer and administrator
+accounts separately on the **Users** tab. See the [Fail2ban integration guide](integrations/fail2ban/README.md) for
 custom configurations. Never replace the jail's existing firewall action or put the
 token in a command argument or URL.
 

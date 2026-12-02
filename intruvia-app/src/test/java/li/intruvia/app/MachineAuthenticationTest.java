@@ -212,6 +212,13 @@ public class MachineAuthenticationTest {
 			server.start();
 			URI uri = URI.create("http://127.0.0.1:" + connector.getLocalPort() + "/fail2ban/install.py");
 			try (HttpClient client = HttpClient.newHttpClient()) {
+				URI launcherUri = URI.create("http://127.0.0.1:" + connector.getLocalPort() + "/fail2ban/setup.sh");
+				var launcher = client.send(HttpRequest.newBuilder(launcherUri).GET().build(),
+						HttpResponse.BodyHandlers.ofString());
+				assertEquals(200, launcher.statusCode());
+				assertTrue(launcher.headers().firstValue("Content-Type").orElseThrow().startsWith("text/x-shellscript"));
+				assertTrue(launcher.body().startsWith("#!/usr/bin/env bash"));
+				assertFalse(launcher.body().contains("synthetic-secret"));
 				check(client, uri, null, 401, null);
 				check(client, uri, "Bearer invalid", 401, null);
 				check(client, uri, "Bearer " + expired, 401, null);

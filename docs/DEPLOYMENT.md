@@ -80,19 +80,41 @@ credentials on an initialized database.
 
 After the first administrator login, use **Manage access** to create a machine for each
 reporting server and assign its stable instance ID. Copy the displayed installation
-command to the Fail2ban host, run it in Bash, and paste the one-time token when prompted.
-Enter the already enabled jail name and confirm the installer should preserve its current
-action list and append Intruvia last. The host needs Bash, curl, Python 3, sudo and an
-HTTPS connection to Intruvia; the token must be transferred securely and never entered
-into a command argument, URL or shell history.
+command to the Fail2ban host and run it in Bash from an interactive shell or SSH session.
+The short command first downloads the complete credential-free launcher to a private
+temporary file over verified HTTPS and runs it only after HTTP 200. The launcher prompts
+for the token without echoing it, downloads the authenticated installer, then starts the
+guided setup with `sudo`. The token is not added to shell history or passed in a command
+argument or URL. Run from a controlling terminal; the host needs Bash, curl, Python 3,
+sudo and trusted HTTPS access to Intruvia.
 
-The command downloads the installer directly from Intruvia and protects the token file.
-It reads Fail2ban's effective jail action using its configuration precedence, supports
+The displayed command contains the configured origin. For reference, this is the same
+command with an example origin (the UI command should be copied exactly):
+
+```bash
+(set +x; umask 077; t=$(mktemp) || exit 1; trap 'rm -f -- "$t"' EXIT; s=$(curl -qfsS --proto '=https' --max-time 60 -o "$t" -w '%{http_code}' 'https://intruvia.example.org/api/v1/fail2ban/setup.sh') && [ "$s" = 200 ] || { echo 'Launcher download failed; setup not run.' >&2; exit 1; }; bash "$t" 'https://intruvia.example.org')
+```
+
+The setup presents **WHAT WILL CHANGE**, **EXISTING CONFIGURATION**, **POSSIBLE SERVICE
+IMPACT**, and **CONFIRMATION** sections. It creates a new SSH jail configuration in
+`/etc/fail2ban/jail.d`, enables `sshd`, and does not require the jail to be running already.
+Review listed `jail.d` files because load order may override Intruvia's settings; the
+installer does not replace unrelated files. Press Enter to accept the defaults or type `n`
+to cancel. If reload does not load Intruvia, only `sshd` may be restarted; this can
+temporarily remove and restore bans, and restored bans do not send Intruvia notifications.
+
+The authenticated self-contained installer creates the root-only PAT file. It reads
+Fail2ban's effective SSH action using configuration precedence, supports
 `%(action_)s` and `%(action_mwl)s`, preserves that action (including firewall and mail
-behavior), then appends Intruvia. It validates and reloads Fail2ban, refuses existing files,
-unsupported custom actions and later jail-specific overrides, and gives fixed,
-stage-specific failure guidance without exposing credentials. For custom-action,
-dedicated-user or private-CA alternatives, see the
+behavior), and appends Intruvia last. It leaves unrelated settings and files untouched,
+reuses identical managed files on rerun, and refuses modified/conflicting Intruvia targets
+or unsupported custom actions. It validates and reloads Fail2ban, verifies the `sshd` action
+list and, if reload leaves Intruvia absent, restarts only `sshd` and verifies again. Failures
+give fixed, stage-specific guidance without exposing credentials. If setup does not complete,
+check the printed diagnostic, then inspect `sudo fail2ban-client status sshd` and the Fail2ban
+service logs; existing jail files are not changed automatically. Success prints commands to
+verify the jail and its actions. For custom-action, dedicated-user or private-CA alternatives,
+see the
 [Fail2ban integration guide](../integrations/fail2ban/README.md).
 Notifications are best-effort and have no offline queue.
 
@@ -200,7 +222,8 @@ This does not rotate existing users or credentials.
 
 #### Manage viewer users, machines, and tokens
 
-For fresh installations, use **Manage access** in the browser. Create viewer accounts,
+For fresh installations, use **Manage access** in the browser. The **Users** tab lists accounts;
+expand **Create user** or a user's **Manage user** action to make changes. Create viewer accounts,
 set or reset their passwords, enable or disable accounts, and remove accounts that are
 no longer needed. Add each machine with a stable, human-readable machine ID; by default
 it becomes both the unique Strolch username and the instance ID, while the token name uses
@@ -208,13 +231,17 @@ the first 64 characters. Optional advanced overrides let you change those values
 independently. Keep the machine ID and instance mapping stable: instance IDs attribute
 events and participate in retry deduplication. The application creates an ingestion-only
 Strolch user and issues a token limited to `event:ingest`. The mapping is saved
-immediately, so no runtime file edit or restart is required.
+immediately, so no runtime file edit or restart is required. The **Machines** tab lists
+reporting hosts and provides **Add machine**, **Install Fail2ban**, and **Rotate token** actions.
+The installation command is available later from the machine's list entry over HTTPS;
+it never contains a token. If the original token is unavailable, create and copy a new one.
 
 Tokens can be valid for 1–3650 days. Enter `0` for practical non-expiry: Strolch requires
 an expiry, so Intruvia stores the finite sentinel `9999-12-31 23:59:59 UTC`, not a truly
 infinite lifetime. Long-lived tokens increase exposure if a host is compromised and
 remain revocable; securely transfer each newly displayed token, and revoke old tokens
-after a replacement is installed. Plaintext PAT values are shown only once and are never
+after a replacement is installed. Rotation creates an additional token; it does not revoke
+the old one automatically. Plaintext PAT values are shown only once and are never
 included in the machine list.
 
 The browser administration endpoints require the initial administrator session and

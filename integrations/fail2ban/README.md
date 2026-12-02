@@ -11,37 +11,58 @@ additive action template; its `ban()` callback is the Python equivalent of
 `actionban`. It does not use a shell or substitute `<matches>` or other values
 into a shell command. Start, stop, unban, reban and restored bans do not notify.
 
-## Quick setup for a supported jail action
+## Quick setup for the SSH jail
 
 1. In Intruvia **Manage access**, create a machine with a stable instance ID. Copy the
    displayed command and one-time `event:ingest` token via a protected channel; use a
    separate machine/token for each reporting host.
-2. On the Fail2ban host, run the command in Bash. Paste the token when prompted, enter
-   the enabled jail name, and confirm Intruvia should be appended after its existing action.
-   This requires Bash, curl, Python 3, sudo and a trusted HTTPS connection to Intruvia.
+2. On the Fail2ban host, run the displayed command in Bash. It is intentionally short: it
+   downloads the complete, credential-free launcher to a private temporary file, accepts
+   only HTTP 200 over verified HTTPS, then runs the launcher. The launcher asks for the
+   token through a hidden `/dev/tty` prompt, downloads the authenticated installer, and
+   starts setup with `sudo`. The token is not added to shell history or passed in a command
+   argument or URL. Use an interactive shell or SSH session with a controlling terminal.
+   The host needs Bash, curl, Python 3, sudo and a trusted HTTPS connection to Intruvia.
 
 The UI fills in your Intruvia origin. For example, replace `https://intruvia.example.org`
 in both places below with your exact HTTPS origin:
 
 ```bash
-(set +x; umask 077; unset TOKEN; read -r -s -p 'Bearer token: ' TOKEN && printf '\n' && tmp=$(mktemp) && trap 'rm -f -- "$tmp"' EXIT && status=$(printf 'Authorization: Bearer %s\n' "$TOKEN" | curl -q --proto '=https' --fail --silent --show-error --max-time 60 --header @- --output "$tmp" --write-out '%{http_code}' 'https://intruvia.example.org/api/v1/fail2ban/install.py') && [ "$status" = 200 ] && printf '%s\n' "$TOKEN" | sudo python3 "$tmp" 'https://intruvia.example.org'; result=$?; unset TOKEN; exit "$result")
+(set +x; umask 077; t=$(mktemp) || exit 1; trap 'rm -f -- "$t"' EXIT; s=$(curl -qfsS --proto '=https' --max-time 60 -o "$t" -w '%{http_code}' 'https://intruvia.example.org/api/v1/fail2ban/setup.sh') && [ "$s" = 200 ] || { echo 'Launcher download failed; setup not run.' >&2; exit 1; }; bash "$t" 'https://intruvia.example.org')
 ```
+
+The launcher reports token, HTTPS, and installer-download failures before setup. The
+installer then presents separate **WHAT WILL CHANGE**, **EXISTING CONFIGURATION**,
+**POSSIBLE SERVICE IMPACT**, and **CONFIRMATION** sections. Review the listed `jail.d`
+files because their load order may override the generated SSH settings; no unrelated file
+is replaced. Press Enter to accept the defaults or type `n` to cancel. If reload omits
+Intruvia, only `sshd` may be restarted; this can temporarily remove and restore bans, and
+restored bans do not send Intruvia notifications. After setup, use the printed commands to
+verify the `sshd` action list and jail status.
 
 The installer reads jail configuration in Fail2ban's precedence order and supports the
 standard `%(action_)s` and `%(action_mwl)s` actions, whether inherited from `[DEFAULT]` or
-set on the selected jail. It preserves the effective action exactly and appends Intruvia
-last, so the existing firewall and any mail behavior remain enabled. Existing settings
+set on the SSH jail. It creates `/etc/fail2ban/jail.d/intruvia-sshd.local`, enables
+`sshd`, preserves its effective supported action exactly and appends Intruvia last, so
+the existing firewall and any mail behavior remain enabled. Existing settings
 such as `bantime`, `findtime`, `ignoreip`, `mta`, `destemail`, `logtarget` and `dbpurgeage`
-are left untouched. Other custom action lists and a later jail-specific `*.local` override
-require the manual procedure below.
+are left untouched. Other custom action lists require the manual procedure below. A later
+jail-specific `*.local` file can still override the generated action, so review the listed
+files and use the manual procedure if another file defines an SSH action after Intruvia.
 
-The installer refuses existing target files and unsafe paths, validates and reloads
-Fail2ban, and rolls back only newly created files on failure when safe. Errors identify
-the failed setup stage without printing tokens or untrusted command output. If reload or
-rollback cannot be confirmed, it retains the token and tells you to inspect the
-installation before retrying. The token is stored in a root-only file, not in the command,
-arguments, URL or jail configuration. A dedicated Fail2ban service account or private CA
-also requires the manual procedure below.
+The installer validates and reloads Fail2ban, then verifies that `sshd` reports the
+Intruvia action. It recognizes both one-action-per-line output and comma-separated lists
+such as Fail2ban 1.0.x returns, matching complete action names only. If reload succeeds
+but the action is absent, it restarts only `sshd` and verifies again; it does not restart
+the whole Fail2ban service. A jail restart may
+temporarily remove and restore existing bans, and restored bans do not send Intruvia
+notifications. Identical managed files are reused on rerun; modified or conflicting
+Intruvia target files are never overwritten. The protected PAT can be safely reused or
+rotated, and is restored after a failed setup when rollback is confirmed; it is retained
+if the live configuration or rollback state is uncertain. Errors identify the failed setup
+stage without printing tokens or untrusted command output. The token is stored in a
+root-only file, not in the command, arguments, URL or jail configuration. A dedicated
+Fail2ban service account or private CA also requires the manual procedure below.
 
 Confirm that both actions are active with `sudo fail2ban-client get sshd actions`. Test
 only in a disposable jail; do not ban a real administrator. See the [deployment guide](../../docs/DEPLOYMENT.md#connect-a-fail2ban-host)
