@@ -14,11 +14,11 @@ final class RuntimeConfiguration {
 		for (String key : new String[]{"session.ttl.minutes", "session.maxKeepAlive.minutes"}) {
 			try {
 				int minutes = Integer.parseInt(sessions.getAsMap().getOrDefault(key, "30"));
-				if (minutes >= 1 && minutes <= 1440) continue;
+				if (minutes >= 1 && minutes <= 10080) continue;
 			} catch (NumberFormatException e) {
 				// Fixed setting name only, never the configured value.
 			}
-			throw new ConfigurationFailure("Invalid SessionHandler setting: " + key + " (1–1440 minutes required)");
+			throw new ConfigurationFailure("Invalid SessionHandler setting: " + key + " (1–10080 minutes required)");
 		}
 	}
 
