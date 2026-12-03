@@ -156,12 +156,7 @@
 					<h4 id="secret-title">New ingestion token</h4><p>Copy this token now. It cannot be shown again.</p>
 					<textarea id="issued-token" readonly rows="3" aria-label="New token, shown once"></textarea>
 					<button id="copy-token" class="button-ghost" type="button">Copy token</button> <button id="dismiss-token" class="button-ghost" type="button">Done</button>
-					<h4>Install on the Fail2ban host</h4>
-					<p>On the host, use Bash, curl, Python 3 and sudo. Run this command, paste the token when prompted,
-						then select an enabled jail and confirm its action.</p>
-					<p id="install-unavailable" hidden>Connect to Intruvia using HTTPS to generate a secure installation command.</p>
-					<div id="install-command-container" hidden><textarea id="install-command" readonly rows="4" aria-label="Fail2ban installation command"></textarea>
-						<button id="copy-install-command" class="button-ghost" type="button">Copy installation command</button></div>
+					<div id="issued-setup"></div>
 				</section>
 				<div class="table-scroll"><table class="admin-table"><thead><tr><th scope="col">Machine</th><th scope="col">Instance ID</th>
 					<th scope="col">Status</th><th scope="col">Tokens</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
@@ -174,6 +169,7 @@
 					<form id="create-machine-form" class="dialog-form"><label>Machine ID<input name="machineId" required minlength="3" maxlength="128"
 							pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,127}" autocomplete="off"></label>
 						<p class="caption">This stable ID defaults the machine username and instance ID; the token name defaults to its first 64 characters.</p>
+						<div id="create-machine-setup"></div>
 						<details><summary>Advanced overrides</summary>
 							<label>Machine username override (optional)<input name="username" minlength="3" maxlength="128"
 								pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,127}" autocomplete="off"></label>

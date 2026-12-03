@@ -64,17 +64,19 @@ identity for an initialized bundle requires a stopped, backed-up ownership migra
 After the first administrator login, use **Manage access** and the **Machines** tab to create a machine and issue
 its one-time, `event:ingest` token. Enter a stable machine ID; it defaults the username and
 instance ID, with optional advanced overrides. Tokens may last up to 3650 days; `0` uses
-the practical finite expiry `9999-12-31 23:59:59 UTC` and remains revocable. Copy the
-displayed installation command and run it on the Fail2ban host, then paste the token at
-the prompt. Return to the machine's **Install Fail2ban** action to copy the command later
-(HTTPS required). Tokens cannot be retrieved again; if needed, use **Rotate token** to
-create and install a replacement, then revoke the old token. Manage viewer and administrator
-accounts separately on the **Users** tab. For CrowdSec, configure its HTTP notification plugin with the same scoped machine credential and the `/api/v1/crowdsec/events` endpoint; see the [CrowdSec integration guide](integrations/crowdsec/README.md). The **GeoIP** tab shows database availability,
+the practical finite expiry `9999-12-31 23:59:59 UTC` and remains revocable. Choose
+**Fail2ban** or **CrowdSec** in the producer setup and follow the displayed command and
+configuration. The one-line setup commands require HTTPS and prompt for the token privately;
+CrowdSec's command creates a new root-only plugin file but does not edit profiles or reload
+CrowdSec. Open the machine details later to view either producer's setup again. Tokens cannot
+be retrieved again; if needed, use **Rotate token** to create and install a replacement, then
+revoke the old token. Manage viewer and administrator accounts separately on the **Users** tab.
+For full manual procedures, see the [Fail2ban integration guide](integrations/fail2ban/README.md)
+and [CrowdSec integration guide](integrations/crowdsec/README.md). The **GeoIP** tab shows database availability,
 known network count, build/load times, freshness, update failures and lookup outcomes.
 Administrators can also read the uncached `GET /api/v1/admin/geoip` status endpoint with
-their viewer session. See the [Fail2ban integration guide](integrations/fail2ban/README.md)
-for custom configurations. Never replace the jail's existing firewall action or put the
-token in a command argument or URL.
+their viewer session. Never replace the jail's existing firewall action or put a token in a
+command argument or URL.
 
 ## Project links
 

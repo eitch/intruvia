@@ -4,13 +4,14 @@ Intruvia accepts CrowdSec HTTP notification-plugin batches at `/api/v1/crowdsec/
 
 ## Configure the machine credential
 
-1. In Intruvia **Manage access** → **Machines**, create a machine with a stable instance ID for this CrowdSec installation.
+1. In Intruvia **Manage access** → **Machines**, create a machine with a stable instance ID for this CrowdSec installation and choose **CrowdSec** in the producer setup.
 2. Issue a machine PAT with only the `event:ingest` scope. The token must belong to the mapped machine user; do not use a viewer session or a broad user token.
-3. Keep the token ID and value private. The example below places the token in CrowdSec's root-managed notification configuration, so restrict the file and its parent directory (for example, owner `root`, mode `0600`). Do not commit the secret or put it in a URL.
+3. Copy the token from the one-time panel. The displayed one-line command prompts for it privately and creates a new `/etc/crowdsec/notifications/http.yaml` with mode `0600`; it refuses to overwrite an existing file. It does not edit profiles or reload CrowdSec. The source selector and setup guidance remain available when reopening machine details, but are UI-only and do not change the machine's server-side identity.
+4. Keep the token ID and value private. Manual configuration places the token in CrowdSec's root-managed notification configuration, so restrict the file and its parent directory (for example, owner `root`, mode `0600`). Do not commit the secret or put it in a URL.
 
 ## Configure CrowdSec's HTTP plugin
 
-Create or edit CrowdSec's notification plugin configuration, commonly `/etc/crowdsec/notifications/http.yaml`. Replace the origin and token placeholders with your deployment values:
+If configuring manually, create or edit CrowdSec's notification plugin configuration, commonly `/etc/crowdsec/notifications/http.yaml`. Replace the origin and token placeholders with your deployment values:
 
 ```yaml
 type: http

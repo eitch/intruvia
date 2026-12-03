@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {lastUsed, stateLabel, tokenExpiry} from './adminFormat.js';
+import MachineSetup from './MachineSetup.js';
 
 function element(tag, text = '', className = '') {
 	const value = document.createElement(tag);
@@ -18,7 +19,7 @@ function addInfo(list, label, value) {
 	list.append(element('dt', label), element('dd', value));
 }
 
-export default function MachineDialog(machine, {command, onClose, onSaveIdentity, onCopyInstall,
+export default function MachineDialog(machine, {origin, source, onSourceChange, onClose, onCopyInstall,
 	onCreateToken, onRevokeToken, onRemove}) {
 	const content = element('div', '', 'dialog-content');
 	const heading = element('div', '', 'dialog-heading');
@@ -62,23 +63,8 @@ export default function MachineDialog(machine, {command, onClose, onSaveIdentity
 	});
 	content.append(identity);
 
-	const install = element('section', '', 'dialog-section admin-install');
-	install.append(element('h3', 'Install Fail2ban'));
-	install.append(element('p', 'Run on the Fail2ban host with an active token for this machine. Tokens cannot be recovered; ' +
-		'if you no longer have one, rotate the token and copy the new one.', 'caption'));
-	if (command) {
-		const field = element('textarea');
-		field.readOnly = true;
-		field.rows = 4;
-		field.value = command;
-		field.setAttribute('aria-label', `Fail2ban installation command for ${machine.username}`);
-		const copy = button('Copy installation command');
-		copy.addEventListener('click', () => onCopyInstall(field));
-		install.append(field, copy);
-	} else {
-		install.append(element('p', 'Connect to Intruvia using HTTPS to generate a secure installation command.', 'notice notice-warning'));
-	}
-	content.append(install);
+	const setup = MachineSetup({origin, source, onSourceChange, onCopyCommand: onCopyInstall});
+	content.append(setup.element);
 
 	const tokensSection = element('section', '', 'dialog-section');
 	tokensSection.append(element('h3', 'Active tokens'));
@@ -146,7 +132,7 @@ export default function MachineDialog(machine, {command, onClose, onSaveIdentity
 	rotateForm.append(nameLabel, daysLabel, createToken);
 	rotateForm.addEventListener('submit', (event) => {
 		event.preventDefault();
-		onCreateToken({name: name.value, validDays: Number(days.value)}, createToken);
+		onCreateToken({name: name.value, validDays: Number(days.value)}, createToken, setup.getSource());
 	});
 	rotation.append(rotateForm);
 	content.append(rotation);

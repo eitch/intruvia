@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as api from '../api/viewer.js';
 import ConfirmDialog from '../components/ConfirmDialog.js';
-import {fail2banInstallCommand} from './fail2banInstall.js';
 import GeoIpPanel from './admin/GeoIpPanel.js';
 import MachineDialog from './admin/MachineDialog.js';
+import MachineSetup from './admin/MachineSetup.js';
 import {renderMachineTable} from './admin/MachineTable.js';
 import UserDialog from './admin/UserDialog.js';
 import {renderUserTable} from './admin/UserTable.js';
@@ -21,9 +21,8 @@ export default class AdminPage {
 		this.machineCount = root.querySelector('#machines-count');
 		this.secret = root.querySelector('#issued-secret');
 		this.secretValue = root.querySelector('#issued-token');
-		this.installCommand = root.querySelector('#install-command');
-		this.installContainer = root.querySelector('#install-command-container');
-		this.installUnavailable = root.querySelector('#install-unavailable');
+		this.issuedSetup = root.querySelector('#issued-setup');
+		this.createSetupContainer = root.querySelector('#create-machine-setup');
 		this.createUserDialog = root.querySelector('#create-user-dialog');
 		this.createMachineDialog = root.querySelector('#create-machine-dialog');
 		this.detailDialog = root.querySelector('#admin-detail-dialog');
@@ -42,6 +41,10 @@ export default class AdminPage {
 		this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab'), this.alertsTab, this.geoIpTab];
 		this.userData = [];
 		this.machineData = [];
+		this.machineSources = new Map();
+		this.createSetup = MachineSetup({origin: window.location.origin,
+			onCopyCommand: (field) => this.copyInstallCommand(field)});
+		this.createSetupContainer.replaceChildren(this.createSetup.element);
 		this.activeDetail = null;
 		this.detailMessage = '';
 		this.dialogGeneration = 0;
@@ -81,8 +84,6 @@ export default class AdminPage {
 		this.detailDialog.addEventListener('cancel', () => { this.activeDetail = null; }, {signal: this.controller.signal});
 		root.querySelector('#copy-token').addEventListener('click', () => this.copyToken(), {signal: this.controller.signal});
 		root.querySelector('#dismiss-token').addEventListener('click', () => this.hideSecret(), {signal: this.controller.signal});
-		root.querySelector('#copy-install-command').addEventListener('click', () => this.copyInstallCommand(),
-			{signal: this.controller.signal});
 	}
 
 	selectTab(selected, focus = false) {
@@ -107,7 +108,7 @@ export default class AdminPage {
 		this.selectTab(this.tabs[index], true);
 	}
 
-	async load(message = null) {
+	async load(message = null, {updateDetailMessage = true} = {}) {
 		this.status.textContent = 'Loading administration settings…';
 		try {
 			const [users, machines, alerting] = await Promise.all([
@@ -119,7 +120,7 @@ export default class AdminPage {
 			this.renderMachines(machines.machines);
 			this.renderAlerting(alerting);
 			this.status.textContent = message ?? 'Changes take effect immediately. Ingestion tokens are shown only when created.';
-			if (message) this.detailMessage = message;
+			if (message && updateDetailMessage) this.detailMessage = message;
 			this.refreshOpenDetail();
 		} catch (error) {
 			this.handleError(error);
@@ -369,11 +370,13 @@ export default class AdminPage {
 			onSetState: (state, button) => this.setUserState(data.username, state, button),
 			onDelete: (button) => this.deleteUser(data.username, button)
 		}) : MachineDialog(data, {
-			command: fail2banInstallCommand(window.location.origin),
+			origin: window.location.origin,
+			source: this.machineSources.get(data.username) ?? 'fail2ban',
+			onSourceChange: (source) => this.machineSources.set(data.username, source),
 			onClose: close,
 			onSaveIdentity: (instanceId, button) => this.setMachineIdentity(data.username, instanceId, button),
 			onCopyInstall: (field) => this.copyInstallCommand(field),
-			onCreateToken: (token, button) => this.createMachineToken(data.username, token, button),
+			onCreateToken: (token, button, source) => this.createMachineToken(data.username, token, button, source),
 			onRevokeToken: (token, button) => this.revokeMachineToken(data.username, token, button),
 			onRemove: (button) => this.removeMachine(data.username, button)
 		});
@@ -403,6 +406,7 @@ export default class AdminPage {
 		const button = form.querySelector('button[type="submit"]');
 		await this.runDialogAction(button, async () => {
 			const machineId = values.get('machineId');
+			const source = values.get('producer') || 'fail2ban';
 			const result = await api.createMachine({
 				username: values.get('username') || machineId,
 				instanceId: values.get('instanceId') || machineId,
@@ -410,9 +414,11 @@ export default class AdminPage {
 				validDays: Number(values.get('validDays'))
 			}, this.controller.signal);
 			form.reset();
+			this.createSetup.setSource('fail2ban');
 			form.querySelector('details').open = false;
 			this.createMachineDialog.close();
-			this.revealToken(result.token);
+			this.machineSources.set(result.username, source);
+			this.revealToken(result.token, source, result.username);
 			const message = `Machine ${result.username} is ready. Copy its token now; it cannot be shown again.`;
 			this.setStatus(message);
 			await this.load(message);
@@ -450,12 +456,12 @@ export default class AdminPage {
 		});
 	}
 
-	async createMachineToken(username, token, button) {
+	async createMachineToken(username, token, button, source = 'fail2ban') {
 		if (!await this.confirmReplaceSecret(this.detailDialog)) return;
 		await this.runDialogAction(button, async () => {
 			const result = await api.createMachineToken(username, token, this.controller.signal);
 			this.closeDetail();
-			this.revealToken(result.token);
+			this.revealToken(result.token, source, username);
 			const message = `New token for ${username} created. Copy it now; it cannot be shown again.`;
 			this.setStatus(message);
 			await this.load(message);
@@ -476,10 +482,24 @@ export default class AdminPage {
 		if (!await this.confirmDetail({title: 'Remove machine?', message: `Remove machine ${username}?`,
 			details: 'This machine has no active tokens and its identity mapping will be removed.',
 			confirmLabel: 'Remove machine', danger: true})) return;
-		await this.runDialogAction(button, async () => {
-			await api.deleteMachine(username, this.controller.signal);
-			await this.load(`Machine ${username} removed.`);
-		});
+		const spinner = document.createElement('span');
+		spinner.className = 'machine-removal-spinner';
+		spinner.setAttribute('aria-hidden', 'true');
+		try {
+			await this.runDialogAction(button, async () => {
+				button.prepend(spinner);
+				button.setAttribute('aria-busy', 'true');
+				const status = this.detailDialog.querySelector('[data-dialog-status]');
+				if (status) status.textContent = `Removing machine ${username}…`;
+				await api.deleteMachine(username, this.controller.signal);
+				const removedDetailIsOpen = this.activeDetail?.type === 'machine' && this.activeDetail.key === username;
+				if (removedDetailIsOpen) this.closeDetail();
+				await this.load(`Machine ${username} removed.`, {updateDetailMessage: removedDetailIsOpen || !this.activeDetail});
+			});
+		} finally {
+			spinner.remove();
+			button.removeAttribute('aria-busy');
+		}
 	}
 
 	async confirmDetail(options) {
@@ -529,12 +549,14 @@ export default class AdminPage {
 		return [this.detailDialog, this.createUserDialog, this.createMachineDialog].find((dialog) => dialog.open) ?? null;
 	}
 
-	revealToken(token) {
+	revealToken(token, source = 'fail2ban', username = null) {
 		this.secretValue.value = token;
-		const command = fail2banInstallCommand(window.location.origin);
-		this.installCommand.value = command ?? '';
-		this.installContainer.hidden = !command;
-		this.installUnavailable.hidden = !!command;
+		const setup = MachineSetup({origin: window.location.origin, source,
+			onSourceChange: (selectedSource) => {
+				if (username) this.machineSources.set(username, selectedSource);
+			},
+			onCopyCommand: (field) => this.copyInstallCommand(field)});
+		this.issuedSetup.replaceChildren(setup.element);
 		this.secret.hidden = false;
 		this.secretValue.focus();
 		this.secretValue.select();
@@ -542,7 +564,7 @@ export default class AdminPage {
 
 	hideSecret() {
 		this.secretValue.value = '';
-		this.installCommand.value = '';
+		this.issuedSetup.replaceChildren();
 		this.secret.hidden = true;
 		this.closeDialogs();
 	}
@@ -560,14 +582,15 @@ export default class AdminPage {
 		this.confirmDialog.cancel();
 	}
 
-	async copyInstallCommand(field = this.installCommand) {
+	async copyInstallCommand(field) {
+		const producer = field.dataset.producer === 'crowdsec' ? 'CrowdSec' : 'Fail2ban';
 		try {
 			await navigator.clipboard.writeText(field.value);
-			this.setStatus('Installation command copied. Run it on the Fail2ban host.');
+			this.setStatus(`Setup command copied. Run it on the ${producer} host.`);
 		} catch {
 			field.focus();
 			field.select();
-			this.setStatus('Select and copy the installation command.');
+			this.setStatus('Select and copy the setup command.');
 		}
 	}
 

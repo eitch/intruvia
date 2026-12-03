@@ -1230,3 +1230,10 @@ A failed check keeps the task incomplete. If a previously completed task needs r
 - UI and quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed, including exact command/documentation matching and verified-TLS token flow. `git diff --check` — exit 0. IDE error-level lint on the changed Python installer and tests — no errors.
 - Toolchain: SDKMAN-selected `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0 using that JDK. Maven compilation/tests were not run because changes are Python, JavaScript and documentation.
 - Unrun/not changed: neither `fail2ban-client` nor the Fail2ban Python package is installed, so a live or isolated Fail2ban service smoke was unavailable. No host configuration, release or image was changed.
+
+### 2026-12-03 — machine producer setup guidance
+
+- Scope: machine creation, one-time token issuance and machine details now offer selectable Fail2ban/CrowdSec setup guidance. CrowdSec guidance shows the HTTP plugin and IP-scope profile settings plus a one-line HTTPS-only command that prompts privately for the PAT, creates the plugin file exclusively with mode `0600`, and refuses overwrite; it does not edit profiles or reload CrowdSec. Producer choice is UI-only, and task 038's alerting status and ledger counts remain unchanged.
+- Verification: all 18 web tests passed, including command syntax, private-prompt refusal, token validation, restrictive file creation, overwrite refusal and producer selection/rendering. JavaScript syntax checks and `git diff --check` passed.
+- IDE build: attempted but blocked by compilation errors in the separately modified, pre-existing `intruvia-app/src/test/java/li/intruvia/app/AlertingIT.java` (private `ViewerSessionIT` helper access, missing `assertFalse` import and a `long`/`Integer` assertion mismatch). That alerting work was not modified for this issue.
+- Not run: no live CrowdSec or Fail2ban service setup or delivery smoke was performed; no machine credentials or host configuration were changed.
