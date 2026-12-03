@@ -127,12 +127,13 @@ export default function MachineSetup({origin, source = 'fail2ban', declaredSourc
 		instructions.append(tabs, quickPanel, manualPanel);
 		if (select.value === 'crowdsec') {
 			quickPanel.append(element('p', 'Run the command on the CrowdSec host. It prompts for the token privately and creates ' +
-				'/etc/crowdsec/notifications/http.yaml only if that file does not already exist. It does not change profiles or restart CrowdSec.', 'caption'));
+				'/etc/crowdsec/notifications/intruvia.yaml only if that file does not already exist. It does not change profiles or restart CrowdSec.', 'caption'));
 			const command = crowdsecInstallCommand(origin);
 			if (command) quickPanel.append(commandField(command, 'crowdsec', onCopyCommand));
 			else quickPanel.append(element('p', 'Connect to Intruvia using HTTPS to generate a secure setup command. Do not send a token over HTTP.',
 				'notice notice-warning'));
-			manualPanel.append(element('p', 'Create or merge the notification plugin file manually. Replace the origin and token placeholders, protect the token-containing file (for example, root-owned mode 0600), and keep TLS verification enabled.', 'caption'));
+			manualPanel.append(element('p', 'Create or merge /etc/crowdsec/notifications/intruvia.yaml manually. Replace the origin and token placeholders, ' +
+				'protect the token-containing file (for example, root-owned mode 0600), and keep TLS verification enabled.', 'caption'));
 			manualPanel.append(configuration('HTTP plugin configuration',
 				`type: http\nname: intruvia\nlog_level: info\nformat: |\n  {{ . | toJson }}\nurl: ${origin}/api/v1/crowdsec/events\nmethod: POST\nheaders:\n  Authorization: "Bearer <tokenId>:<tokenValue>"\n  Content-Type: application/json`));
 			manualPanel.append(element('p', 'The plugin configuration alone does not deliver alerts; the profile and reload steps below are required with either setup method.', 'caption'));

@@ -19,7 +19,7 @@ test('only canonical HTTPS origins produce a one-line token-free CrowdSec comman
 	assert.equal(crowdsecInstallCommand(`${origin}/path`), null);
 	assert.equal(crowdsecInstallCommand('https://user@intruvia.example.org'), null);
 	assert.ok(command.includes('sudo python3 -c'));
-	assert.ok(command.includes('/etc/crowdsec/notifications/http.yaml'));
+	assert.ok(command.includes('/etc/crowdsec/notifications/intruvia.yaml'));
 	assert.ok(command.includes('getpass.getpass'));
 	assert.ok(!command.includes('sample-token'));
 	assert.equal(command.split('\n').length, 1);
@@ -29,10 +29,15 @@ test('only canonical HTTPS origins produce a one-line token-free CrowdSec comman
 test('setup writes the plugin configuration with restrictive permissions and never overwrites', () => {
 	fs.mkdirSync('target', {recursive: true});
 	const dir = fs.mkdtempSync(path.resolve('target/crowdsec-install-'));
-	const configPath = path.join(dir, 'notifications', 'http.yaml');
+	const notificationsDir = path.join(dir, 'notifications');
+	fs.mkdirSync(notificationsDir, {recursive: true});
+	const httpConfigPath = path.join(notificationsDir, 'http.yaml');
+	fs.writeFileSync(httpConfigPath, 'operator-owned HTTP plugin configuration\n');
+	const configPath = path.join(notificationsDir, 'intruvia.yaml');
 	try {
 		const result = runSetup(configPath, 'machine-id:private-token');
 		assert.equal(result.status, 0, result.stderr);
+		assert.equal(fs.readFileSync(httpConfigPath, 'utf8'), 'operator-owned HTTP plugin configuration\n');
 		const configuration = fs.readFileSync(configPath, 'utf8');
 		assert.match(configuration, /type: http\nname: intruvia\n/);
 		assert.match(configuration, new RegExp(`url: ${origin}/api/v1/crowdsec/events`));
@@ -53,7 +58,7 @@ test('setup writes the plugin configuration with restrictive permissions and nev
 test('setup rejects malformed tokens without creating a configuration', () => {
 	fs.mkdirSync('target', {recursive: true});
 	const dir = fs.mkdtempSync(path.resolve('target/crowdsec-invalid-token-'));
-	const configPath = path.join(dir, 'http.yaml');
+	const configPath = path.join(dir, 'intruvia.yaml');
 	try {
 		const result = runSetup(configPath, 'missing-separator');
 		assert.equal(result.status, 2);
@@ -67,7 +72,7 @@ test('setup rejects malformed tokens without creating a configuration', () => {
 test('setup refuses to read a token when the private terminal prompt is unavailable', () => {
 	fs.mkdirSync('target', {recursive: true});
 	const dir = fs.mkdtempSync(path.resolve('target/crowdsec-no-terminal-'));
-	const configPath = path.join(dir, 'http.yaml');
+	const configPath = path.join(dir, 'intruvia.yaml');
 	const source = 'import getpass\ndef no_terminal(prompt):\n\traise getpass.GetPassWarning("no terminal")\n' +
 		'getpass.getpass=no_terminal\n' + crowdsecSetupPython();
 	try {

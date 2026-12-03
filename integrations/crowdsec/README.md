@@ -6,12 +6,12 @@ Intruvia accepts CrowdSec HTTP notification-plugin batches at `/api/v1/crowdsec/
 
 1. In Intruvia **Administration** → **Machines**, create a machine with a stable instance ID for this CrowdSec installation and choose **CrowdSec** in the producer setup.
 2. Issue a machine PAT with only the `event:ingest` scope. The token must belong to the mapped machine user; do not use a viewer session or a broad user token.
-3. Copy the token from the one-time panel. The displayed one-line command prompts for it privately and creates a new `/etc/crowdsec/notifications/http.yaml` with mode `0600`; it refuses to overwrite an existing file. It does not edit profiles or reload CrowdSec. The selected producer type is stored with the machine mapping as administrative metadata; it does not verify or change the producer host configuration.
+3. Copy the token from the one-time panel. The displayed one-line command prompts for it privately and creates a new `/etc/crowdsec/notifications/intruvia.yaml` with mode `0600`; it refuses to overwrite an existing file and leaves CrowdSec's default `http.yaml` untouched. It does not edit profiles or reload CrowdSec. The selected producer type is stored with the machine mapping as administrative metadata; it does not verify or change the producer host configuration.
 4. Keep the token ID and value private. Manual configuration places the token in CrowdSec's root-managed notification configuration, so restrict the file and its parent directory (for example, owner `root`, mode `0600`). Do not commit the secret or put it in a URL.
 
 ## Configure CrowdSec's HTTP plugin
 
-If configuring manually, create or edit CrowdSec's notification plugin configuration, commonly `/etc/crowdsec/notifications/http.yaml`. Replace the origin and token placeholders with your deployment values:
+If configuring manually, create a separate notification plugin configuration at `/etc/crowdsec/notifications/intruvia.yaml`; this leaves CrowdSec's default `/etc/crowdsec/notifications/http.yaml` untouched. Replace the origin and token placeholders with your deployment values:
 
 ```yaml
 type: http
@@ -43,7 +43,7 @@ Validate the plugin configuration with:
 cscli notifications test intruvia
 ```
 
-Then reload or restart CrowdSec using the service procedure for your distribution and check its notification-plugin logs. The plugin name in the profile must match `name` in `http.yaml`.
+Then reload or restart CrowdSec using the service procedure for your distribution and check its notification-plugin logs. The plugin name in the profile must match `name` in `intruvia.yaml`.
 
 ## Ingestion behavior and limits
 

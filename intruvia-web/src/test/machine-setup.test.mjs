@@ -93,7 +93,8 @@ test('machine setup tabs separate quick and manual guidance and preserve CrowdSe
 	tabs = section.findAll((element) => element.attributes.role === 'tab');
 	const command = section.find((element) => element.tagName === 'textarea');
 	assert.equal(command.dataset.producer, 'crowdsec');
-	assert.ok(command.value.includes('/etc/crowdsec/notifications/http.yaml'));
+	assert.ok(command.value.includes('/etc/crowdsec/notifications/intruvia.yaml'));
+	assert.match(section.textContent, /\/etc\/crowdsec\/notifications\/intruvia\.yaml/);
 	const code = section.findAll((element) => element.tagName === 'code').map((element) => element.textContent);
 	assert.match(code[0], /url: https:\/\/intruvia\.example\.org\/api\/v1\/crowdsec\/events/);
 	assert.match(code[0], /Bearer <tokenId>:<tokenValue>/);
@@ -106,7 +107,7 @@ test('machine setup tabs separate quick and manual guidance and preserve CrowdSe
 	const panels = section.findAll((element) => element.attributes.role === 'tabpanel');
 	assert.equal(panels[0].hidden, true);
 	assert.equal(panels[1].hidden, false);
-	assert.match(panels[1].textContent, /Create or merge the notification plugin file manually/);
+	assert.match(panels[1].textContent, /Create or merge .*intruvia\.yaml manually/);
 	section.find((element) => element.tagName === 'button' && element.textContent === 'Copy setup command').dispatch('click');
 	assert.deepEqual(copied, [command]);
 }));

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-const CONFIG_PATH = '/etc/crowdsec/notifications/http.yaml';
+const CONFIG_PATH = '/etc/crowdsec/notifications/intruvia.yaml';
 
 export function crowdsecSetupPython() {
 	return `import getpass,json,os,sys,warnings
