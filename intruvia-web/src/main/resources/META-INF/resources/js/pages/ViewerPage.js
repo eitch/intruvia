@@ -8,10 +8,11 @@ import {snapshotModel} from '../utils/snapshot.js';
 import {formatNumber, hasCoordinates} from '../utils/format.js';
 
 export default class ViewerPage {
-	constructor(root, status, onSessionEnded) {
+	constructor(root, status, onSessionEnded, showError = () => {}) {
 		this.root = root;
 		this.status = status;
 		this.onSessionEnded = onSessionEnded;
+		this.showError = showError;
 		this.controller = null;
 		this.map = null;
 		this.model = null;
@@ -73,8 +74,11 @@ export default class ViewerPage {
 		} catch (error) {
 			if ((controller.signal.aborted && !timedOut) || this.destroyed || this.controller !== controller) return;
 			if (error.status === 401 || error.status === 403) { this.onSessionEnded(); return; }
-			this.status.textContent = this.model ? 'Refresh failed. Showing the previous snapshot. Try again.' :
-				'Unable to load the snapshot or local map. Try refreshing.';
+			const message = timedOut ? 'The event request timed out. Check the connection and try again.' :
+				this.model ? 'Refresh failed. Showing the previous snapshot. Try again.' :
+				'Unable to load the snapshot or local map. Check the connection and try again.';
+			this.status.textContent = message;
+			if (!isRecovery) this.showError(message, 'Events could not be loaded');
 			this.root.hidden = false;
 			if (isRecovery) {
 				this.status.textContent = 'Offline · Retrying snapshot recovery. Previously received events remain visible.';

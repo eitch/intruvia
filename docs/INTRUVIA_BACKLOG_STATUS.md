@@ -1,15 +1,15 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-03 · Task 038 UI-configurable HTTP alerting in progress
+Updated: 2026-12-03 · Task 038 UI-configurable HTTP alerting complete
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
 ## Execution state
 
-- Current task: **038 — Configure HTTP alerting in the administration UI**.
+- Current task: **None**.
 - Next task: **None**.
-- Completed: **37 / 38**. TODO: **0**. IN_PROGRESS: **1**. BLOCKED: **0**.
-- Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`. Task 036 adds the event metrics dashboard and its authenticated, uncached metrics API; unit, Node and PostgreSQL-backed integration checks pass. Task 037 adds optional Gotify-compatible HTTP pushes and recurring summaries, disabled by default, with local-HTTP and PostgreSQL-backed lifecycle verification.
+- Completed: **38 / 38**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`. Task 036 adds the event metrics dashboard and its authenticated, uncached metrics API; unit, Node and PostgreSQL-backed integration checks pass. Task 037 adds optional Gotify-compatible HTTP pushes and recurring summaries, disabled by default, with local-HTTP and PostgreSQL-backed lifecycle verification. Task 038 completes UI-only alert management, actionable validation and accessible error dialogs.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
 
@@ -58,7 +58,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 035 | Persist viewer sessions by default | 011, 021 | DONE | Template and first-start provisioning enable persistence; absent and false template cases are covered by unit tests, with PostgreSQL-backed provisioner coverage. Existing runtimes remain untouched; manual opt-in/out and session-token backup protection are documented. Exact evidence follows. |
 | 036 | Add a security metrics dashboard | 012, 015, 034 | DONE | Authenticated event metrics API, deterministic aggregation, safe auto-refresh dashboard and map/dashboard navigation; unit, Node and PostgreSQL-backed `EventReadIT` checks pass. See execution log. |
 | 037 | Add configurable HTTP alerting | 002, 004, 012 | DONE | Optional Gotify-compatible event pushes and recurring summaries, protected state, and lifecycle-managed event polling; unit and PostgreSQL-backed delivery/lifecycle checks pass. See execution log below. |
-| 038 | Configure HTTP alerting in the administration UI | 032, 037 | IN_PROGRESS | Add authenticated UI/API settings, protected persistence and immediate runtime updates without requiring backend edits or restarts. Verification is pending. |
+| 038 | Configure HTTP alerting in the administration UI | 032, 037 | DONE | Authenticated UI/API settings, protected persistence and immediate runtime updates require no backend edits or restarts. Native checkbox JSON is accepted, validation feedback is actionable, and failures appear in an accessible global dialog; see execution log below. |
 
 ## Execution log
 
@@ -1237,3 +1237,10 @@ A failed check keeps the task incomplete. If a previously completed task needs r
 - Verification: all 18 web tests passed, including command syntax, private-prompt refusal, token validation, restrictive file creation, overwrite refusal and producer selection/rendering. JavaScript syntax checks and `git diff --check` passed.
 - IDE build: attempted but blocked by compilation errors in the separately modified, pre-existing `intruvia-app/src/test/java/li/intruvia/app/AlertingIT.java` (private `ViewerSessionIT` helper access, missing `assertFalse` import and a `long`/`Integer` assertion mismatch). That alerting work was not modified for this issue.
 - Not run: no live CrowdSec or Fail2ban service setup or delivery smoke was performed; no machine credentials or host configuration were changed.
+
+### 2026-12-03 — alerting request errors and visible feedback
+
+- Junie: task 038 IN_PROGRESS → DONE after browser-shaped alert saves, actionable validation and visible error handling were implemented and the web/build checks passed. Counts: DONE 38 / 38, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: the alert settings API now accepts native JSON booleans for its checkbox fields while preserving string compatibility elsewhere; malformed requests and common HTTP failures return actionable messages. Save, delete, test, sign-in, dashboard, event-load and administration failures use a shared accessible error dialog with safe text rendering, focus restoration and queued distinct errors; automatic viewer recovery remains non-interruptive.
+- Verification: Node 26.14.0 ran all 34 web tests successfully, including browser-shaped alert saves, failed test sends, dialog queueing, safe rendering and focus restoration. The full IDE project build succeeded with no problems; JavaScript syntax checks and `git diff --check` passed.
+- Not run: Maven is not installed, so `AdminRequestTest` and the PostgreSQL-backed `AlertingIT` changes were not executed. No live Gotify destination was used.

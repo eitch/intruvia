@@ -156,7 +156,8 @@ public final class AdministrationResource {
 				"summaryPriority", "summaryIntervalHours", "pollIntervalSeconds") : Set.of("endpoint", "authenticationHeaderName",
 				"authenticationHeaderValue", "clearAuthentication", "pushEnabled", "pushTitle", "pushPriority",
 				"summaryEnabled", "summaryTitle", "summaryPriority", "summaryIntervalHours", "pollIntervalSeconds");
-		Map<String, String> fields = AdminRequest.read(headers, body, allowed);
+		Map<String, String> fields = AdminRequest.read(headers, body, allowed,
+				Set.of("clearAuthentication", "pushEnabled", "summaryEnabled"));
 		AdminRequest.requireFields(fields, Set.of("endpoint", "authenticationHeaderName", "clearAuthentication", "pushEnabled",
 				"pushTitle", "pushPriority", "summaryEnabled", "summaryTitle", "summaryPriority",
 				"summaryIntervalHours", "pollIntervalSeconds"));
@@ -519,17 +520,17 @@ public final class AdministrationResource {
 			return true;
 		if ("false".equals(value))
 			return false;
-		throw ViewerHttp.failure(400);
+		throw ViewerHttp.failure(400, name + " must be true or false.");
 	}
 
 	private static int settingInteger(Map<String, String> fields, String name) {
 		String value = fields.get(name);
 		if (value == null || !value.matches("[0-9]{1,4}"))
-			throw ViewerHttp.failure(400);
+			throw ViewerHttp.failure(400, name + " must be a whole number.");
 		try {
 			return Integer.parseInt(value);
 		} catch (NumberFormatException e) {
-			throw ViewerHttp.failure(400);
+			throw ViewerHttp.failure(400, name + " must be a whole number.");
 		}
 	}
 

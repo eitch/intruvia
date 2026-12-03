@@ -124,6 +124,12 @@ public class AlertingIT {
 					String validation = JsonParser.parseString(invalid.body()).getAsJsonObject().getAsJsonObject("error")
 							.get("message").getAsString();
 					assertTrue("save failure should explain how to fix the endpoint", validation.contains("HTTP(S)"));
+					var invalidBoolean = ViewerSessionIT.check(ViewerSessionIT.adminSend(client, app, "POST", "/admin/alerts",
+							settings(firstEndpoint, "", "", false).replace("\"pushEnabled\":false", "\"pushEnabled\":\"maybe\""),
+							headers), 400);
+					String booleanValidation = JsonParser.parseString(invalidBoolean.body()).getAsJsonObject()
+							.getAsJsonObject("error").get("message").getAsString();
+					assertTrue("invalid checkbox values should explain the expected boolean", booleanValidation.contains("pushEnabled must be true or false"));
 
 					var noCsrf = java.util.Map.of("Cookie", adminCookie, "Content-Type", "application/json");
 					ViewerSessionIT.check(ViewerSessionIT.adminSend(client, app, "POST", "/admin/alerts", firstSettings, noCsrf), 403);
@@ -200,8 +206,8 @@ public class AlertingIT {
 	private static String settings(String endpoint, String headerName, String headerValue, boolean pushEnabled) {
 		return """
 				{"endpoint":"%s","authenticationHeaderName":"%s","authenticationHeaderValue":"%s",
-				"clearAuthentication":"false","pushEnabled":"%s","pushTitle":"Intruvia event","pushPriority":5,
-				"summaryEnabled":"false","summaryTitle":"Intruvia summary","summaryPriority":5,
+				"clearAuthentication":false,"pushEnabled":%s,"pushTitle":"Intruvia event","pushPriority":5,
+				"summaryEnabled":false,"summaryTitle":"Intruvia summary","summaryPriority":5,
 				"summaryIntervalHours":24,"pollIntervalSeconds":1}
 				""".formatted(endpoint, headerName, headerValue, pushEnabled).replace("\n", "");
 	}

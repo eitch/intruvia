@@ -169,7 +169,8 @@
 					<form id="create-machine-form" class="dialog-form"><label>Machine ID<input name="machineId" required minlength="3" maxlength="128"
 							pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,127}" autocomplete="off"></label>
 						<p class="caption">This stable ID defaults the machine username and instance ID; the token name defaults to its first 64 characters.</p>
-						<div id="create-machine-setup"></div>
+						<label>Ingestion producer<select name="producer"><option value="fail2ban" selected>Fail2ban</option>
+							<option value="crowdsec">CrowdSec</option></select></label>
 						<details><summary>Advanced overrides</summary>
 							<label>Machine username override (optional)<input name="username" minlength="3" maxlength="128"
 								pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,127}" autocomplete="off"></label>

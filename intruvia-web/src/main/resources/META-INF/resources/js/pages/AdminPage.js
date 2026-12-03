@@ -9,10 +9,11 @@ import UserDialog from './admin/UserDialog.js';
 import {renderUserTable} from './admin/UserTable.js';
 
 export default class AdminPage {
-	constructor(root, username, sessionEnded) {
+	constructor(root, username, sessionEnded, showError = () => {}) {
 		this.root = root;
 		this.username = username;
 		this.sessionEnded = sessionEnded;
+		this.showError = showError;
 		this.controller = new AbortController();
 		this.status = root.querySelector('#admin-status');
 		this.users = root.querySelector('#admin-users');
@@ -22,7 +23,6 @@ export default class AdminPage {
 		this.secret = root.querySelector('#issued-secret');
 		this.secretValue = root.querySelector('#issued-token');
 		this.issuedSetup = root.querySelector('#issued-setup');
-		this.createSetupContainer = root.querySelector('#create-machine-setup');
 		this.createUserDialog = root.querySelector('#create-user-dialog');
 		this.createMachineDialog = root.querySelector('#create-machine-dialog');
 		this.detailDialog = root.querySelector('#admin-detail-dialog');
@@ -42,9 +42,6 @@ export default class AdminPage {
 		this.userData = [];
 		this.machineData = [];
 		this.machineSources = new Map();
-		this.createSetup = MachineSetup({origin: window.location.origin,
-			onCopyCommand: (field) => this.copyInstallCommand(field)});
-		this.createSetupContainer.replaceChildren(this.createSetup.element);
 		this.activeDetail = null;
 		this.detailMessage = '';
 		this.dialogGeneration = 0;
@@ -254,7 +251,10 @@ export default class AdminPage {
 		try {
 			const result = await api.testAlertingSettings(this.alertingPayload(true), this.controller.signal);
 			if (this.controller.signal.aborted) return;
-			this.alertingStatus.textContent = result.message;
+			this.alertingStatus.textContent = result.message || (result.delivered ?
+				'Test notification delivered.' : 'The destination did not accept the test notification.');
+			if (!result.delivered)
+				this.showError(this.alertingStatus.textContent, 'Test notification was not delivered');
 		} catch (error) {
 			this.showAlertingError(error, 'test');
 		} finally {
@@ -291,8 +291,13 @@ export default class AdminPage {
 			`Intruvia could not ${action} this notification. Check the service connection and try again.`;
 		const message = error.message && error.message !== 'Request failed. Check the service and try again.' ?
 			error.message : fallback;
-		this.alertingStatus.textContent = `Not saved: ${message}`;
-		this.status.textContent = `Alert notification ${action} failed: ${message}`;
+		const labels = {save: 'save', test: 'send a test notification to', delete: 'delete'};
+		const titles = {save: 'Notification could not be saved', test: 'Test notification failed',
+			delete: 'Notification could not be deleted'};
+		const actionLabel = labels[action] ?? action;
+		this.alertingStatus.textContent = `Unable to ${actionLabel} this notification: ${message}`;
+		this.status.textContent = this.alertingStatus.textContent;
+		this.showError(message, titles[action] ?? 'Notification action failed');
 	}
 
 	async loadGeoIp() {
@@ -311,8 +316,10 @@ export default class AdminPage {
 				this.sessionEnded();
 				return;
 			}
-			this.geoIpPanel.renderError(error.status === 403 ? 'Administrator access is required.' :
-				'Unable to load GeoIP status. Try again.');
+			const message = error.status === 403 ? 'Administrator access is required.' :
+				error.message || 'Unable to load GeoIP status. Check the connection and try again.';
+			this.geoIpPanel.renderError(message);
+			this.showError(message, 'GeoIP status could not be loaded');
 		} finally {
 			this.geoIpLoading = false;
 			if (this.geoIpRefresh.isConnected) this.geoIpRefresh.disabled = false;
@@ -414,7 +421,6 @@ export default class AdminPage {
 				validDays: Number(values.get('validDays'))
 			}, this.controller.signal);
 			form.reset();
-			this.createSetup.setSource('fail2ban');
 			form.querySelector('details').open = false;
 			this.createMachineDialog.close();
 			this.machineSources.set(result.username, source);
@@ -613,8 +619,9 @@ export default class AdminPage {
 		}
 		const message = error.status === 403 ? 'Administrator access is required.' :
 			error.status === 409 ? 'That username or machine identity may already be in use, or the password may not meet the configured policy.' :
-			'Unable to complete the request. Check the values and try again.';
+			error.message || 'Intruvia could not complete the request. Check the values and connection, then try again.';
 		this.setStatus(message);
+		this.showError(message, 'Administration request failed');
 	}
 
 	destroy() {

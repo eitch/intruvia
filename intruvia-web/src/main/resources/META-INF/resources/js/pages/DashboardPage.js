@@ -6,15 +6,16 @@ import {activityBars, rankingRows} from './dashboard/dashboardFormat.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export default class DashboardPage {
-	constructor(root, onSessionEnded) {
+	constructor(root, onSessionEnded, showError = () => {}) {
 		this.root = root;
 		this.onSessionEnded = onSessionEnded;
+		this.showError = showError;
 		this.controller = null;
 		this.data = null;
 		this.destroyed = false;
 		this.status = root.querySelector('#dashboard-status');
 		this.refreshButton = root.querySelector('#dashboard-refresh');
-		this.refresh = () => this.load();
+		this.refresh = () => this.load({reportError: true});
 		this.visibility = () => {
 			if (!document.hidden && !this.root.hidden) this.load();
 		};
@@ -25,7 +26,7 @@ export default class DashboardPage {
 		}, 60000);
 	}
 
-	async load() {
+	async load({reportError = false} = {}) {
 		if (this.destroyed) return;
 		this.controller?.abort();
 		const controller = new AbortController();
@@ -46,8 +47,10 @@ export default class DashboardPage {
 				this.onSessionEnded();
 				return;
 			}
-			this.status.textContent = timedOut ? 'The dashboard request timed out. Try refreshing.' :
+			const message = timedOut ? 'The dashboard request timed out. Check the connection and try refreshing.' :
 				this.data ? 'Refresh failed. Showing the previous metrics. Try again.' : 'Unable to load dashboard metrics. Try refreshing.';
+			this.status.textContent = message;
+			if (reportError) this.showError(message, 'Dashboard could not be loaded');
 		} finally {
 			clearTimeout(deadline);
 			if (this.controller === controller) this.refreshButton.disabled = false;

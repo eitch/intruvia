@@ -358,6 +358,11 @@ dialog::backdrop { background: rgb(3 9 15 / 78%); backdrop-filter: blur(5px); }
 .confirm-dialog h2 { margin: .25rem 0 .8rem; }
 .confirm-dialog > p:not(.eyebrow) { color: #d0dce5; line-height: 1.6; }
 .confirm-dialog .dialog-actions { margin-top: 1.4rem; }
+.error-dialog { width: min(36rem, calc(100vw - 2rem)); padding: clamp(1.2rem, 3vw, 2rem); border-color: #9c4a56; }
+.error-dialog .eyebrow { color: #ff9a9f; }
+.error-dialog h2 { margin: .25rem 0 .85rem; }
+.error-dialog-message { margin: 0; padding: .85rem 1rem; color: #ffe4e5; background: #321c24; border: 1px solid #70404a; border-left: 4px solid var(--danger); border-radius: .65rem; line-height: 1.6; overflow-wrap: anywhere; }
+.error-dialog .dialog-actions { margin-top: 1.25rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) { .machine-removal-spinner { animation-duration: 2s; animation-iteration-count: 1; } }
 @media (max-width: 900px) {
@@ -419,6 +424,7 @@ dialog::backdrop { background: rgb(3 9 15 / 78%); backdrop-filter: blur(5px); }
 	.admin-dialog { width: min(100% - 1rem, 44rem); max-height: 92dvh; }
 	.admin-detail-dialog { width: min(100% - 1rem, 66rem); }
 	.dialog-content, .admin-dialog:not(.admin-detail-dialog), .confirm-dialog { padding: 1rem; }
+	.error-dialog { width: min(36rem, calc(100vw - 1rem)); }
 	.dialog-info { grid-template-columns: minmax(6.5rem, .45fr) minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

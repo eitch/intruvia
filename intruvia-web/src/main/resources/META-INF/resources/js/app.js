@@ -3,6 +3,7 @@ import * as api from './api/viewer.js';
 import ViewerPage from './pages/ViewerPage.js';
 import DashboardPage from './pages/DashboardPage.js';
 import AdminPage from './pages/AdminPage.js';
+import ErrorDialog from './components/ErrorDialog.js';
 
 const status = document.querySelector('#status');
 const loginPanel = document.querySelector('#login');
@@ -17,6 +18,8 @@ const brandHome = document.querySelector('#brand-home');
 const mapNavigation = document.querySelector('#nav-map');
 const dashboardNavigation = document.querySelector('#nav-dashboard');
 const controller = new AbortController();
+const errorDialog = new ErrorDialog(document.body);
+const showError = (message, title) => errorDialog.show(message, title);
 let page = null;
 let dashboardPage = null;
 let adminPage = null;
@@ -59,15 +62,18 @@ function showViewer(session) {
 	account.hidden = false;
 	activateNavigation(mapNavigation);
 	document.querySelector('#username').textContent = session.username;
-	page = new ViewerPage(viewerRoot, status, () => showLogin('Your session ended. Please sign in.'));
-	dashboardPage = new DashboardPage(dashboardRoot, () => showLogin('Your session ended. Please sign in.'));
+	page = new ViewerPage(viewerRoot, status, () => showLogin('Your session ended. Please sign in.'), showError);
+	dashboardPage = new DashboardPage(dashboardRoot, () => showLogin('Your session ended. Please sign in.'), showError);
 	page.load();
 	api.getUsers(controller.signal).then(() => {
 		if (attempt !== loginAttempt) return;
 		manageButton.hidden = false;
-		adminPage = new AdminPage(adminRoot, session.username, () => showLogin('Your session ended. Please sign in.'));
+		adminPage = new AdminPage(adminRoot, session.username, () => showLogin('Your session ended. Please sign in.'), showError);
 	}).catch((error) => {
-		if (error.status === 401 && attempt === loginAttempt) showLogin('Your session ended. Please sign in.');
+		if (attempt !== loginAttempt || error.name === 'AbortError') return;
+		if (error.status === 401) showLogin('Your session ended. Please sign in.');
+		else if (error.status !== 403) showError(error.message ||
+			'Intruvia could not load administration access. Check the connection and try again.', 'Administration access unavailable');
 	});
 }
 async function signIn(event) {
@@ -79,7 +85,12 @@ async function signIn(event) {
 		form.elements.password.value = '';
 		showViewer(session);
 	} catch (error) {
-		if (error.name !== 'AbortError') status.textContent = error.status === 401 ? 'Sign-in failed. Check your credentials.' : error.message;
+		if (error.name !== 'AbortError') {
+			const message = error.status === 401 ? 'Sign-in failed. Check your username and password.' :
+				error.message || 'Intruvia could not sign you in. Check the connection and try again.';
+			status.textContent = message;
+			showError(message, 'Sign-in failed');
+		}
 	} finally { button.disabled = false; }
 }
 async function signOut() {
@@ -89,13 +100,22 @@ async function signOut() {
 		showLogin('Signed out.');
 	} catch (error) {
 		if (error.status === 401) showLogin('Your session ended. Please sign in.');
-		else if (error.name !== 'AbortError') status.textContent = 'Logout failed. Your session may still be active. Try again.';
+		else if (error.name !== 'AbortError') {
+			const message = error.message || 'Your session may still be active. Check the connection and try again.';
+			status.textContent = `Sign-out failed. ${message}`;
+			showError(message, 'Sign-out failed');
+		}
 	} finally { logoutButton.disabled = false; }
 }
 async function start() {
 	try { showViewer(await api.getSession(controller.signal)); }
 	catch (error) {
-		if (error.name !== 'AbortError') showLogin(error.status === 401 ? 'Sign in with your viewer account.' : error.message);
+		if (error.name !== 'AbortError') {
+			const message = error.status === 401 ? 'Sign in with your viewer account.' :
+				error.message || 'Intruvia could not be reached. Check the connection and try again.';
+			showLogin(message);
+			if (error.status !== 401) showError(message, 'Intruvia could not be reached');
+		}
 	}
 }
 function showAdministration() {
@@ -122,7 +142,7 @@ function showDashboard() {
 	viewerRoot.hidden = true;
 	dashboardRoot.hidden = false;
 	activateNavigation(dashboardNavigation);
-	dashboardPage.load();
+	dashboardPage.load({reportError: true});
 }
 form.addEventListener('submit', signIn);
 logoutButton.addEventListener('click', signOut);
@@ -131,6 +151,12 @@ document.querySelector('#back-to-events').addEventListener('click', showEvents);
 brandHome.addEventListener('click', showEvents);
 mapNavigation.addEventListener('click', showEvents);
 dashboardNavigation.addEventListener('click', showDashboard);
-window.addEventListener('pagehide', () => { controller.abort(); page?.destroy(); dashboardPage?.destroy(); adminPage?.destroy(); });
+window.addEventListener('pagehide', () => {
+	controller.abort();
+	page?.destroy();
+	dashboardPage?.destroy();
+	adminPage?.destroy();
+	errorDialog.destroy();
+});
 window.addEventListener('pageshow', (event) => { if (event.persisted) window.location.reload(); });
 start();

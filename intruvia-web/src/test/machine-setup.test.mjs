@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import MachineDialog from '../main/resources/META-INF/resources/js/pages/admin/MachineDialog.js';
 import MachineSetup from '../main/resources/META-INF/resources/js/pages/admin/MachineSetup.js';
 
 class FakeElement {
@@ -106,4 +107,14 @@ test('CrowdSec manual configuration remains visible on HTTP but command is withh
 	assert.match(section.textContent, /Do not send a token over HTTP/);
 	assert.match(section.find((element) => element.tagName === 'code').textContent,
 		/url: http:\/\/intruvia\.example\.org\/api\/v1\/crowdsec\/events/);
+}));
+
+test('machine details continue to show producer setup instructions', () => withDocument(() => {
+	const dialog = MachineDialog({username: 'edge-node', instanceId: 'edge-node', state: 'active', tokens: []}, {
+		origin: 'https://intruvia.example.org', source: 'crowdsec'
+	});
+	const setup = dialog.find((element) => element.dataset.machineSetup !== undefined);
+	assert.ok(setup);
+	assert.equal(setup.find((element) => element.tagName === 'select').value, 'crowdsec');
+	assert.match(setup.textContent, /\/api\/v1\/crowdsec\/events/);
 }));
