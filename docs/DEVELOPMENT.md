@@ -343,9 +343,10 @@ can also restart recovery manually. Events received while hidden remain in the
 bounded model; on return, a new-events count appears. Background animation timing
 is browser-controlled and is not guaranteed. See the [recovery contract and browser
 checks](./architecture/017-browser-recovery.md). See [highlight design and measured browser checks](./architecture/016-live-highlights.md).
-Missing locations remain in the list with a reason. A degraded GeoIP notice refers
-to those stored event results, rather than current database-reader health. GeoIP
-is an approximate network location, not a person's physical location.
+Missing locations remain in the list with an individual reason. Historical GeoIP
+results do not indicate current database-reader health; consult the administrator
+GeoIP panel for the current status. GeoIP is an approximate network location, not
+a person's physical location.
 
 Leaflet 1.9.4 (BSD-2-Clause) and Natural Earth v5.1.2 public-domain 1:110m boundaries
 are packaged locally, with attribution below the map. No tile provider, API key,

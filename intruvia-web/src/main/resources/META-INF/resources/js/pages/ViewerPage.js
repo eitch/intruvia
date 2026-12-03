@@ -118,9 +118,6 @@ export default class ViewerPage {
 			`Rolling window: ${formatNumber(this.model.items.length)} of at most ${formatNumber(1000)} recent events · ` +
 			`${formatNumber(unmapped)} unmapped. ${this.model.truncated ? 'Older events omitted. ' : ''}Counts describe this window only.`;
 		this.root.querySelector('#empty').hidden = this.model.items.length !== 0;
-		this.root.querySelector('#geo-notice').textContent = this.model.items.some((event) =>
-			['UNAVAILABLE', 'ERROR'].includes(event.geo?.status)) ?
-			'Some events have degraded GeoIP results. Their original enrichment is preserved.' : '';
 	}
 
 	destroy() {

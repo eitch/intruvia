@@ -434,3 +434,13 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** Event rows render the source as a separate text element with a source class selected only from the known Fail2ban and CrowdSec types; unknown or missing sources use neutral styling and existing fallback labels. Fail2ban labels use the map's teal marker fill (`#42d4c2`) and CrowdSec labels use its orange marker fill (`#ec8b43`), while map legend swatches retain their existing styles. Snapshot and live events use the same row renderer, and scenario, time, location, details, and live highlighting remain intact. Node tests cover both known sources, unknown sources, snapshot/live rendering, safe text and consistency with map/legend colors. JavaScript syntax, full web Node tests, IDE build, and whitespace checks are recorded.
 
 **Completion evidence:** Exact Node, syntax, IDE build and whitespace results are recorded in the status ledger.
+
+## 042 — Remove the historical GeoIP degradation banner
+
+**Dependencies:** 015, 034
+
+**Scope:** Remove the map-wide warning that is derived from degraded GeoIP statuses among retained events. Keep the bounded-window unmapped count, event details and their individual GeoIP status reasons, and the current GeoIP health diagnostics available to administrators.
+
+**Acceptance criteria:** Snapshot events and subsequently received `ERROR`/`UNAVAILABLE` events remain visible, their per-event reasons and rolling-window mapped/unmapped metrics remain intact, and no history-derived GeoIP degradation notice is rendered. The current GeoIP health state remains available in the administrator GeoIP panel. Remove the unused map notice element and update product/developer documentation and the browser smoke check without weakening its existing unmapped-reason assertions. Focused and full web Node tests, JavaScript syntax, IDE build, and whitespace checks are recorded; run the browser smoke check if its existing fixture prerequisites are available.
+
+**Completion evidence:** Exact focused/full Node, syntax, IDE build, browser smoke availability/result, documentation review, and whitespace results are recorded in the status ledger.

@@ -53,7 +53,7 @@ const assert = require('node:assert/strict');
 		assert.equal(await page.locator('#login [name=password]').inputValue(), '');
 		assert.ok(await page.locator('#map svg path').count() > 170);
 		assert.equal(await page.locator('#map .leaflet-interactive').count(), 167);
-		assert.match(await page.locator('#geo-notice').innerText(), /degraded GeoIP/);
+		assert.equal(await page.locator('#geo-notice').count(), 0);
 		for (const reason of ['Non-public address', 'No location record', 'GeoIP lookup failed',
 			'GeoIP database unavailable', 'No coordinates in location record']) {
 			assert.ok(await page.locator('#events').getByText(`Unmapped: ${reason}`, {exact: true}).count() > 0);
@@ -115,7 +115,7 @@ const assert = require('node:assert/strict');
 		assert.ok(mutations.every((request) => request.csrf === '1'));
 		console.log(JSON.stringify({browser: await browser.version(), result: 'PASS', events: 1000, markers: 167,
 			checks: ['real login/session reload/logout/denied role/expired cookie', 'wrong password',
-				'bounded snapshot, partial and all unmapped reasons, zero coordinates, details popup keyboard action',
+				'bounded snapshot, no history-derived GeoIP notice, all unmapped reasons, zero coordinates, details popup keyboard action',
 				'inert HTML-like text, no browser credentials stored, no initial animations',
 				'refresh error preserves data, empty rerender clears markers, repeated map creation',
 				'mobile layout', 'no external network requests or JavaScript errors', 'CSRF headers'],

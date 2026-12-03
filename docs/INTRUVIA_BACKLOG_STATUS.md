@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-03 · Task 041 event-stream source highlighting completed
+Updated: 2026-12-03 · Task 042 GeoIP map warning completed
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
@@ -8,7 +8,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **41 / 41**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **42 / 42**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`. Task 036 adds the event metrics dashboard and its authenticated, uncached metrics API; unit, Node and PostgreSQL-backed integration checks pass. Task 037 adds optional Gotify-compatible HTTP pushes and recurring summaries, disabled by default, with local-HTTP and PostgreSQL-backed lifecycle verification. Task 038 completes UI-only alert management, actionable validation and accessible error dialogs. Task 039 groups account actions in a responsive username disclosure; its menu-specific Node and Chromium acceptance passes, with later unrelated worktree verification failures noted below.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
@@ -62,8 +62,21 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 039 | Simplify the header account controls | 032 | DONE | Map/Dashboard remain visible; Manage access and Log out are grouped under the username with admin-only access, keyboard/outside/navigation/session dismissal, active-admin indication and 320px support. See execution log for focused tests, browser evidence and subsequent unrelated-worktree failures. |
 | 040 | Add IP lookup links to event details and alert pushes | 015, 037 | DONE | Safe CrowdSec CTI and Shodan links in event details and Gotify event pushes; Java, Node, IDE build, syntax and whitespace checks passed. See execution log. |
 | 041 | Highlight event sources in the map event stream | 015, 036 | DONE | Event stream labels safely use allowlisted Fail2ban teal and CrowdSec orange classes matching map markers and legend swatches; unknown sources remain neutral. Node, syntax, IDE build and whitespace checks passed. See execution log. |
+| 042 | Remove the historical GeoIP degradation banner | 015, 034 | DONE | Removed the history-derived map warning while preserving individual GeoIP reasons, rolling metrics and administrator diagnostics. Node, syntax, IDE build and whitespace checks passed; browser smoke prerequisites were unavailable. See execution log. |
 
 ## Execution log
+
+### 2026-12-03 — task 042 started
+
+- Junie: TODO → IN_PROGRESS. Dependencies 015 and 034 are DONE; counts are DONE 41 / 42, TODO 0, IN_PROGRESS 1, BLOCKED 0. Current task 042; no next task while active.
+- Scope: remove the map-wide GeoIP degradation notice based on retained event history, while preserving unmapped counts, individual event enrichment reasons, and the administrator GeoIP health panel. Update the browser smoke assertion and product/developer guidance.
+- Junie: IN_PROGRESS → DONE after the acceptance criteria passed. Counts: DONE 42 / 42, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: removed the history-derived GeoIP notice from viewer summary rendering and removed its map markup. Retained bounded-window metrics and event-level unmapped reasons; current GeoIP health remains on the administrator panel. Updated the implementation specification, developer guidance and browser smoke check; the smoke check still asserts all five individual unmapped reasons and now asserts the aggregate notice element is absent.
+- Toolchain: SDKMAN-selected `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0 using that JDK. NVM selected Node 26.14.0.
+- Regression: `node --test intruvia-web/src/test/viewer-geoip-notice.test.mjs` — exit 0; 2 tests passed for degraded snapshot and live events, per-event reasons, and unchanged rolling metrics. Before the fix, both tests failed at the history-banner write to the absent notice element.
+- Full web suite: `node --test intruvia-web/src/test` — exit 0; 48 tests passed, 0 failures. `node --check` passed for `ViewerPage.js`, `docs/verification/015-browser-smoke.cjs`, and `viewer-geoip-notice.test.mjs`.
+- Build/quality: IntelliJ IDE build succeeded with no reported problems. `git diff --check` and `git diff --cached --check` passed. Documentation review and targeted search confirmed no stale references to the removed notice remain in web resources or docs.
+- Browser smoke: not run. The fixture class and app build outputs are present, but `PLAYWRIGHT_MODULE` and `JUNIT_JAR` are unset, so the existing script cannot load Playwright or launch its JUnit-backed fixture without additional environment configuration.
 
 ### 2026-12-03 — task 041 started
 
