@@ -355,6 +355,8 @@ details > summary::marker { color: var(--accent); }
 .machine-setup-configuration pre { max-height: 18rem; margin: .5rem 0; padding: .8rem; overflow: auto; color: #d3e2ec; background: #09131d; border: 1px solid var(--border); border-radius: .6rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .machine-setup-instructions > p { line-height: 1.55; }
 .machine-setup-tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1rem 0 .7rem; border-bottom: 1px solid var(--border); }
+.admin-detail-dialog .machine-setup-tabs { gap: .75rem; }
+.admin-detail-dialog .machine-setup > button { margin-top: .75rem; }
 .machine-setup-tabs [aria-selected="true"] { color: #fff; background: #1d354a; border-color: #75b7e7; }
 .machine-setup-tabs button:focus-visible { outline: 2px solid #75b7e7; outline-offset: 2px; }
 .machine-setup-panel { min-width: 0; }
