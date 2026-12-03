@@ -42,7 +42,8 @@ const assert = require('node:assert/strict');
 		await page.locator('#login [name=username]').fill('viewer');
 		await page.locator('#login [name=password]').fill('wrong');
 		await page.getByRole('button', {name: 'Sign in', exact: true}).click();
-		await page.getByText('Sign-in failed. Check your credentials.').waitFor();
+		await page.waitForFunction(() => document.querySelector('#status')?.textContent ===
+			'Sign-in failed. Check your username and password.');
 		await page.locator('#login [name=password]').fill('viewer-test-password');
 		await page.getByRole('button', {name: 'Sign in', exact: true}).click();
 		await page.waitForFunction(() => document.querySelectorAll('#events > li').length === 1000);

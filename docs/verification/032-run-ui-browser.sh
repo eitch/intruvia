@@ -43,6 +43,6 @@ export INTRUVIA_TEST_DB_USERNAME=intruvia_test
 export INTRUVIA_TEST_DB_PASSWORD=intruvia_test
 
 mvn -B -pl intruvia-app -am -Dit.test=ApplicationIT verify
-"$node" docs/verification/032-ui-redesign-browser.cjs
+INTRUVIA_BROWSER_OUTPUT_DIR="$browser_output" "$node" docs/verification/032-ui-redesign-browser.cjs
 INTRUVIA_BROWSER_OUTPUT_DIR="$browser_output" "$node" docs/verification/015-browser-smoke.cjs
 INTRUVIA_BROWSER_OUTPUT_DIR="$browser_output" "$node" docs/verification/016-browser.cjs

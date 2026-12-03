@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import AdminPage from '../main/resources/META-INF/resources/js/pages/AdminPage.js';
+import {renderMachineTable} from '../main/resources/META-INF/resources/js/pages/admin/MachineTable.js';
 
 const html = readFileSync(new URL('../main/resources/META-INF/resources/index.html', import.meta.url), 'utf8');
 const createDialog = html.match(/<dialog id="create-machine-dialog"[\s\S]*?<\/dialog>/)?.[0] ?? '';
@@ -84,7 +85,7 @@ for (const source of ['fail2ban', 'crowdsec']) {
 			assert.equal(path, '/api/v1/admin/machines');
 			assert.equal(options.method, 'POST');
 			assert.deepEqual(JSON.parse(options.body), {
-				username: 'edge-node', instanceId: 'edge-node', tokenName: 'edge-node', validDays: 365
+				username: 'edge-node', instanceId: 'edge-node', producer: source, tokenName: 'edge-node', validDays: 365
 			});
 			return new Response(JSON.stringify({username: 'edge-node', token: 'new-token'}), {
 				status: 201, headers: {'Content-Type': 'application/json'}
@@ -128,3 +129,45 @@ test('failed machine creation does not reset or reveal setup', async () => withG
 		assert.equal(page.handledErrors[0].status, 409);
 	}
 ));
+
+test('saving a producer type uses the explicit admin update endpoint', async () => withGlobals(
+	(path, options) => {
+		assert.equal(path, '/api/v1/admin/machines/edge-node/producer');
+		assert.equal(options.method, 'PUT');
+		assert.deepEqual(JSON.parse(options.body), {producer: 'crowdsec'});
+		return new Response(JSON.stringify({username: 'edge-node', producer: 'crowdsec'}), {
+			status: 200, headers: {'Content-Type': 'application/json'}
+		});
+	}, async () => {
+		const page = createPage();
+		await page.setMachineProducer('edge-node', 'crowdsec', {disabled: false});
+		assert.equal(page.machineSources.get('edge-node'), 'crowdsec');
+		assert.deepEqual(page.handledErrors, []);
+	}
+));
+
+test('machine table includes the declared producer and identifies legacy machines', () => {
+	class FakeNode {
+		constructor(tag) { this.tagName = tag; this.children = []; this.dataset = {}; this.listeners = new Map(); }
+		set textContent(value) { this.text = String(value); this.children = []; }
+		get textContent() { return (this.text ?? '') + this.children.map((child) => child.textContent).join(''); }
+		append(child) { this.children.push(child); }
+		replaceChildren(...children) { this.children = children; }
+		setAttribute(name, value) { this.attributes ??= {}; this.attributes[name] = value; }
+		addEventListener(type, listener) { this.listeners.set(type, listener); }
+	}
+	const previous = globalThis.document;
+	globalThis.document = {createElement: (tag) => new FakeNode(tag)};
+	try {
+		const body = new FakeNode('tbody');
+		assert.equal(renderMachineTable(body, [
+			{username: 'legacy', instanceId: 'legacy-id', producer: '', state: 'ACTIVE', tokens: []},
+			{username: 'crowdsec-machine', instanceId: 'cs-id', producer: 'crowdsec', state: 'ACTIVE', tokens: []}
+		], () => {}), 2);
+		assert.deepEqual(body.children.map((row) => row.children[2].textContent), ['Not specified', 'CrowdSec']);
+		assert.deepEqual(body.children.map((row) => row.children[2].dataset.label), ['Producer', 'Producer']);
+	} finally {
+		if (previous === undefined) delete globalThis.document;
+		else globalThis.document = previous;
+	}
+});

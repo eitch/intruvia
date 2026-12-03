@@ -166,8 +166,11 @@ public class ViewerSessionIT {
 				check(adminSend(client, app, "POST", "/admin/machines",
 						"{\"username\":\"invalid-days\",\"instanceId\":\"invalid-days-id\",\"tokenName\":\"invalid\",\"validDays\":3651}",
 						headers("Cookie", adminCookie)), 400);
+				check(adminSend(client, app, "POST", "/admin/machines",
+						"{\"username\":\"invalid-producer\",\"instanceId\":\"invalid-producer-id\",\"tokenName\":\"invalid\",\"validDays\":30,\"producer\":\"unknown\"}",
+						headers("Cookie", adminCookie)), 400);
 				var createMachine = check(adminSend(client, app, "POST", "/admin/machines",
-						"{\"username\":\"ingest.east\",\"instanceId\":\"edge-east\",\"tokenName\":\"fail2ban-east\",\"validDays\":3650}",
+						"{\"username\":\"ingest.east\",\"instanceId\":\"edge-east\",\"tokenName\":\"fail2ban-east\",\"validDays\":3650,\"producer\":\"fail2ban\"}",
 						headers("Cookie", adminCookie)), 201);
 				var machine = JsonParser.parseString(createMachine.body()).getAsJsonObject();
 				machineToken = machine.get("token").getAsString();
@@ -180,6 +183,9 @@ public class ViewerSessionIT {
 						adminSend(client, app, "GET", "/admin/machines", "", headers("Cookie", adminCookie)), 200);
 				assertFalse(machineList.body().contains(machineToken));
 				assertTrue(machineList.body().contains("edge-east"));
+				var machineRecord = JsonParser.parseString(machineList.body()).getAsJsonObject()
+						.getAsJsonArray("machines").get(0).getAsJsonObject();
+				assertEquals("fail2ban", machineRecord.get("producer").getAsString());
 				var initialTokenMetadata = JsonParser
 						.parseString(machineList.body())
 						.getAsJsonObject()
@@ -193,16 +199,26 @@ public class ViewerSessionIT {
 				assertTrue(Instant
 						.parse(initialTokenMetadata.get("validTo").getAsString())
 						.isAfter(Instant.now().plus(Duration.ofDays(3649))));
+				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east/producer", "{\"producer\":\"unknown\"}",
+						headers("Cookie", adminCookie)), 400);
+				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east/producer", "{\"producer\":\"crowdsec\"}",
+						headers("Cookie", adminCookie)), 200);
+				assertEquals("ingest.east=edge-east=crowdsec\n",
+						Files.readString(database.runtime.resolve("config/machine-identities.conf")));
+				Map<String, String> noCsrf = Map.of("Cookie", adminCookie, "Content-Type", "application/json");
+				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east/producer", "{\"producer\":\"fail2ban\"}",
+						noCsrf), 403);
 				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east", "{\"instanceId\":\"edge-west\"}",
 						headers("Cookie", adminCookie)), 200);
-				assertEquals("ingest.east=edge-west\n",
+				assertEquals("ingest.east=edge-west=crowdsec\n",
 						Files.readString(database.runtime.resolve("config/machine-identities.conf")));
+				assertTrue(check(adminSend(client, app, "GET", "/admin/machines", "", headers("Cookie", adminCookie)), 200)
+						.body().contains("\"producer\":\"crowdsec\""));
 				assertEquals(Set.of(java.nio.file.attribute.PosixFilePermission.OWNER_READ,
 								java.nio.file.attribute.PosixFilePermission.OWNER_WRITE),
 						Files.getPosixFilePermissions(database.runtime.resolve("config/machine-identities.conf")));
 				check(ingest(client, app, machineToken), 400);
 
-				Map<String, String> noCsrf = Map.of("Cookie", adminCookie, "Content-Type", "application/json");
 				check(adminSend(client, app, "POST", "/admin/machines/ingest.east/tokens",
 						"{\"name\":\"rotation-east\",\"validDays\":30}", noCsrf), 403);
 				check(adminSend(client, app, "POST", "/admin/machines/ingest.east/tokens",

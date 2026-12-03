@@ -23,13 +23,26 @@
 			</svg></span>
 			<span class="brand-copy"><h1>Intruvia</h1><span>Security observations across your servers</span></span>
 		</a>
-		<div id="account" class="account-menu" hidden><span id="username" class="user-chip"></span>
+		<div id="account" class="account-menu" hidden>
 			<nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
 				<button id="nav-map" class="button-ghost" type="button" aria-current="page">Map</button>
 				<button id="nav-dashboard" class="button-ghost" type="button">Dashboard</button>
 			</nav>
-			<button id="manage" class="button-ghost" type="button" hidden>Manage access</button>
-			<button id="logout" class="button-ghost" type="button">Log out</button></div>
+			<details id="account-actions" class="account-disclosure">
+				<summary id="account-trigger" class="account-trigger" aria-controls="account-dropdown">
+					<span class="account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">
+						<path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
+					</svg></span>
+					<span class="account-identity"><span id="username" class="account-username"></span><span class="account-caption">Signed in</span></span>
+					<svg class="account-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>
+				</summary>
+				<div id="account-dropdown" class="account-dropdown">
+					<p class="account-dropdown-label">Account</p>
+					<button id="manage" class="account-action" type="button" hidden>Manage access</button>
+					<button id="logout" class="account-action" type="button">Log out</button>
+				</div>
+			</details>
+		</div>
 	</header>
 	<main class="page-shell">
 		<p id="status" class="connection-status" role="status" aria-live="polite">Checking viewer session…</p>
@@ -159,7 +172,7 @@
 					<div id="issued-setup"></div>
 				</section>
 				<div class="table-scroll"><table class="admin-table"><thead><tr><th scope="col">Machine</th><th scope="col">Instance ID</th>
-					<th scope="col">Status</th><th scope="col">Tokens</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+					<th scope="col">Producer</th><th scope="col">Status</th><th scope="col">Tokens</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
 					<tbody id="admin-machines"></tbody></table></div>
 				<dialog id="create-machine-dialog" class="admin-dialog" aria-labelledby="create-machine-title">
 					<div class="dialog-heading"><div><p class="eyebrow">NEW INGESTION SOURCE</p><h2 id="create-machine-title">Add machine</h2></div>

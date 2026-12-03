@@ -61,8 +61,9 @@ delivery limitations.
 Follow the [deployment guide](docs/DEPLOYMENT.md) to download and start the release bundle with Compose.
 Compose administrators can select a non-root application UID/GID in `.env`; both default to `10001`. Changing the
 identity for an initialized bundle requires a stopped, backed-up ownership migration described in the deployment guide.
-After the first administrator login, use **Manage access** and the **Machines** tab to create a machine and issue
-its one-time, `event:ingest` token. Enter a stable machine ID; it defaults the username and
+After the first administrator login, open the account menu under your username and choose
+**Manage access**. Use the **Machines** tab to create a machine and issue its one-time, `event:ingest` token.
+Enter a stable machine ID; it defaults the username and
 instance ID, with optional advanced overrides. Tokens may last up to 3650 days; `0` uses
 the practical finite expiry `9999-12-31 23:59:59 UTC` and remains revocable. Choose
 **Fail2ban** or **CrowdSec** in the producer setup and follow the displayed command and

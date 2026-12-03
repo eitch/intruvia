@@ -73,7 +73,7 @@ function withDocument(action) {
 	}
 }
 
-test('machine setup selector switches rendered instructions and keeps callback fields source-specific', () => withDocument(() => {
+test('machine setup tabs separate quick and manual guidance and preserve CrowdSec follow-up', () => withDocument(() => {
 	const changes = [];
 	const copied = [];
 	const setup = MachineSetup({origin: 'https://intruvia.example.org',
@@ -82,11 +82,15 @@ test('machine setup selector switches rendered instructions and keeps callback f
 	const select = section.find((element) => element.tagName === 'select');
 	assert.equal(setup.getSource(), 'fail2ban');
 	assert.ok(section.find((element) => element.tagName === 'textarea').value.includes('/api/v1/fail2ban/setup.sh'));
+	let tabs = section.findAll((element) => element.attributes.role === 'tab');
+	assert.deepEqual(tabs.map((tab) => tab.textContent), ['Quick setup', 'Manual configuration']);
+	assert.equal(tabs[0].attributes['aria-selected'], 'true');
 
 	select.value = 'crowdsec';
 	select.dispatch('change');
 	assert.equal(setup.getSource(), 'crowdsec');
 	assert.deepEqual(changes, ['crowdsec']);
+	tabs = section.findAll((element) => element.attributes.role === 'tab');
 	const command = section.find((element) => element.tagName === 'textarea');
 	assert.equal(command.dataset.producer, 'crowdsec');
 	assert.ok(command.value.includes('/etc/crowdsec/notifications/http.yaml'));
@@ -95,7 +99,15 @@ test('machine setup selector switches rendered instructions and keeps callback f
 	assert.match(code[0], /Bearer <tokenId>:<tokenValue>/);
 	assert.match(code[1], /Alert\.GetScope\(\) == "Ip"/);
 	assert.match(code[1], /notifications:\n\s{2}- intruvia/);
-	section.find((element) => element.tagName === 'button').dispatch('click');
+	assert.match(section.textContent, /Required after either setup method/);
+	assert.match(section.textContent, /does not perform these required steps/);
+	tabs[1].dispatch('click');
+	assert.equal(tabs[1].attributes['aria-selected'], 'true');
+	const panels = section.findAll((element) => element.attributes.role === 'tabpanel');
+	assert.equal(panels[0].hidden, true);
+	assert.equal(panels[1].hidden, false);
+	assert.match(panels[1].textContent, /Create or merge the notification plugin file manually/);
+	section.find((element) => element.tagName === 'button' && element.textContent === 'Copy setup command').dispatch('click');
 	assert.deepEqual(copied, [command]);
 }));
 
@@ -105,16 +117,37 @@ test('CrowdSec manual configuration remains visible on HTTP but command is withh
 	assert.equal(setup.getSource(), 'crowdsec');
 	assert.equal(section.find((element) => element.tagName === 'textarea'), null);
 	assert.match(section.textContent, /Do not send a token over HTTP/);
+	assert.match(section.textContent, /Required after either setup method/);
 	assert.match(section.find((element) => element.tagName === 'code').textContent,
 		/url: http:\/\/intruvia\.example\.org\/api\/v1\/crowdsec\/events/);
 }));
 
-test('machine details continue to show producer setup instructions', () => withDocument(() => {
-	const dialog = MachineDialog({username: 'edge-node', instanceId: 'edge-node', state: 'active', tokens: []}, {
-		origin: 'https://intruvia.example.org', source: 'crowdsec'
+test('machine details show declared producer and explicitly save a different selection', () => withDocument(() => {
+	const saved = [];
+	const dialog = MachineDialog({username: 'edge-node', instanceId: 'edge-node', producer: 'crowdsec', state: 'active', tokens: []}, {
+		origin: 'https://intruvia.example.org', source: 'crowdsec', onSaveProducer: (producer) => saved.push(producer)
 	});
 	const setup = dialog.find((element) => element.dataset.machineSetup !== undefined);
 	assert.ok(setup);
 	assert.equal(setup.find((element) => element.tagName === 'select').value, 'crowdsec');
 	assert.match(setup.textContent, /\/api\/v1\/crowdsec\/events/);
+	assert.match(dialog.textContent, /Producer typeCrowdSec/);
+	const save = setup.find((element) => element.tagName === 'button' && element.textContent === 'Save producer type');
+	assert.equal(save.disabled, true);
+	const select = setup.find((element) => element.tagName === 'select');
+	select.value = 'fail2ban';
+	select.dispatch('change');
+	assert.equal(save.disabled, false);
+	save.dispatch('click');
+	assert.deepEqual(saved, ['fail2ban']);
+}));
+
+test('legacy machine setup does not infer a producer type', () => withDocument(() => {
+	const dialog = MachineDialog({username: 'legacy', instanceId: 'legacy', state: 'active', tokens: []}, {
+		origin: 'https://intruvia.example.org', source: ''
+	});
+	const setup = dialog.find((element) => element.dataset.machineSetup !== undefined);
+	assert.equal(setup.find((element) => element.tagName === 'select').value, '');
+	assert.match(dialog.textContent, /Producer typeNot specified/);
+	assert.match(setup.textContent, /No producer type is declared/);
 }));

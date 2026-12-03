@@ -19,7 +19,7 @@ function addInfo(list, label, value) {
 	list.append(element('dt', label), element('dd', value));
 }
 
-export default function MachineDialog(machine, {origin, source, onSourceChange, onClose, onCopyInstall,
+export default function MachineDialog(machine, {origin, source, onSourceChange, onClose, onCopyInstall, onSaveProducer,
 	onCreateToken, onRevokeToken, onRemove}) {
 	const content = element('div', '', 'dialog-content');
 	const heading = element('div', '', 'dialog-heading');
@@ -37,6 +37,7 @@ export default function MachineDialog(machine, {origin, source, onSourceChange, 
 	const info = element('dl', '', 'dialog-info');
 	addInfo(info, 'Machine username', machine.username);
 	addInfo(info, 'Instance ID', machine.instanceId || 'Not assigned');
+	addInfo(info, 'Producer type', machine.producer ? producerLabel(machine.producer) : 'Not specified');
 	addInfo(info, 'Status', stateLabel(machine.state));
 	addInfo(info, 'Active tokens', String(machine.tokens.length));
 	content.append(info);
@@ -63,7 +64,8 @@ export default function MachineDialog(machine, {origin, source, onSourceChange, 
 	});
 	content.append(identity);
 
-	const setup = MachineSetup({origin, source, onSourceChange, onCopyCommand: onCopyInstall});
+	const setup = MachineSetup({origin, source, declaredSource: machine.producer || '', onSourceChange, onSaveProducer,
+		onCopyCommand: onCopyInstall});
 	content.append(setup.element);
 
 	const tokensSection = element('section', '', 'dialog-section');
@@ -147,4 +149,8 @@ export default function MachineDialog(machine, {origin, source, onSourceChange, 
 		content.append(element('p', 'Revoke all active tokens before removing this machine.', 'notice notice-muted'));
 	}
 	return content;
+}
+
+function producerLabel(producer) {
+	return producer === 'crowdsec' ? 'CrowdSec' : producer === 'fail2ban' ? 'Fail2ban' : 'Not specified';
 }

@@ -21,7 +21,7 @@ export function renderMachineTable(body, machines, onManage) {
 	if (machines.length === 0) {
 		const row = document.createElement('tr');
 		const empty = cell(row, '', 'No machines have been configured.');
-		empty.colSpan = 5;
+		empty.colSpan = 6;
 		empty.className = 'table-empty';
 		body.append(row);
 		return machines.length;
@@ -34,6 +34,7 @@ export function renderMachineTable(body, machines, onManage) {
 		if (machine.instanceId) cellValue(identity, machine.instanceId);
 		else badge(identity, 'Not assigned', 'missing');
 		row.append(identity);
+		cell(row, 'Producer', producerLabel(machine.producer));
 		const status = document.createElement('td');
 		status.dataset.label = 'Status';
 		badge(status, stateLabel(machine.state), machine.state);
@@ -56,4 +57,8 @@ export function renderMachineTable(body, machines, onManage) {
 
 function cellValue(parent, value) {
 	parent.textContent = value;
+}
+
+function producerLabel(producer) {
+	return producer === 'crowdsec' ? 'CrowdSec' : producer === 'fail2ban' ? 'Fail2ban' : 'Not specified';
 }

@@ -378,10 +378,11 @@ export default class AdminPage {
 			onDelete: (button) => this.deleteUser(data.username, button)
 		}) : MachineDialog(data, {
 			origin: window.location.origin,
-			source: this.machineSources.get(data.username) ?? 'fail2ban',
+			source: this.machineSources.get(data.username) ?? data.producer ?? '',
 			onSourceChange: (source) => this.machineSources.set(data.username, source),
 			onClose: close,
 			onSaveIdentity: (instanceId, button) => this.setMachineIdentity(data.username, instanceId, button),
+			onSaveProducer: (producer, button) => this.setMachineProducer(data.username, producer, button),
 			onCopyInstall: (field) => this.copyInstallCommand(field),
 			onCreateToken: (token, button, source) => this.createMachineToken(data.username, token, button, source),
 			onRevokeToken: (token, button) => this.revokeMachineToken(data.username, token, button),
@@ -417,6 +418,7 @@ export default class AdminPage {
 			const result = await api.createMachine({
 				username: values.get('username') || machineId,
 				instanceId: values.get('instanceId') || machineId,
+				producer: source,
 				tokenName: values.get('tokenName') || machineId.slice(0, 64),
 				validDays: Number(values.get('validDays'))
 			}, this.controller.signal);
@@ -459,6 +461,14 @@ export default class AdminPage {
 		await this.runDialogAction(button, async () => {
 			await api.setMachineIdentity(username, instanceId, this.controller.signal);
 			await this.load(`Identity updated for ${username}; ingestion uses it immediately.`);
+		});
+	}
+
+	async setMachineProducer(username, producer, button) {
+		await this.runDialogAction(button, async () => {
+			await api.setMachineProducer(username, producer, this.controller.signal);
+			this.machineSources.set(username, producer);
+			await this.load(`Producer type updated for ${username}.`);
 		});
 	}
 

@@ -347,6 +347,7 @@ public final class AdministrationResource {
 				Map<String, Object> machine = new HashMap<>();
 				machine.put("username", username);
 				machine.put("instanceId", this.identities.instances().getOrDefault(username, ""));
+				machine.put("producer", this.identities.producers().getOrDefault(username, ""));
 				machine.put("state", user == null ? "MISSING" : user.getUserState().name());
 				machine.put("tokens", tokens);
 				machines.add(Map.copyOf(machine));
@@ -363,10 +364,11 @@ public final class AdministrationResource {
 			java.io.InputStream body) {
 		Certificate certificate = administrator(headers, security);
 		Map<String, String> fields = AdminRequest.read(headers, body,
-				Set.of("username", "instanceId", "tokenName", "validDays"));
+				Set.of("username", "instanceId", "tokenName", "validDays", "producer"));
 		AdminRequest.requireFields(fields, Set.of("username", "instanceId", "tokenName", "validDays"));
 		String username = username(fields.get("username"));
 		String instanceId = instanceId(fields.get("instanceId"));
+		String producer = producer(fields.get("producer"));
 		String tokenName = tokenName(fields.get("tokenName"));
 		int validDays = AdminRequest.days(fields);
 		if (this.identities.instances().containsKey(username) || this.identities.instances().containsValue(instanceId))
@@ -390,9 +392,10 @@ public final class AdministrationResource {
 			userCreated = true;
 			IssuedToken issued = issueToken(handler, certificate, username, tokenName, validDays);
 			tokenId = issued.id();
-			this.identities.setInstance(username, instanceId);
+			this.identities.setMachine(username, instanceId, producer);
 			return IngestHttp.json(201,
-					Map.of("username", username, "instanceId", instanceId, "tokenId", issued.id(), "token",
+					Map.of("username", username, "instanceId", instanceId, "producer", producer == null ? "" : producer,
+							"tokenId", issued.id(), "token",
 							issued.value()));
 		} catch (ViewerException e) {
 			rollbackMachine(handler, certificate, username, tokenId, userCreated);
@@ -421,6 +424,28 @@ public final class AdministrationResource {
 			requireProducer(certificate, username);
 			this.identities.setInstance(username, instanceId);
 			return IngestHttp.json(200, Map.of("username", username, "instanceId", instanceId));
+		} catch (ViewerException e) {
+			throw e;
+		} catch (IllegalArgumentException e) {
+			throw ViewerHttp.failure(409);
+		} catch (Exception e) {
+			throw ViewerHttp.failure(503);
+		}
+	}
+
+	@PUT
+	@Path("machines/{username}/producer")
+	public Response setMachineProducer(@PathParam("username") String username, @Context HttpHeaders headers,
+			@Context SecurityContext security, java.io.InputStream body) {
+		Certificate certificate = administrator(headers, security);
+		username = username(username);
+		Map<String, String> fields = AdminRequest.read(headers, body, Set.of("producer"));
+		AdminRequest.requireFields(fields, Set.of("producer"));
+		String producer = producer(fields.get("producer"));
+		try {
+			requireProducer(certificate, username);
+			this.identities.setProducer(username, producer);
+			return IngestHttp.json(200, Map.of("username", username, "producer", producer));
 		} catch (ViewerException e) {
 			throw e;
 		} catch (IllegalArgumentException e) {
@@ -577,6 +602,12 @@ public final class AdministrationResource {
 
 	private static String instanceId(String value) {
 		if (!MachineIdentities.validId(value))
+			throw ViewerHttp.failure(400);
+		return value;
+	}
+
+	private static String producer(String value) {
+		if (value != null && !MachineIdentities.validProducer(value))
 			throw ViewerHttp.failure(400);
 		return value;
 	}

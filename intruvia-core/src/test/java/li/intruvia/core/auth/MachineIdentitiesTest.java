@@ -50,4 +50,46 @@ public class MachineIdentitiesTest {
 		assertTrue(identities.instances().isEmpty());
 		assertEquals("external=server-b\n", Files.readString(file));
 	}
+
+	@Test
+	public void legacyRowsRemainUntypedUntilAnExplicitProducerIsSaved() throws Exception {
+		Path file = temporary.newFolder().toPath().resolve("machine-identities.conf");
+		Files.writeString(file, "legacy=server-old\n");
+		Files.setPosixFilePermissions(file, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+		MachineIdentities identities = MachineIdentities.load(file);
+
+		assertEquals(Map.of("legacy", "server-old"), identities.instances());
+		assertTrue(identities.producers().isEmpty());
+
+		identities.setProducer("legacy", "crowdsec");
+		assertEquals("legacy=server-old=crowdsec\n", Files.readString(file));
+		MachineIdentities reloaded = MachineIdentities.load(file);
+		assertEquals(Map.of("legacy", "server-old"), reloaded.instances());
+		assertEquals(Map.of("legacy", "crowdsec"), reloaded.producers());
+
+		reloaded.setInstance("legacy", "server-new");
+		assertEquals("legacy=server-new=crowdsec\n", Files.readString(file));
+		assertTrue(reloaded.remove("legacy"));
+		assertTrue(reloaded.instances().isEmpty());
+		assertTrue(reloaded.producers().isEmpty());
+		assertTrue(MachineIdentities.load(file).instances().isEmpty());
+	}
+
+	@Test
+	public void producerMappingIsValidatedPersistedAndIncludedInExternalChangeChecks() throws Exception {
+		Path file = temporary.newFolder().toPath().resolve("machine-identities.conf");
+		Files.createFile(file);
+		Files.setPosixFilePermissions(file, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+		MachineIdentities identities = MachineIdentities.load(file);
+
+		identities.setMachine("producer", "server-a", "fail2ban");
+		assertEquals("producer=server-a=fail2ban\n", Files.readString(file));
+		assertEquals(Map.of("producer", "fail2ban"), MachineIdentities.load(file).producers());
+		assertThrows(IllegalArgumentException.class, () -> identities.setMachine("other", "server-b", "unknown"));
+		assertEquals("producer=server-a=fail2ban\n", Files.readString(file));
+
+		Files.writeString(file, "producer=server-a=crowdsec\n");
+		assertThrows(IOException.class, () -> identities.setInstance("producer", "server-b"));
+		assertEquals("producer=server-a=crowdsec\n", Files.readString(file));
+	}
 }

@@ -29,6 +29,8 @@ export const testAlertingSettings = (settings, signal) => request('/api/v1/admin
 export const createMachine = (machine, signal) => request('/api/v1/admin/machines', {method: 'POST', body: machine, signal});
 export const setMachineIdentity = (username, instanceId, signal) => request(`/api/v1/admin/machines/${encodeURIComponent(username)}`,
 	{method: 'PUT', body: {instanceId}, signal});
+export const setMachineProducer = (username, producer, signal) => request(
+	`/api/v1/admin/machines/${encodeURIComponent(username)}/producer`, {method: 'PUT', body: {producer}, signal});
 export const deleteMachine = (username, signal) => request(`/api/v1/admin/machines/${encodeURIComponent(username)}`,
 	{method: 'DELETE', signal});
 export const createMachineToken = (username, token, signal) => request(`/api/v1/admin/machines/${encodeURIComponent(username)}/tokens`,

@@ -19,13 +19,17 @@ certificate in the service call. No ingestion or viewer endpoint is implemented 
 Tasks 011/014 must reject PAT authentication on viewer REST/WebSocket routes.
 
 `Identity` carries the framework certificate and mapped stable instance ID. The protected
-`config/machine-identities.conf` maps `username=instance-id`; no secret or token ID belongs
-in it. Missing file means no mapped machines (valid PATs receive 403). IDs use
+`config/machine-identities.conf` maps `username=instance-id`, with an optional declared
+producer suffix (`=fail2ban` or `=crowdsec`); two-field rows remain valid for legacy machines.
+The producer is administrative metadata, not proof of installed host configuration. No
+secret or token ID belongs in the file. Missing file means no mapped machines (valid PATs receive 403). IDs use
 `[A-Za-z0-9][A-Za-z0-9._-]{0,127}`. Duplicate users or instance IDs, malformed rows,
 symlinks, non-regular files, non-owner permissions and files over 64 KiB fail startup.
 Blank lines and lines starting with `#` are ignored. Protect parent directories too.
-Mapping changes require restart; PAT rotation/revocation/expiry do not. Caller query or
-body fields, display names and token IDs cannot override identity.
+In-application identity and producer changes are persisted atomically and take effect
+immediately; external file edits are detected before a write and require restart to load.
+PAT rotation/revocation/expiry do not require restart. Caller query or body fields, display
+names and token IDs cannot override identity.
 
 ## Framework review
 

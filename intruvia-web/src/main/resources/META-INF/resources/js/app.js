@@ -4,6 +4,7 @@ import ViewerPage from './pages/ViewerPage.js';
 import DashboardPage from './pages/DashboardPage.js';
 import AdminPage from './pages/AdminPage.js';
 import ErrorDialog from './components/ErrorDialog.js';
+import AccountMenu from './components/AccountMenu.js';
 
 const status = document.querySelector('#status');
 const loginPanel = document.querySelector('#login');
@@ -11,6 +12,7 @@ const form = loginPanel.querySelector('form');
 const account = document.querySelector('#account');
 const logoutButton = document.querySelector('#logout');
 const manageButton = document.querySelector('#manage');
+const accountMenu = new AccountMenu(document.querySelector('#account-actions'), manageButton);
 const adminRoot = document.querySelector('#admin');
 const viewerRoot = document.querySelector('#viewer');
 const dashboardRoot = document.querySelector('#dashboard');
@@ -30,9 +32,11 @@ function activateNavigation(selected) {
 		if (item === selected) item.setAttribute('aria-current', 'page');
 		else item.removeAttribute('aria-current');
 	}
+	accountMenu.setActive(!selected && !adminRoot.hidden);
 }
 function showLogin(message) {
 	loginAttempt++;
+	accountMenu.close();
 	page?.destroy();
 	page = null;
 	dashboardPage?.destroy();
@@ -51,6 +55,7 @@ function showLogin(message) {
 }
 function showViewer(session) {
 	const attempt = ++loginAttempt;
+	accountMenu.close();
 	page?.destroy();
 	dashboardPage?.destroy();
 	adminPage?.destroy();
@@ -94,6 +99,7 @@ async function signIn(event) {
 	} finally { button.disabled = false; }
 }
 async function signOut() {
+	accountMenu.close({restoreFocus: true});
 	logoutButton.disabled = true;
 	try {
 		await api.logout(controller.signal);
@@ -120,6 +126,7 @@ async function start() {
 }
 function showAdministration() {
 	if (!adminPage) return;
+	accountMenu.close({restoreFocus: true});
 	viewerRoot.hidden = true;
 	dashboardRoot.hidden = true;
 	adminRoot.hidden = false;
@@ -129,6 +136,7 @@ function showAdministration() {
 function showEvents(event) {
 	event?.preventDefault();
 	if (!page) return;
+	accountMenu.close();
 	adminPage?.hideSecret();
 	adminRoot.hidden = true;
 	dashboardRoot.hidden = true;
@@ -137,6 +145,7 @@ function showEvents(event) {
 }
 function showDashboard() {
 	if (!dashboardPage) return;
+	accountMenu.close();
 	adminPage?.hideSecret();
 	adminRoot.hidden = true;
 	viewerRoot.hidden = true;
@@ -153,6 +162,7 @@ mapNavigation.addEventListener('click', showEvents);
 dashboardNavigation.addEventListener('click', showDashboard);
 window.addEventListener('pagehide', () => {
 	controller.abort();
+	accountMenu.destroy();
 	page?.destroy();
 	dashboardPage?.destroy();
 	adminPage?.destroy();
