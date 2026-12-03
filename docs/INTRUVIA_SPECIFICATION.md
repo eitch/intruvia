@@ -205,8 +205,14 @@ and apply immediately. The endpoint must be HTTP(S); the optional authentication
 header is validated against unsafe names/values. Gotify uses `POST /message` with
 `X-Gotify-Key` and JSON fields `title`, `message`, and numeric `priority`. Request
 connect timeout is three seconds, request timeout is five seconds, and redirects are
-disabled. The worker never logs destination URLs, credentials, response bodies, or
-event details.
+disabled. Event messages include fixed CrowdSec Threat Intelligence and Shodan links
+for a valid normalized IP, and Gotify receives the `client::display` Markdown extra
+only for those messages. All event-derived Markdown text is escaped; summaries and
+test notifications remain plain messages. Generic JSON consumers may show Markdown
+literally. The map and timeline event details expose the same links using safe external
+anchors. No lookup is requested automatically; clicking a link discloses the IP to
+CrowdSec or Shodan. The worker never logs destination URLs, credentials, response
+bodies, or event details.
 
 The supported settings are:
 

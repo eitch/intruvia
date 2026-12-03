@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.app.alert;
 
+import li.intruvia.core.ingest.InvalidEventException;
+import li.intruvia.core.ingest.IpLiteral;
 import li.intruvia.core.model.SecurityEvent;
 import li.intruvia.core.read.EventReadArgument;
 import li.intruvia.core.read.EventReadResult;
@@ -11,6 +13,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -178,6 +182,12 @@ public final class AlertingWorker implements AutoCloseable {
 	private void sendEvent(SecurityEvent event) throws InterruptedException {
 		String details = event.attributes().fail2ban() != null ? "; jail " + event.attributes().fail2ban().jail() :
 				"; scenario " + event.attributes().crowdsec().scenario();
+		String ip;
+		try {
+			ip = IpLiteral.normalize(event.subject().ip());
+		} catch (InvalidEventException e) {
+			ip = null;
+		}
 		String message = "Security event "
 				+ event.sequence()
 				+ ": "
@@ -192,7 +202,28 @@ public final class AlertingWorker implements AutoCloseable {
 				+ "; occurred "
 				+ event.occurredAt()
 				+ ".";
-		deliver(this.configuration.pushTitle(), message, this.configuration.pushPriority(), false);
+		boolean markdown = ip != null;
+		if (markdown) {
+			String pathIp = URLEncoder.encode(ip, StandardCharsets.UTF_8);
+			message = escapeMarkdown(message)
+					+ "\n\n[Threat intelligence](https://app.crowdsec.net/cti/" + pathIp + ")"
+					+ " | [Shodan](https://shodan.io/host/" + pathIp + ")";
+		}
+		deliver(this.configuration.pushTitle(), message, this.configuration.pushPriority(), false, markdown);
+	}
+
+	private static String escapeMarkdown(String value) {
+		String punctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+		StringBuilder escaped = new StringBuilder(value.length());
+		for (int i = 0; i < value.length(); i++) {
+			char character = value.charAt(i);
+			if (Character.isISOControl(character) || character == '\u2028' || character == '\u2029')
+				character = ' ';
+			if (punctuation.indexOf(character) >= 0)
+				escaped.append('\\');
+			escaped.append(character);
+		}
+		return escaped.toString();
 	}
 
 	private void sendSummaryIfDue() throws InterruptedException, IOException {
@@ -209,15 +240,16 @@ public final class AlertingWorker implements AutoCloseable {
 				+ " through "
 				+ now
 				+ ".";
-		if (deliver(this.configuration.summaryTitle(), message, this.configuration.summaryPriority(), true)) {
+		if (deliver(this.configuration.summaryTitle(), message, this.configuration.summaryPriority(), true, false)) {
 			this.state = new AlertState(this.state.cursor(), now, 0);
 			this.stateStore.save(this.state);
 		}
 	}
 
-	private boolean deliver(String title, String message, int priority, boolean summary) throws InterruptedException {
+	private boolean deliver(String title, String message, int priority, boolean summary, boolean markdown)
+			throws InterruptedException {
 		try {
-			int status = this.sender.send(title, message, priority);
+			int status = this.sender.send(title, message, priority, markdown);
 			if (status >= 200 && status < 300)
 				return true;
 			logger.warn("HTTP alert {} delivery failed (status {})", summary ? "summary" : "event", status);
@@ -276,6 +308,6 @@ public final class AlertingWorker implements AutoCloseable {
 
 	@FunctionalInterface
 	interface AlertSender {
-		int send(String title, String message, int priority) throws IOException, InterruptedException;
+		int send(String title, String message, int priority, boolean markdown) throws IOException, InterruptedException;
 	}
 }

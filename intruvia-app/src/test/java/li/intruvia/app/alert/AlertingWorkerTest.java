@@ -58,6 +58,7 @@ public class AlertingWorkerTest {
 			assertEquals(8, http.messages.get(0).get("priority").getAsInt());
 			assertEquals("Intruvia summary", http.messages.get(1).get("title").getAsString());
 			assertTrue(http.messages.get(1).get("message").getAsString().contains("Observed 1 security events"));
+			assertFalse(http.messages.get(1).has("extras"));
 
 			var restarted = worker(configuration, store, reader, http, clock(time));
 			restarted.pollOnce();
@@ -65,6 +66,7 @@ public class AlertingWorkerTest {
 			assertEquals(0, restarted.state().summaryCount());
 			assertEquals(3, http.messages.size());
 			assertTrue(http.messages.get(2).get("message").getAsString().contains("Observed 1 security events"));
+			assertFalse(http.messages.get(2).has("extras"));
 			AlertState persisted = store.load();
 			assertNotNull(persisted);
 			assertEquals(3, persisted.cursor());
@@ -87,6 +89,56 @@ public class AlertingWorkerTest {
 			assertEquals(1, worker.state().cursor());
 			worker.pollOnce();
 			assertEquals(1, http.messages.size());
+		} finally {
+			deleteTree(directory);
+		}
+	}
+
+	@Test
+	public void eventPushesAddEncodedLookupLinksAndEscapeDynamicMarkdown() throws Exception {
+		Path directory = directory();
+		try (var http = new HttpFixture(200)) {
+			var reader = new FakeReader(0, 0);
+			var worker = worker(configuration(http.endpoint(), true, false),
+					new AlertStateStore(directory.resolve("alerts.state")), reader, http,
+					Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+			worker.pollOnce();
+			reader.add(event(1, "fail2ban", "198.51.100.8", "**sshd**"));
+			reader.add(event(2, "crowdsec", "2001:db8::8", "**scenario**", "ban\n[spoof](https://evil.example)"));
+			worker.pollOnce();
+			assertEquals(2, http.messages.size());
+			JsonObject ipv4 = http.messages.get(0);
+			assertTrue(ipv4.get("message").getAsString().contains("\\*\\*sshd\\*\\*"));
+			assertTrue(ipv4.get("message").getAsString().contains("https://app.crowdsec.net/cti/198.51.100.8"));
+			assertTrue(ipv4.get("message").getAsString().contains("https://shodan.io/host/198.51.100.8"));
+			assertEquals("text/markdown", ipv4.getAsJsonObject("extras").getAsJsonObject("client::display")
+					.get("contentType").getAsString());
+			JsonObject ipv6 = http.messages.get(1);
+			assertTrue(ipv6.get("message").getAsString().contains("\\*\\*scenario\\*\\*"));
+			assertTrue(ipv6.get("message").getAsString().contains("\\[spoof\\]\\(https\\:\\/\\/evil\\.example\\)"));
+			assertFalse(ipv6.get("message").getAsString().contains("\n[spoof]"));
+			assertTrue(ipv6.get("message").getAsString().contains("https://app.crowdsec.net/cti/2001%3Adb8%3A%3A8"));
+			assertTrue(ipv6.get("message").getAsString().contains("https://shodan.io/host/2001%3Adb8%3A%3A8"));
+		} finally {
+			deleteTree(directory);
+		}
+	}
+
+	@Test
+	public void invalidEventIpKeepsPlainNotificationWithoutLookupLinksOrMarkdown() throws Exception {
+		Path directory = directory();
+		try (var http = new HttpFixture(200)) {
+			var reader = new FakeReader(0, 0);
+			var worker = worker(configuration(http.endpoint(), true, false),
+					new AlertStateStore(directory.resolve("alerts.state")), reader, http,
+					Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+			worker.pollOnce();
+			reader.add(event(1, "fail2ban", "not-an-ip", "sshd"));
+			worker.pollOnce();
+			JsonObject message = http.messages.getFirst();
+			assertTrue(message.get("message").getAsString().contains("subject not-an-ip"));
+			assertFalse(message.get("message").getAsString().contains("Threat intelligence"));
+			assertFalse(message.has("extras"));
 		} finally {
 			deleteTree(directory);
 		}
@@ -185,11 +237,22 @@ public class AlertingWorkerTest {
 	}
 
 	private static SecurityEvent event(long sequence) {
+		return event(sequence, "fail2ban", "198.51.100.8", "sshd");
+	}
+
+	private static SecurityEvent event(long sequence, String sourceType, String ip, String details) {
+		return event(sequence, sourceType, ip, details, "ban");
+	}
+
+	private static SecurityEvent event(long sequence, String sourceType, String ip, String details, String action) {
 		String timestamp = "2026-01-01T00:00:00Z";
+		SecurityEvent.Attributes attributes = sourceType.equals("crowdsec") ?
+				new SecurityEvent.Attributes(new SecurityEvent.CrowdSec(12L, details)) :
+				new SecurityEvent.Attributes(new SecurityEvent.Fail2ban(details, 2));
 		return new SecurityEvent(1, UUID.randomUUID(), Long.toString(sequence),
-				new SecurityEvent.Source("fail2ban", "server-a", UUID.randomUUID()), "authentication", "ban", timestamp,
-				timestamp, new SecurityEvent.Subject("198.51.100.8"), new SecurityEvent.Observer("intruvia"),
-				new SecurityEvent.Attributes(new SecurityEvent.Fail2ban("sshd", 2)),
+				new SecurityEvent.Source(sourceType, "server-a", UUID.randomUUID()), "authentication", action, timestamp,
+				timestamp, new SecurityEvent.Subject(ip), new SecurityEvent.Observer("intruvia"),
+				attributes,
 				new SecurityEvent.Geo(GeoStatus.NOT_FOUND, null, null, null, null, null, null, null, null, null, null, null));
 	}
 
@@ -270,9 +333,10 @@ public class AlertingWorkerTest {
 			return URI.create("http://127.0.0.1:" + this.server.getAddress().getPort() + "/message");
 		}
 
-		private int send(String title, String message, int priority) throws IOException, InterruptedException {
+		private int send(String title, String message, int priority, boolean markdown)
+				throws IOException, InterruptedException {
 			var configuration = AlertingWorkerTest.configuration(endpoint(), true, true);
-			return new AlertHttpDispatcher(configuration).send(title, message, priority);
+			return new AlertHttpDispatcher(configuration).send(title, message, priority, markdown);
 		}
 
 		@Override

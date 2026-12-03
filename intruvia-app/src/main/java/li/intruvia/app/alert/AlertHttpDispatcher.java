@@ -2,6 +2,7 @@
 package li.intruvia.app.alert;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 
 import java.io.IOException;
 import java.net.http.HttpClient;
@@ -24,7 +25,11 @@ final class AlertHttpDispatcher {
 	}
 
 	int send(String title, String message, int priority) throws IOException, InterruptedException {
-		String body = GSON.toJson(new GotifyMessage(title, message, priority));
+		return send(title, message, priority, false);
+	}
+
+	int send(String title, String message, int priority, boolean markdown) throws IOException, InterruptedException {
+		String body = GSON.toJson(new GotifyMessage(title, message, priority, markdown ? markdownExtras() : null));
 		HttpRequest.Builder request = HttpRequest
 				.newBuilder(this.configuration.endpoint())
 				.timeout(Duration.ofSeconds(5))
@@ -38,6 +43,14 @@ final class AlertHttpDispatcher {
 		return response.statusCode();
 	}
 
-	private record GotifyMessage(String title, String message, int priority) {
+	private static JsonObject markdownExtras() {
+		JsonObject display = new JsonObject();
+		display.addProperty("contentType", "text/markdown");
+		JsonObject extras = new JsonObject();
+		extras.add("client::display", display);
+		return extras;
+	}
+
+	private record GotifyMessage(String title, String message, int priority, JsonObject extras) {
 	}
 }

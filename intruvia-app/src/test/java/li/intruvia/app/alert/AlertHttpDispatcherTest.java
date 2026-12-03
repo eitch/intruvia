@@ -48,7 +48,12 @@ public class AlertHttpDispatcherTest {
 			assertTrue(json.get("priority").isJsonPrimitive());
 			assertTrue(json.get("priority").getAsJsonPrimitive().isNumber());
 			assertEquals(6, json.get("priority").getAsInt());
+			assertTrue(!json.has("extras"));
 			assertEquals("test-application-token", token.get());
+			assertEquals(201, dispatcher.send("Intruvia event", "Security event 7", 6, true));
+			var markdown = JsonParser.parseString(received.get()).getAsJsonObject();
+			assertEquals("text/markdown", markdown.getAsJsonObject("extras").getAsJsonObject("client::display")
+					.get("contentType").getAsString());
 
 			var redirect = new AlertHttpDispatcher(configuration(URI.create(base + "/redirect")));
 			assertEquals(307, redirect.send("title", "message", 1));

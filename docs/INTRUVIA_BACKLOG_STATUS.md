@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-03 · Task 039 header account controls complete
+Updated: 2026-12-03 · Task 040 IP lookup links completed
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
@@ -8,7 +8,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **39 / 39**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **40 / 40**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`. Task 036 adds the event metrics dashboard and its authenticated, uncached metrics API; unit, Node and PostgreSQL-backed integration checks pass. Task 037 adds optional Gotify-compatible HTTP pushes and recurring summaries, disabled by default, with local-HTTP and PostgreSQL-backed lifecycle verification. Task 038 completes UI-only alert management, actionable validation and accessible error dialogs. Task 039 groups account actions in a responsive username disclosure; its menu-specific Node and Chromium acceptance passes, with later unrelated worktree verification failures noted below.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
@@ -60,8 +60,26 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 037 | Add configurable HTTP alerting | 002, 004, 012 | DONE | Optional Gotify-compatible event pushes and recurring summaries, protected state, and lifecycle-managed event polling; unit and PostgreSQL-backed delivery/lifecycle checks pass. See execution log below. |
 | 038 | Configure HTTP alerting in the administration UI | 032, 037 | DONE | Authenticated UI/API settings, protected persistence and immediate runtime updates require no backend edits or restarts. Native checkbox JSON is accepted, validation feedback is actionable, and failures appear in an accessible global dialog; see execution log below. |
 | 039 | Simplify the header account controls | 032 | DONE | Map/Dashboard remain visible; Manage access and Log out are grouped under the username with admin-only access, keyboard/outside/navigation/session dismissal, active-admin indication and 320px support. See execution log for focused tests, browser evidence and subsequent unrelated-worktree failures. |
+| 040 | Add IP lookup links to event details and alert pushes | 015, 037 | DONE | Safe CrowdSec CTI and Shodan links in event details and Gotify event pushes; Java, Node, IDE build, syntax and whitespace checks passed. See execution log. |
 
 ## Execution log
+
+### 2026-12-03 — task 040 started
+
+- Junie: TODO → IN_PROGRESS. Dependencies 015 and 037 are DONE; counts are DONE 39 / 40, TODO 0, IN_PROGRESS 1, BLOCKED 0. Current task 040; no next task while active.
+- Scope: add fixed-destination CrowdSec CTI and Shodan links for validated IPs in shared event details and event pushes, escape dynamic Markdown, and preserve plain summary/test messages. Document third-party disclosure on click and generic consumer Markdown compatibility.
+- Verification: pending.
+
+### 2026-12-03 — task 040 completed
+
+- Junie: IN_PROGRESS → DONE after all task-specific acceptance criteria passed. Tasks 015 and 037 remain DONE. Counts: DONE 40 / 40, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: event pushes validate IPs with `IpLiteral`, encode the lookup path, normalize line breaks/control characters before escaping event-derived Markdown, and enable Gotify's Markdown extra only for valid-IP event notifications. Shared map/timeline details expose accessible CrowdSec CTI and Shodan anchors built with DOM APIs and `noopener noreferrer`. Summaries and test notifications retain plain-message payloads; README and specification document the click-time IP disclosure and generic JSON compatibility.
+- Toolchain: the initial direct `java -version && mvn -version` command exited 127 because Java was not on PATH. SDKMAN selected `25.0.5.0+8-tem`; `java -version` reported OpenJDK 25.0.5.0+8 and `mvn -version` reported Maven 3.10.0. NVM selected Node 26.14.0.
+- Java: `mvn -B -pl intruvia-app -am -Dtest=AlertingWorkerTest,AlertHttpDispatcherTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit 0; all five reactor modules built and 9 focused tests passed (0 failures/errors/skips), including Fail2ban/CrowdSec, IPv4/IPv6, escaped text, invalid IP, Gotify Markdown extras and plain summaries.
+- Regression fixture correction: the first post-hardening Maven attempt exited 1 (8 passed, 1 errored) because the model correctly rejects a newline in a CrowdSec scenario. The hostile link payload was moved to the unconstrained event action field; the same targeted command then passed 9/9 without weakening assertions.
+- Web: `node --test intruvia-web/src/test` under Node 26.14.0 — exit 0; 43 tests passed (0 failures). `node --check` passed for `eventDetails.js` and `event-details-links.test.mjs`.
+- IDE build completed successfully with no reported problems. `git diff --check` passed. No live third-party lookup or Gotify server was contacted; links disclose the IP only when clicked.
+- Unrun: PostgreSQL integration and full Maven `verify`; this change does not alter persistence or ingestion, and focused app tests plus the project IDE build were used for validation.
 
 ### 2026-12-03 — task 039 started
 

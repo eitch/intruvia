@@ -47,7 +47,9 @@ Intruvia can also send Gotify-compatible JSON notifications to an HTTP(S) endpoi
 push notifications, recurring summaries (hourly through every 30 days), or both in the **Alerts** tab; no backend file
 editing or restart is required. Alerting is disabled by default and does not affect event ingestion when a destination is
 unavailable. See the [deployment guide](docs/DEPLOYMENT.md#optional-http-alerting) for credentials, retry semantics and
-delivery limitations.
+delivery limitations. Event notifications and the map/timeline details include links to CrowdSec Threat Intelligence and
+Shodan for valid IP addresses. These links do not make background requests; clicking one discloses that IP to the selected
+provider. Gotify event notifications use Markdown for these links; other JSON consumers may display the Markdown literally.
 
 ## Scope and limits
 

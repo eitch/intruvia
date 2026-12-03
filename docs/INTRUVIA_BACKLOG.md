@@ -414,3 +414,13 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** The native account disclosure is keyboard accessible and closes on outside interaction, Escape, navigation, and session changes; Escape restores focus to its trigger. Administration remains hidden unless the existing administrator check succeeds, and administration state is indicated when active. The header and menu fit 320px screens and safely truncate long usernames. Existing Map, Dashboard, Administration, Log out, session, and navigation behavior remains intact. Focused Node tests cover close/focus behavior, and Chromium checks viewer/admin access, dismissal, focus and 320px overflow. All web Node tests, the project build, JavaScript syntax checks, README guidance review, and whitespace checks are recorded, including any unavailable checks.
 
 **Completion evidence:** Exact focused/full Node results, Maven reactor and application-integration results, Chromium account-menu/320px checks, JavaScript and shell syntax, documentation review, and whitespace checks are recorded in the ledger, including subsequent unrelated-worktree verification failures.
+
+## 040 — Add IP lookup links to event details and alert pushes
+
+**Dependencies:** 015, 037
+
+**Scope:** Make CrowdSec Threat Intelligence and Shodan lookups directly available from Intruvia's shared event details and HTTP event notifications. Keep external lookup destinations fixed and do not send any requests to third parties automatically.
+
+**Acceptance criteria:** Event details in both the map and timeline provide accessible links to CrowdSec CTI and Shodan for valid IPv4 and IPv6 addresses. HTTP event pushes append the same links and enable Gotify Markdown rendering only for event notifications that include validated IPs; recurring summaries and test notifications retain their existing plain messages and payload shape. All event-derived Markdown is escaped, links encode IPs as path segments, web anchors are built with DOM APIs and use `noopener noreferrer`, and invalid/missing addresses do not produce links. README and implementation specification document that a user click discloses the IP to the selected external provider and that generic JSON consumers may display Markdown literally. Focused Java tests cover IPv4/IPv6, Fail2ban/CrowdSec, hostile content, invalid IPs and Gotify extras; Node tests cover safe event-detail anchors; relevant Maven, web and whitespace checks are recorded.
+
+**Completion evidence:** Exact focused JUnit/local-HTTP and Node results, IDE build, documentation review, JavaScript syntax and whitespace checks are recorded in the status ledger, including any unavailable checks.

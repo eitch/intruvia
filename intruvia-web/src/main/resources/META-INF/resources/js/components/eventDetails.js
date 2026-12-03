@@ -10,8 +10,9 @@ export function eventSourceName(event) {
 export function eventDetails(event) {
 	const details = document.createElement('dl');
 	const geo = event.geo || {};
+	const ip = event.subject?.ip;
 	const fields = [
-		['IP', event.subject?.ip || 'Unknown'], ['Server', event.source?.instanceId || 'Unknown'],
+		['IP', ip || 'Unknown'], ['Server', event.source?.instanceId || 'Unknown'],
 		['Source', eventSourceName(event)]
 	];
 	if (event.source?.type === 'crowdsec') {
@@ -32,5 +33,56 @@ export function eventDetails(event) {
 		description.textContent = value;
 		details.append(term, description);
 	}
+	if (isIpLiteral(ip)) {
+		const pathIp = encodeURIComponent(ip);
+		appendLink(details, 'Threat intelligence', 'CrowdSec CTI', `https://app.crowdsec.net/cti/${pathIp}`);
+		appendLink(details, 'Threat intelligence', 'Shodan', `https://shodan.io/host/${pathIp}`);
+	}
 	return details;
+}
+
+function appendLink(details, label, text, href) {
+	const term = document.createElement('dt');
+	term.textContent = label;
+	const description = document.createElement('dd');
+	const link = document.createElement('a');
+	link.href = href;
+	link.target = '_blank';
+	link.rel = 'noopener noreferrer';
+	link.textContent = text;
+	description.append(link);
+	details.append(term, description);
+}
+
+function isIpLiteral(value) {
+	return typeof value === 'string' && (isIpv4(value) || isIpv6(value));
+}
+
+function isIpv4(value) {
+	const parts = value.split('.');
+	return parts.length === 4 && parts.every((part) => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255);
+}
+
+function isIpv6(value) {
+	if (value.length > 45 || !value.includes(':') || !/^[\da-f:.]+$/i.test(value)) return false;
+	let address = value;
+	if (address.includes('.')) {
+		const lastColon = address.lastIndexOf(':');
+		if (lastColon < 0 || !isIpv4(address.slice(lastColon + 1))) return false;
+		address = `${address.slice(0, lastColon)}:0:0`;
+	}
+	const compression = address.indexOf('::');
+	if (compression !== address.lastIndexOf('::')) return false;
+	const groupList = (part) => {
+		if (!part) return [];
+		const groups = part.split(':');
+		return groups.every((group) => /^[\da-f]{1,4}$/i.test(group)) ? groups : null;
+	};
+	if (compression >= 0) {
+		const left = groupList(address.slice(0, compression));
+		const right = groupList(address.slice(compression + 2));
+		return left !== null && right !== null && left.length + right.length < 8;
+	}
+	const groups = groupList(address);
+	return groups !== null && groups.length === 8;
 }
