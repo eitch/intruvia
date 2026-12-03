@@ -167,7 +167,7 @@ legitimate zero coordinates are preserved. GeoIP is approximate network location
 a person's physical location. See the [administrator guide](./DEPLOYMENT.md#geoip-fail2ban-and-retention)
 for provisioning and updates, and the [enrichment policy and fixtures](./architecture/007-geoip-enrichment.md).
 
-Administrators can inspect the live component snapshot in **Manage access → GeoIP**, or
+Administrators can inspect the live component snapshot in **Administration → GeoIP**, or
 request `GET /api/v1/admin/geoip` with an administrator viewer session. The response is
 uncached and includes edition/description, IP and node metadata, known network count,
 build/load timestamps, age and stale threshold, update interval/failure state/time, and

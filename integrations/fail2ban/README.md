@@ -13,7 +13,7 @@ into a shell command. Start, stop, unban, reban and restored bans do not notify.
 
 ## Quick setup for the SSH jail
 
-1. In Intruvia **Manage access**, create a machine with a stable instance ID. Copy the
+1. In Intruvia **Administration**, create a machine with a stable instance ID. Copy the
    displayed command and one-time `event:ingest` token via a protected channel; use a
    separate machine/token for each reporting host.
 2. On the Fail2ban host, run the displayed command in Bash. It is intentionally short: it
@@ -73,7 +73,7 @@ for the surrounding deployment setup.
 Use the manual path when the effective action is not exactly `%(action_)s` or
 `%(action_mwl)s`, when a later jail-specific `.local` file would override the installer,
 or when a dedicated service account or private CA is required. First provision a scoped
-PAT and stable server mapping through Intruvia **Manage access**.
+PAT and stable server mapping through Intruvia **Administration**.
 
 From this directory (also shipped under `intruvia/integrations/fail2ban/`), install:
 

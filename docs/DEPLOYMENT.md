@@ -71,14 +71,14 @@ docker compose up -d
 
 Sign in at the configured origin with the saved administrator password. Only the proxy
 publishes ports 80 and 443; the app and PostgreSQL stay on private Docker networks. Use
-**Manage access** to create viewer accounts, add machines and stable instance IDs, issue
+**Administration** to create viewer accounts, add machines and stable instance IDs, issue
 scoped ingestion tokens, and rotate or revoke them. Each new token is displayed once.
 See [troubleshooting and recovery](#troubleshooting-and-recovery) before changing
 credentials on an initialized database.
 
 ### Connect a Fail2ban host
 
-After the first administrator login, use **Manage access** to create a machine for each
+After the first administrator login, use **Administration** to create a machine for each
 reporting server and assign its stable instance ID. Copy the displayed installation
 command to the Fail2ban host and run it in Bash from an interactive shell or SSH session.
 The short command first downloads the complete credential-free launcher to a private
@@ -120,7 +120,7 @@ Notifications are best-effort and have no offline queue.
 
 #### Test ingestion connectivity
 
-After creating the machine in **Manage access**, run this Bash example on a host with
+After creating the machine in **Administration**, run this Bash example on a host with
 Python 3 and curl. Replace the example origin with the exact configured public origin
 (no path prefix or trailing slash). Paste the machine's one-time `tokenId:tokenValue`
 when prompted; it is read silently and passed to curl through its config input, not a
@@ -222,7 +222,7 @@ This does not rotate existing users or credentials.
 
 #### Manage viewer users, machines, and tokens
 
-For fresh installations, use **Manage access** in the browser. The **Users** tab lists accounts;
+For fresh installations, use **Administration** in the browser. The **Users** tab lists accounts;
 expand **Create user** or a user's **Manage user** action to make changes. Create viewer accounts,
 set or reset their passwords, enable or disable accounts, and remove accounts that are
 no longer needed. Add each machine with a stable, human-readable machine ID; by default
@@ -805,7 +805,7 @@ rotate initialized roles. Preserve `state/postgres` and use the bundled
 ### Offline credential recovery (advanced)
 
 Use offline commands only for break-glass recovery or planned maintenance; routine user,
-machine, mapping and token changes belong in **Manage access**. Pause ingress, stop the
+machine, mapping and token changes belong in **Administration**. Pause ingress, stop the
 app, back up the matching database and runtime, and use an owner-only password file in
 `secrets/` owned by the configured app UID/GID. Never put passwords in command arguments or environment
 variables. Do not edit initialized privilege files; the initial administrator has the

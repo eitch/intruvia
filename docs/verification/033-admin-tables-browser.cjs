@@ -61,7 +61,7 @@ async function withFixture(visit) {
 		await page.locator('#login [name=password]').fill('admin-test-password');
 		await page.getByRole('button', {name: 'Sign in', exact: true}).click();
 		await page.locator('#manage:not([hidden])').waitFor();
-		await page.getByRole('button', {name: 'Manage access', exact: true}).click();
+		await page.getByRole('button', {name: 'Administration', exact: true}).click();
 		await page.locator('#admin:not([hidden])').waitFor();
 		assert.equal(await page.locator('#admin-title').innerText(), 'Users & machines');
 		assert.ok(await page.getByText('Manage who can view security activity and which servers can report it.').isVisible());

@@ -121,7 +121,7 @@ async function withFixture(mainClass, pattern, visit) {
 			await page.getByRole('button', {name: 'Sign in', exact: true}).click();
 			await page.locator('#account-trigger').click();
 			await page.locator('#manage:not([hidden])').waitFor();
-			await page.getByRole('button', {name: 'Manage access', exact: true}).click();
+			await page.getByRole('button', {name: 'Administration', exact: true}).click();
 			await page.locator('#admin:not([hidden])').waitFor();
 			assert.equal(await page.locator('#account-actions').getAttribute('data-page'), 'admin');
 			assert.equal(await page.locator('#manage').getAttribute('aria-current'), 'page');
