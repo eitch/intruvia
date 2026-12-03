@@ -1,7 +1,9 @@
 # GitHub source release procedure
 
 For the recommended end-to-end release—including the versioned Docker image and
-administrator tarball—use [`scripts/release.sh`](RELEASE.md). The separate
+administrator tarball—use [`scripts/release.sh`](RELEASE.md). It previews and posts
+one configured Mastodon announcement as its final action; see the combined release
+guide for its environment-variable prerequisites and recovery procedure. The separate
 `scripts/create-github-release.sh` workflow below remains available for a source-only
 GitHub release, the next Maven `-SNAPSHOT` transition, and one Mastodon announcement.
 It does not publish a Maven artifact, Docker image, or deployment tarball.
@@ -10,7 +12,7 @@ It does not publish a Maven artifact, Docker image, or deployment tarball.
 
 Before running the script, the release owner must:
 
-1. Review the [0.0.1 release acceptance record](docs/verification/022-acceptance.md),
+1. Review the [0.0.1 release acceptance record](verification/022-acceptance.md),
    current release notes, dependency pins, the validated Strolch `2.8.0-1` release and
    the exact release commit. The script's Maven verification is not a substitute for
    reviewing the release evidence or an
@@ -18,7 +20,7 @@ Before running the script, the release owner must:
 2. Resolve and record any release blockers. The published `0.0.2` image was pulled,
    audited and upgraded from `0.0.1`; its digest, state-retention evidence and unrun
    environment-specific checks are recorded in the
-   [0.0.2 deployment verification record](docs/verification/023-acceptance.md).
+   [0.0.2 deployment verification record](verification/023-acceptance.md).
    This source-only workflow does not perform Docker image or deployment-bundle
    publication; do not infer those actions from a successful GitHub source release.
 3. Prepare reviewed GitHub release notes and the final Mastodon text as UTF-8 files.

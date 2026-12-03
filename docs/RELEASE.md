@@ -1,6 +1,6 @@
 # Intruvia release procedure
 
-This guide is for release owners. Administrators should use the [installation and recovery guide](DEPLOYMENT.md), not this document. The recommended one-command workflow is `scripts/release.sh`: by default it assembles the application with Maven tests skipped, while `--with-tests` opts into PostgreSQL-backed verification; either mode builds the versioned Docker image and administrator tarball, commits the release POM versions and pushes an annotated Git tag, pushes the image and creates a GitHub release with the tarball and checksum, then advances the Maven reactor to the next `-SNAPSHOT` version.
+This guide is for release owners. Administrators should use the [installation and recovery guide](DEPLOYMENT.md), not this document. The recommended one-command workflow is `scripts/release.sh`: by default it assembles the application with Maven tests skipped, while `--with-tests` opts into PostgreSQL-backed verification; either mode builds the versioned Docker image and administrator tarball, commits the release POM versions and pushes an annotated Git tag, pushes the image and creates a GitHub release with the tarball and checksum, advances the Maven reactor to the next `-SNAPSHOT` version, and posts one reviewed Mastodon announcement as its final action.
 
 The older [GitHub source-release procedure](GITHUB_RELEASE.md) remains available for a source-only GitHub release and Mastodon announcement. It is separate and does not publish the image or administrator bundle.
 
@@ -10,9 +10,19 @@ Before starting a release, the release owner must review and resolve all product
 
 Use a release checkout on the intended branch with its configured upstream. The working tree must be clean, and the local branch must exactly match the remote branch. Confirm the Git remote identifies the intended GitHub.com repository. The command needs permission to push the branch and tag, push to `repo.strolch.li/intruvia`, and create GitHub releases.
 
-Required tools are Bash, Git, Python 3, Java 25, Maven 3.10, Docker, `sha256sum`, and GitHub CLI (`gh`) authenticated to the intended GitHub account. Docker must be running and logged in to `repo.strolch.li`; when using `--with-tests`, it must also be able to run the project's PostgreSQL 18 verification container. Configure the Git author and committer identity before starting. Serialize releases and enforce immutable full-version tags in the registry; major, minor and `latest` aliases are intentionally mutable. Publishing an older version can move `latest` backward. The script checks the full-version image before publication, but cannot make an external registry's tag creation atomic with its preflight.
+Required tools are Bash, Git, Python 3, Java 25, Maven 3.10, Docker, `curl`, `sha256sum`, and GitHub CLI (`gh`) authenticated to the intended GitHub account. Docker must be running and logged in to `repo.strolch.li`; when using `--with-tests`, it must also be able to run the project's PostgreSQL 18 verification container. Configure the Git author and committer identity before starting. Serialize releases and enforce immutable full-version tags in the registry; major, minor and `latest` aliases are intentionally mutable. Publishing an older version can move `latest` backward. The script checks the full-version image before publication, but cannot make an external registry's tag creation atomic with its preflight.
 
 ## Version selection and run
+
+Before running the release, export `MASTODON_INSTANCE` as the HTTPS origin (no path, query or fragment), load a publishing token into `MASTODON_ACCESS_TOKEN`, and set `MASTODON_TEXT_FILE` to a reviewed UTF-8 text file containing 1–500 characters. The script validates and captures the text before displaying it, so changes to the file after approval do not change the post. Read the token without putting it in shell history or command arguments, and do not enable shell tracing while it is exported:
+
+```bash
+export MASTODON_INSTANCE=https://mastodon.example
+export MASTODON_TEXT_FILE=/path/to/reviewed-mastodon-post.txt
+read -r -s -p 'Mastodon access token: ' MASTODON_ACCESS_TOKEN
+printf '\n'
+export MASTODON_ACCESS_TOKEN
+```
 
 From the repository root, run:
 
@@ -30,7 +40,7 @@ Skipping tests in the release command does not waive product or operational rele
 
 The script reads the current root Maven version and asks whether this is a `major`, `minor`, or `patch` release. It accepts a plain `MAJOR.MINOR.PATCH` version or that version with `-SNAPSHOT`. A patch release from a `-SNAPSHOT` uses its existing numeric version (for example, `1.4.2-SNAPSHOT` releases as `1.4.2`); a patch release from a plain version increments it (for example, `1.4.2` releases as `1.4.3`). Major and minor selections increment that component and reset lower components, so `minor` from `1.4.2-SNAPSHOT` selects `1.5.0`. After a successful release, the next development version is always the following patch `-SNAPSHOT` (for example, `1.5.1-SNAPSHOT`).
 
-Before editing the POMs, the script prints the selected Maven build mode, proposed Maven version, `vVERSION` tag, Docker image tags, GitHub asset names, next `-SNAPSHOT` version, and the planned build, Git pushes, image pushes and GitHub release. For version `1.5.0`, the image tags are `1`, `1.5`, `1.5.0` and `latest`. After reviewing the plan and confirming that required release gates have passed, press Enter to approve (`[Y/n]`); typing `y` or `yes` also approves. Typing `n` or `no`, any other input, or reaching end-of-file cancels before release files are changed. No second tag-entry confirmation is required; release-gate approval remains the release owner's responsibility.
+Before editing the POMs, the script prints the selected Maven build mode, proposed Maven version, `vVERSION` tag, Docker image tags, GitHub asset names, next `-SNAPSHOT` version, Mastodon destination and exact captured announcement, along with the planned release actions. For version `1.5.0`, the image tags are `1`, `1.5`, `1.5.0` and `latest`. After reviewing the plan and confirming that required release gates have passed, press Enter to approve (`[Y/n]`); typing `y` or `yes` also approves. Typing `n` or `no`, any other input, or reaching end-of-file cancels before release files are changed. No second confirmation is required; release-gate approval remains the release owner's responsibility.
 
 After approval, the script verifies the clean synchronized branch, remote/repository identity, GitHub authentication, absence of the local/remote tag and GitHub release, absence of the versioned registry image and local output artifacts, and Docker availability. It then:
 
@@ -39,6 +49,7 @@ After approval, the script verifies the clean synchronized branch, remote/reposi
 3. Verifies the archive checksum, commits the release POM versions, creates an annotated `vVERSION` tag, and pushes the release branch and tag without force.
 4. Pushes the major, major.minor, full-version and `latest` Docker tags, then creates the GitHub release using generated release notes and attaches the tarball and checksum. It verifies both asset names are listed.
 5. Changes all five POMs to the next patch `-SNAPSHOT` version, commits that development version and pushes the branch without force.
+6. Posts the exact reviewed Mastodon announcement once to the configured instance as the final action.
 
 The script does not publish Maven artifacts. GitHub's automatic source archives are in addition to the explicitly attached administrator bundle and checksum. A checksum detects accidental transfer damage; it is not a signature and does not independently authenticate the publisher.
 
@@ -56,8 +67,9 @@ Git, the container registry and GitHub cannot participate in one transaction. Th
 | Docker image tag or push | The release branch and tag may already be public, and earlier version aliases may have pushed successfully. Inspect all four references, including mutable `latest`, and the completed-step report before retrying; do not overwrite the full-version tag. |
 | GitHub release create or asset verification | The release may have succeeded despite a client/network error. Inspect its tag and assets before manually uploading anything or retrying. |
 | Next `-SNAPSHOT` commit/push | The GitHub release and Docker image may already be public. Inspect the POMs and branch, then complete the development-version transition manually without force. |
+| Mastodon request | The server may have accepted the post before the client reported failure. Inspect the account before any manual retry to avoid duplicate public posts; the branch, tag, image, GitHub release and next-SNAPSHOT may already be public. |
 
-The combined workflow's local regression tests use disposable Git repositories and controlled `gh`, Docker, Maven and verification-command doubles; they never publish to a registry or GitHub:
+The combined workflow's local regression tests use disposable Git repositories and controlled `gh`, Docker, Maven, verification-command and `curl` doubles; they never publish to a registry, GitHub or Mastodon:
 
 ```bash
 bash -n scripts/release.sh scripts/test-unified-release.sh

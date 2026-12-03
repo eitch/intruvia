@@ -13,8 +13,26 @@ fail() {
 		printf 'Completed steps:\n' >&2
 		printf '  - %s\n' "${completed_steps[@]}" >&2
 	fi
-	printf '%s\n' 'Manual recovery: inspect POM versions, Git refs, registry tags, and GitHub release assets before retrying. Never overwrite or force-push a published version.' >&2
+	if (($# > 1)); then
+		printf 'Manual recovery: %s\n' "$2" >&2
+	else
+		printf '%s\n' 'Manual recovery: inspect POM versions, Git refs, registry tags, and GitHub release assets before retrying. Never overwrite or force-push a published version.' >&2
+	fi
 	exit 1
+}
+
+post_mastodon() {
+	python3 - <<'PY' | curl --config - --fail --silent --show-error --output /dev/null \
+		--data-urlencode "status=$mastodon_text" "$mastodon_endpoint"
+import os
+import sys
+
+token = os.environ.get("MASTODON_ACCESS_TOKEN", "")
+if not token or len(token) > 8192 or any(ord(character) < 32 or ord(character) == 127 for character in token):
+	sys.exit(2)
+escaped = token.replace("\\", "\\\\").replace('"', '\\"')
+sys.stdout.write('header = "Authorization: Bearer ' + escaped + '"\n')
+PY
 }
 
 if (($# == 1)) && [[ $1 == --with-tests ]]; then
@@ -24,7 +42,7 @@ elif (($# != 0)); then
 	exit 2
 fi
 
-for tool in git python3 gh docker mvn java sha256sum; do
+for tool in git python3 gh docker mvn java sha256sum curl; do
 	command -v "$tool" >/dev/null 2>&1 || fail "Required command is missing: $tool"
 done
 
@@ -97,15 +115,87 @@ output_directory="$root/target/deployment-release"
 archive_path="$output_directory/$archive_name"
 checksum_path="$output_directory/$checksum_name"
 
+mastodon_instance=${MASTODON_INSTANCE:-}
+mastodon_text_file=${MASTODON_TEXT_FILE:-}
+[[ -n $mastodon_instance ]] || fail 'MASTODON_INSTANCE is not set'
+[[ -n $mastodon_text_file ]] || fail 'MASTODON_TEXT_FILE is not set'
+[[ -n ${MASTODON_ACCESS_TOKEN:-} ]] || fail 'MASTODON_ACCESS_TOKEN is not set'
+[[ -f $mastodon_text_file && -r $mastodon_text_file && -s $mastodon_text_file ]] ||
+	fail 'Mastodon announcement file is missing, unreadable, or empty'
+if ! mastodon_text=$(python3 - "$mastodon_text_file" "$mastodon_instance" <<'PY'
+import os
+import sys
+from urllib.parse import urlsplit
+
+try:
+	with open(sys.argv[1], "rb") as file:
+		encoded = file.read(2001)
+except (OSError, UnicodeError) as error:
+	print(f"Invalid Mastodon announcement file: {error}", file=sys.stderr)
+	sys.exit(1)
+
+if len(encoded) > 2000:
+	print("Mastodon announcement must contain 1–500 UTF-8 characters", file=sys.stderr)
+	sys.exit(1)
+try:
+	text = encoded.decode("utf-8")
+except UnicodeError as error:
+	print(f"Invalid Mastodon announcement file: {error}", file=sys.stderr)
+	sys.exit(1)
+
+message = text.strip()
+if not message or len(message) > 500 or "\x00" in message:
+	print("Mastodon announcement must contain 1–500 UTF-8 characters", file=sys.stderr)
+	sys.exit(1)
+
+token = os.environ.get("MASTODON_ACCESS_TOKEN", "")
+if not token or len(token) > 8192 or any(ord(character) < 32 or ord(character) == 127 for character in token):
+	print("Mastodon access token is missing or unsafe", file=sys.stderr)
+	sys.exit(1)
+
+instance = sys.argv[2]
+if any(character.isspace() or ord(character) == 127 for character in instance) or "\\" in instance:
+	print("Mastodon instance must be an HTTPS origin without a path, query or fragment", file=sys.stderr)
+	sys.exit(1)
+url = urlsplit(instance)
+invalid_origin = (
+	url.scheme != "https"
+	or not url.hostname
+	or url.username is not None
+	or url.password is not None
+	or url.path not in ("", "/")
+	or url.query
+	or url.fragment
+)
+if invalid_origin:
+	print("Mastodon instance must be an HTTPS origin without a path, query or fragment", file=sys.stderr)
+	sys.exit(1)
+try:
+	port = url.port
+except ValueError:
+	print("Mastodon instance has an invalid port", file=sys.stderr)
+	sys.exit(1)
+if url.netloc.endswith(":") or (port is not None and not 1 <= port <= 65535):
+	print("Mastodon instance has an invalid port", file=sys.stderr)
+	sys.exit(1)
+
+sys.stdout.write(message)
+PY
+); then
+	fail 'Mastodon announcement settings are invalid'
+fi
+mastodon_endpoint="${mastodon_instance%/}/api/v1/statuses"
+
 if [[ $with_tests == true ]]; then
 	release_build_mode='PostgreSQL-backed verification (--with-tests)'
 else
 	release_build_mode='clean package -DskipTests (tests skipped)'
 fi
-printf '\nRelease plan:\n  Version: %s -> %s\n  Git tag: %s\n  Docker tags: %s\n  GitHub assets: %s and %s\n  Maven build: %s\n  Next Maven version: %s\n  Actions:\n    1. Set all five reactor POMs to %s and run the selected Maven build.\n    2. Build the versioned Docker image and administrator bundle.\n    3. Commit release versions, create annotated tag %s, and push the release branch and tag.\n    4. Push Docker image tags: %s.\n    5. Create GitHub release %s with %s and its checksum.\n    6. Commit and push the next development version %s.\n' \
+printf '\nRelease plan:\n  Version: %s -> %s\n  Git tag: %s\n  Docker tags: %s\n  GitHub assets: %s and %s\n  Maven build: %s\n  Next Maven version: %s\n  Mastodon instance: %s\n  Mastodon announcement (trimmed UTF-8 text):\n%s\n  Actions:\n    1. Set all five reactor POMs to %s and run the selected Maven build.\n    2. Build the versioned Docker image and administrator bundle.\n    3. Commit release versions, create annotated tag %s, and push the release branch and tag.\n    4. Push Docker image tags: %s.\n    5. Create GitHub release %s with %s and its checksum.\n    6. Commit and push the next development version %s.\n    7. Post the reviewed Mastodon announcement once to %s.\n' \
 	"$current_version" "$release_version" "$tag" "$image_tag_list" "$archive_name" "$checksum_name" \
-	"$release_build_mode" "$next_snapshot_version" "$release_version" "$tag" "$image_tag_list" "$tag" \
-	"$archive_name" "$next_snapshot_version"
+	"$release_build_mode" "$next_snapshot_version" "$mastodon_instance" "$mastodon_text" \
+	"$release_version" "$tag" "$image_tag_list" "$tag" "$archive_name" "$next_snapshot_version" \
+	"$mastodon_instance"
 if ! read -r -p 'Confirm the release gates passed and proceed? [Y/n] ' release_confirmation; then
 	fail 'Release confirmation was not provided'
 fi
@@ -352,5 +442,12 @@ if ! git -C "$root" push "$remote_name" "HEAD:refs/heads/$branch"; then
 fi
 completed_steps+=("Pushed next development version $next_snapshot_version")
 
-printf '\nRelease %s completed.\nGitHub: %s\nDocker: %s\nBundle: %s\nChecksum: %s\nNext Maven version: %s\n' \
-	"$tag" "$github_repository" "$image_reference" "$archive_path" "$checksum_path" "$next_snapshot_version"
+if ! post_mastodon; then
+	fail 'Unable to post the Mastodon announcement' \
+		'The release branch/tag, image, GitHub release and next-SNAPSHOT may already be public. Inspect those release artifacts and the Mastodon account; the server may have accepted this post, so do not retry until confirmed.'
+fi
+completed_steps+=("Posted Mastodon announcement to $mastodon_instance")
+
+printf '\nRelease %s completed.\nGitHub: %s\nDocker: %s\nBundle: %s\nChecksum: %s\nNext Maven version: %s\nMastodon: %s\n' \
+	"$tag" "$github_repository" "$image_reference" "$archive_path" "$checksum_path" "$next_snapshot_version" \
+	"$mastodon_instance"

@@ -11,6 +11,10 @@ real_git=$(command -v git)
 release_options=()
 release_confirmation=
 release_confirmation_eof=false
+mastodon_instance=https://mastodon.example
+mastodon_token=test-token-value
+expected_mastodon_text='Intruvia release review — ready: quote "ok" & track it.'
+mastodon_text_file="$work/mastodon.txt"
 bin="$work/bin"
 mkdir -p "$bin"
 
@@ -80,6 +84,33 @@ case "${1:-} ${2:-}" in
 esac
 EOF
 
+cat > "$bin/curl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+arguments=$*
+[[ $arguments == *'--config -'* ]] || exit 50
+[[ $arguments == *'https://mastodon.example/api/v1/statuses'* ]] || exit 51
+[[ $arguments != *"$MASTODON_ACCESS_TOKEN"* ]] || exit 52
+status_found=false
+for argument in "$@"; do
+	case $argument in
+		status=*)
+			[[ ${argument#status=} == "$RELEASE_TEST_EXPECTED_MASTODON_TEXT" ]] || exit 53
+			status_found=true
+			;;
+	esac
+done
+[[ $status_found == true ]] || exit 54
+configuration=
+while IFS= read -r line; do
+	configuration+="$line"$'\n'
+done
+[[ $configuration == *"Authorization: Bearer $MASTODON_ACCESS_TOKEN"* ]] || exit 55
+printf 'mastodon\n' >> "$RELEASE_TEST_LOG"
+[[ ${RELEASE_TEST_FAIL:-} != mastodon ]]
+EOF
+chmod 0755 "$bin/curl"
+
 cat > "$bin/docker" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -114,6 +145,9 @@ set -euo pipefail
 version=$(python3 "$PWD/scripts/update-maven-reactor-version.py" check "$PWD")
 printf 'package %s\n' "$version" >> "$RELEASE_TEST_LOG"
 [[ ${RELEASE_TEST_FAIL:-} != package ]] || exit 1
+if [[ ${RELEASE_TEST_MUTATE_MASTODON_TEXT:-} == true ]]; then
+	printf '%s\n' 'changed after approval' > "$RELEASE_TEST_MASTODON_TEXT_FILE"
+fi
 mkdir -p "$PWD/intruvia-app/target/intruvia"
 printf 'fixture distribution\n' > "$PWD/intruvia-app/target/intruvia/intruvia-app-$version.jar"
 EOF
@@ -208,6 +242,7 @@ printf 'fixture archive for %s\n' "$version" > "$output/$archive"
 EOF
 	chmod 0755 "$project/scripts/verify-postgresql.sh" "$project/scripts/build-deployment-image.sh" \
 		"$project/scripts/build-deployment-tarball.sh"
+	printf '%s\n' "$expected_mastodon_text" > "$work/mastodon.txt"
 	"$real_git" -C "$project" add -- .
 	"$real_git" -C "$project" commit --quiet -m 'Initial fixture'
 	"$real_git" -C "$project" remote add origin "$bare"
@@ -229,7 +264,13 @@ invoke_release() (
 	export RELEASE_TEST_FAIL="${test_fail:-}"
 	export RELEASE_TEST_IMAGE_EXISTS="${image_exists:-}"
 	export RELEASE_TEST_EXISTING_RELEASES="${existing_releases:-}"
-	if [[ $release_confirmation_eof == true ]]; then
+	export RELEASE_TEST_EXPECTED_MASTODON_TEXT="$expected_mastodon_text"
+	export RELEASE_TEST_MASTODON_TEXT_FILE="$work/mastodon.txt"
+	export RELEASE_TEST_MUTATE_MASTODON_TEXT="${mutate_mastodon_text:-}"
+	export MASTODON_INSTANCE="$mastodon_instance"
+	export MASTODON_ACCESS_TOKEN="$mastodon_token"
+	export MASTODON_TEXT_FILE="$mastodon_text_file"
+ if [[ $release_confirmation_eof == true ]]; then
 		printf '%s\n' "$release_type" | "$project/scripts/release.sh" "${release_options[@]}"
 	else
 		printf '%s\n' "$release_type" "$release_confirmation" | \
@@ -248,6 +289,13 @@ expect_failure() {
 		fail "failure did not report: $expected"
 	}
 	[[ $result == *'Manual recovery:'* ]] || fail 'failure omitted manual recovery guidance'
+}
+
+assert_mastodon_preflight_failure() {
+	local expected=$1
+	expect_failure "$expected"
+	assert_release_unchanged 1.2.3 v1.2.4
+	[[ ! -s $log ]] || fail 'invalid Mastodon settings performed release or publication actions'
 }
 
 assert_release_unchanged() {
@@ -303,6 +351,10 @@ assert_success() {
 		fail 'release plan did not describe the GitHub release assets'
 	[[ $(<"$output") == *"Commit and push the next development version $next_version"* ]] ||
 		fail 'release plan did not describe the next SNAPSHOT transition'
+	[[ $(<"$output") == *"Post the reviewed Mastodon announcement once to $mastodon_instance"* ]] ||
+		fail 'release plan did not describe the Mastodon announcement destination'
+	[[ $(<"$output") == *"$expected_mastodon_text"* ]] ||
+		fail 'release plan did not display the exact reviewed Mastodon text'
 	printf '%s\n' \
 		"$build_step" \
 		"image-build repo.strolch.li/intruvia:$release_version" \
@@ -320,7 +372,8 @@ assert_success() {
 		"gh-asset intruvia-deployment-$release_version.tar.gz" \
 		"gh-asset intruvia-deployment-$release_version.tar.gz.sha256" \
 		"gh-view $tag" \
-		'git-push branch' > "$work/expected.log"
+		'git-push branch' \
+		'mastodon' > "$work/expected.log"
 	cmp "$work/expected.log" "$log" || fail "publication order or GitHub assets were incorrect for $tag"
 }
 
@@ -332,6 +385,14 @@ release_confirmation=yes
 setup_project major 1.2.3
 assert_success 2.0.0 2.0.1-SNAPSHOT v2.0.0
 release_confirmation=
+
+release_type=patch
+expected_release=1.2.4
+expected_tag=v1.2.4
+mutate_mastodon_text=true
+setup_project captured-mastodon-text 1.2.3
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+mutate_mastodon_text=
 
 release_options=(--invalid)
 setup_project invalid-option 1.2.3
@@ -387,6 +448,7 @@ expect_failure 'Working tree is not clean'
 setup_project rejected-release 1.2.3
 release_confirmation=no
 expect_failure 'Release cancelled by user'
+[[ $(<"$output") == *"$expected_mastodon_text"* ]] || fail 'cancellation did not show the reviewed Mastodon text'
 assert_release_unchanged 1.2.3 v1.2.4
 release_confirmation=invalid
 setup_project invalid-confirmation 1.2.3
@@ -415,6 +477,48 @@ expect_failure 'Release type must be major, minor, or patch'
 	fail 'old release type modified POMs'
 
 release_type=patch
+setup_project missing-mastodon-instance 1.2.3
+mastodon_instance=
+assert_mastodon_preflight_failure 'MASTODON_INSTANCE is not set'
+mastodon_instance=https://mastodon.example
+
+setup_project missing-mastodon-token 1.2.3
+mastodon_token=
+assert_mastodon_preflight_failure 'MASTODON_ACCESS_TOKEN is not set'
+mastodon_token=test-token-value
+
+setup_project unsafe-mastodon-token 1.2.3
+mastodon_token=$'test-token\nvalue'
+assert_mastodon_preflight_failure 'Mastodon announcement settings are invalid'
+mastodon_token=test-token-value
+
+setup_project invalid-mastodon-instance 1.2.3
+mastodon_instance=https://mastodon.example/statuses
+assert_mastodon_preflight_failure 'Mastodon announcement settings are invalid'
+mastodon_instance=https://mastodon.example:0
+setup_project invalid-mastodon-port 1.2.3
+assert_mastodon_preflight_failure 'Mastodon announcement settings are invalid'
+mastodon_instance=https://mastodon.example
+
+setup_project empty-mastodon-text 1.2.3
+: > "$work/mastodon.txt"
+assert_mastodon_preflight_failure 'Mastodon announcement file is missing, unreadable, or empty'
+
+setup_project oversized-mastodon-text 1.2.3
+python3 -c 'print("x" * 501)' > "$work/mastodon.txt"
+assert_mastodon_preflight_failure 'Mastodon announcement settings are invalid'
+
+setup_project invalid-utf8-mastodon-text 1.2.3
+printf '\377' > "$work/mastodon.txt"
+assert_mastodon_preflight_failure 'Mastodon announcement settings are invalid'
+
+setup_project missing-mastodon-text 1.2.3
+mastodon_text_file="$work/does-not-exist.txt"
+expect_failure 'Mastodon announcement file is missing, unreadable, or empty'
+assert_release_unchanged 1.2.3 v1.2.4
+[[ ! -s $log ]] || fail 'missing Mastodon text file performed release or publication actions'
+mastodon_text_file="$work/mastodon.txt"
+
 setup_project existing-local-tag 1.2.3
 "$real_git" -C "$project" tag v1.2.4
 expect_failure 'Local Git tag v1.2.4 already exists'
@@ -514,6 +618,28 @@ setup_project tag-push-failure 1.2.3
 expect_failure 'Unable to push release tag v1.2.4'
 [[ $(<"$log") == $'verify 1.2.4\nimage-build repo.strolch.li/intruvia:1.2.4\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1.2\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:latest\nbundle 1.2.4 repo.strolch.li/intruvia:1.2.4\ngit-push branch\ngit-push tag' ]] ||
 	fail 'tag push failure proceeded to image or GitHub publication'
+
+test_fail=mastodon
+setup_project mastodon-post-failure 1.2.3
+expect_failure 'Unable to post the Mastodon announcement'
+if python3 - "$output" <<'PY'
+import sys
+from pathlib import Path
+
+output = Path(sys.argv[1]).read_text()
+sys.exit(not ("Inspect those release artifacts and the Mastodon account" in output and "do not retry until confirmed" in output))
+PY
+then
+	:
+else
+	printf '%s\n' "$(<"$output")" >&2
+	fail 'Mastodon failure omitted duplicate-safe recovery guidance'
+fi
+[[ $(tail -n 1 "$log") == mastodon ]] || fail 'Mastodon failure was not the final release action'
+[[ $(awk '$0 == "mastodon" { count++ } END { print count+0 }' "$log") == 1 ]] ||
+	fail 'Mastodon request was retried after an ambiguous failure'
+[[ $(<"$output") == *'Pushed next development version 1.2.5-SNAPSHOT'* ]] ||
+	fail 'Mastodon failure did not report completed release actions'
 
 test_fail=docker-push
 setup_project docker-push-failure 1.2.3

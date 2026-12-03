@@ -16,10 +16,23 @@
   &nbsp;·&nbsp;
   <a href="integrations/crowdsec/README.md">Connect CrowdSec</a>
 </p>
-<p align="center">
-  <img src="docs/verification/020-capacity-1.png" alt="Intruvia map and recent-events dashboard displaying synthetic capacity-test data" width="100%">
-</p>
-<p align="center"><sub>Viewer preview from a capacity test. The displayed events and locations are synthetic test data.</sub></p>
+
+## Explore Intruvia
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Map · recent-event snapshot</strong><br><br>
+      <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="Map view with recent event counts, geolocated events, and the latest activity list" width="100%"></a><br><br>
+      <sub>Follow newly received, geolocated events alongside the bounded recent-event list.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Dashboard · retained history</strong><br><br>
+      <a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" alt="Dashboard with retained-event totals, hourly activity, and source and geography breakdowns" width="100%"></a><br><br>
+      <sub>Review metrics across retained events, including source, geography, and hourly activity.</sub>
+    </td>
+  </tr>
+</table>
 
 ## A shared view of security events
 
@@ -34,6 +47,37 @@ machine identity, token activity and edits. Clear counts and descriptions distin
 servers that can report events, and the tables adapt into cards on small screens.
 The authenticated Dashboard adds retained-event totals by source, busiest IPs, countries, cities, Fail2ban jails, CrowdSec scenarios and servers, GeoIP outcomes,
 and recent hourly activity; use the header navigation to switch between the Dashboard and map.
+
+### Administration
+
+Manage viewer accounts, reporting machines and ingestion tokens, outbound alert endpoints, and local GeoIP database status from the Administration area.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Viewer access</strong><br><br>
+      <a href="docs/screenshots/administration_users.png"><img src="docs/screenshots/administration_users.png" alt="Users administration table showing account names, roles, and status" width="100%"></a><br><br>
+      <sub>Create and manage viewer and administrator accounts.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Reporting machines</strong><br><br>
+      <a href="docs/screenshots/administration_machines.png"><img src="docs/screenshots/administration_machines.png" alt="Machines administration table with producer types, status, and token counts" width="100%"></a><br><br>
+      <sub>Manage reporting identities and their Fail2ban or CrowdSec producer tokens.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Outbound alerts</strong><br><br>
+      <a href="docs/screenshots/administration_alerts.png"><img src="docs/screenshots/administration_alerts.png" alt="Alerts administration showing a configured HTTP endpoint and summary delivery schedule" width="100%"></a><br><br>
+      <sub>Configure HTTP notification endpoints and delivery schedules.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <strong>GeoIP status</strong><br><br>
+      <a href="docs/screenshots/administration_geoip_db.png"><img src="docs/screenshots/administration_geoip_db.png" alt="GeoIP status with database freshness, known networks, and lookup outcomes" width="100%"></a><br><br>
+      <sub>Check local database availability, freshness, and lookup outcomes.</sub>
+    </td>
+  </tr>
+</table>
 
 ## How it works
 
@@ -83,5 +127,6 @@ command argument or URL.
 
 ## Project links
 
-[Release notes](docs/RELEASE_NOTES.md) · [Developer reference](docs/DEVELOPMENT.md) ·
+[Release notes](docs/RELEASE_NOTES.md) · [Release workflow](docs/RELEASE.md) ·
+[Developer reference](docs/DEVELOPMENT.md) ·
 [License](LICENSE) — GNU Affero General Public License v3.0 only (`AGPL-3.0-only`)
