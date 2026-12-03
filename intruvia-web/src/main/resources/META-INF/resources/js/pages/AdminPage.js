@@ -29,11 +29,17 @@ export default class AdminPage {
 		this.detailDialog = root.querySelector('#admin-detail-dialog');
 		this.confirmDialog = new ConfirmDialog(root);
 		this.geoIpTab = root.querySelector('#geoip-tab');
+		this.alertsTab = root.querySelector('#alerts-tab');
+		this.alertingForm = root.querySelector('#alerting-form');
+		this.alertingStatus = root.querySelector('#alerting-status');
+		this.alertingAuthState = root.querySelector('#alerting-auth-state');
+		this.alertingEndpointsTable = root.querySelector('#alerting-endpoints');
+		this.alertingEndpoints = [];
 		this.geoIpRefresh = root.querySelector('#geoip-refresh');
 		this.geoIpPanel = new GeoIpPanel(root.querySelector('#geoip-panel'));
 		this.geoIpLoaded = false;
 		this.geoIpLoading = false;
-		this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab'), this.geoIpTab];
+		this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab'), this.alertsTab, this.geoIpTab];
 		this.userData = [];
 		this.machineData = [];
 		this.activeDetail = null;
@@ -44,6 +50,23 @@ export default class AdminPage {
 			tab.addEventListener('keydown', (event) => this.tabKeydown(event), {signal: this.controller.signal});
 		}
 		this.geoIpRefresh.addEventListener('click', () => this.loadGeoIp(), {signal: this.controller.signal});
+		this.alertingForm.addEventListener('submit', (event) => this.updateAlerting(event),
+			{signal: this.controller.signal});
+		root.querySelector('#add-alerting-endpoint').addEventListener('click', () => this.openAlertingEditor(),
+			{signal: this.controller.signal});
+		root.querySelector('#alerting-cancel').addEventListener('click', () => {
+			this.alertingForm.reset();
+			this.alertingForm.hidden = true;
+			this.alertingStatus.textContent = '';
+		}, {signal: this.controller.signal});
+		root.querySelector('#alerting-test').addEventListener('click', () => this.testAlerting(),
+			{signal: this.controller.signal});
+		this.alertingForm.elements.clearAuthentication.addEventListener('change', () => {
+			if (this.alertingForm.elements.clearAuthentication.checked) {
+				this.alertingForm.elements.authenticationHeaderName.value = '';
+				this.alertingForm.elements.authenticationHeaderValue.value = '';
+			}
+		}, {signal: this.controller.signal});
 		root.querySelector('#create-user').addEventListener('click', () => this.openCreateDialog(this.createUserDialog),
 			{signal: this.controller.signal});
 		root.querySelector('#create-machine').addEventListener('click', () => this.openCreateDialog(this.createMachineDialog),
@@ -85,20 +108,190 @@ export default class AdminPage {
 	}
 
 	async load(message = null) {
-		this.status.textContent = 'Loading users and machines…';
+		this.status.textContent = 'Loading administration settings…';
 		try {
-			const [users, machines] = await Promise.all([
-				api.getUsers(this.controller.signal), api.getMachines(this.controller.signal)
+			const [users, machines, alerting] = await Promise.all([
+				api.getUsers(this.controller.signal), api.getMachines(this.controller.signal),
+				api.getAlertingSettings(this.controller.signal)
 			]);
 			if (this.controller.signal.aborted) return;
 			this.renderUsers(users.users);
 			this.renderMachines(machines.machines);
+			this.renderAlerting(alerting);
 			this.status.textContent = message ?? 'Changes take effect immediately. Ingestion tokens are shown only when created.';
 			if (message) this.detailMessage = message;
 			this.refreshOpenDetail();
 		} catch (error) {
 			this.handleError(error);
 		}
+	}
+
+	renderAlerting(settings) {
+		this.alertingEndpoints = settings.endpoints ?? [];
+		this.alertingEndpointsTable.replaceChildren();
+		if (this.alertingEndpoints.length === 0) {
+			const row = document.createElement('tr');
+			const cell = document.createElement('td');
+			cell.className = 'table-empty';
+			cell.colSpan = 4;
+			cell.textContent = 'No HTTP notification endpoints configured.';
+			row.append(cell);
+			this.alertingEndpointsTable.append(row);
+			return;
+		}
+		for (const endpoint of this.alertingEndpoints) {
+			const row = document.createElement('tr');
+			const address = document.createElement('td');
+			address.dataset.label = 'Endpoint';
+			address.textContent = endpoint.endpoint;
+			const delivery = document.createElement('td');
+			delivery.dataset.label = 'Delivery';
+			delivery.textContent = [
+				endpoint.pushEnabled ? 'Each event' : null,
+				endpoint.summaryEnabled ? `Summary every ${endpoint.summaryIntervalHours} hours` : null
+			].filter(Boolean).join(' · ') || 'Disabled';
+			const authentication = document.createElement('td');
+			authentication.dataset.label = 'Authentication';
+			authentication.textContent = endpoint.authenticationConfigured ?
+				`${endpoint.authenticationHeaderName} (secret stored)` : 'None';
+			const actions = document.createElement('td');
+			actions.dataset.label = 'Actions';
+			const edit = document.createElement('button');
+			edit.type = 'button';
+			edit.className = 'button-ghost';
+			edit.textContent = 'Edit';
+			edit.addEventListener('click', () => this.openAlertingEditor(endpoint));
+			const remove = document.createElement('button');
+			remove.type = 'button';
+			remove.className = 'button-danger';
+			remove.textContent = 'Delete';
+			remove.addEventListener('click', () => this.deleteAlerting(endpoint));
+			actions.append(edit, remove);
+			row.append(address, delivery, authentication, actions);
+			this.alertingEndpointsTable.append(row);
+		}
+	}
+
+	openAlertingEditor(endpoint = null) {
+		const fields = this.alertingForm.elements;
+		this.alertingForm.reset();
+		fields.id.value = endpoint?.id ?? '';
+		fields.endpoint.value = endpoint?.endpoint ?? '';
+		fields.authenticationHeaderName.value = endpoint?.authenticationHeaderName ?? '';
+		fields.authenticationHeaderValue.value = '';
+		fields.clearAuthentication.checked = false;
+		fields.pushEnabled.checked = endpoint?.pushEnabled ?? false;
+		fields.pushTitle.value = endpoint?.pushTitle ?? 'Intruvia event';
+		fields.pushPriority.value = String(endpoint?.pushPriority ?? 5);
+		fields.summaryEnabled.checked = endpoint?.summaryEnabled ?? false;
+		fields.summaryTitle.value = endpoint?.summaryTitle ?? 'Intruvia summary';
+		fields.summaryPriority.value = String(endpoint?.summaryPriority ?? 5);
+		fields.summaryIntervalHours.value = String(endpoint?.summaryIntervalHours ?? 24);
+		fields.pollIntervalSeconds.value = String(endpoint?.pollIntervalSeconds ?? 5);
+		this.alertingForm.querySelector('#alerting-form-title').textContent = endpoint ?
+			'Edit notification endpoint' : 'Add notification endpoint';
+		this.alertingForm.querySelector('button[type="submit"]').textContent = endpoint ? 'Save changes' : 'Save endpoint';
+		this.alertingAuthState.textContent = endpoint?.authenticationConfigured ?
+			'A secret is stored and will not be returned to the browser. Leave it blank to keep it with the same header name, enter a value to replace it, or select clear to remove it.' :
+			'No secret is stored. Enter an authentication header name and secret if the endpoint requires them.';
+		this.alertingStatus.textContent = '';
+		this.alertingForm.hidden = false;
+		fields.endpoint.focus();
+	}
+
+	alertingPayload(includeId = false) {
+		const fields = this.alertingForm.elements;
+		const clearAuthentication = fields.clearAuthentication.checked;
+		const settings = {
+			endpoint: fields.endpoint.value,
+			authenticationHeaderName: clearAuthentication ? '' : fields.authenticationHeaderName.value,
+			authenticationHeaderValue: clearAuthentication ? '' : fields.authenticationHeaderValue.value,
+			clearAuthentication,
+			pushEnabled: fields.pushEnabled.checked,
+			pushTitle: fields.pushTitle.value,
+			pushPriority: fields.pushPriority.value,
+			summaryEnabled: fields.summaryEnabled.checked,
+			summaryTitle: fields.summaryTitle.value,
+			summaryPriority: fields.summaryPriority.value,
+			summaryIntervalHours: fields.summaryIntervalHours.value,
+			pollIntervalSeconds: fields.pollIntervalSeconds.value
+		};
+		if (includeId && fields.id.value) settings.id = fields.id.value;
+		return settings;
+	}
+
+	async updateAlerting(event) {
+		event.preventDefault();
+		const id = this.alertingForm.elements.id.value;
+		const settings = this.alertingPayload();
+		const button = this.alertingForm.querySelector('button[type="submit"]');
+		button.disabled = true;
+		this.alertingStatus.textContent = '';
+		try {
+			const result = id ? await api.updateAlertingSettings(id, settings, this.controller.signal) :
+				await api.createAlertingSettings(settings, this.controller.signal);
+			if (this.controller.signal.aborted) return;
+			this.alertingEndpoints = id ? this.alertingEndpoints.map((item) => item.id === id ? result : item) :
+				[...this.alertingEndpoints, result];
+			this.renderAlerting({endpoints: this.alertingEndpoints});
+			this.alertingForm.reset();
+			this.alertingForm.hidden = true;
+			this.status.textContent = 'Alert settings saved and applied immediately.';
+			this.alertingStatus.textContent = result.pushEnabled || result.summaryEnabled ?
+				'Endpoint saved and active.' : 'Endpoint saved with delivery disabled.';
+		} catch (error) {
+			this.showAlertingError(error, 'save');
+		} finally {
+			if (button.isConnected) button.disabled = false;
+		}
+	}
+
+	async testAlerting() {
+		const button = this.alertingForm.querySelector('#alerting-test');
+		button.disabled = true;
+		this.alertingStatus.textContent = 'Sending a test notification…';
+		try {
+			const result = await api.testAlertingSettings(this.alertingPayload(true), this.controller.signal);
+			if (this.controller.signal.aborted) return;
+			this.alertingStatus.textContent = result.message;
+		} catch (error) {
+			this.showAlertingError(error, 'test');
+		} finally {
+			if (button.isConnected) button.disabled = false;
+		}
+	}
+
+	async deleteAlerting(endpoint) {
+		const accepted = await this.confirmDialog.confirm({title: 'Delete notification endpoint?',
+			message: `Remove ${endpoint.endpoint} and stop sending alerts to it?`, confirmLabel: 'Delete endpoint', danger: true});
+		if (!accepted || this.controller.signal.aborted) return;
+		this.alertingStatus.textContent = 'Deleting notification endpoint…';
+		try {
+			await api.deleteAlertingSettings(endpoint.id, this.controller.signal);
+			if (this.controller.signal.aborted) return;
+			this.alertingEndpoints = this.alertingEndpoints.filter((item) => item.id !== endpoint.id);
+			this.renderAlerting({endpoints: this.alertingEndpoints});
+			this.alertingStatus.textContent = 'Notification endpoint deleted.';
+		} catch (error) {
+			this.showAlertingError(error, 'delete');
+		}
+	}
+
+	showAlertingError(error, action) {
+		if (error.name === 'AbortError') return;
+		if (error.status === 401) {
+			this.sessionEnded();
+			return;
+		}
+		const fallback = error.status === 403 ? 'Administrator access is required.' :
+			error.status === 400 ? 'Check the endpoint URL, authentication header and value, and the displayed numeric ranges.' :
+			error.status === 502 ? 'No response was received. Check that the endpoint is reachable and its TLS certificate is valid.' :
+			error.status === 503 ? 'Intruvia could not persist or apply this change. Check runtime storage permissions; existing settings were retained.' :
+			`Intruvia could not ${action} this notification. Check the service connection and try again.`;
+		const message = error.message && error.message !== 'Request failed. Check the service and try again.' ?
+			error.message : fallback;
+		this.alertingStatus.textContent = `Not saved: ${message}`;
+		this.status.textContent = `Alert notification ${action} failed: ${message}`;
 	}
 
 	async loadGeoIp() {
@@ -403,6 +596,7 @@ export default class AdminPage {
 
 	destroy() {
 		this.controller.abort();
+		this.alertingForm.elements.authenticationHeaderValue.value = '';
 		this.hideSecret();
 		this.confirmDialog.destroy();
 		this.root.hidden = true;

@@ -43,6 +43,13 @@ public record AlertingConfiguration(URI endpoint, String authenticationHeaderNam
 		for (String key : properties.stringPropertyNames())
 			if (!PROPERTY_NAMES.contains(key))
 				throw invalid("unknown");
+		return fromProperties(properties);
+	}
+
+	static AlertingConfiguration fromProperties(Properties properties) {
+		for (String key : properties.stringPropertyNames())
+			if (!PROPERTY_NAMES.contains(key))
+				throw invalid("unknown");
 
 		boolean pushEnabled = bool(properties, "push.enabled");
 		boolean summaryEnabled = bool(properties, "summary.enabled");
@@ -146,6 +153,20 @@ public record AlertingConfiguration(URI endpoint, String authenticationHeaderNam
 	}
 
 	private static IllegalArgumentException invalid(String key) {
-		return new IllegalArgumentException("Invalid alerting configuration setting: " + key);
+		String message = switch (key) {
+			case "endpoint" -> "Enter a valid absolute HTTP(S) endpoint without user information or a URL fragment.";
+			case "authentication.header.name" -> "Use a valid, non-restricted authentication header name.";
+			case "authentication.header.value" -> "The authentication secret must be non-empty printable ASCII text no longer than 8192 characters.";
+			case "push.title" -> "The event title must contain 1–100 printable characters.";
+			case "push.priority" -> "Event priority must be a whole number from 0 to 10.";
+			case "summary.title" -> "The summary title must contain 1–100 printable characters.";
+			case "summary.priority" -> "Summary priority must be a whole number from 0 to 10.";
+			case "summary.intervalHours" -> "Summary interval must be a whole number from 1 to 720 hours.";
+			case "pollIntervalSeconds" -> "Polling interval must be a whole number from 1 to 300 seconds.";
+			case "unknown" -> "The alert settings contain an unsupported field.";
+			case "file" -> "The stored alert settings file is invalid or too large.";
+			default -> "The alert setting '" + key + "' has an invalid value.";
+		};
+		return new IllegalArgumentException(message);
 	}
 }

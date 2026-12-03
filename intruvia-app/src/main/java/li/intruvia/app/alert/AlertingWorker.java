@@ -26,6 +26,7 @@ public final class AlertingWorker implements AutoCloseable {
 	private static final Logger logger = LoggerFactory.getLogger(AlertingWorker.class);
 	private static final int PAGE_SIZE = 1000;
 	private static final int MAX_PAGES_PER_POLL = 10;
+	private static final Object EVENT_READ_LOCK = new Object();
 
 	private final AlertingConfiguration configuration;
 	private final AlertStateStore stateStore;
@@ -39,13 +40,13 @@ public final class AlertingWorker implements AutoCloseable {
 
 	public static AlertingWorker create(AlertingConfiguration configuration, Path stateFile, StrolchAgent agent,
 			Clock clock) {
-		EventReader reader = (snapshot, after, through) -> agent
-				.getPrivilegeHandler()
-				.runAsAgentWithResult(ctx -> agent
-						.getContainer()
-						.getComponent(ServiceHandler.class)
-						.doService(ctx.getCertificate(), new EventReadService(),
-								new EventReadArgument(snapshot, after, through, PAGE_SIZE)));
+		EventReader reader = (snapshot, after, through) -> agent.getPrivilegeHandler().runAsAgentWithResult(ctx -> {
+			synchronized (EVENT_READ_LOCK) {
+				try (var tx = agent.openTx(ctx.getCertificate(), "Alerting event read", true).rollbackOnFailure()) {
+					return new EventReadService().readTrusted(tx, new EventReadArgument(snapshot, after, through, PAGE_SIZE));
+				}
+			}
+		});
 		AlertHttpDispatcher dispatcher = new AlertHttpDispatcher(configuration);
 		return new AlertingWorker(configuration, new AlertStateStore(stateFile), reader, dispatcher::send, clock);
 	}
@@ -109,6 +110,18 @@ public final class AlertingWorker implements AutoCloseable {
 			return;
 		}
 		sendSummaryIfDue();
+	}
+
+	void synchronizeToCurrentHead() throws Exception {
+		if (this.thread != null)
+			throw new IllegalStateException("Alerting worker already started");
+		EventReadResult result = this.eventReader.read(true, 0, null);
+		if (result.outcome() != OK)
+			throw new IllegalStateException("Current event head is unavailable");
+		var snapshot = (EventReadResult.Snapshot) result.body();
+		this.state = initialState(Long.parseLong(snapshot.cursor()), this.clock.instant());
+		this.stateStore.save(this.state);
+		this.initialized = true;
 	}
 
 	AlertState state() {

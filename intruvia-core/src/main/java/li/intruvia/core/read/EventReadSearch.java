@@ -18,14 +18,24 @@ import static li.intruvia.core.model.ModelConstants.*;
  * Scoped search: no generic search/admin privilege or mutable resources escape to a viewer.
  */
 final class EventReadSearch extends ResourceSearch {
+	private final boolean trusted;
+
+	EventReadSearch() {
+		this(false);
+	}
+
+	EventReadSearch(boolean trusted) {
+		this.trusted = trusted;
+	}
+
 	@Override
 	public String getPrivilegeName() {
-		return EventReadService.READ_PRIVILEGE;
+		return this.trusted ? super.getPrivilegeName() : EventReadService.READ_PRIVILEGE;
 	}
 
 	@Override
 	public Object getPrivilegeValue() {
-		return EventReadService.READ_PRIVILEGE;
+		return this.trusted ? ResourceSearch.class.getName() : EventReadService.READ_PRIVILEGE;
 	}
 
 	List<SecurityEvent> window(StrolchTransaction tx, long after, long through, int limit, boolean latest) {
@@ -33,7 +43,7 @@ final class EventReadSearch extends ResourceSearch {
 		where(resource -> sequence(resource) > after && sequence(resource) <= through);
 		Comparator<Resource> order = Comparator.comparingLong(EventReadSearch::sequence);
 		// Keep only limit candidates while scanning the cached realm, rather than sorting all retained resources.
-		var candidates = new PriorityQueue<Resource>(limit, latest ? order : order.reversed());
+		var candidates = new PriorityQueue<>(limit, latest ? order : order.reversed());
 		search(tx).forEach(resource -> {
 			candidates.add(resource);
 			if (candidates.size() > limit)

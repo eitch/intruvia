@@ -43,10 +43,11 @@ and recent hourly activity; use the header navigation to switch between the Dash
 
 ## Optional outbound alerts
 
-Intruvia can also send Gotify-compatible JSON notifications to an operator-configured HTTP(S) endpoint. Enable per-event
-push notifications, recurring summaries (hourly through every 30 days), or both; this integration is disabled by
-default and does not affect event ingestion when a destination is unavailable. See the [deployment guide](docs/DEPLOYMENT.md#optional-http-alerting)
-for the protected runtime configuration, Gotify token header, retry semantics and delivery limitations.
+Intruvia can also send Gotify-compatible JSON notifications to an HTTP(S) endpoint. Administrators configure per-event
+push notifications, recurring summaries (hourly through every 30 days), or both in the **Alerts** tab; no backend file
+editing or restart is required. Alerting is disabled by default and does not affect event ingestion when a destination is
+unavailable. See the [deployment guide](docs/DEPLOYMENT.md#optional-http-alerting) for credentials, retry semantics and
+delivery limitations.
 
 ## Scope and limits
 

@@ -5,6 +5,7 @@ import li.intruvia.core.persistence.EventRepository;
 import li.intruvia.core.persistence.EventStreamLock;
 import li.strolch.exception.StrolchException;
 import li.strolch.persistence.api.StrolchPersistenceException;
+import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.persistence.api.StrolchTransactionException;
 import li.strolch.service.api.AbstractService;
 import li.strolch.utils.concurrent.ElementLockingException;
@@ -39,6 +40,31 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 
 	@Override
 	protected EventReadResult internalDoService(EventReadArgument arg) {
+		try (var tx = openUserTx(true)) {
+			return readInTransaction(tx, arg);
+		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
+		         ElementLockingException e) {
+			return new EventReadResult(UNAVAILABLE, null);
+		}
+	}
+
+	/** Trusted in-process reader for application workers; callers own the read-only transaction. */
+	public EventReadResult readTrusted(StrolchTransaction tx, EventReadArgument arg) {
+		try {
+			return readInTransaction(tx, arg, true);
+		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
+		         ElementLockingException e) {
+			return new EventReadResult(UNAVAILABLE, null);
+		}
+	}
+
+	private EventReadResult readInTransaction(StrolchTransaction tx, EventReadArgument arg)
+			throws StrolchException, StrolchTransactionException, StrolchPersistenceException, ElementLockingException {
+		return readInTransaction(tx, arg, false);
+	}
+
+	private EventReadResult readInTransaction(StrolchTransaction tx, EventReadArgument arg, boolean trusted)
+			throws StrolchException, StrolchTransactionException, StrolchPersistenceException, ElementLockingException {
 		if (arg.realm != null
 				|| arg.limit < 1
 				|| arg.limit > 1000
@@ -47,32 +73,27 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 				|| arg.snapshot && (arg.after != 0 || arg.through != null))
 			return new EventReadResult(INVALID, null);
 
-		try (var tx = openUserTx(true)) {
-			EventStreamLock.acquire(tx);
-			var state = new EventRepository().streamState(tx);
-			long head = Long.parseLong(state.lastCommittedSequence());
-			long minimum = Long.parseLong(state.minAfter());
-			long through = arg.through == null ? head : arg.through;
-			if (arg.after > head || through > head)
-				return new EventReadResult(INVALID, null);
-			if (!arg.snapshot && arg.after < minimum)
-				return new EventReadResult(EXPIRED, null);
-			var items = new EventReadSearch().window(tx, arg.snapshot ? minimum : arg.after, through, arg.limit + 1,
-					arg.snapshot);
-			boolean more = items.size() > arg.limit;
-			if (arg.snapshot) {
-				if (more)
-					items = items.subList(1, items.size());
-				return new EventReadResult(OK,
-						new EventReadResult.Snapshot(items, state.lastCommittedSequence(), state.minAfter(), more));
-			}
+		EventStreamLock.acquire(tx);
+		var state = new EventRepository().streamState(tx);
+		long head = Long.parseLong(state.lastCommittedSequence());
+		long minimum = Long.parseLong(state.minAfter());
+		long through = arg.through == null ? head : arg.through;
+		if (arg.after > head || through > head)
+			return new EventReadResult(INVALID, null);
+		if (!arg.snapshot && arg.after < minimum)
+			return new EventReadResult(EXPIRED, null);
+		var items = new EventReadSearch(trusted).window(tx, arg.snapshot ? minimum : arg.after, through, arg.limit + 1,
+				arg.snapshot);
+		boolean more = items.size() > arg.limit;
+		if (arg.snapshot) {
 			if (more)
-				items = items.subList(0, arg.limit);
-			String next = items.isEmpty() ? Long.toString(arg.after) : items.getLast().sequence();
-			return new EventReadResult(OK, new EventReadResult.Page(items, next, more, Long.toString(through)));
-		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
-		         ElementLockingException e) {
-			return new EventReadResult(UNAVAILABLE, null);
+				items = items.subList(1, items.size());
+			return new EventReadResult(OK,
+					new EventReadResult.Snapshot(items, state.lastCommittedSequence(), state.minAfter(), more));
 		}
+		if (more)
+			items = items.subList(0, arg.limit);
+		String next = items.isEmpty() ? Long.toString(arg.after) : items.getLast().sequence();
+		return new EventReadResult(OK, new EventReadResult.Page(items, next, more, Long.toString(through)));
 	}
 }

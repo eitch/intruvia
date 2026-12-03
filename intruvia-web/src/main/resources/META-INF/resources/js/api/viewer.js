@@ -17,6 +17,15 @@ export const deleteUser = (username, signal) => request(`/api/v1/admin/users/${e
 	{method: 'DELETE', signal});
 export const getMachines = (signal) => request('/api/v1/admin/machines', {signal});
 export const getGeoIp = (signal) => request('/api/v1/admin/geoip', {signal});
+export const getAlertingSettings = (signal) => request('/api/v1/admin/alerts', {signal});
+export const createAlertingSettings = (settings, signal) => request('/api/v1/admin/alerts',
+	{method: 'POST', body: settings, signal});
+export const updateAlertingSettings = (id, settings, signal) => request(`/api/v1/admin/alerts/${encodeURIComponent(id)}`,
+	{method: 'PUT', body: settings, signal});
+export const deleteAlertingSettings = (id, signal) => request(`/api/v1/admin/alerts/${encodeURIComponent(id)}`,
+	{method: 'DELETE', signal});
+export const testAlertingSettings = (settings, signal) => request('/api/v1/admin/alerts/test',
+	{method: 'POST', body: settings, signal});
 export const createMachine = (machine, signal) => request('/api/v1/admin/machines', {method: 'POST', body: machine, signal});
 export const setMachineIdentity = (username, instanceId, signal) => request(`/api/v1/admin/machines/${encodeURIComponent(username)}`,
 	{method: 'PUT', body: {instanceId}, signal});

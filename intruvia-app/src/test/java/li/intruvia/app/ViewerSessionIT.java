@@ -388,11 +388,11 @@ public class ViewerSessionIT {
 		return "http://127.0.0.1:" + app.port() + "/api/v1";
 	}
 
-	private static String cookie(HttpResponse<String> response) {
+	static String cookie(HttpResponse<String> response) {
 		return response.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
 	}
 
-	private static Map<String, String> headers(String... extra) {
+	static Map<String, String> headers(String... extra) {
 		var headers = new HashMap<>(
 				Map.of("Origin", ORIGIN, "X-Intruvia-CSRF", "1", "Content-Type", "application/json"));
 		for (int i = 0; i < extra.length; i += 2)
@@ -400,7 +400,7 @@ public class ViewerSessionIT {
 		return headers;
 	}
 
-	private static HttpResponse<String> send(HttpClient client, IntruviaApplication app, String method, String body,
+	static HttpResponse<String> send(HttpClient client, IntruviaApplication app, String method, String body,
 			Map<String, String> headers) throws Exception {
 		var request = HttpRequest.newBuilder(URI.create(base(app) + "/session")).timeout(Duration.ofSeconds(10));
 		headers.forEach(request::header);
@@ -408,7 +408,7 @@ public class ViewerSessionIT {
 				HttpResponse.BodyHandlers.ofString());
 	}
 
-	private static HttpResponse<String> adminSend(HttpClient client, IntruviaApplication app, String method,
+	static HttpResponse<String> adminSend(HttpClient client, IntruviaApplication app, String method,
 			String path, String body, Map<String, String> headers) throws Exception {
 		var request = HttpRequest.newBuilder(URI.create(base(app) + path)).timeout(Duration.ofSeconds(10));
 		headers.forEach(request::header);
@@ -428,7 +428,7 @@ public class ViewerSessionIT {
 		return client.send(request, HttpResponse.BodyHandlers.ofString());
 	}
 
-	private static HttpResponse<String> check(HttpResponse<String> response, int status) {
+	static HttpResponse<String> check(HttpResponse<String> response, int status) {
 		assertEquals(response.body(), status, response.statusCode());
 		assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
 		assertFalse(response.headers().firstValue("Access-Control-Allow-Origin").isPresent());

@@ -501,55 +501,51 @@ keeps the same owner and mapping. Missing origin/mapping disables that access.
 
 ### Optional HTTP alerting
 
-Alert delivery is disabled unless `config/alerts.properties` enables at least one
-mode. Copy `config/alerts.properties.example` from the distribution to the external
-runtime's `config/alerts.properties` (for Compose, under `state/runtime/config`),
-edit it while Intruvia is stopped, and keep it owned by the application user with
-mode `0600`. Existing runtime files are never overwritten. The default agent role
-in the supplied `PrivilegeRoles.xml.example` includes the read-only `event:read`
-privilege needed by the poller. For an existing custom `PrivilegeRoles.xml`, add
-this privilege inside its existing `<Role name="agent">` if absent; do not copy
-the example over an initialized privilege file:
+Configure alert delivery in the authenticated administration UI under **Alerts**.
+No backend configuration file, privilege-file edit, manual restart, or separate
+service is required. Alerting is disabled by default; enable per-event push,
+recurring summaries, or both, and save to apply changes immediately. Settings are
+persisted in protected runtime storage automatically; administrators should not
+edit the generated `config/alerts.properties` file.
 
-```xml
-<Privilege name="event:read" policy="DefaultPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-```
+The Alerts page shows every configured destination in one table. Add a destination,
+edit or delete an existing row, and configure event pushes and summaries separately
+for each endpoint. Use **Test notification** while adding or editing to send a sample
+message with the current form values; testing neither saves the form nor changes a
+delivery cursor. Validation, endpoint rejection and runtime-storage failures are
+shown in the administration page with corrective guidance. A failed save keeps the
+entered values in the form and does not replace the active settings.
 
 For Gotify, use its [`POST /message` API](https://gotify.net/api-docs), Gotify's
 application-token header (`X-Gotify-Key`), and the `/message` endpoint rather than
-putting a token in the URL. Keep the token in the mode-`0600` file. Use HTTPS unless
-the destination is on a trusted local network. A generic endpoint may omit both
-authentication properties or provide a safe custom header name and value.
+putting a token in the URL. Use HTTPS unless the destination is on a trusted local
+network. The generic HTTP(S) endpoint may omit authentication or use a custom
+header name and value. The credential field is write-only: leaving it blank keeps
+the stored credential when its header name is unchanged; use the explicit clear
+control to remove it. Saved settings and API responses never reveal the stored
+credential.
 
-```properties
-endpoint=https://gotify.example.org/message
-authentication.header.name=X-Gotify-Key
-authentication.header.value=REPLACE_WITH_GOTIFY_APPLICATION_TOKEN
-push.enabled=true
-push.title=Intruvia event
-push.priority=5
-summary.enabled=true
-summary.title=Intruvia summary
-summary.priority=5
-summary.intervalHours=24
-pollIntervalSeconds=5
-```
-
-`push.enabled` and `summary.enabled` are independent and both default to `false`.
+Push and summary modes are independent and both default to disabled.
 When enabled, event pushes include the event sequence, action/category, source,
 subject IP, Fail2ban jail or CrowdSec scenario, and occurrence time. Summaries count
 events since activation or the last successful summary; the interval is rolling
 (1–720 hours, default 24), not a calendar-time schedule. Priorities are 0–10
-(default 5), and polling is every 1–300 seconds (default 5). Restart Intruvia after
-editing the file.
+(default 5). Polling is every 1–300 seconds (default 5).
 
-The worker reads only committed ordered event pages through the internal event-read
-service. First activation starts at the current event head, so old retained events
-are not sent. Its cursor and summary checkpoint are atomically persisted in the
-protected runtime file `data/alerts.state`; preserve it with the matching database
-backup. If retention removes events before the cursor, or a restored database has a
-lower head than the saved cursor, the worker warns and resynchronizes to the current
-head; alerts for skipped events cannot be recovered.
+The worker reads only committed ordered event pages through the internal locked
+event-read path. First activation starts at the current event head, so old retained
+events are not sent. Enabling after a disabled period likewise starts at the then-
+current head; events observed while disabled are not delivered later. Its cursor and
+summary checkpoint are atomically persisted in the protected runtime file
+`data/alerts.state`; preserve it with the matching database backup. If retention
+removes events before the cursor, or a restored database has a lower head than the
+saved cursor, the worker warns and resynchronizes to the current head; alerts for
+skipped events cannot be recovered.
+
+Each destination has its own cursor and summary checkpoint. Existing single-endpoint
+installations keep using `data/alerts.state`; additional UI-managed destinations use
+separate generated `data/alerts-<id>.state` files. Preserve all of these state files
+with the matching database backup.
 
 HTTP requests have bounded connect/request timeouts and redirects are not followed.
 An unsuccessful event push is best effort: the event cursor advances and that push

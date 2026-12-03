@@ -2,7 +2,7 @@
 package li.intruvia.app;
 
 import li.intruvia.app.alert.AlertingConfiguration;
-import li.intruvia.app.alert.AlertingWorker;
+import li.intruvia.app.alert.AlertingSettingsManager;
 import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.rest.IntruviaRestApplication;
 import li.intruvia.rest.ingest.IngestionLimits;
@@ -38,7 +38,7 @@ public final class IntruviaApplication implements AutoCloseable {
 	private final StrolchAgent agent;
 	private final Server server;
 	private final ViewerSessions viewers;
-	private final AlertingWorker alerting;
+	private final AlertingSettingsManager alertingSettings;
 	private final ServerConnector connector;
 	private final String bindAddress;
 	private boolean closed;
@@ -75,9 +75,8 @@ public final class IntruviaApplication implements AutoCloseable {
 		version.setProperty("artifactId", "intruvia-app");
 		version.setProperty("artifactVersion", "0.0.1");
 		this.agent = new StrolchBootstrapper(new StrolchVersion(version)).setupByRoot("production", runtime.toFile());
-		this.alerting = alertingConfiguration.enabled()
-				? AlertingWorker.create(alertingConfiguration, runtime.resolve("data/alerts.state"), this.agent, clock)
-				: null;
+		this.alertingSettings = new AlertingSettingsManager(runtime.resolve("config/alerts.properties"),
+				runtime.resolve("data/alerts.state"), this.agent, alertingConfiguration, clock);
 		PersistenceConfiguration.validate(this.agent.getStrolchConfiguration());
 		RuntimeConfiguration.validateSessions(this.agent.getStrolchConfiguration());
 		this.server = new Server();
@@ -100,7 +99,8 @@ public final class IntruviaApplication implements AutoCloseable {
 		var api = new IntruviaRestApplication(() -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities,
 				() -> this.agent.getContainer().getComponent(ServiceHandler.class), limits, admission);
 		this.viewers = new ViewerSessions(() -> this.agent.getContainer().getComponent(StrolchSessionHandler.class), viewer, clock);
-		api.viewers(this.viewers, () -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities);
+		api.viewers(this.viewers, () -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities,
+				this.alertingSettings);
 		api.register(new li.intruvia.rest.ops.DiagnosticsResource(this.viewers, this::diagnosticSnapshot));
 		api.register(new li.intruvia.rest.session.GeoIpStatusResource(this.viewers, this::geoIpStatusSnapshot));
 		JakartaWebSocketServletContainerInitializer.configure(context,
@@ -118,7 +118,7 @@ public final class IntruviaApplication implements AutoCloseable {
 		if (this.agent.getContainer().getState() != ComponentState.STARTED)
 			throw new IllegalStateException("Strolch did not start");
 		this.server.start();
-		if (this.alerting != null) this.alerting.start();
+		this.alertingSettings.start();
 		logger.info("Intruvia started on {}:{} (Strolch STARTED)", this.bindAddress, port());
 	}
 
@@ -176,7 +176,7 @@ public final class IntruviaApplication implements AutoCloseable {
 	public synchronized void close() throws Exception {
 		if (this.closed)
 			return;
-		if (this.alerting != null) this.alerting.close();
+		this.alertingSettings.close();
 		this.requests.drain();
 		this.agent.getContainer().getComponent(EventStreamComponent.class).quiesce();
 		this.closed = true;

@@ -60,8 +60,13 @@ public class IntruviaRestApplication extends ResourceConfig {
 	}
 
 	public IntruviaRestApplication viewers(ViewerSessions sessions, Supplier<PrivilegeHandler> handler, MachineIdentities identities) {
+		return viewers(sessions, handler, identities, null);
+	}
+
+	public IntruviaRestApplication viewers(ViewerSessions sessions, Supplier<PrivilegeHandler> handler,
+			MachineIdentities identities, li.intruvia.rest.session.AlertingSettingsService alertingSettings) {
 		viewers(sessions);
-		register(new AdministrationResource(sessions, handler, identities));
+		register(new AdministrationResource(sessions, handler, identities, alertingSettings));
 		return this;
 	}
 }

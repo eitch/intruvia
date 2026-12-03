@@ -335,6 +335,10 @@ dialog::backdrop { background: rgb(3 9 15 / 78%); backdrop-filter: blur(5px); }
 .dialog-form label { display: grid; gap: .4rem; color: #bdcbd6; font-size: .86rem; font-weight: 650; }
 .dialog-form input, .dialog-form select { width: 100%; }
 .dialog-form > .caption { margin: -.25rem 0 0; }
+.alerting-modes { display: grid; gap: .75rem; margin: 0; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: .7rem; }
+.alerting-modes legend { padding: 0 .35rem; color: #bdcbd6; font-size: .86rem; font-weight: 700; }
+.alerting-modes label, .dialog-form label.alerting-clear-auth { display: flex; align-items: center; gap: .65rem; }
+.alerting-modes input[type="checkbox"], .alerting-clear-auth input[type="checkbox"] { width: auto; }
 .dialog-form details { padding: .75rem .85rem; background: #0d1a26; border: 1px solid var(--border); border-radius: .7rem; }
 .dialog-form details label { margin-top: .9rem; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .55rem; margin-top: .8rem; }

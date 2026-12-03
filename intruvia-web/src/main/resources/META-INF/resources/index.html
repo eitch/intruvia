@@ -118,12 +118,13 @@
 		</section>
 		<section id="admin" class="admin-page" hidden aria-labelledby="admin-title">
 			<div class="toolbar page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h2 id="admin-title">Administration</h2>
-				<p class="admin-intro">Manage viewer access, reporting machines, and GeoIP database status.</p></div>
+				<p class="admin-intro">Manage viewer access, reporting machines, alert delivery, and GeoIP database status.</p></div>
 				<button id="back-to-events" class="button-ghost" type="button">Back to events</button></div>
 			<p id="admin-status" class="notice notice-info" role="status" aria-live="polite"></p>
 			<div class="admin-tabs" role="tablist" aria-label="Administration">
 				<button id="users-tab" type="button" role="tab" aria-selected="true" aria-controls="users-panel">Users</button>
 				<button id="machines-tab" type="button" role="tab" aria-selected="false" aria-controls="machines-panel" tabindex="-1">Machines</button>
+				<button id="alerts-tab" type="button" role="tab" aria-selected="false" aria-controls="alerts-panel" tabindex="-1">Alerts</button>
 				<button id="geoip-tab" type="button" role="tab" aria-selected="false" aria-controls="geoip-panel" tabindex="-1">GeoIP</button>
 			</div>
 			<section id="users-panel" class="admin-card" role="tabpanel" aria-labelledby="users-tab" tabindex="0">
@@ -185,6 +186,38 @@
 						<div class="dialog-actions"><button class="button-ghost" type="button" data-close-dialog>Cancel</button>
 							<button class="button-primary" type="submit">Add machine</button></div></form>
 				</dialog>
+			</section>
+			<section id="alerts-panel" class="admin-card" role="tabpanel" aria-labelledby="alerts-tab" tabindex="0" hidden>
+				<div class="admin-panel-heading"><div><p class="eyebrow">HTTP NOTIFICATIONS</p><h3>Alert delivery</h3>
+					<p class="caption">Configure Gotify or another JSON HTTP endpoint. Changes apply immediately; no server restart or backend file editing is required.</p></div>
+					<button id="add-alerting-endpoint" class="button-primary" type="button">Add endpoint</button></div>
+				<p id="alerting-status" class="notice notice-info" role="status" aria-live="polite">Loading alert settings…</p>
+				<div class="table-scroll"><table class="admin-table"><thead><tr><th scope="col">Endpoint</th><th scope="col">Delivery</th>
+					<th scope="col">Authentication</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+					<tbody id="alerting-endpoints"></tbody></table></div>
+				<form id="alerting-form" class="dialog-form" hidden>
+					<h4 id="alerting-form-title">Add notification endpoint</h4>
+					<input name="id" type="hidden">
+					<label>HTTP(S) endpoint<input name="endpoint" type="url" maxlength="4096" placeholder="https://gotify.example.org/message" autocomplete="url"></label>
+					<p class="caption">For Gotify, use its /message endpoint and the X-Gotify-Key authentication header.</p>
+					<label>Authentication header name<input name="authenticationHeaderName" maxlength="128" placeholder="X-Gotify-Key" autocomplete="off"></label>
+					<label>Authentication secret<input name="authenticationHeaderValue" type="password" maxlength="8192" autocomplete="new-password" placeholder="Leave blank to keep the stored secret"></label>
+					<p id="alerting-auth-state" class="caption">The saved secret is never returned to the browser. Enter a value to replace it, or select clear to remove it.</p>
+					<label class="alerting-clear-auth"><input name="clearAuthentication" type="checkbox"> Clear stored authentication</label>
+					<fieldset class="alerting-modes"><legend>Delivery modes</legend>
+						<label><input name="pushEnabled" type="checkbox"> Send one notification for each newly observed event</label>
+						<label><input name="summaryEnabled" type="checkbox"> Send recurring event-count summaries</label>
+					</fieldset>
+					<label>Event notification title<input name="pushTitle" required maxlength="100"></label>
+					<label>Event notification priority (0–10)<input name="pushPriority" type="number" min="0" max="10" required></label>
+					<label>Summary title<input name="summaryTitle" required maxlength="100"></label>
+					<label>Summary priority (0–10)<input name="summaryPriority" type="number" min="0" max="10" required></label>
+					<label>Summary interval (hours; 1–720)<input name="summaryIntervalHours" type="number" min="1" max="720" required></label>
+					<label>Polling interval (seconds; 1–300)<input name="pollIntervalSeconds" type="number" min="1" max="300" required></label>
+					<div class="dialog-actions"><button id="alerting-test" class="button-ghost" type="button">Test notification</button>
+						<button id="alerting-cancel" class="button-ghost" type="button">Cancel</button>
+						<button class="button-primary" type="submit">Save endpoint</button></div>
+				</form>
 			</section>
 			<section id="geoip-panel" class="admin-card" role="tabpanel" aria-labelledby="geoip-tab" tabindex="0" hidden>
 				<div class="admin-panel-heading"><div><p class="eyebrow">DATABASE STATUS</p><h3>GeoIP database</h3>

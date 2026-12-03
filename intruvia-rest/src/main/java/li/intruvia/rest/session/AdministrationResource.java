@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,12 +43,142 @@ public final class AdministrationResource {
 	private final ViewerSessions sessions;
 	private final Supplier<PrivilegeHandler> handlers;
 	private final MachineIdentities identities;
+	private final AlertingSettingsService alertingSettings;
 
 	public AdministrationResource(ViewerSessions sessions, Supplier<PrivilegeHandler> handlers,
 			MachineIdentities identities) {
+		this(sessions, handlers, identities, null);
+	}
+
+	public AdministrationResource(ViewerSessions sessions, Supplier<PrivilegeHandler> handlers,
+			MachineIdentities identities, AlertingSettingsService alertingSettings) {
 		this.sessions = sessions;
 		this.handlers = handlers;
 		this.identities = identities;
+		this.alertingSettings = alertingSettings;
+	}
+
+	@GET
+	@Path("alerts")
+	public Response alertingSettings(@Context SecurityContext security) {
+		administrator(security);
+		if (this.alertingSettings == null)
+			throw ViewerHttp.failure(503);
+		try {
+			return IngestHttp.json(200, Map.of("endpoints", this.alertingSettings.snapshots()));
+		} catch (RuntimeException e) {
+			throw ViewerHttp.failure(503);
+		}
+	}
+
+	@POST
+	@Path("alerts")
+	public Response createAlertingSettings(@Context HttpHeaders headers, @Context SecurityContext security,
+			java.io.InputStream body) {
+		administrator(headers, security);
+		if (this.alertingSettings == null)
+			throw ViewerHttp.failure(503);
+		try {
+			return IngestHttp.json(201, this.alertingSettings.create(alertingUpdate(headers, body, false)));
+		} catch (IllegalArgumentException e) {
+			return alertingFailure(400, "invalid_alert_settings", safeMessage(e,
+					"Check the endpoint, authentication settings, and numeric ranges."));
+		} catch (java.io.IOException e) {
+			return alertingFailure(503, "alert_settings_unavailable",
+					"The notification could not be saved. Check that the Intruvia runtime configuration directory is writable and protected.");
+		}
+	}
+
+	@PUT
+	@Path("alerts/{id}")
+	public Response updateAlertingSettings(@Context HttpHeaders headers, @Context SecurityContext security,
+			@PathParam("id") String id, java.io.InputStream body) {
+		administrator(headers, security);
+		if (this.alertingSettings == null)
+			throw ViewerHttp.failure(503);
+		try {
+			return IngestHttp.json(200, this.alertingSettings.update(id, alertingUpdate(headers, body, false)));
+		} catch (IllegalArgumentException e) {
+			return alertingFailure(400, "invalid_alert_settings", safeMessage(e,
+					"Check the endpoint, authentication settings, and numeric ranges."));
+		} catch (java.io.IOException e) {
+			return alertingFailure(503, "alert_settings_unavailable",
+					"The notification could not be saved or applied. Check that the Intruvia runtime configuration directory is writable and protected; the previous settings were retained.");
+		}
+	}
+
+	@DELETE
+	@Path("alerts/{id}")
+	public Response deleteAlertingSettings(@Context HttpHeaders headers, @Context SecurityContext security,
+			@PathParam("id") String id) {
+		administrator(headers, security);
+		if (this.alertingSettings == null)
+			throw ViewerHttp.failure(503);
+		try {
+			this.alertingSettings.delete(id);
+			return IngestHttp.json(200, Map.of("deleted", true));
+		} catch (IllegalArgumentException e) {
+			return alertingFailure(404, "alert_endpoint_not_found", safeMessage(e,
+					"The notification endpoint no longer exists. Reload the page and retry."));
+		} catch (java.io.IOException e) {
+			return alertingFailure(503, "alert_settings_unavailable",
+					"The notification could not be deleted. Check that the Intruvia runtime configuration directory is writable and protected.");
+		}
+	}
+
+	@POST
+	@Path("alerts/test")
+	public Response testAlertingSettings(@Context HttpHeaders headers, @Context SecurityContext security,
+			java.io.InputStream body) {
+		administrator(headers, security);
+		if (this.alertingSettings == null)
+			throw ViewerHttp.failure(503);
+		try {
+			Map<String, String> fields = alertingFields(headers, body, true);
+			return IngestHttp.json(200, this.alertingSettings.test(fields.get("id"), alertingUpdate(fields)));
+		} catch (IllegalArgumentException e) {
+			return alertingFailure(400, "invalid_alert_settings", safeMessage(e,
+					"Check the endpoint, authentication settings, and numeric ranges."));
+		} catch (java.io.IOException e) {
+			return alertingFailure(502, "alert_test_failed", safeMessage(e,
+					"No response was received. Check that the endpoint is reachable and its TLS certificate is valid."));
+		}
+	}
+
+	private static AlertingSettingsService.Update alertingUpdate(HttpHeaders headers, java.io.InputStream body,
+			boolean allowId) {
+		return alertingUpdate(alertingFields(headers, body, allowId));
+	}
+
+	private static Map<String, String> alertingFields(HttpHeaders headers, java.io.InputStream body, boolean allowId) {
+		Set<String> allowed = allowId ? Set.of("id", "endpoint", "authenticationHeaderName", "authenticationHeaderValue",
+				"clearAuthentication", "pushEnabled", "pushTitle", "pushPriority", "summaryEnabled", "summaryTitle",
+				"summaryPriority", "summaryIntervalHours", "pollIntervalSeconds") : Set.of("endpoint", "authenticationHeaderName",
+				"authenticationHeaderValue", "clearAuthentication", "pushEnabled", "pushTitle", "pushPriority",
+				"summaryEnabled", "summaryTitle", "summaryPriority", "summaryIntervalHours", "pollIntervalSeconds");
+		Map<String, String> fields = AdminRequest.read(headers, body, allowed);
+		AdminRequest.requireFields(fields, Set.of("endpoint", "authenticationHeaderName", "clearAuthentication", "pushEnabled",
+				"pushTitle", "pushPriority", "summaryEnabled", "summaryTitle", "summaryPriority",
+				"summaryIntervalHours", "pollIntervalSeconds"));
+		return fields;
+	}
+
+	private static AlertingSettingsService.Update alertingUpdate(Map<String, String> fields) {
+		return new AlertingSettingsService.Update(fields.get("endpoint"), settingBoolean(fields, "pushEnabled"),
+				fields.get("pushTitle"), settingInteger(fields, "pushPriority"), settingBoolean(fields, "summaryEnabled"),
+				fields.get("summaryTitle"), settingInteger(fields, "summaryPriority"),
+				settingInteger(fields, "summaryIntervalHours"), settingInteger(fields, "pollIntervalSeconds"),
+				fields.get("authenticationHeaderName"), fields.get("authenticationHeaderValue"),
+				settingBoolean(fields, "clearAuthentication"));
+	}
+
+	private static Response alertingFailure(int status, String code, String message) {
+		return IngestHttp.error(status, code, message);
+	}
+
+	private static String safeMessage(Exception exception, String fallback) {
+		String message = exception.getMessage();
+		return message == null || message.isBlank() ? fallback : message;
 	}
 
 	@GET
@@ -382,6 +511,26 @@ public final class AdministrationResource {
 	private Certificate administrator(HttpHeaders headers, SecurityContext security) {
 		this.sessions.checkRequest(headers, true);
 		return administrator(security);
+	}
+
+	private static boolean settingBoolean(Map<String, String> fields, String name) {
+		String value = fields.get(name);
+		if ("true".equals(value))
+			return true;
+		if ("false".equals(value))
+			return false;
+		throw ViewerHttp.failure(400);
+	}
+
+	private static int settingInteger(Map<String, String> fields, String name) {
+		String value = fields.get(name);
+		if (value == null || !value.matches("[0-9]{1,4}"))
+			throw ViewerHttp.failure(400);
+		try {
+			return Integer.parseInt(value);
+		} catch (NumberFormatException e) {
+			throw ViewerHttp.failure(400);
+		}
 	}
 
 	private void requireProducer(Certificate certificate, String username) {

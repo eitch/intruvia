@@ -195,14 +195,18 @@ Graceful shutdown stops accepting writes, completes or rolls back in-flight tran
 
 ### Optional HTTP alerting
 
-Alerting is disabled by default and adds neither a public management API nor a
-database schema. Operators enable per-event push, recurring summaries, or both in
-the external protected `config/alerts.properties`. The endpoint must be HTTP(S);
-the optional authentication header is validated against unsafe names/values. Gotify
-uses `POST /message` with `X-Gotify-Key` and JSON fields `title`, `message`, and
-numeric `priority`. Request connect timeout is three seconds, request timeout is
-five seconds, and redirects are disabled. The worker never logs destination URLs,
-credentials, response bodies, or event details.
+Alerting is disabled by default and adds no database schema. Administrators configure
+per-event push, recurring summaries, or both in the existing administration UI;
+there is no manual backend configuration or restart. A same-origin, CSRF-protected,
+administrator-only settings API returns non-secret settings and accepts validated
+updates. The credential is never returned; the UI explicitly supports keeping,
+replacing, or clearing it. Settings persist atomically in protected runtime storage
+and apply immediately. The endpoint must be HTTP(S); the optional authentication
+header is validated against unsafe names/values. Gotify uses `POST /message` with
+`X-Gotify-Key` and JSON fields `title`, `message`, and numeric `priority`. Request
+connect timeout is three seconds, request timeout is five seconds, and redirects are
+disabled. The worker never logs destination URLs, credentials, response bodies, or
+event details.
 
 The supported settings are:
 
@@ -217,13 +221,12 @@ The supported settings are:
 | `summary.intervalHours` | `24` | Rolling interval from activation/last successful summary; 1–720 hours |
 | `pollIntervalSeconds` | `5` | Worker poll period; 1–300 seconds |
 
-The lifecycle-managed worker polls the existing ordered `EventReadService` as the
-SYSTEM agent and requires that role's `event:read` privilege. The shipped role
-template grants only this additional read privilege; existing operator-owned role
-files are not rewritten and must be updated manually if the grant is absent. The
-first cursor starts at the current event head, avoiding historical replay. Subsequent
-pages contain only committed events, and the cursor plus summary checkpoint are
-atomically stored in owner-only `data/alerts.state`.
+The lifecycle-managed worker polls committed ordered event pages using the existing
+locked `EventReadService` path as a trusted internal reader; it needs no
+operator-managed agent privilege. First activation, and re-enabling after a disabled
+period, starts at the current event head, avoiding historical or disabled-period
+replay. Subsequent pages contain only committed events, and the cursor plus summary
+checkpoint are atomically stored in owner-only `data/alerts.state`.
 
 Event sends are best effort: after an HTTP/network failure the cursor still advances,
 so that individual notification is not retried; ingestion never waits on or fails
