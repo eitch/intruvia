@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-03 · Task 040 IP lookup links completed
+Updated: 2026-12-03 · Task 041 event-stream source highlighting completed
 
 Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA_BACKLOG.md)
 
@@ -8,7 +8,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **40 / 40**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **41 / 41**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier. Revised task 005 acceptance originally passed against a local framework snapshot; the published 2.8.0-1 release now contains the verified PAT persistence fixes. Historical custom-token results remain superseded. Tasks 001–027 retain their prior completion evidence; task 023's arbitrary application UID/GID follow-up is complete with its evidence recorded below. Task 028's initial completion, documentation follow-ups and simplified release-onboarding implementation are recorded in the execution log. Task 023's first-install administration follow-up also passes Maven/PostgreSQL and browser acceptance. Task 027 publishes `latest` only for non-SNAPSHOT image versions. Task 024's unified release packages with tests skipped by default and offers PostgreSQL-backed verification through `--with-tests`. Task 036 adds the event metrics dashboard and its authenticated, uncached metrics API; unit, Node and PostgreSQL-backed integration checks pass. Task 037 adds optional Gotify-compatible HTTP pushes and recurring summaries, disabled by default, with local-HTTP and PostgreSQL-backed lifecycle verification. Task 038 completes UI-only alert management, actionable validation and accessible error dialogs. Task 039 groups account actions in a responsive username disclosure; its menu-specific Node and Chromium acceptance passes, with later unrelated worktree verification failures noted below.
 - Foundational decisions specified: MVP boundary; Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack; module boundaries; generic model; local MaxMind enrichment; authenticated ingestion/viewing; durable replay; map highlighting. These are design inputs, not completed implementation tasks.
 - Exact dependency versions and integration conventions are verified by task 001; the task 002 application skeleton and task 003 model contracts are verified; task 004 persistence was originally verified with a local snapshot override and the full PostgreSQL suite was revalidated against published Strolch 2.8.0-1 during task 023; the ingestion HTTP endpoint, viewer sessions, snapshot/history reads and ordered WebSocket stream are verified; snapshot viewer and live highlighting are verified; browser reconnect/resync is verified; deployment/recovery and release review are verified.
@@ -61,8 +61,24 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 038 | Configure HTTP alerting in the administration UI | 032, 037 | DONE | Authenticated UI/API settings, protected persistence and immediate runtime updates require no backend edits or restarts. Native checkbox JSON is accepted, validation feedback is actionable, and failures appear in an accessible global dialog; see execution log below. |
 | 039 | Simplify the header account controls | 032 | DONE | Map/Dashboard remain visible; Manage access and Log out are grouped under the username with admin-only access, keyboard/outside/navigation/session dismissal, active-admin indication and 320px support. See execution log for focused tests, browser evidence and subsequent unrelated-worktree failures. |
 | 040 | Add IP lookup links to event details and alert pushes | 015, 037 | DONE | Safe CrowdSec CTI and Shodan links in event details and Gotify event pushes; Java, Node, IDE build, syntax and whitespace checks passed. See execution log. |
+| 041 | Highlight event sources in the map event stream | 015, 036 | DONE | Event stream labels safely use allowlisted Fail2ban teal and CrowdSec orange classes matching map markers and legend swatches; unknown sources remain neutral. Node, syntax, IDE build and whitespace checks passed. See execution log. |
 
 ## Execution log
+
+### 2026-12-03 — task 041 started
+
+- Junie: TODO → IN_PROGRESS. Dependencies 015 and 036 are DONE; counts are DONE 40 / 41, TODO 0, IN_PROGRESS 1, BLOCKED 0. Current task 041; no next task while active.
+- Scope: highlight source names in map event-stream rows using the existing Fail2ban teal and CrowdSec orange map-marker fill colors, with safe known-source styling and a neutral fallback. Add focused Node coverage for snapshot/live rendering and color consistency.
+- Verification: pending.
+
+### 2026-12-03 — task 041 completed
+
+- Junie: IN_PROGRESS → DONE after task-specific acceptance passed. Counts: DONE 41 / 41, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: event rows render their source label as a separate text-only span. Only the known `fail2ban` and `crowdsec` types receive whitelisted classes; unknown/missing types stay neutral. Labels use the existing marker fill colors (`#42d4c2` and `#ec8b43`), while border/background styles are scoped to legend swatches. Snapshot and live events share the renderer, preserving scenarios, timestamps, locations and live highlighting.
+- Focused web test: `node --test intruvia-web/src/test/event-list-source.test.mjs` under Node 26.14.0 — exit 0; 3 tests passed. The initial focused attempts exposed only test-fixture issues (fragment flattening, a fake `classList` lookup, and an inverted marker color assertion); the fixture and assertion were corrected, with no production behavior or test expectations weakened.
+- Full web checks: `node --test intruvia-web/src/test` under Node 26.14.0 — exit 0; 46 tests passed (0 failures). `node --check` passed for `EventList.js` and `event-list-source.test.mjs`.
+- Build/quality: IntelliJ IDE build completed successfully with no reported problems. `git diff --check` and `git diff --cached --check` passed.
+- Unrun: browser visual inspection and Maven tests; changes are limited to web rendering/CSS and were checked with the full web suite plus the IDE project build.
 
 ### 2026-12-03 — task 040 started
 

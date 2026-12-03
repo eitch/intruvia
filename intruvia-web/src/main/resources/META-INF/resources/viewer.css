@@ -259,8 +259,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .map-legend { display: flex; flex-wrap: wrap; gap: .9rem; margin: .65rem .2rem 0; padding: 0; color: #bdcbd6; font-size: .78rem; list-style: none; }
 .map-legend li { display: flex; align-items: center; gap: .45rem; }
 .map-source-swatch { width: .72rem; height: .72rem; display: inline-block; border: 2px solid; border-radius: 50%; }
-.source-fail2ban { background: #42d4c2; border-color: #b8fff5; }
-.source-crowdsec { background: #ec8b43; border-color: #ffe0ae; }
+.map-source-swatch.source-fail2ban { background: #42d4c2; border-color: #b8fff5; }
+.map-source-swatch.source-crowdsec { background: #ec8b43; border-color: #ffe0ae; }
+.event-source.source-fail2ban { color: #42d4c2; }
+.event-source.source-crowdsec { color: #ec8b43; }
 .caption { color: #91a4b4; font-size: .77rem; line-height: 1.55; }
 .map-card .caption { margin: .65rem .2rem 0; }
 .panel-card { padding: 1.15rem; }

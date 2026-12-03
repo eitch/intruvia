@@ -424,3 +424,13 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** Event details in both the map and timeline provide accessible links to CrowdSec CTI and Shodan for valid IPv4 and IPv6 addresses. HTTP event pushes append the same links and enable Gotify Markdown rendering only for event notifications that include validated IPs; recurring summaries and test notifications retain their existing plain messages and payload shape. All event-derived Markdown is escaped, links encode IPs as path segments, web anchors are built with DOM APIs and use `noopener noreferrer`, and invalid/missing addresses do not produce links. README and implementation specification document that a user click discloses the IP to the selected external provider and that generic JSON consumers may display Markdown literally. Focused Java tests cover IPv4/IPv6, Fail2ban/CrowdSec, hostile content, invalid IPs and Gotify extras; Node tests cover safe event-detail anchors; relevant Maven, web and whitespace checks are recorded.
 
 **Completion evidence:** Exact focused JUnit/local-HTTP and Node results, IDE build, documentation review, JavaScript syntax and whitespace checks are recorded in the status ledger, including any unavailable checks.
+
+## 041 — Highlight event sources in the map event stream
+
+**Dependencies:** 015, 036
+
+**Scope:** Make Fail2ban and CrowdSec source labels in the map event stream visually match the corresponding map-marker fill colors. Keep source values safely rendered and do not change event data or backend behavior.
+
+**Acceptance criteria:** Event rows render the source as a separate text element with a source class selected only from the known Fail2ban and CrowdSec types; unknown or missing sources use neutral styling and existing fallback labels. Fail2ban labels use the map's teal marker fill (`#42d4c2`) and CrowdSec labels use its orange marker fill (`#ec8b43`), while map legend swatches retain their existing styles. Snapshot and live events use the same row renderer, and scenario, time, location, details, and live highlighting remain intact. Node tests cover both known sources, unknown sources, snapshot/live rendering, safe text and consistency with map/legend colors. JavaScript syntax, full web Node tests, IDE build, and whitespace checks are recorded.
+
+**Completion evidence:** Exact Node, syntax, IDE build and whitespace results are recorded in the status ledger.

@@ -23,7 +23,12 @@ export default class EventList {
 		const summary = document.createElement('p');
 		summary.className = 'event-meta';
 		const scenario = event.attributes?.crowdsec?.scenario;
-		summary.textContent = `${eventSourceName(event)}${scenario ? ` · ${scenario}` : ''} · ${formatTime(event.occurredAt)} · ${locationText(event.geo)}`;
+		const source = document.createElement('span');
+		source.className = 'event-source';
+		if (event.source?.type === 'fail2ban' || event.source?.type === 'crowdsec')
+			source.classList.add(`source-${event.source.type}`);
+		source.textContent = eventSourceName(event);
+		summary.append(source, document.createTextNode(`${scenario ? ` · ${scenario}` : ''} · ${formatTime(event.occurredAt)} · ${locationText(event.geo)}`));
 		const details = document.createElement('details');
 		const toggle = document.createElement('summary');
 		toggle.textContent = 'Event details';
