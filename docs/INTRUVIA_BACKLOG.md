@@ -466,3 +466,13 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** Snapshot and live events with IPv4/IPv6 addresses render a keyboard-accessible IP action; activating it navigates to IP search and starts a fresh search for the selected address. Missing IP values remain noninteractive. Event content continues to use text nodes. The existing header navigation and search form remain functional, new searches replace/abort prior requests, and a delayed map snapshot cannot make the map reappear after navigation to search. Tests cover event rendering/callbacks, navigation/search handoff, safe rendering, request replacement and delayed map loading. README and specification describe the interaction; exact checks and any unrun checks are recorded in the status ledger.
 
 **Completion evidence:** Focused/full Node, JavaScript syntax, IDE build, documentation review and whitespace results are recorded in the status ledger.
+
+## 045 — Present IP-search event details in a header and table
+
+**Dependencies:** 043, 044
+
+**Scope:** Reshape the retained-event IP search results around the single searched address. Show shared IP context, including validated CrowdSec/Shodan links and an explicitly labeled reference GeoIP observation, in a header; present event-specific source, server, jail/scenario, occurred/received times and each event's GeoIP observation in a semantic table below it.
+
+**Acceptance criteria:** A successful non-empty search shows the searched IP and safe external links in a shared header, with the first event's GeoIP result labeled as a reference rather than a universal or current location. Each retained event is one accessible table row with source-specific fields and its own location, map status and accuracy; differences from the reference remain visible. Empty, new, failed, replaced, and expired searches do not leave a stale header or rows. Paging appends rows without changing the existing fixed-cursor, cancellation, timeout, authorization or retention behavior. Event values are rendered as text and links use the existing literal-IP validation and safe target/rel settings. Node coverage exercises header/link rendering, Fail2ban/CrowdSec fields, changed GeoIP observations, paging, empty/replacement/error and session states. README and specification describe the presentation; exact checks and unrun checks are recorded in the status ledger.
+
+**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.

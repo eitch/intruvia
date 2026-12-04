@@ -33,23 +33,31 @@ export function eventDetails(event) {
 		description.textContent = value;
 		details.append(term, description);
 	}
-	if (isIpLiteral(ip)) {
-		const pathIp = encodeURIComponent(ip);
-		appendLink(details, 'Threat intelligence', 'CrowdSec CTI', `https://app.crowdsec.net/cti/${pathIp}`);
-		appendLink(details, 'Threat intelligence', 'Shodan', `https://shodan.io/host/${pathIp}`);
-	}
+	for (const link of ipThreatLinks(ip))
+		appendLink(details, 'Threat intelligence', link);
 	return details;
 }
 
-function appendLink(details, label, text, href) {
+export function ipThreatLinks(ip) {
+	if (!isIpLiteral(ip)) return [];
+	const pathIp = encodeURIComponent(ip);
+	return [
+		['CrowdSec CTI', `https://app.crowdsec.net/cti/${pathIp}`],
+		['Shodan', `https://shodan.io/host/${pathIp}`]
+	].map(([text, href]) => {
+		const link = document.createElement('a');
+		link.href = href;
+		link.target = '_blank';
+		link.rel = 'noopener noreferrer';
+		link.textContent = text;
+		return link;
+	});
+}
+
+function appendLink(details, label, link) {
 	const term = document.createElement('dt');
 	term.textContent = label;
 	const description = document.createElement('dd');
-	const link = document.createElement('a');
-	link.href = href;
-	link.target = '_blank';
-	link.rel = 'noopener noreferrer';
-	link.textContent = text;
 	description.append(link);
 	details.append(term, description);
 }

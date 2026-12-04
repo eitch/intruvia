@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **44 / 44**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **45 / 45**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below, including application UID/GID handling, first-start administration, version-qualified Docker tags, unified release/Mastodon flow, metrics, optional HTTP alerting, alert administration, and responsive account controls.
 - Foundational decisions specify the MVP boundary, Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack, module boundaries, generic event model, local MaxMind enrichment, authenticated ingestion/viewing, durable replay and map highlighting.
 - Dependency pins, application bootstrap, event contracts, persistence, ingestion, viewer sessions, snapshot/history reads, WebSocket streaming, browser recovery, deployment and release procedures have recorded verification evidence. Historical failures, environment limits and later follow-ups are described in the execution log.
@@ -69,8 +69,22 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 042 | Remove the historical GeoIP degradation banner | 015, 034 | DONE | Removed the history-derived map warning while preserving individual GeoIP reasons, rolling metrics and administrator diagnostics. Node, syntax, IDE build and whitespace checks passed; browser smoke prerequisites were unavailable. See execution log. |
 | 043 | Search retained events by IP address | 012, 013, 015, 032 | DONE | Authenticated exact-IP search, fixed-through pagination and retention expiry; focused PostgreSQL-backed integration, Node, IDE build, syntax and whitespace evidence recorded below. |
 | 044 | Navigate from event IPs to retained-event search | 043 | DONE | Accessible snapshot/live IP actions open and run retained-history search; safe text, missing-IP, callback/navigation and delayed-snapshot behavior covered. Full web suite (57), IDE build, syntax and whitespace checks passed; no browser E2E run. See execution log. |
+| 045 | Present IP-search event details in a header and table | 043, 044 | DONE | Shared IP overview with validated CrowdSec/Shodan links and labeled reference GeoIP; accessible paginated table preserves per-event source details/times/GeoIP and safe text, while replaced/expired searches clear stale results. Full web suite (57), syntax, IDE build and whitespace checks passed; no browser E2E. See execution log. |
 
 ## Execution log
+
+### 2026-12-04 — task 045 completed
+
+- Junie: task 045 IN_PROGRESS → DONE after acceptance checks. Counts: DONE 45 / 45, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: the IP-search view shows a shared searched-address header, validated CrowdSec CTI/Shodan links and a first-match GeoIP reference clearly labeled as historical context. The semantic responsive table shows source, server, Fail2ban jail/CrowdSec scenario and alert ID, occurred/received times and each event's own location, map status and accuracy; event text remains safe. Empty, replacement, failed and expired searches clear stale results, with the original bounded paging, cancellation, timeout, authorization and retention behavior preserved.
+- Verification: JDK 25.0.5.1 and Maven 3.10.2 verified. `node --test intruvia-web/src/test/ip-search-page.test.mjs` passed (5 tests); `node --test intruvia-web/src/test` passed (57 tests, 0 failures). `node --check` passed for `eventDetails.js`, `IpSearchPage.js` and `ip-search-page.test.mjs`; the IDE project build succeeded with no problems. `git diff --check` and trailing-whitespace checks passed for all changed files.
+- IDE lint reported only two weak type warnings in the existing literal-IP validation helpers and two existing `h1`/HTML context warnings; no errors or warnings on the new view styles. Not run: browser end-to-end/visual verification.
+
+### 2026-12-04 — task 045 started
+
+- Junie: task 045 was set to IN_PROGRESS before implementation edits. Dependencies 043 and 044 were DONE; counts at start: DONE 44 / 45, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 045, no next task while active.
+- Scope: present searched-IP context, validated threat-intelligence links and a labeled reference GeoIP observation in a shared header; show event-specific source, server, jail/scenario, times and per-event GeoIP observations in a semantic table. Preserve existing pagination, cancellation, timeout, authorization and retention behavior.
+- Verification: pending.
 
 ### 2026-12-04 — task 044 completed
 

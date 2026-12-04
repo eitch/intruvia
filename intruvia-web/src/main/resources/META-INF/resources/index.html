@@ -96,8 +96,24 @@
 				<button id="ip-search-submit" class="button-primary" type="submit">Search events</button>
 			</form>
 			<p id="ip-search-status" class="notice notice-info" role="status" aria-live="polite">Enter an IP address to search retained events.</p>
+			<section id="ip-search-overview" class="ip-search-overview panel-card" hidden aria-labelledby="ip-search-overview-address">
+				<div class="ip-search-overview-heading"><p class="eyebrow">SEARCHED IP ADDRESS</p>
+					<h3 id="ip-search-overview-address" class="ip-search-address"></h3></div>
+				<div class="ip-search-overview-observation">
+					<p class="caption">Reference GeoIP observation from the first matching event. Event observations may differ or change over time.</p>
+					<dl id="ip-search-overview-geo" class="ip-search-overview-geo"></dl>
+					<ul id="ip-search-overview-links" class="ip-search-overview-links" aria-label="Threat intelligence links" hidden></ul>
+				</div>
+			</section>
 			<p id="ip-search-empty" class="empty-state" hidden>No retained events found.</p>
-			<ol id="ip-search-results" class="ip-search-results" aria-label="Matching events"></ol>
+			<div class="table-scroll ip-search-table-scroll">
+				<table id="ip-search-results" class="ip-search-table" hidden aria-labelledby="ip-search-overview-address">
+					<caption class="visually-hidden">Event-specific details for the searched IP address</caption>
+					<thead><tr><th scope="col">Source</th><th scope="col">Server</th><th scope="col">Event details</th>
+						<th scope="col">Occurred</th><th scope="col">Received</th><th scope="col">GeoIP observation</th></tr></thead>
+					<tbody id="ip-search-results-body"></tbody>
+				</table>
+			</div>
 			<button id="ip-search-more" class="button-ghost" type="button" hidden>Load more events</button>
 		</section>
 		<section id="dashboard" class="dashboard-page" hidden aria-labelledby="dashboard-title">

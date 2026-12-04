@@ -46,7 +46,7 @@ viewer accounts and reporting machines in searchable-at-a-glance tables, with fo
 machine identity, token activity and edits. Clear counts and descriptions distinguish people who can view Intruvia from
 servers that can report events, and the tables adapt into cards on small screens.
 The authenticated Dashboard adds retained-event totals by source, busiest IPs, countries, cities, Fail2ban jails, CrowdSec scenarios and servers, GeoIP outcomes,
-and recent hourly activity; use the header navigation to switch between the Dashboard and map. Choose **IP search** in the header to find all retained events for an exact IPv4 or IPv6 address, including events older than the map's recent-event snapshot; click an IP in the map's recent-event list to open the same search prefilled and running for that address. Results load in bounded pages; if retention removes events while paging, start a new search. Hostnames, CIDR ranges and general text queries are not supported.
+and recent hourly activity; use the header navigation to switch between the Dashboard and map. Choose **IP search** in the header to find all retained events for an exact IPv4 or IPv6 address, including events older than the map's recent-event snapshot; click an IP in the map's recent-event list to open the same search prefilled and running for that address. The search shows the IP, CrowdSec and Shodan links, and the first matching event's clearly labeled reference GeoIP observation in a header; a paginated table below shows each event's source details, times, and individual GeoIP observation so historical differences remain visible. If retention removes events while paging, start a new search. Hostnames, CIDR ranges and general text queries are not supported.
 
 ### Administration
 
