@@ -187,8 +187,10 @@ export default class IpSearchPage {
 		detailsCell.setAttribute('data-label', 'Event details');
 		detailsCell.append(details);
 		const occurredCell = textCell('Occurred', formatTime(event.occurredAt));
-		const receivedCell = textCell('Received', formatTime(event.receivedAt));
-		row.append(sourceCell, identityCell, detailsCell, occurredCell, receivedCell);
+		if (this.machineSearch)
+			row.append(sourceCell, identityCell, textCell('Location', locationText(event.geo || {})), detailsCell, occurredCell);
+		else
+			row.append(sourceCell, identityCell, detailsCell, occurredCell);
 		return row;
 	}
 

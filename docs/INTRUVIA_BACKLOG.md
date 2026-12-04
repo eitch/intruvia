@@ -457,6 +457,16 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Completion evidence:** Exact focused/full Node, authenticated PostgreSQL integration, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
 
+## 049 — Add location to machine event search and omit received time from search tables
+
+**Dependencies:** 046, 048
+
+**Scope:** Show the location associated with each event in the machine-search table. Remove the Received column from both IP-search and machine-search tables while preserving the IP overview's reference GeoIP observation.
+
+**Acceptance criteria:** The IP-search table has aligned Source, Server, Event details and Occurred headings/cells only. The machine-search table has aligned Source, Source IP, Location, Event details and Occurred headings/cells only; location uses the event's GeoIP observation and falls back to `Location unavailable` when fields are absent. Location and all other event values remain text-safe. Pagination, responsive labels, the IP overview reference location, and search/session/retention behavior remain unchanged. Node tests cover both table heading/row alignments, differing event locations, missing location data, safe rendering and paging. README and specification describe the resulting tables; exact checks and any unrun checks are recorded in the status ledger.
+
+**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+
 ## 044 — Navigate from event IPs to retained-event search
 
 **Dependencies:** 043

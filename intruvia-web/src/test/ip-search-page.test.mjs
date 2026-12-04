@@ -77,7 +77,7 @@ function page(items, nextAfter, hasMore, through = '50') {
 
 function assertEventRowColumns(row) {
 	assert.deepEqual(row.children.map((cell) => cell.attributes['data-label']),
-		['Source', 'Server', 'Event details', 'Occurred', 'Received']);
+		['Source', 'Server', 'Event details', 'Occurred']);
 }
 
 function jsonResponse(payload, status = 200) {
@@ -146,7 +146,7 @@ test('shows shared IP context and event-specific table details while paging reta
 		assert.ok(textOf(fail2banRow.children[1]).includes(HOSTILE_INSTANCE_ID));
 		assert.match(textOf(fail2banRow.children[2]), /Jail: <script>alert\(1\)<\/script>/);
 		assert.match(textOf(fail2banRow.children[3]), /Jan 1, 2026/);
-		assert.match(textOf(fail2banRow.children[4]), /Jan 1, 2026/);
+		assert.match(textOf(fail2banRow.children[3]), /Jan 1, 2026/);
 		assert.doesNotMatch(textOf(fail2banRow), /Zurich|Switzerland|Mapped|Accuracy radius/);
 		assert.match(textOf(crowdSecRow.children[0]), /CrowdSec/);
 		assert.match(textOf(crowdSecRow.children[2]), /Scenario: crowdsec\/ssh-bf/);
@@ -174,12 +174,12 @@ test('shows shared IP context and event-specific table details while paging reta
 	});
 });
 
-test('IP-search table headings match the five event-row columns', () => {
+test('IP-search table headings match the four event-row columns', () => {
 	const html = readFileSync(new URL('../main/resources/META-INF/resources/index.html', import.meta.url), 'utf8');
 	const table = html.match(/<table id="ip-search-results"[\s\S]*?<\/table>/)?.[0];
 	assert.ok(table);
 	const headings = [...table.matchAll(/<th scope="col">([^<]+)<\/th>/g)].map(([, heading]) => heading);
-	assert.deepEqual(headings, ['Source', 'Server', 'Event details', 'Occurred', 'Received']);
+	assert.deepEqual(headings, ['Source', 'Server', 'Event details', 'Occurred']);
 	assert.doesNotMatch(table, /GeoIP observation/);
 });
 

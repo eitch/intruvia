@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import MachineSearchPage from '../main/resources/META-INF/resources/js/pages/MachineSearchPage.js';
 
@@ -86,10 +87,12 @@ function responseFor(payload, status = 200) {
 test('searches and pages exact machine events in a text-safe table', async () => {
 	const requests = [];
 	const first = event('first');
+	first.geo = {city: 'Zurich', countryName: 'Switzerland'};
 	const second = event('second');
 	second.source = {type: 'crowdsec', instanceId: 'edge.alpha_2-'};
 	second.subject = {ip: '203.0.113.8'};
 	second.attributes = {crowdsec: {scenario: 'crowdsec/ssh-bf', alertId: 12}};
+	second.geo = {city: '<img src=x onerror=alert(1)>', countryName: 'Example'};
 	const third = event('third');
 	const replies = [page([first, second], '2', true), page([third], '3', false)];
 	await withBrowser(async () => {
@@ -102,9 +105,12 @@ test('searches and pages exact machine events in a text-safe table', async () =>
 		assert.equal(rows.children[0].dataset.eventId, 'first');
 		assert.equal(rows.children[0].children.length, 5);
 		assert.deepEqual(rows.children[0].children.map((cell) => cell.attributes['data-label']),
-			['Source', 'Source IP', 'Event details', 'Occurred', 'Received']);
+			['Source', 'Source IP', 'Location', 'Event details', 'Occurred']);
+		assert.equal(textOf(rows.children[0].children[2]), 'Zurich, Switzerland');
 		assert.match(textOf(rows.children[0]), /<\/td><img src=x onerror=alert\(1\)>/);
 		assert.equal(rows.children[0].children[2].children.some((child) => child.tagName === 'img'), false);
+		assert.equal(textOf(rows.children[1].children[2]), '<img src=x onerror=alert(1)>, Example');
+		assert.equal(rows.children[1].children[2].children.length, 0);
 		assert.match(textOf(rows.children[1]), /crowdsec\/ssh-bf/);
 		assert.match(textOf(rows.children[1]), /203\.0\.113\.8/);
 		assert.equal(elements.get('#machine-search-overview-instance-id').textContent, 'edge.alpha_2-');
@@ -114,6 +120,9 @@ test('searches and pages exact machine events in a text-safe table', async () =>
 		await view.loadMore();
 		assert.equal(rows.children.length, 3);
 		assert.equal(rows.children[2].dataset.eventId, 'third');
+		assert.equal(textOf(rows.children[2].children[2]), 'Location unavailable');
+		assert.deepEqual(rows.children[2].children.map((cell) => cell.attributes['data-label']),
+			['Source', 'Source IP', 'Location', 'Event details', 'Occurred']);
 		assert.equal(elements.get('#machine-search-more').hidden, true);
 		assert.equal(requests.length, 2);
 		assert.equal(requests[0].url.searchParams.get('machine'), 'edge.alpha_2-');
@@ -127,6 +136,14 @@ test('searches and pages exact machine events in a text-safe table', async () =>
 		requests.push({url: new URL(path, 'https://intruvia.example'), signal: options.signal});
 		return Promise.resolve(jsonResponse(replies.shift()));
 	});
+});
+
+test('machine-search table headings match location and event-row columns', () => {
+	const html = readFileSync(new URL('../main/resources/META-INF/resources/index.html', import.meta.url), 'utf8');
+	const table = html.match(/<table id="machine-search-results"[\s\S]*?<\/table>/)?.[0];
+	assert.ok(table);
+	const headings = [...table.matchAll(/<th scope="col">([^<]+)<\/th>/g)].map(([, heading]) => heading);
+	assert.deepEqual(headings, ['Source', 'Source IP', 'Location', 'Event details', 'Occurred']);
 });
 
 test('clears stale results on empty searches and failures', async () => {

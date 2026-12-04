@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **48 / 48**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **49 / 49**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below, including application UID/GID handling, first-start administration, version-qualified Docker tags, unified release/Mastodon flow, metrics, optional HTTP alerting, alert administration, and responsive account controls.
 - Foundational decisions specify the MVP boundary, Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack, module boundaries, generic event model, local MaxMind enrichment, authenticated ingestion/viewing, durable replay and map highlighting.
 - Dependency pins, application bootstrap, event contracts, persistence, ingestion, viewer sessions, snapshot/history reads, WebSocket streaming, browser recovery, deployment and release procedures have recorded verification evidence. Historical failures, environment limits and later follow-ups are described in the execution log.
@@ -73,8 +73,22 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 046 | Remove GeoIP observations from IP-search event rows | 045 | DONE | Five-column event table omits per-event GeoIP while the overview retains its labeled reference observation; focused/full Node, syntax, IDE build and whitespace checks passed. No browser E2E. See execution log. |
 | 047 | Navigate from dashboard IP rankings to retained-event search | 036, 043 | DONE | Most active IP entries with original keys are accessible buttons that navigate to and immediately run retained-event search; missing keys and non-IP rankings stay noninteractive. Focused/full web tests, syntax, IDE build and whitespace checks passed. No browser E2E. See execution log. |
 | 048 | Search retained events by machine | 043, 047 | DONE | Authenticated exact `source.instanceId` search uses fixed-head pagination and expiry semantics; machine actions navigate from the event stream, Dashboard and administration. PostgreSQL integration, web tests, syntax, IDE build and whitespace checks passed; no browser E2E. See execution log. |
+| 049 | Add location to machine event search and omit received time from search tables | 046, 048 | DONE | Machine rows include safe per-event location with unavailable fallback; both IP and machine tables omit Received while IP overview reference GeoIP remains. Focused/full web tests, syntax, whitespace and ledger checks passed; no browser E2E. See execution log. |
 
 ## Execution log
+
+### 2026-12-04 — task 049 started
+
+- Junie: task 049 set to IN_PROGRESS. Dependencies 046 and 048 are DONE. Counts: DONE 48 / 49, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 049, next task none.
+- Scope: add each machine event's location to the table and omit Received from both search tables. Preserve the IP-search overview's labeled reference GeoIP, safe text rendering, responsive labels and pagination.
+- Verification: implementation and acceptance checks completed; see completion entry below.
+
+### 2026-12-04 — task 049 completed
+
+- Junie: task 049 IN_PROGRESS → DONE after acceptance checks. Dependencies 046 and 048 are DONE. Counts: DONE 49 / 49, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: the machine-search table now shows each event's location, falling back to `Location unavailable`, and retains text-only event rendering. Both IP and machine search tables omit Received; the IP overview's labeled reference GeoIP remains. README and specification now describe the table columns; search paging and other behavior are unchanged.
+- Verification: `java -version` reported OpenJDK 25.0.5.1; `mvn -version` reported Maven 3.10.2 using that JDK. Node 26.14.0 focused tests (`node --test intruvia-web/src/test/ip-search-page.test.mjs intruvia-web/src/test/machine-search-page.test.mjs`) passed 11/11; full suite (`node --test intruvia-web/src/test`) passed 69/69. `node --check` passed for `IpSearchPage.js` and both modified search test files. `git diff --check`, trailing-whitespace checks and the 49-task ledger assertion passed.
+- Not run: Maven tests and IDE build (web-only changes); browser end-to-end/visual verification.
 
 ### 2026-12-04 — task 048 started
 
