@@ -6,10 +6,12 @@ import {activityBars, rankingRows} from './dashboard/dashboardFormat.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export default class DashboardPage {
-	constructor(root, onSessionEnded, showError = () => {}) {
+	constructor(root, onSessionEnded, showError = () => {}, showIpSearch = () => {}, showMachineSearch = () => {}) {
 		this.root = root;
 		this.onSessionEnded = onSessionEnded;
 		this.showError = showError;
+		this.showIpSearch = showIpSearch;
+		this.showMachineSearch = showMachineSearch;
 		this.controller = null;
 		this.data = null;
 		this.destroyed = false;
@@ -76,13 +78,13 @@ export default class DashboardPage {
 		const last = data.lastOccurredAt ? formatTime(data.lastOccurredAt) : 'No events yet';
 		this.root.querySelector('#dashboard-range').textContent = `First event: ${first} · Latest event: ${last}. Totals reflect all retained events.`;
 		this.renderActivity(data.hourlyActivity);
-		this.renderRankings('top-ips', 'empty-top-ips', data.topIps, data.events);
+		this.renderRankings('top-ips', 'empty-top-ips', data.topIps, data.events, 'retained events', 'ip');
 		this.renderRankings('top-countries', 'empty-top-countries', data.topCountries, data.events);
 		this.renderRankings('top-cities', 'empty-top-cities', data.topCities, data.events);
 		this.renderRankings('top-jails', 'empty-top-jails', data.topJails, data.events);
 		this.renderRankings('top-scenarios', 'empty-top-scenarios', data.topScenarios, data.sourceCounts?.crowdsec ?? 0,
 			'CrowdSec alerts');
-		this.renderRankings('top-servers', 'empty-top-servers', data.topServers, data.events);
+		this.renderRankings('top-servers', 'empty-top-servers', data.topServers, data.events, 'retained events', 'machine');
 		this.renderGeoStatuses(data.geoStatuses);
 	}
 
@@ -127,18 +129,26 @@ export default class DashboardPage {
 		chart.append(svg);
 	}
 
-	renderRankings(listId, emptyId, entries, total, shareLabel = 'retained events') {
+	renderRankings(listId, emptyId, entries, total, shareLabel = 'retained events', searchKind = null) {
 		const list = this.root.querySelector(`#${listId}`);
 		const empty = this.root.querySelector(`#${emptyId}`);
 		const rows = rankingRows(entries, total);
 		list.replaceChildren();
 		empty.hidden = rows.length > 0;
-		for (const row of rows) {
+		for (const [index, row] of rows.entries()) {
 			const item = document.createElement('li');
 			const heading = document.createElement('div');
 			heading.className = 'ranking-heading';
-			const label = document.createElement('strong');
-			label.className = 'ranking-label';
+			const kind = searchKind === true ? 'ip' : searchKind;
+			const searchKey = (kind === 'ip' || kind === 'machine') &&
+				typeof entries?.[index]?.key === 'string' && entries[index].key ? entries[index].key : null;
+			const label = document.createElement(searchKey ? 'button' : 'strong');
+			label.className = searchKey ? `ranking-label dashboard-${kind}-link` : 'ranking-label';
+			if (searchKey) {
+				label.type = 'button';
+				label.setAttribute('aria-label', `Search retained events for ${kind === 'machine' ? 'machine ' : ''}${searchKey}`);
+				label.addEventListener('click', () => kind === 'machine' ? this.showMachineSearch(searchKey) : this.showIpSearch(searchKey));
+			}
 			label.textContent = row.label;
 			const count = document.createElement('span');
 			count.className = 'ranking-count';

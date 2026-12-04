@@ -6,23 +6,25 @@ import {formatNumber, formatTime, hasCoordinates, locationText, unmappedReason} 
 const PAGE_SIZE = 100;
 
 export default class IpSearchPage {
-	constructor(root, onSessionEnded) {
+	constructor(root, onSessionEnded, {machineSearch = false} = {}) {
 		this.root = root;
 		this.onSessionEnded = onSessionEnded;
-		this.form = root.querySelector('#ip-search-form');
-		this.input = root.querySelector('#ip-search-address');
-		this.status = root.querySelector('#ip-search-status');
-		this.empty = root.querySelector('#ip-search-empty');
-		this.overview = root.querySelector('#ip-search-overview');
-		this.overviewAddress = root.querySelector('#ip-search-overview-address');
-		this.overviewGeo = root.querySelector('#ip-search-overview-geo');
-		this.overviewLinks = root.querySelector('#ip-search-overview-links');
-		this.resultsTable = root.querySelector('#ip-search-results');
-		this.results = root.querySelector('#ip-search-results-body');
-		this.moreButton = root.querySelector('#ip-search-more');
+		this.machineSearch = machineSearch;
+		const prefix = machineSearch ? '#machine-search' : '#ip-search';
+		this.form = root.querySelector(`${prefix}-form`);
+		this.input = root.querySelector(`${prefix}-${machineSearch ? 'instance-id' : 'address'}`);
+		this.status = root.querySelector(`${prefix}-status`);
+		this.empty = root.querySelector(`${prefix}-empty`);
+		this.overview = root.querySelector(`${prefix}-overview`);
+		this.overviewAddress = root.querySelector(`${prefix}-overview-${machineSearch ? 'instance-id' : 'address'}`);
+		this.overviewGeo = machineSearch ? null : root.querySelector('#ip-search-overview-geo');
+		this.overviewLinks = machineSearch ? null : root.querySelector('#ip-search-overview-links');
+		this.resultsTable = root.querySelector(`${prefix}-results`);
+		this.results = root.querySelector(`${prefix}-results-body`);
+		this.moreButton = root.querySelector(`${prefix}-more`);
 		this.controller = null;
 		this.page = null;
-		this.searchIp = '';
+		this.searchTerm = '';
 		this.total = 0;
 		this.generation = 0;
 		this.destroyed = false;
@@ -43,12 +45,12 @@ export default class IpSearchPage {
 			this.generation++;
 			this.controller?.abort();
 			this.controller = null;
-			this.searchIp = '';
-			this.status.textContent = 'Enter an IPv4 or IPv6 address.';
+			this.searchTerm = '';
+			this.status.textContent = this.machineSearch ? 'Enter a machine instance ID.' : 'Enter an IPv4 or IPv6 address.';
 			return;
 		}
-		this.searchIp = ip;
-		this.status.textContent = `Searching retained events for ${ip}…`;
+		this.searchTerm = ip;
+		this.status.textContent = `Searching retained events for ${this.searchLabel()}…`;
 		await this.loadPage(false);
 	}
 
@@ -57,9 +59,9 @@ export default class IpSearchPage {
 		this.page = null;
 		this.overview.hidden = true;
 		this.overviewAddress.textContent = '';
-		this.overviewGeo.replaceChildren();
-		this.overviewLinks.replaceChildren();
-		this.overviewLinks.hidden = true;
+		this.overviewGeo?.replaceChildren();
+		this.overviewLinks?.replaceChildren();
+		if (this.overviewLinks) this.overviewLinks.hidden = true;
 		this.resultsTable.hidden = true;
 		this.results.replaceChildren();
 		this.empty.hidden = true;
@@ -85,10 +87,11 @@ export default class IpSearchPage {
 		const cursor = append ? this.page : null;
 		if (append) {
 			this.moreButton.disabled = true;
-			this.status.textContent = `Loading more events for ${this.searchIp}…`;
+			this.status.textContent = `Loading more events for ${this.searchLabel()}…`;
 		}
 		try {
-			const page = await api.searchEvents(this.searchIp, {
+			const searchEvents = this.machineSearch ? api.searchMachineEvents : api.searchEvents;
+			const page = await searchEvents(this.searchTerm, {
 				limit: PAGE_SIZE,
 				...(cursor ? {after: cursor.after, through: cursor.through} : {})
 			}, controller.signal);
@@ -105,11 +108,11 @@ export default class IpSearchPage {
 			this.moreButton.hidden = !page.hasMore;
 			this.empty.hidden = this.total > 0;
 			if (this.total === 0) {
-				this.empty.textContent = `No retained events found for ${this.searchIp}.`;
+				this.empty.textContent = `No retained events found for ${this.searchLabel()}.`;
 				this.status.textContent = this.empty.textContent;
 			} else {
 				const count = formatNumber(this.total);
-				this.status.textContent = `${count} matching event${this.total === 1 ? '' : 's'} loaded for ${this.searchIp}.` +
+				this.status.textContent = `${count} matching event${this.total === 1 ? '' : 's'} loaded for ${this.searchLabel()}.` +
 					(page.hasMore ? ' More results are available.' : '');
 			}
 		} catch (error) {
@@ -121,7 +124,7 @@ export default class IpSearchPage {
 				this.clearResults();
 				this.status.textContent = 'Retained history changed during this search. Start a new search to continue.';
 			} else {
-				this.status.textContent = timedOut ? 'The IP search timed out. Check the connection and try again.' :
+				this.status.textContent = timedOut ? `The ${this.machineSearch ? 'machine' : 'IP'} search timed out. Check the connection and try again.` :
 					error.message || 'Unable to search retained events. Check the connection and try again.';
 			}
 		} finally {
@@ -133,8 +136,17 @@ export default class IpSearchPage {
 		}
 	}
 
+	searchLabel() {
+		return this.machineSearch ? `machine ${this.searchTerm}` : this.searchTerm;
+	}
+
 	renderOverview(event) {
-		const ip = event.subject?.ip || this.searchIp;
+		if (this.machineSearch) {
+			this.overviewAddress.textContent = this.searchTerm;
+			this.overview.hidden = false;
+			return;
+		}
+		const ip = event.subject?.ip || this.searchTerm;
 		this.overviewAddress.textContent = ip;
 		const geo = event.geo || {};
 		const observations = [
@@ -165,7 +177,8 @@ export default class IpSearchPage {
 			source.classList.add(`source-${event.source.type}`);
 		source.textContent = eventSourceName(event);
 		sourceCell.append(source);
-		const serverCell = textCell('Server', event.source?.instanceId || 'Unknown server');
+		const identityCell = this.machineSearch ? textCell('Source IP', event.subject?.ip || 'Unknown IP') :
+			textCell('Server', event.source?.instanceId || 'Unknown server');
 		const details = document.createElement('div');
 		details.className = 'ip-search-event-details';
 		for (const [label, value] of sourceDetails(event))
@@ -175,16 +188,7 @@ export default class IpSearchPage {
 		detailsCell.append(details);
 		const occurredCell = textCell('Occurred', formatTime(event.occurredAt));
 		const receivedCell = textCell('Received', formatTime(event.receivedAt));
-		const geo = document.createElement('div');
-		geo.className = 'ip-search-geo-observation';
-		appendFact(geo, 'Location', locationText(event.geo || {}));
-		appendFact(geo, 'Map status', hasCoordinates(event) ? 'Mapped' : unmappedReason(event));
-		if (Number.isFinite(event.geo?.accuracyRadiusKm))
-			appendFact(geo, 'Accuracy radius', `${formatNumber(event.geo.accuracyRadiusKm)} km`);
-		const geoCell = document.createElement('td');
-		geoCell.setAttribute('data-label', 'GeoIP observation');
-		geoCell.append(geo);
-		row.append(sourceCell, serverCell, detailsCell, occurredCell, receivedCell, geoCell);
+		row.append(sourceCell, identityCell, detailsCell, occurredCell, receivedCell);
 		return row;
 	}
 

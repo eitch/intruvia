@@ -16,7 +16,7 @@ function badge(parent, label, kind) {
 	parent.append(value);
 }
 
-export function renderMachineTable(body, machines, onManage) {
+export function renderMachineTable(body, machines, onManage, onSearchMachine = () => {}) {
 	body.replaceChildren();
 	if (machines.length === 0) {
 		const row = document.createElement('tr');
@@ -31,7 +31,15 @@ export function renderMachineTable(body, machines, onManage) {
 		cell(row, 'Machine', machine.username);
 		const identity = document.createElement('td');
 		identity.dataset.label = 'Instance ID';
-		if (machine.instanceId) cellValue(identity, machine.instanceId);
+		if (machine.instanceId) {
+			const search = document.createElement('button');
+			search.type = 'button';
+			search.className = 'machine-search-link';
+			search.textContent = machine.instanceId;
+			search.setAttribute('aria-label', `Search retained events for machine ${machine.instanceId}`);
+			search.addEventListener('click', () => onSearchMachine(machine.instanceId));
+			identity.append(search);
+		}
 		else badge(identity, 'Not assigned', 'missing');
 		row.append(identity);
 		cell(row, 'Producer', producerLabel(machine.producer));

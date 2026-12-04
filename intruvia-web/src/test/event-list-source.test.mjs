@@ -74,6 +74,10 @@ function ipButton(row) {
 	return row.children.find((child) => child.className === 'event-title')?.children.find((child) => child.className === 'event-ip-link');
 }
 
+function machineButton(row) {
+	return row.children.find((child) => child.className === 'event-title')?.children.find((child) => child.className === 'event-machine-link');
+}
+
 function sourceLabel(row) {
 	const summary = row.children.find((child) => child.className === 'event-meta');
 	return summary.children[0];
@@ -163,15 +167,58 @@ test('snapshot and live IP actions search exact IPv4 and IPv6 values and render 
 	missingList.destroy();
 }));
 
+test('snapshot and live machine actions search original instance IDs and leave missing IDs noninteractive', () => withDocument(() => {
+	const searched = [];
+	for (const [index, instanceId] of ['edge-node_2-', 'server.<script>alert(1)</script>'].entries()) {
+		const snapshotRoot = new FakeElement('ul');
+		const snapshotList = new EventList(snapshotRoot, () => {}, undefined, (value) => searched.push(value));
+		const snapshotEvent = event('fail2ban', `snapshot-machine-${index}`);
+		snapshotEvent.source.instanceId = instanceId;
+		snapshotList.render([snapshotEvent]);
+		const snapshotButton = machineButton(snapshotRoot.children[0]);
+		assert.equal(snapshotButton.type, 'button');
+		assert.equal(snapshotButton.textContent, instanceId);
+		assert.equal(snapshotButton.attributes['aria-label'], `Search retained events for machine ${instanceId}`);
+		snapshotButton.click();
+
+		const liveRoot = new FakeElement('ul');
+		const liveList = new EventList(liveRoot, () => {}, undefined, (value) => searched.push(value));
+		const liveEvent = event('crowdsec', `live-machine-${index}`);
+		liveEvent.source.instanceId = instanceId;
+		liveList.apply(liveEvent, null);
+		const liveButton = machineButton(liveRoot.children[0]);
+		assert.equal(liveButton.textContent, instanceId);
+		liveButton.click();
+		liveList.destroy();
+	}
+	assert.deepEqual(searched, ['edge-node_2-', 'edge-node_2-', 'server.<script>alert(1)</script>', 'server.<script>alert(1)</script>']);
+
+	for (const instanceId of [undefined, '   ']) {
+		const root = new FakeElement('ul');
+		const list = new EventList(root, () => {}, undefined, () => assert.fail('Missing machine ID must not be searchable'));
+		const missing = event('fail2ban', `missing-machine-${String(instanceId)}`);
+		missing.source.instanceId = instanceId;
+		list.render([missing]);
+		const title = root.children[0].children.find((child) => child.className === 'event-title');
+		assert.equal(machineButton(root.children[0]), undefined);
+		assert.equal(title.children.at(-1).textContent, 'Unknown server');
+		list.destroy();
+	}
+}));
+
 test('viewer and app wire event IP actions to navigation and an immediate retained search', () => {
-	assert.match(viewerPage, /new EventList\(root\.querySelector\('#events'\), \(event\) => this\.map\?\.show\(event\), this\.searchIp\)/);
-	assert.match(app, /new ViewerPage\(viewerRoot, status, [\s\S]*?showIpSearch\)/);
+	assert.match(viewerPage, /new EventList\(root\.querySelector\('#events'\), \(event\) => this\.map\?\.show\(event\), this\.searchIp, this\.searchMachine\)/);
+	assert.match(app, /new ViewerPage\(viewerRoot, status, [\s\S]*?showIpSearch, showMachineSearch\)/);
+	assert.match(app, /new DashboardPage\(dashboardRoot, [\s\S]*?showIpSearch, showMachineSearch\)/);
 	assert.match(app, /function showIpSearch\(ip\)/);
 	assert.match(app, /ipSearchRoot\.hidden = false;[\s\S]*?void ipSearchPage\.search\(ip\)/);
 	assert.match(app, /ipSearchNavigation\.addEventListener\('click', \(\) => showIpSearch\(\)\)/);
+	assert.match(app, /function showMachineSearch\(machine\)/);
+	assert.match(app, /machineSearchRoot\.hidden = false;[\s\S]*?void machineSearchPage\.search\(machine\)/);
 	assert.match(app, /viewerRoot\.hidden = false;/);
 	assert.doesNotMatch(viewerPage, /this\.root\.hidden = false;/);
 	assert.match(css, /#events \.event-ip-link:focus-visible \{ outline:/);
+	assert.match(css, /#events \.event-machine-link:focus-visible \{ outline:/);
 });
 
 test('source labels and legend swatches match the map marker fill colors', () => {

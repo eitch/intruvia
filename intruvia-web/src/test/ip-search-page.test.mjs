@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import IpSearchPage from '../main/resources/META-INF/resources/js/pages/IpSearchPage.js';
 
@@ -74,6 +75,11 @@ function page(items, nextAfter, hasMore, through = '50') {
 	return {items, nextAfter, hasMore, through};
 }
 
+function assertEventRowColumns(row) {
+	assert.deepEqual(row.children.map((cell) => cell.attributes['data-label']),
+		['Source', 'Server', 'Event details', 'Occurred', 'Received']);
+}
+
 function jsonResponse(payload, status = 200) {
 	return {ok: status >= 200 && status < 300, status, clone() { return this; }, async json() { return payload; }};
 }
@@ -129,6 +135,8 @@ test('shows shared IP context and event-specific table details while paging reta
 		const rows = elements.get('#ip-search-results-body').children;
 		assert.equal(table.hidden, false);
 		assert.equal(rows.length, 2);
+		for (const row of rows)
+			assertEventRowColumns(row);
 		assert.match(elements.get('#ip-search-status').textContent, /2 matching events loaded/);
 		assert.equal(elements.get('#ip-search-more').hidden, false);
 		const [fail2banRow, crowdSecRow] = rows;
@@ -139,16 +147,16 @@ test('shows shared IP context and event-specific table details while paging reta
 		assert.match(textOf(fail2banRow.children[2]), /Jail: <script>alert\(1\)<\/script>/);
 		assert.match(textOf(fail2banRow.children[3]), /Jan 1, 2026/);
 		assert.match(textOf(fail2banRow.children[4]), /Jan 1, 2026/);
-		assert.match(textOf(fail2banRow.children[5]), /Zurich, Switzerland/);
-		assert.match(textOf(fail2banRow.children[5]), /Mapped/);
-		assert.match(textOf(fail2banRow.children[5]), /Accuracy radius: 20 km/);
+		assert.doesNotMatch(textOf(fail2banRow), /Zurich|Switzerland|Mapped|Accuracy radius/);
 		assert.match(textOf(crowdSecRow.children[0]), /CrowdSec/);
 		assert.match(textOf(crowdSecRow.children[2]), /Scenario: crowdsec\/ssh-bf/);
 		assert.match(textOf(crowdSecRow.children[2]), /Alert ID: 87/);
-		assert.match(textOf(crowdSecRow.children[5]), /GeoIP database unavailable/);
+		assert.doesNotMatch(textOf(crowdSecRow), /GeoIP database unavailable/);
 		assert.equal(fail2banRow.children.flatMap((cell) => cell.children).some((child) => child.tagName === 'img'), false);
 		await view.loadMore();
 		assert.equal(rows.length, 3);
+		for (const row of rows)
+			assertEventRowColumns(row);
 		assert.equal(elements.get('#ip-search-overview-address').textContent, '2001:db8::1');
 		assert.equal(definitionPairs(elements.get('#ip-search-overview-geo')).get('Reference location'), 'Zurich, Switzerland');
 		assert.match(elements.get('#ip-search-status').textContent, /3 matching events loaded/);
@@ -164,6 +172,15 @@ test('shows shared IP context and event-specific table details while paging reta
 		requests.push({url: new URL(path, 'https://intruvia.example'), signal: options.signal});
 		return jsonResponse(replies.shift());
 	});
+});
+
+test('IP-search table headings match the five event-row columns', () => {
+	const html = readFileSync(new URL('../main/resources/META-INF/resources/index.html', import.meta.url), 'utf8');
+	const table = html.match(/<table id="ip-search-results"[\s\S]*?<\/table>/)?.[0];
+	assert.ok(table);
+	const headings = [...table.matchAll(/<th scope="col">([^<]+)<\/th>/g)].map(([, heading]) => heading);
+	assert.deepEqual(headings, ['Source', 'Server', 'Event details', 'Occurred', 'Received']);
+	assert.doesNotMatch(table, /GeoIP observation/);
 });
 
 test('shows no-results and API error states', async () => {

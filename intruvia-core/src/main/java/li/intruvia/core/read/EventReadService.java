@@ -3,6 +3,7 @@ package li.intruvia.core.read;
 
 import li.intruvia.core.ingest.InvalidEventException;
 import li.intruvia.core.ingest.IpLiteral;
+import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.core.persistence.EventRepository;
 import li.intruvia.core.persistence.EventStreamLock;
 import li.strolch.exception.StrolchException;
@@ -68,6 +69,7 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 	private EventReadResult readInTransaction(StrolchTransaction tx, EventReadArgument arg, boolean trusted)
 			throws StrolchException, StrolchTransactionException, StrolchPersistenceException, ElementLockingException {
 		String searchIp = null;
+		String searchMachineId = arg.searchMachineId;
 		if (arg.searchIp != null) {
 			try {
 				searchIp = IpLiteral.normalize(arg.searchIp);
@@ -75,12 +77,15 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 				return new EventReadResult(INVALID, null);
 			}
 		}
+		if (searchMachineId != null && !MachineIdentities.validId(searchMachineId))
+			return new EventReadResult(INVALID, null);
 		if (arg.realm != null
+				|| searchIp != null && searchMachineId != null
 				|| arg.limit < 1
 				|| arg.limit > 1000
 				|| arg.after < 0
 				|| arg.through != null && arg.through < arg.after
-				|| arg.snapshot && (arg.after != 0 || arg.through != null || searchIp != null))
+				|| arg.snapshot && (arg.after != 0 || arg.through != null || searchIp != null || searchMachineId != null))
 			return new EventReadResult(INVALID, null);
 
 		EventStreamLock.acquire(tx);
@@ -91,12 +96,12 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 		if (arg.after > head || through > head)
 			return new EventReadResult(INVALID, null);
 		long after = arg.after;
-		if (searchIp != null && arg.through == null)
+		if ((searchIp != null || searchMachineId != null) && arg.through == null)
 			after = Math.max(after, minimum);
 		else if (!arg.snapshot && after < minimum)
 			return new EventReadResult(EXPIRED, null);
 		var items = new EventReadSearch(trusted).window(tx, arg.snapshot ? minimum : after, through, arg.limit + 1,
-				arg.snapshot, searchIp);
+				arg.snapshot, searchIp, searchMachineId);
 		boolean more = items.size() > arg.limit;
 		if (arg.snapshot) {
 			if (more)

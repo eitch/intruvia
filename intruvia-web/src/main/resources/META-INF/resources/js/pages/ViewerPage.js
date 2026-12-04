@@ -8,12 +8,13 @@ import {snapshotModel} from '../utils/snapshot.js';
 import {formatNumber, hasCoordinates} from '../utils/format.js';
 
 export default class ViewerPage {
-	constructor(root, status, onSessionEnded, showError = () => {}, searchIp) {
+	constructor(root, status, onSessionEnded, showError = () => {}, searchIp, searchMachine) {
 		this.root = root;
 		this.status = status;
 		this.onSessionEnded = onSessionEnded;
 		this.showError = showError;
 		this.searchIp = searchIp;
+		this.searchMachine = searchMachine;
 		this.controller = null;
 		this.map = null;
 		this.model = null;
@@ -31,7 +32,7 @@ export default class ViewerPage {
 			else if (this.hiddenCount) this.root.querySelector('#away-notice').textContent = `${formatNumber(this.hiddenCount)} new events received while away.`;
 		};
 		document.addEventListener('visibilitychange', this.visibility);
-		this.list = new EventList(root.querySelector('#events'), (event) => this.map?.show(event), this.searchIp);
+		this.list = new EventList(root.querySelector('#events'), (event) => this.map?.show(event), this.searchIp, this.searchMachine);
 		this.refreshButton = root.querySelector('#refresh');
 		this.refresh = () => this.load();
 		this.refreshButton.addEventListener('click', this.refresh);

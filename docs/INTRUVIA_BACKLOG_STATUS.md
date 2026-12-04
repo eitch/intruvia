@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **45 / 45**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **48 / 48**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below, including application UID/GID handling, first-start administration, version-qualified Docker tags, unified release/Mastodon flow, metrics, optional HTTP alerting, alert administration, and responsive account controls.
 - Foundational decisions specify the MVP boundary, Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack, module boundaries, generic event model, local MaxMind enrichment, authenticated ingestion/viewing, durable replay and map highlighting.
 - Dependency pins, application bootstrap, event contracts, persistence, ingestion, viewer sessions, snapshot/history reads, WebSocket streaming, browser recovery, deployment and release procedures have recorded verification evidence. Historical failures, environment limits and later follow-ups are described in the execution log.
@@ -70,8 +70,39 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 043 | Search retained events by IP address | 012, 013, 015, 032 | DONE | Authenticated exact-IP search, fixed-through pagination and retention expiry; focused PostgreSQL-backed integration, Node, IDE build, syntax and whitespace evidence recorded below. |
 | 044 | Navigate from event IPs to retained-event search | 043 | DONE | Accessible snapshot/live IP actions open and run retained-history search; safe text, missing-IP, callback/navigation and delayed-snapshot behavior covered. Full web suite (57), IDE build, syntax and whitespace checks passed; no browser E2E run. See execution log. |
 | 045 | Present IP-search event details in a header and table | 043, 044 | DONE | Shared IP overview with validated CrowdSec/Shodan links and labeled reference GeoIP; accessible paginated table preserves per-event source details/times/GeoIP and safe text, while replaced/expired searches clear stale results. Full web suite (57), syntax, IDE build and whitespace checks passed; no browser E2E. See execution log. |
+| 046 | Remove GeoIP observations from IP-search event rows | 045 | DONE | Five-column event table omits per-event GeoIP while the overview retains its labeled reference observation; focused/full Node, syntax, IDE build and whitespace checks passed. No browser E2E. See execution log. |
+| 047 | Navigate from dashboard IP rankings to retained-event search | 036, 043 | DONE | Most active IP entries with original keys are accessible buttons that navigate to and immediately run retained-event search; missing keys and non-IP rankings stay noninteractive. Focused/full web tests, syntax, IDE build and whitespace checks passed. No browser E2E. See execution log. |
+| 048 | Search retained events by machine | 043, 047 | DONE | Authenticated exact `source.instanceId` search uses fixed-head pagination and expiry semantics; machine actions navigate from the event stream, Dashboard and administration. PostgreSQL integration, web tests, syntax, IDE build and whitespace checks passed; no browser E2E. See execution log. |
 
 ## Execution log
+
+### 2026-12-04 — task 048 started
+
+- Junie: task 048 set to IN_PROGRESS. Dependencies 043 and 047 are DONE. Counts: DONE 47 / 48, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 048, next task none.
+- Scope: add a separate exact machine-ID search by event `source.instanceId`, retaining locked fixed-head pagination and expiry semantics, and connect accessible navigation from the event stream, Dashboard server ranking and machine administration. Existing IP search and map/stream behavior remain unchanged.
+- Verification: implementation and acceptance checks completed; see completion entry below.
+
+### 2026-12-04 — task 048 completed
+
+- Junie: task 048 IN_PROGRESS → DONE after acceptance checks. Dependencies 043 and 047 are DONE. Counts: DONE 48 / 48, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: authenticated exact machine-instance search matches historical `source.instanceId`, with a machine-specific paginated table for source IP, source details, server identity and timestamps. Fixed-head paging preserves retention-expiry handling; manual search and accessible stream, Dashboard and administration actions use original machine IDs, while missing IDs remain noninteractive. IP search and map/stream contracts are preserved. README and specification updated.
+- Verification: JDK 25.0.5.1, Maven 3.10.2, Node.js 26.14.0 and PostgreSQL 18.7 verified. `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=EventReadIT` passed: all 7 `EventReadIT` tests and app unit tests passed; the Maven reactor succeeded. `node --test intruvia-web/src/test` passed (68 tests, 0 failures). JavaScript syntax checks, IDE project build (no problems), `git diff --check` and trailing-whitespace checks passed.
+- Verification corrections: an initial Maven test compile caught an invalid authentication-handler call in `EventReadIT`; fixed to use the nested privilege handler. Two subsequent focused runs exposed test-fixture assumptions (IPv4 versus the shared IPv6 assertion, then a Fail2ban-only jail assertion on a CrowdSec row); the fixture and machine-specific assertions were corrected, and the final run passed.
+- Not run: browser end-to-end/visual verification. GeoIP was unavailable in the test runtime; machine search and event reads do not depend on enrichment.
+
+### 2026-12-04 — task 047 completed
+
+- Junie: task 047 IN_PROGRESS → DONE after acceptance checks. Dependencies 036 and 043 are DONE. Counts: DONE 47 / 47, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: Most active IP entries with original nonempty keys now render as safe keyboard-accessible buttons that use the existing immediate-search navigation. Missing keys retain noninteractive fallback text; other rankings, counts/details and periodic refresh remain unchanged. README and specification updated.
+- Verification: JDK 25.0.5.1, Maven 3.10.2 and Node.js 26.14.0 verified. Focused dashboard and event-list tests passed (8 tests); `node --test intruvia-web/src/test` passed (61 tests, 0 failures). JavaScript syntax checks, IDE project build, `git diff --check` and trailing-whitespace checks passed.
+- Not run: browser end-to-end/visual verification.
+
+### 2026-12-04 — task 046 completed
+
+- Junie: task 046 IN_PROGRESS → DONE after acceptance checks. Counts: DONE 46 / 46, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: removed per-event GeoIP table cells while preserving the overview's labeled first-match reference observation, safe threat-intelligence links, source-specific details, five matching responsive columns and paginated search behavior.
+- Verification: JDK 25.0.5.1, Maven 3.10.2 and Node 26.14.0 verified. `node --test intruvia-web/src/test/ip-search-page.test.mjs` passed (6 tests); `node --test intruvia-web/src/test` passed (58 tests, 0 failures). JavaScript syntax checks, IDE project build, `git diff --check` and trailing-whitespace checks passed.
+- Not run: browser end-to-end/visual verification.
 
 ### 2026-12-04 — task 045 completed
 

@@ -9,11 +9,12 @@ import UserDialog from './admin/UserDialog.js';
 import {renderUserTable} from './admin/UserTable.js';
 
 export default class AdminPage {
-	constructor(root, username, sessionEnded, showError = () => {}) {
+	constructor(root, username, sessionEnded, showError = () => {}, showMachineSearch = () => {}) {
 		this.root = root;
 		this.username = username;
 		this.sessionEnded = sessionEnded;
 		this.showError = showError;
+		this.showMachineSearch = showMachineSearch;
 		this.controller = new AbortController();
 		this.status = root.querySelector('#admin-status');
 		this.users = root.querySelector('#admin-users');
@@ -333,7 +334,8 @@ export default class AdminPage {
 
 	renderMachines(machines) {
 		this.machineData = machines;
-		this.machineCount.textContent = String(renderMachineTable(this.machines, machines, (machine) => this.openMachine(machine)));
+		this.machineCount.textContent = String(renderMachineTable(this.machines, machines, (machine) => this.openMachine(machine),
+			(instanceId) => this.showMachineSearch(instanceId)));
 	}
 
 	openCreateDialog(dialog) {

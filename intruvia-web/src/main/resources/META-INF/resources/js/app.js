@@ -3,6 +3,7 @@ import * as api from './api/viewer.js';
 import ViewerPage from './pages/ViewerPage.js';
 import DashboardPage from './pages/DashboardPage.js';
 import IpSearchPage from './pages/IpSearchPage.js';
+import MachineSearchPage from './pages/MachineSearchPage.js';
 import AdminPage from './pages/AdminPage.js';
 import ErrorDialog from './components/ErrorDialog.js';
 import AccountMenu from './components/AccountMenu.js';
@@ -18,21 +19,24 @@ const adminRoot = document.querySelector('#admin');
 const viewerRoot = document.querySelector('#viewer');
 const dashboardRoot = document.querySelector('#dashboard');
 const ipSearchRoot = document.querySelector('#ip-search');
+const machineSearchRoot = document.querySelector('#machine-search');
 const brandHome = document.querySelector('#brand-home');
 const mapNavigation = document.querySelector('#nav-map');
 const dashboardNavigation = document.querySelector('#nav-dashboard');
 const ipSearchNavigation = document.querySelector('#nav-ip-search');
+const machineSearchNavigation = document.querySelector('#nav-machine-search');
 const controller = new AbortController();
 const errorDialog = new ErrorDialog(document.body);
 const showError = (message, title) => errorDialog.show(message, title);
 let page = null;
 let dashboardPage = null;
 let ipSearchPage = null;
+let machineSearchPage = null;
 let adminPage = null;
 let loginAttempt = 0;
 
 function activateNavigation(selected) {
-	for (const item of [mapNavigation, dashboardNavigation, ipSearchNavigation]) {
+	for (const item of [mapNavigation, dashboardNavigation, ipSearchNavigation, machineSearchNavigation]) {
 		if (item === selected) item.setAttribute('aria-current', 'page');
 		else item.removeAttribute('aria-current');
 	}
@@ -47,12 +51,15 @@ function showLogin(message) {
 	dashboardPage = null;
 	ipSearchPage?.destroy();
 	ipSearchPage = null;
+	machineSearchPage?.destroy();
+	machineSearchPage = null;
 	adminPage?.destroy();
 	adminPage = null;
 	adminRoot.hidden = true;
 	viewerRoot.hidden = true;
 	dashboardRoot.hidden = true;
 	ipSearchRoot.hidden = true;
+	machineSearchRoot.hidden = true;
 	activateNavigation(null);
 	manageButton.hidden = true;
 	account.hidden = true;
@@ -66,11 +73,14 @@ function showViewer(session) {
 	page?.destroy();
 	dashboardPage?.destroy();
 	ipSearchPage?.destroy();
+	machineSearchPage?.destroy();
 	adminPage?.destroy();
 	adminPage = null;
 	ipSearchPage = null;
+	machineSearchPage = null;
 	dashboardRoot.hidden = true;
 	ipSearchRoot.hidden = true;
+	machineSearchRoot.hidden = true;
 	manageButton.hidden = true;
 	adminRoot.hidden = true;
 	viewerRoot.hidden = false;
@@ -78,14 +88,15 @@ function showViewer(session) {
 	account.hidden = false;
 	activateNavigation(mapNavigation);
 	document.querySelector('#username').textContent = session.username;
-	page = new ViewerPage(viewerRoot, status, () => showLogin('Your session ended. Please sign in.'), showError, showIpSearch);
-	dashboardPage = new DashboardPage(dashboardRoot, () => showLogin('Your session ended. Please sign in.'), showError);
+	page = new ViewerPage(viewerRoot, status, () => showLogin('Your session ended. Please sign in.'), showError, showIpSearch, showMachineSearch);
+	dashboardPage = new DashboardPage(dashboardRoot, () => showLogin('Your session ended. Please sign in.'), showError, showIpSearch, showMachineSearch);
 	ipSearchPage = new IpSearchPage(ipSearchRoot, () => showLogin('Your session ended. Please sign in.'));
+	machineSearchPage = new MachineSearchPage(machineSearchRoot, () => showLogin('Your session ended. Please sign in.'));
 	page.load();
 	api.getUsers(controller.signal).then(() => {
 		if (attempt !== loginAttempt) return;
 		manageButton.hidden = false;
-		adminPage = new AdminPage(adminRoot, session.username, () => showLogin('Your session ended. Please sign in.'), showError);
+		adminPage = new AdminPage(adminRoot, session.username, () => showLogin('Your session ended. Please sign in.'), showError, showMachineSearch);
 	}).catch((error) => {
 		if (attempt !== loginAttempt || error.name === 'AbortError') return;
 		if (error.status === 401) showLogin('Your session ended. Please sign in.');
@@ -144,6 +155,7 @@ function showAdministration() {
 	adminRoot.hidden = false;
 	activateNavigation(null);
 	ipSearchRoot.hidden = true;
+	machineSearchRoot.hidden = true;
 	adminPage.load();
 }
 function showEvents(event) {
@@ -156,6 +168,7 @@ function showEvents(event) {
 	viewerRoot.hidden = false;
 	activateNavigation(mapNavigation);
 	ipSearchRoot.hidden = true;
+	machineSearchRoot.hidden = true;
 }
 function showDashboard() {
 	if (!dashboardPage) return;
@@ -165,6 +178,7 @@ function showDashboard() {
 	viewerRoot.hidden = true;
 	dashboardRoot.hidden = false;
 	ipSearchRoot.hidden = true;
+	machineSearchRoot.hidden = true;
 	activateNavigation(dashboardNavigation);
 	dashboardPage.load({reportError: true});
 }
@@ -179,6 +193,18 @@ function showIpSearch(ip) {
 	activateNavigation(ipSearchNavigation);
 	if (typeof ip === 'string' && ip) void ipSearchPage.search(ip);
 }
+function showMachineSearch(machine) {
+	if (!machineSearchPage) return;
+	accountMenu.close();
+	adminPage?.hideSecret();
+	adminRoot.hidden = true;
+	viewerRoot.hidden = true;
+	dashboardRoot.hidden = true;
+	ipSearchRoot.hidden = true;
+	machineSearchRoot.hidden = false;
+	activateNavigation(machineSearchNavigation);
+	if (typeof machine === 'string' && machine) void machineSearchPage.search(machine);
+}
 form.addEventListener('submit', signIn);
 logoutButton.addEventListener('click', signOut);
 manageButton.addEventListener('click', showAdministration);
@@ -187,12 +213,14 @@ brandHome.addEventListener('click', showEvents);
 mapNavigation.addEventListener('click', showEvents);
 dashboardNavigation.addEventListener('click', showDashboard);
 ipSearchNavigation.addEventListener('click', () => showIpSearch());
+machineSearchNavigation.addEventListener('click', () => showMachineSearch());
 window.addEventListener('pagehide', () => {
 	controller.abort();
 	accountMenu.destroy();
 	page?.destroy();
 	dashboardPage?.destroy();
 	ipSearchPage?.destroy();
+	machineSearchPage?.destroy();
 	adminPage?.destroy();
 	errorDialog.destroy();
 });

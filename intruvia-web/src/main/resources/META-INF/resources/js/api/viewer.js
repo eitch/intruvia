@@ -12,6 +12,12 @@ export const searchEvents = (ip, {after, through, limit = 100}, signal) => {
 	if (through != null) query.set('through', String(through));
 	return request(`/api/v1/events/search?${query}`, {signal});
 };
+export const searchMachineEvents = (machine, {after, through, limit = 100}, signal) => {
+	const query = new URLSearchParams({machine, limit: String(limit)});
+	if (after != null) query.set('after', String(after));
+	if (through != null) query.set('through', String(through));
+	return request(`/api/v1/events/search?${query}`, {signal});
+};
 export const getWorldBoundaries = (signal) => request('./data/world-110m.geojson', {signal});
 export const getUsers = (signal) => request('/api/v1/admin/users', {signal});
 export const createUser = (user, signal) => request('/api/v1/admin/users', {method: 'POST', body: user, signal});

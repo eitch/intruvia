@@ -243,6 +243,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .ranking-list > li { padding: .8rem 0; border-top: 1px solid #263a4b; }
 .ranking-heading, .geo-status-list > li { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; }
 .ranking-label { min-width: 0; overflow-wrap: anywhere; }
+.dashboard-ip-link, .dashboard-machine-link { max-width: 100%; margin: 0; padding: 0; color: #86dcd2; background: transparent; border: 0; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: .15em; overflow-wrap: anywhere; cursor: pointer; }
+.dashboard-ip-link:hover:not(:disabled), .dashboard-machine-link:hover:not(:disabled) { color: #b8fff5; background: transparent; transform: none; }
+.dashboard-ip-link:focus-visible, .dashboard-machine-link:focus-visible { outline: 2px solid #b8fff5; outline-offset: 3px; }
 .ranking-count, .geo-status-list strong { flex: 0 0 auto; color: var(--accent); font-variant-numeric: tabular-nums; }
 .ranking-details { margin: .3rem 0 0; color: var(--muted); font-size: .76rem; line-height: 1.5; overflow-wrap: anywhere; }
 .geo-status-list > li { padding: .6rem 0; border-top: 1px solid #263a4b; color: #bdcbd6; }
@@ -279,6 +282,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 #events .event-ip-link { margin: 0; padding: 0; color: #86dcd2; background: transparent; border: 0; font: inherit; text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
 #events .event-ip-link:hover:not(:disabled) { color: #b8fff5; background: transparent; transform: none; }
 #events .event-ip-link:focus-visible { outline: 2px solid #b8fff5; outline-offset: 3px; }
+#events .event-machine-link { margin: 0; padding: 0; color: #86dcd2; background: transparent; border: 0; font: inherit; text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
+#events .event-machine-link:hover:not(:disabled) { color: #b8fff5; background: transparent; transform: none; }
+#events .event-machine-link:focus-visible { outline: 2px solid #b8fff5; outline-offset: 3px; }
+.machine-search-link { margin: 0; padding: 0; color: #86dcd2; background: transparent; border: 0; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: .15em; overflow-wrap: anywhere; cursor: pointer; }
+.machine-search-link:hover:not(:disabled) { color: #b8fff5; background: transparent; transform: none; }
+.machine-search-link:focus-visible { outline: 2px solid #b8fff5; outline-offset: 3px; }
 #events details { margin-top: .6rem; }
 #events summary { color: #86dcd2; cursor: pointer; font-size: .8rem; }
 .empty-state { padding: 1rem; color: var(--muted); background: var(--surface-muted); border: 1px dashed var(--border-strong); border-radius: .7rem; }
@@ -290,6 +299,7 @@ dd { margin: 0; color: #d5e0e9; }
 .ip-search-form { display: flex; align-items: end; gap: .8rem; margin: 1rem 0; padding: 1.15rem; }
 .ip-search-form label { flex: 1; }
 .ip-search-form input { width: 100%; min-width: 0; }
+.machine-search-page .ip-search-overview { display: block; }
 .ip-search-overview { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); gap: 1rem; max-width: 76rem; margin: 1rem 0; padding: 1.15rem; }
 .ip-search-overview[hidden] { display: none; }
 .ip-search-overview-heading, .ip-search-overview-observation { min-width: 0; }

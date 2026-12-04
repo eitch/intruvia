@@ -66,11 +66,12 @@ public final class EventsResource {
 		try {
 			var query = uri.getQueryParameters();
 			Set<String> allowed = snapshot ? Set.of("limit") : search ?
-					Set.of("ip", "after", "through", "limit") : Set.of("after", "through", "limit");
+					Set.of("ip", "machine", "after", "through", "limit") : Set.of("after", "through", "limit");
 			if (!allowed.containsAll(query.keySet()) || query.values().stream().anyMatch(values -> values.size() != 1))
 				throw new IllegalArgumentException();
 			String ip = search ? query.getFirst("ip") : null;
-			if (search && ip == null)
+			String machineId = search ? query.getFirst("machine") : null;
+			if (search && (ip == null) == (machineId == null))
 				throw new IllegalArgumentException();
 			if (search && query.containsKey("after") != query.containsKey("through"))
 				throw new IllegalArgumentException();
@@ -78,7 +79,7 @@ public final class EventsResource {
 			if (limit < 1 || limit > 1000) throw new IllegalArgumentException();
 			long after = snapshot || search && !query.containsKey("after") ? 0 : decimal(query.getFirst("after"));
 			Long through = query.containsKey("through") ? decimal(query.getFirst("through")) : null;
-			argument = new EventReadArgument(snapshot, after, through, limit, ip);
+			argument = new EventReadArgument(snapshot, after, through, limit, ip, machineId);
 		} catch (IllegalArgumentException | ArithmeticException e) {
 			return invalid();
 		}

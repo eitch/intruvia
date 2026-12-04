@@ -476,3 +476,33 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** A successful non-empty search shows the searched IP and safe external links in a shared header, with the first event's GeoIP result labeled as a reference rather than a universal or current location. Each retained event is one accessible table row with source-specific fields and its own location, map status and accuracy; differences from the reference remain visible. Empty, new, failed, replaced, and expired searches do not leave a stale header or rows. Paging appends rows without changing the existing fixed-cursor, cancellation, timeout, authorization or retention behavior. Event values are rendered as text and links use the existing literal-IP validation and safe target/rel settings. Node coverage exercises header/link rendering, Fail2ban/CrowdSec fields, changed GeoIP observations, paging, empty/replacement/error and session states. README and specification describe the presentation; exact checks and unrun checks are recorded in the status ledger.
 
 **Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+
+## 048 — Search retained events by machine
+
+**Dependencies:** 043, 047
+
+**Scope:** Add an authenticated machine-search view for retained security events matching an exact reporting machine instance ID. Allow users to open the search from machine identities in the map event stream, Dashboard server ranking and machine administration, and retain manual machine-ID search; use `source.instanceId`, not a machine account username.
+
+**Acceptance criteria:** The authenticated read API accepts exactly one of an IP literal or machine instance ID, validates machine IDs with `MachineIdentities.validId`, and matches the stored source instance ID exactly. Initial machine searches start at the retention floor and capture a fixed committed head; bounded sequence-ordered pages retain that cursor and return `410 resync_required` if pruning overtakes pagination. Invalid, duplicate, ambiguous or unknown query parameters, invalid limits/cursors, and expired sessions use existing safe validation and authentication behavior. The dedicated view supports manual submission, replacement/cancellation, empty results, errors, pagination and session expiry, and shows machine context and event source IP, source-specific fields, server identity and timestamps in an accessible table. Event-stream, Dashboard and administration machine actions use the original nonempty instance ID, remain keyboard accessible, and missing IDs remain noninteractive. Historical events remain searchable after machine mapping changes or removal. Preserve existing IP search and map/stream contracts. PostgreSQL integration and Node tests cover both event sources, exact matching, fixed-head pagination, retention expiry, validation, authorization and UI/navigation states. README and specification describe machine search; exact checks and unrun checks are recorded in the ledger.
+
+**Completion evidence:** Exact focused/full Node, authenticated PostgreSQL integration, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+
+## 047 — Navigate from dashboard IP rankings to retained-event search
+
+**Dependencies:** 036, 043
+
+**Scope:** Make IPs in the authenticated Dashboard's Most active IPs ranking accessible actions that open the existing IP-search view and immediately search retained history. Preserve all other dashboard rankings, metrics and refresh behavior.
+
+**Acceptance criteria:** Dashboard IP entries with an original nonempty key render as keyboard-accessible buttons; activation passes that original key to the existing search-navigation callback, even when the display label differs. Entries without an IP key stay noninteractive, including synthetic ranking fallback labels. Event values remain text-safe; counts and details remain visible; only the IP ranking changes interaction, and repeated renders replace stale actions. Tests cover IPv4/IPv6, missing keys, label/key mismatch, hostile text, repeated rendering and unchanged non-IP rankings, plus app callback wiring to existing immediate search navigation. README and specification describe the shortcut; exact checks and unrun checks are recorded in the status ledger.
+
+**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+
+## 046 — Remove GeoIP observations from IP-search event rows
+
+**Dependencies:** 045
+
+**Scope:** Simplify IP-search event rows by removing their per-event GeoIP observation while retaining the first-match reference GeoIP observation in the shared overview.
+
+**Acceptance criteria:** The semantic responsive table contains aligned source, server, event-details, occurred and received columns only; no row renders a GeoIP observation. The shared overview continues to show its clearly labeled first-match reference GeoIP observation and safe threat-intelligence links. Paging, source-specific fields, safe text rendering, empty/replacement/error/session/expiry states and responsive labels remain unchanged. Node coverage verifies five matching table headings/cells across paginated results and that reference GeoIP remains in the overview. README and specification describe the revised presentation; exact checks and any unrun checks are recorded in the ledger.
+
+**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.

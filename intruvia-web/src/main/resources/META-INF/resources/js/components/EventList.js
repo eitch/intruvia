@@ -3,10 +3,11 @@ import {formatTime, locationText, hasCoordinates, unmappedReason} from '../utils
 import {eventDetails, eventSourceName} from './eventDetails.js';
 
 export default class EventList {
-	constructor(root, showOnMap, searchIp) {
+	constructor(root, showOnMap, searchIp, searchMachine) {
 		this.root = root;
 		this.showOnMap = showOnMap;
 		this.searchIp = searchIp;
+		this.searchMachine = searchMachine;
 		this.rows = new Map();
 		this.timers = new Map();
 	}
@@ -37,7 +38,19 @@ export default class EventList {
 		} else {
 			title.append(document.createTextNode('Unknown IP'));
 		}
-		title.append(document.createTextNode(` · ${event.source?.instanceId || 'Unknown server'}`));
+		title.append(document.createTextNode(' · '));
+		const machine = typeof event.source?.instanceId === 'string' && event.source.instanceId.trim() ? event.source.instanceId : '';
+		if (machine) {
+			const machineButton = document.createElement('button');
+			machineButton.type = 'button';
+			machineButton.className = 'event-machine-link';
+			machineButton.textContent = machine;
+			machineButton.setAttribute('aria-label', `Search retained events for machine ${machine}`);
+			machineButton.addEventListener('click', () => this.searchMachine?.(machine));
+			title.append(machineButton);
+		} else {
+			title.append(document.createTextNode('Unknown server'));
+		}
 		const summary = document.createElement('p');
 		summary.className = 'event-meta';
 		const scenario = event.attributes?.crowdsec?.scenario;
