@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.read;
 
+import li.intruvia.core.ingest.InvalidEventException;
+import li.intruvia.core.ingest.IpLiteral;
 import li.intruvia.core.persistence.EventRepository;
 import li.intruvia.core.persistence.EventStreamLock;
 import li.strolch.exception.StrolchException;
@@ -65,12 +67,20 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 
 	private EventReadResult readInTransaction(StrolchTransaction tx, EventReadArgument arg, boolean trusted)
 			throws StrolchException, StrolchTransactionException, StrolchPersistenceException, ElementLockingException {
+		String searchIp = null;
+		if (arg.searchIp != null) {
+			try {
+				searchIp = IpLiteral.normalize(arg.searchIp);
+			} catch (InvalidEventException e) {
+				return new EventReadResult(INVALID, null);
+			}
+		}
 		if (arg.realm != null
 				|| arg.limit < 1
 				|| arg.limit > 1000
 				|| arg.after < 0
 				|| arg.through != null && arg.through < arg.after
-				|| arg.snapshot && (arg.after != 0 || arg.through != null))
+				|| arg.snapshot && (arg.after != 0 || arg.through != null || searchIp != null))
 			return new EventReadResult(INVALID, null);
 
 		EventStreamLock.acquire(tx);
@@ -80,10 +90,13 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 		long through = arg.through == null ? head : arg.through;
 		if (arg.after > head || through > head)
 			return new EventReadResult(INVALID, null);
-		if (!arg.snapshot && arg.after < minimum)
+		long after = arg.after;
+		if (searchIp != null && arg.through == null)
+			after = Math.max(after, minimum);
+		else if (!arg.snapshot && after < minimum)
 			return new EventReadResult(EXPIRED, null);
-		var items = new EventReadSearch(trusted).window(tx, arg.snapshot ? minimum : arg.after, through, arg.limit + 1,
-				arg.snapshot);
+		var items = new EventReadSearch(trusted).window(tx, arg.snapshot ? minimum : after, through, arg.limit + 1,
+				arg.snapshot, searchIp);
 		boolean more = items.size() > arg.limit;
 		if (arg.snapshot) {
 			if (more)
@@ -93,7 +106,7 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 		}
 		if (more)
 			items = items.subList(0, arg.limit);
-		String next = items.isEmpty() ? Long.toString(arg.after) : items.getLast().sequence();
+		String next = items.isEmpty() ? Long.toString(after) : items.getLast().sequence();
 		return new EventReadResult(OK, new EventReadResult.Page(items, next, more, Long.toString(through)));
 	}
 }

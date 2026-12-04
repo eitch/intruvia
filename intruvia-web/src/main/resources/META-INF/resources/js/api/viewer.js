@@ -6,6 +6,12 @@ export const login = (username, password, signal) => request('/api/v1/session', 
 export const logout = (signal) => request('/api/v1/session', {method: 'DELETE', signal});
 export const getSnapshot = (signal) => request('/api/v1/events/snapshot?limit=1000', {signal});
 export const getMetrics = (signal) => request('/api/v1/events/metrics', {signal});
+export const searchEvents = (ip, {after, through, limit = 100}, signal) => {
+	const query = new URLSearchParams({ip, limit: String(limit)});
+	if (after != null) query.set('after', String(after));
+	if (through != null) query.set('through', String(through));
+	return request(`/api/v1/events/search?${query}`, {signal});
+};
 export const getWorldBoundaries = (signal) => request('./data/world-110m.geojson', {signal});
 export const getUsers = (signal) => request('/api/v1/admin/users', {signal});
 export const createUser = (user, signal) => request('/api/v1/admin/users', {method: 'POST', body: user, signal});

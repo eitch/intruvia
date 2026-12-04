@@ -283,6 +283,19 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: .35rem .7rem; max-widt
 dt { color: #99adbc; font-weight: 650; }
 dd { margin: 0; color: #d5e0e9; }
 .event-new { background: linear-gradient(90deg, rgb(255 189 105 / 13%), transparent 78%); box-shadow: inset 3px 0 var(--warning); }
+.ip-search-intro { max-width: 48rem; color: var(--muted); }
+.ip-search-form { display: flex; align-items: end; gap: .8rem; margin: 1rem 0; padding: 1.15rem; }
+.ip-search-form label { flex: 1; }
+.ip-search-form input { width: 100%; min-width: 0; }
+.ip-search-results { max-width: 76rem; margin: 0; padding: 0; list-style: none; }
+.ip-search-results > li { padding: 1rem .1rem; overflow-wrap: anywhere; border-top: 1px solid #263a4b; }
+.ip-search-results .event-title { display: block; color: #e6f0f7; font-size: .9rem; line-height: 1.5; }
+.ip-search-results .event-meta { margin: .35rem 0 .6rem; color: #96a9b9; font-size: .78rem; line-height: 1.55; }
+.ip-search-results .event-source.source-fail2ban { color: #42d4c2; }
+.ip-search-results .event-source.source-crowdsec { color: #ec8b43; }
+.ip-search-results details { margin-top: .6rem; }
+.ip-search-results summary { color: #86dcd2; cursor: pointer; font-size: .8rem; }
+.ip-search-page > #ip-search-more { margin-top: 1rem; }
 .event-halo { transform-box: fill-box; transform-origin: center; animation: event-pulse 1s ease-out infinite; }
 @keyframes event-pulse { from { transform: scale(.72); stroke-opacity: 1; } to { transform: scale(1.3); stroke-opacity: .3; } }
 .overlap-count { color: #06201f; font-weight: 800; white-space: nowrap; pointer-events: none; }
@@ -448,6 +461,8 @@ dialog::backdrop { background: rgb(3 9 15 / 78%); backdrop-filter: blur(5px); }
 	.login-form { padding: 1.2rem 1.5rem 1.7rem; border-top: 1px solid rgb(130 165 192 / 15%); border-left: 0; }
 	.page-heading { align-items: flex-start; margin: 1.5rem 0 1rem; }
 	.page-heading > button { flex: 0 0 auto; }
+	.ip-search-form { align-items: stretch; flex-direction: column; padding: .9rem; }
+	.ip-search-form button { width: 100%; }
 	.stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 	.dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.dashboard-rankings { grid-template-columns: 1fr; }

@@ -446,3 +446,13 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** Snapshot events and subsequently received `ERROR`/`UNAVAILABLE` events remain visible, their per-event reasons and rolling-window mapped/unmapped metrics remain intact, and no history-derived GeoIP degradation notice is rendered. The current GeoIP health state remains available in the administrator GeoIP panel. Remove the unused map notice element and update product/developer documentation and the browser smoke check without weakening its existing unmapped-reason assertions. Focused and full web Node tests, JavaScript syntax, IDE build, and whitespace checks are recorded; run the browser smoke check if its existing fixture prerequisites are available.
 
 **Completion evidence:** Exact focused/full Node, syntax, IDE build, browser smoke availability/result, documentation review, and whitespace results are recorded in the status ledger.
+
+## 043 — Search retained events by IP address
+
+**Dependencies:** 012, 013, 015, 032
+
+**Scope:** Add an authenticated, dedicated viewer page for exact IPv4/IPv6 address searches across retained security events. Keep the feature limited to literal IP matching; do not add a general query language or alter snapshot, replay, or live-stream behavior.
+
+**Acceptance criteria:** The authenticated read API accepts exactly one strict IP literal, canonicalizes it with ingestion's literal-only rules, and matches the stored subject IP exactly. Initial searches begin at the current retention floor and capture a fixed committed head; bounded sequence-ordered pages retain that through cursor, exclude later events, and return `410 resync_required` if pruning overtakes a page cursor. Invalid literals, duplicate/unknown parameters, invalid limits/cursors, and expired sessions use existing safe API error/authentication semantics. The new accessible view handles submission, replacement/cancellation, empty results, errors, pagination and session expiry; uses text-safe shared event details; and does not change the live map state. PostgreSQL-backed integration and Node tests cover matches outside the map snapshot, IPv4/IPv6 canonicalization, exact matching, pagination/head stability, retention expiry, validation, authorization and UI states. README and specification explain use and retained-history limits; exact checks and unrun checks are recorded in the ledger.
+
+**Completion evidence:** Exact focused/full Node, authenticated PostgreSQL integration, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.

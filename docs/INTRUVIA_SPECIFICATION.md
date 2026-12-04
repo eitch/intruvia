@@ -13,6 +13,7 @@ The implementation uses Java, Strolch, JAX-RS, embedded Jetty, Maven, and a Vani
 - Fail2ban BAN notifications and IP-scoped CrowdSec HTTP-plugin alerts, with per-server ingestion credentials.
 - Generic, versioned security-event envelope and typed Fail2ban/CrowdSec adapters.
 - Durable event history, retry deduplication, bounded history API.
+- Authenticated exact IPv4/IPv6 search across retained security events.
 - Local MaxMind GeoLite2 City or GeoIP2 City enrichment for IPv4 and IPv6.
 - Authenticated world map, recent-event list, connection state, and live highlighting.
 - Browser administration of viewer accounts, producer identities, and scoped ingestion tokens.
@@ -22,7 +23,7 @@ The implementation uses Java, Strolch, JAX-RS, embedded Jetty, Maven, and a Vani
 
 ### Explicitly deferred
 
-Global firewall or blocklist management; ban/unban commands; bidirectional control; unban ingestion and active-ban state; additional event sources beyond Fail2ban and CrowdSec; generic public ingestion API; agents beyond the small notification helper; correlation, advanced analytics, heatmaps, risk scoring, ASN enrichment, threat intelligence; email; event export; full-text search; multi-tenancy; HA/clustering; message brokers; mobile apps; automatic historical re-enrichment. A received ban or alert is an observation, not proof of an attack or the current firewall state.
+Global firewall or blocklist management; ban/unban commands; bidirectional control; unban ingestion and active-ban state; additional event sources beyond Fail2ban and CrowdSec; generic public ingestion API; agents beyond the small notification helper; correlation, advanced analytics, heatmaps, risk scoring, ASN enrichment, threat intelligence; email; event export; general/full-text search beyond the exact IP lookup specified below; multi-tenancy; HA/clustering; message brokers; mobile apps; automatic historical re-enrichment. A received ban or alert is an observation, not proof of an attack or the current firewall state.
 
 ## 2. Architecture and module boundaries
 
@@ -147,7 +148,9 @@ Use Strolch-backed viewer sessions and privileges. Machine PATs and viewer sessi
 
 `GET /api/v1/events/snapshot?limit=1000` returns latest events ascending by sequence, `cursor` (last committed sequence at snapshot), `minAfter`, and `truncated`. Default/max limit 1000; bounds and capture are consistent under the ingestion/retention lock. Each event uses the canonical DTO above. Snapshot cursor is a high-water mark even when older events were omitted. `minAfter` is the lowest accepted exclusive replay cursor; it is `0` before anything is removed. This endpoint is the initial map bootstrap, not a full-history download.
 
-`GET /api/v1/events?after=<sequence>&limit=500` returns ascending `items`, `nextAfter`, `hasMore`, and fixed `through` high-water mark. Subsequent pages include `through` to finish the same catch-up window. Default 500, max 1000. `after` is exclusive; no offsets. Beyond-current/malformed cursor: `400`; a cursor below `minAfter`: `410 resync_required`. No general search/filter engine in MVP.
+`GET /api/v1/events?after=<sequence>&limit=500` returns ascending `items`, `nextAfter`, `hasMore`, and fixed `through` high-water mark. Subsequent pages include `through` to finish the same catch-up window. Default 500, max 1000. `after` is exclusive; no offsets. Beyond-current/malformed cursor: `400`; a cursor below `minAfter`: `410 resync_required`.
+
+`GET /api/v1/events/search?ip=<literal>&limit=100` is the only supported event filter. Require exactly one strict IPv4 or IPv6 literal; normalize it with ingestion's literal-only rules and match the stored subject IP exactly. The initial request omits both cursor parameters and captures the retained-history floor and committed head under the stream lock. It returns ascending `items`, `nextAfter`, `hasMore`, and fixed `through`; subsequent pages must include both `after` and the original `through`. Default 500, max 1000. Malformed/duplicate/unknown parameters or invalid cursors return `400`; if pruning overtakes a later page cursor, return `410 resync_required` and require a new search. The endpoint does not resolve hostnames, accept CIDRs, or provide a general search/filter engine.
 
 ## 7. WebSocket protocol and recovery
 

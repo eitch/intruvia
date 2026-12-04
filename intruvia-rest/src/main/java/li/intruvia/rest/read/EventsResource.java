@@ -51,18 +51,34 @@ public final class EventsResource {
 		return read(uri, security, false);
 	}
 
+	@GET
+	@Path("search")
+	public Response search(@Context UriInfo uri, @Context SecurityContext security) {
+		return read(uri, security, false, true);
+	}
+
 	private Response read(UriInfo uri, SecurityContext security, boolean snapshot) {
+		return read(uri, security, snapshot, false);
+	}
+
+	private Response read(UriInfo uri, SecurityContext security, boolean snapshot, boolean search) {
 		EventReadArgument argument;
 		try {
 			var query = uri.getQueryParameters();
-			Set<String> allowed = snapshot ? Set.of("limit") : Set.of("after", "through", "limit");
+			Set<String> allowed = snapshot ? Set.of("limit") : search ?
+					Set.of("ip", "after", "through", "limit") : Set.of("after", "through", "limit");
 			if (!allowed.containsAll(query.keySet()) || query.values().stream().anyMatch(values -> values.size() != 1))
+				throw new IllegalArgumentException();
+			String ip = search ? query.getFirst("ip") : null;
+			if (search && ip == null)
+				throw new IllegalArgumentException();
+			if (search && query.containsKey("after") != query.containsKey("through"))
 				throw new IllegalArgumentException();
 			int limit = query.containsKey("limit") ? Math.toIntExact(decimal(query.getFirst("limit"))) : snapshot ? 1000 : 500;
 			if (limit < 1 || limit > 1000) throw new IllegalArgumentException();
-			long after = snapshot ? 0 : decimal(query.getFirst("after"));
+			long after = snapshot || search && !query.containsKey("after") ? 0 : decimal(query.getFirst("after"));
 			Long through = query.containsKey("through") ? decimal(query.getFirst("through")) : null;
-			argument = new EventReadArgument(snapshot, after, through, limit);
+			argument = new EventReadArgument(snapshot, after, through, limit, ip);
 		} catch (IllegalArgumentException | ArithmeticException e) {
 			return invalid();
 		}
@@ -73,7 +89,8 @@ public final class EventsResource {
 		return switch (result.outcome()) {
 			case OK -> IngestHttp.json(200, result.body());
 			case INVALID -> invalid();
-			case EXPIRED -> IngestHttp.error(410, "resync_required", "Replay cursor expired; load a new snapshot");
+			case EXPIRED -> IngestHttp.error(410, "resync_required", search ?
+					"Search cursor expired; start a new search" : "Replay cursor expired; load a new snapshot");
 			case UNAVAILABLE -> IngestHttp.error(503, "events_unavailable", "Event reads unavailable");
 		};
 	}

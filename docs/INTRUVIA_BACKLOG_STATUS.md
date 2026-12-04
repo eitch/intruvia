@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **42 / 42**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **43 / 43**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below, including application UID/GID handling, first-start administration, version-qualified Docker tags, unified release/Mastodon flow, metrics, optional HTTP alerting, alert administration, and responsive account controls.
 - Foundational decisions specify the MVP boundary, Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack, module boundaries, generic event model, local MaxMind enrichment, authenticated ingestion/viewing, durable replay and map highlighting.
 - Dependency pins, application bootstrap, event contracts, persistence, ingestion, viewer sessions, snapshot/history reads, WebSocket streaming, browser recovery, deployment and release procedures have recorded verification evidence. Historical failures, environment limits and later follow-ups are described in the execution log.
@@ -67,8 +67,24 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 040 | Add IP lookup links to event details and alert pushes | 015, 037 | DONE | Safe CrowdSec CTI and Shodan links in event details and Gotify event pushes; Java, Node, IDE build, syntax and whitespace checks passed. See execution log. |
 | 041 | Highlight event sources in the map event stream | 015, 036 | DONE | Event stream labels safely use allowlisted Fail2ban teal and CrowdSec orange classes matching map markers and legend swatches; unknown sources remain neutral. Node, syntax, IDE build and whitespace checks passed. See execution log. |
 | 042 | Remove the historical GeoIP degradation banner | 015, 034 | DONE | Removed the history-derived map warning while preserving individual GeoIP reasons, rolling metrics and administrator diagnostics. Node, syntax, IDE build and whitespace checks passed; browser smoke prerequisites were unavailable. See execution log. |
+| 043 | Search retained events by IP address | 012, 013, 015, 032 | DONE | Authenticated exact-IP search, fixed-through pagination and retention expiry; focused PostgreSQL-backed integration, Node, IDE build, syntax and whitespace evidence recorded below. |
 
 ## Execution log
+
+### 2026-12-04 — task 043 completed
+
+- Junie: IN_PROGRESS → DONE after acceptance criteria passed. Counts: DONE 43 / 43, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: Added the authenticated `/api/v1/events/search` endpoint with strict canonical IP matching, locked capture of the retention floor and fixed head, bounded sequence pages, and `410 resync_required` on expired cursors. Added accessible header navigation and a standalone search view with safe shared event details, empty/error/session states, timeouts, cancellation and stable-cursor load-more; the map, snapshot and live stream remain unchanged. README and specification updated; the task 043 backlog scope and acceptance criteria were already present and preserved.
+- Toolchain: OpenJDK 25.0.5.1 (Zulu), Maven 3.10.2 and Node 26.14.0.
+- PostgreSQL/API: Docker `postgres:18-trixie` reported PostgreSQL 18.7; `mvn -B verify -pl intruvia-app -am -Dit.test=EventReadIT` — exit 0, all five reactor modules SUCCESS, 6 `EventReadIT` tests and 38 application unit tests passed with zero failures/errors/skips. Coverage includes matches beyond the map snapshot, canonical IPv6 and exact IPv4/IPv6 matching, stable head/pagination, invalid parameters, authentication/authorization, pruning expiry and fresh searches at the retained floor. The first run failed because the shared assertion helper expected its existing script-like jail fixture; the fixture was aligned and the rerun passed.
+- Web: `node --test intruvia-web/src/test` — exit 0, 53/53 passed. The first run was 52/53 because the retention-state assertion used “Retention” while the UI says “Retained”; the test expectation was corrected. `node --check` passed for `app.js`, `api/viewer.js`, `IpSearchPage.js` and `ip-search-page.test.mjs`.
+- Quality: IDE build succeeded with no build problems. Scoped warning-level lint found only a weak six-line `DuplicatedCode` warning in the new event summary renderer; no errors. `git diff --check` and targeted trailing-whitespace checks passed.
+- Not run: browser end-to-end/visual smoke and the full PostgreSQL-backed integration suite beyond `EventReadIT`; no release or deployment performed.
+
+### 2026-12-04 — task 043 started
+
+- Junie: task 043 set to IN_PROGRESS before implementation edits. Dependencies 012, 013, 015 and 032 are DONE; counts: DONE 42 / 43, TODO 0, IN_PROGRESS 1, BLOCKED 0; next task none.
+- Scope: authenticated exact IPv4/IPv6 search over retained event history in a dedicated view, with bounded sequence pagination and explicit retention-expiry handling. Acceptance checks are listed in task 043 above; implementation and verification are pending.
 
 ### 2026-12-03 — task 024 unified release Mastodon follow-up completed
 

@@ -27,6 +27,7 @@
 			<nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
 				<button id="nav-map" class="button-ghost" type="button" aria-current="page">Map</button>
 				<button id="nav-dashboard" class="button-ghost" type="button">Dashboard</button>
+				<button id="nav-ip-search" class="button-ghost" type="button">IP search</button>
 			</nav>
 			<details id="account-actions" class="account-disclosure">
 				<summary id="account-trigger" class="account-trigger" aria-controls="account-dropdown">
@@ -85,6 +86,19 @@
 					<p class="eyebrow">LATEST ACTIVITY</p><h3 id="recent-title">Recent events</h3></div></div>
 					<p id="empty" class="empty-state" hidden>No events in this snapshot.</p><ol id="events"></ol></section>
 			</div>
+		</section>
+		<section id="ip-search" class="ip-search-page" hidden aria-labelledby="ip-search-title">
+			<div class="page-heading"><div><p class="eyebrow">RETAINED SECURITY EVENTS</p><h2 id="ip-search-title">Search by IP address</h2>
+				<p class="ip-search-intro">Find exact IPv4 or IPv6 matches in currently retained event history.</p></div></div>
+			<form id="ip-search-form" class="ip-search-form panel-card">
+				<label for="ip-search-address">IPv4 or IPv6 address<input id="ip-search-address" name="ip" type="search" inputmode="url"
+					autocomplete="off" spellcheck="false" maxlength="45" required></label>
+				<button id="ip-search-submit" class="button-primary" type="submit">Search events</button>
+			</form>
+			<p id="ip-search-status" class="notice notice-info" role="status" aria-live="polite">Enter an IP address to search retained events.</p>
+			<p id="ip-search-empty" class="empty-state" hidden>No retained events found.</p>
+			<ol id="ip-search-results" class="ip-search-results" aria-label="Matching events"></ol>
+			<button id="ip-search-more" class="button-ghost" type="button" hidden>Load more events</button>
 		</section>
 		<section id="dashboard" class="dashboard-page" hidden aria-labelledby="dashboard-title">
 			<div class="toolbar page-heading"><div><p class="eyebrow">SECURITY METRICS</p><h2 id="dashboard-title">Dashboard</h2>

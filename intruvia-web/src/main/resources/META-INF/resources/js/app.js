@@ -2,6 +2,7 @@
 import * as api from './api/viewer.js';
 import ViewerPage from './pages/ViewerPage.js';
 import DashboardPage from './pages/DashboardPage.js';
+import IpSearchPage from './pages/IpSearchPage.js';
 import AdminPage from './pages/AdminPage.js';
 import ErrorDialog from './components/ErrorDialog.js';
 import AccountMenu from './components/AccountMenu.js';
@@ -16,19 +17,22 @@ const accountMenu = new AccountMenu(document.querySelector('#account-actions'), 
 const adminRoot = document.querySelector('#admin');
 const viewerRoot = document.querySelector('#viewer');
 const dashboardRoot = document.querySelector('#dashboard');
+const ipSearchRoot = document.querySelector('#ip-search');
 const brandHome = document.querySelector('#brand-home');
 const mapNavigation = document.querySelector('#nav-map');
 const dashboardNavigation = document.querySelector('#nav-dashboard');
+const ipSearchNavigation = document.querySelector('#nav-ip-search');
 const controller = new AbortController();
 const errorDialog = new ErrorDialog(document.body);
 const showError = (message, title) => errorDialog.show(message, title);
 let page = null;
 let dashboardPage = null;
+let ipSearchPage = null;
 let adminPage = null;
 let loginAttempt = 0;
 
 function activateNavigation(selected) {
-	for (const item of [mapNavigation, dashboardNavigation]) {
+	for (const item of [mapNavigation, dashboardNavigation, ipSearchNavigation]) {
 		if (item === selected) item.setAttribute('aria-current', 'page');
 		else item.removeAttribute('aria-current');
 	}
@@ -41,11 +45,14 @@ function showLogin(message) {
 	page = null;
 	dashboardPage?.destroy();
 	dashboardPage = null;
+	ipSearchPage?.destroy();
+	ipSearchPage = null;
 	adminPage?.destroy();
 	adminPage = null;
 	adminRoot.hidden = true;
 	viewerRoot.hidden = true;
 	dashboardRoot.hidden = true;
+	ipSearchRoot.hidden = true;
 	activateNavigation(null);
 	manageButton.hidden = true;
 	account.hidden = true;
@@ -58,9 +65,12 @@ function showViewer(session) {
 	accountMenu.close();
 	page?.destroy();
 	dashboardPage?.destroy();
+	ipSearchPage?.destroy();
 	adminPage?.destroy();
 	adminPage = null;
+	ipSearchPage = null;
 	dashboardRoot.hidden = true;
+	ipSearchRoot.hidden = true;
 	manageButton.hidden = true;
 	adminRoot.hidden = true;
 	loginPanel.hidden = true;
@@ -69,6 +79,7 @@ function showViewer(session) {
 	document.querySelector('#username').textContent = session.username;
 	page = new ViewerPage(viewerRoot, status, () => showLogin('Your session ended. Please sign in.'), showError);
 	dashboardPage = new DashboardPage(dashboardRoot, () => showLogin('Your session ended. Please sign in.'), showError);
+	ipSearchPage = new IpSearchPage(ipSearchRoot, () => showLogin('Your session ended. Please sign in.'));
 	page.load();
 	api.getUsers(controller.signal).then(() => {
 		if (attempt !== loginAttempt) return;
@@ -131,6 +142,7 @@ function showAdministration() {
 	dashboardRoot.hidden = true;
 	adminRoot.hidden = false;
 	activateNavigation(null);
+	ipSearchRoot.hidden = true;
 	adminPage.load();
 }
 function showEvents(event) {
@@ -142,6 +154,7 @@ function showEvents(event) {
 	dashboardRoot.hidden = true;
 	viewerRoot.hidden = false;
 	activateNavigation(mapNavigation);
+	ipSearchRoot.hidden = true;
 }
 function showDashboard() {
 	if (!dashboardPage) return;
@@ -150,8 +163,19 @@ function showDashboard() {
 	adminRoot.hidden = true;
 	viewerRoot.hidden = true;
 	dashboardRoot.hidden = false;
+	ipSearchRoot.hidden = true;
 	activateNavigation(dashboardNavigation);
 	dashboardPage.load({reportError: true});
+}
+function showIpSearch() {
+	if (!ipSearchPage) return;
+	accountMenu.close();
+	adminPage?.hideSecret();
+	adminRoot.hidden = true;
+	viewerRoot.hidden = true;
+	dashboardRoot.hidden = true;
+	ipSearchRoot.hidden = false;
+	activateNavigation(ipSearchNavigation);
 }
 form.addEventListener('submit', signIn);
 logoutButton.addEventListener('click', signOut);
@@ -160,11 +184,13 @@ document.querySelector('#back-to-events').addEventListener('click', showEvents);
 brandHome.addEventListener('click', showEvents);
 mapNavigation.addEventListener('click', showEvents);
 dashboardNavigation.addEventListener('click', showDashboard);
+ipSearchNavigation.addEventListener('click', showIpSearch);
 window.addEventListener('pagehide', () => {
 	controller.abort();
 	accountMenu.destroy();
 	page?.destroy();
 	dashboardPage?.destroy();
+	ipSearchPage?.destroy();
 	adminPage?.destroy();
 	errorDialog.destroy();
 });

@@ -11,11 +11,17 @@ public final class EventReadArgument extends ServiceArgument {
 	public final long after;
 	public final Long through;
 	public final int limit;
+	public final String searchIp;
 
 	public EventReadArgument(boolean snapshot, long after, Long through, int limit) {
+		this(snapshot, after, through, limit, null);
+	}
+
+	public EventReadArgument(boolean snapshot, long after, Long through, int limit, String searchIp) {
 		this.snapshot = snapshot;
 		this.after = after;
 		this.through = through;
 		this.limit = limit;
+		this.searchIp = searchIp;
 	}
 }
