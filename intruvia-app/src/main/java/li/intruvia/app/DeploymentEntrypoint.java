@@ -12,7 +12,7 @@ import java.util.Map;
 public final class DeploymentEntrypoint {
 	private DeploymentEntrypoint() {}
 
-	public static void main(String[] args) {
+	static void main(String[] args) {
 		try {
 			int status = run(args, System.getenv());
 			if (status != 0) System.exit(status);

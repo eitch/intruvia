@@ -127,8 +127,9 @@ public class SchemaBootstrapRunnerIT {
 				if (child == null) Thread.sleep(10);
 			}
 			assertNotNull("Bootstrap child did not start", child);
-			assertTrue("Unexpected bootstrap child arguments", Arrays.equals(new String[]{"-jar", JAR.toString(),
-					this.database.runtime.toString(), "0"}, child.info().arguments().orElse(new String[0])));
+			assertArrayEquals("Unexpected bootstrap child arguments",
+					new String[]{"-jar", JAR.toString(), this.database.runtime.toString(), "0"},
+					child.info().arguments().orElse(new String[0]));
 			String childEnvironment = "";
 			while (child.isAlive() && System.nanoTime() < deadline) {
 				childEnvironment = Files.readString(Path.of("/proc", Long.toString(child.pid()), "environ"));
@@ -195,7 +196,7 @@ public class SchemaBootstrapRunnerIT {
 	}
 
 	public static final class ShutdownProbe {
-		public static void main(String[] args) {
+		static void main(String[] args) {
 			SchemaBootstrapRunner.run(Path.of(args[0]), Path.of(args[1]), Map.of("VIEWER_PASSWORD", CANARY));
 		}
 	}

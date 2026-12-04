@@ -361,7 +361,7 @@ final class FirstStartProvisioner {
 		for (String name : List.of("allowSchemaCreation", "allowSchemaMigration", "allowSchemaDrop",
 				"allowDataInitOnSchemaCreate", "runMigrationsOnStart", "pollMigrations")) {
 			var nodes = document.getElementsByTagName(name);
-			String expected = name.equals("allowSchemaCreation") && creation ? "true" : "false";
+			String expected = Boolean.toString(name.equals("allowSchemaCreation") && creation);
 			if (nodes.getLength() != 1 || !nodes.item(0).getTextContent().strip().equals(expected))
 				throw ProvisioningFiles.failure();
 		}

@@ -10,7 +10,7 @@ import java.net.URI;
 public final class ContainerHealthcheck {
 	private ContainerHealthcheck() {}
 
-	public static void main(String[] args) {
+	static void main(String[] args) {
 		if (args.length != 0 || !ready(URI.create("http://127.0.0.1:8080/health/ready"))) System.exit(1);
 	}
 

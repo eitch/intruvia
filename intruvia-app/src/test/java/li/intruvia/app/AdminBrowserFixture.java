@@ -4,7 +4,7 @@ package li.intruvia.app;
 import java.net.ServerSocket;
 
 public final class AdminBrowserFixture {
-	public static void main(String[] args) throws Exception {
+	static void main(String[] args) throws Exception {
 		int port;
 		try (var socket = new ServerSocket(0)) { port = socket.getLocalPort(); }
 		String origin = "http://127.0.0.1:" + port;

@@ -15,7 +15,7 @@ import li.intruvia.core.persistence.*;
 
 /** Optional capacity harness. Real packaged application classes, PAT HTTP, local MMDB and PostgreSQL. */
 public final class CapacityBrowserFixture {
-	public static void main(String[] args) throws Exception {
+	static void main(String[] args) throws Exception {
 		int port;
 		try (var socket = new ServerSocket(0)) { port = socket.getLocalPort(); }
 		String origin = "http://127.0.0.1:" + port;

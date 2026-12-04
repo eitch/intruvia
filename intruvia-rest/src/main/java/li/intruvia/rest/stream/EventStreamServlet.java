@@ -80,10 +80,9 @@ public final class EventStreamServlet extends HttpServlet {
 		}
 		@Override public void onOpen(Session session, EndpointConfig config) {
 			this.connection = this.stream.connect(session, this.token, this.after);
-			session.addMessageHandler(String.class, (MessageHandler.Whole<String>) message -> this.connection.close(1008, "No client commands"));
-			session.addMessageHandler(ByteBuffer.class,
-					(MessageHandler.Whole<ByteBuffer>) message -> this.connection.close(1008, "No client commands"));
-			session.addMessageHandler(PongMessage.class, (MessageHandler.Whole<PongMessage>) message -> this.connection.pong());
+			session.addMessageHandler(String.class, message -> this.connection.close(1008, "No client commands"));
+			session.addMessageHandler(ByteBuffer.class, message -> this.connection.close(1008, "No client commands"));
+			session.addMessageHandler(PongMessage.class, message -> this.connection.pong());
 		}
 		@Override public void onClose(Session session, CloseReason reason) {
 			if (this.connection != null) this.connection.close(1000, "Closed");

@@ -527,9 +527,11 @@ public final class AdministrationResource {
 	}
 
 	private Certificate administrator(SecurityContext security) {
-		if (security == null || !(security.getUserPrincipal() instanceof ViewerAuthenticationFilter.Identity identity))
+		if (security == null || !(
+				security.getUserPrincipal() instanceof ViewerAuthenticationFilter.Identity(
+						Certificate certificate
+				)))
 			throw ViewerHttp.failure(401);
-		Certificate certificate = identity.certificate();
 		this.sessions.requirePrivilege(certificate, ADMIN);
 		return certificate;
 	}

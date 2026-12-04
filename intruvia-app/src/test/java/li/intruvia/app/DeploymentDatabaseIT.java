@@ -151,8 +151,8 @@ public class DeploymentDatabaseIT {
 		private final String adminUser = required("INTRUVIA_TEST_DB_USERNAME");
 		private final String adminPassword = required("INTRUVIA_TEST_DB_PASSWORD");
 		private final String url;
-		private boolean roleCreated;
-		private boolean databaseCreated;
+		private final boolean roleCreated;
+		private final boolean databaseCreated;
 		private boolean ownerRoleCreated;
 
 		ProbeDatabase() throws SQLException {

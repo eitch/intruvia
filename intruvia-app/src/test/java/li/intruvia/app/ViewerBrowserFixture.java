@@ -10,7 +10,7 @@ import li.intruvia.core.persistence.*;
 
 /** Optional browser smoke fixture: real Jetty/Strolch/PostgreSQL, synthetic geography, no production credentials. */
 public final class ViewerBrowserFixture {
-	public static void main(String[] args) throws Exception {
+	static void main(String[] args) throws Exception {
 		int port;
 		try (var socket = new ServerSocket(0)) { port = socket.getLocalPort(); }
 		String origin = "http://127.0.0.1:" + port;

@@ -24,9 +24,12 @@ public final class GeoIpStatusResource {
 
 	@GET
 	public Response get(@Context SecurityContext security) {
-		if (security == null || !(security.getUserPrincipal() instanceof ViewerAuthenticationFilter.Identity identity))
+		if (security == null || !(
+				security.getUserPrincipal() instanceof ViewerAuthenticationFilter.Identity(
+						li.strolch.privilege.model.Certificate certificate
+				)))
 			throw ViewerHttp.failure(401);
-		this.sessions.requirePrivilege(identity.certificate(), ADMIN);
+		this.sessions.requirePrivilege(certificate, ADMIN);
 		return IngestHttp.json(200, this.snapshot.get());
 	}
 }
