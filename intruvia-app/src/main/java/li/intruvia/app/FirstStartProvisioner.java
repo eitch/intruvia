@@ -10,22 +10,19 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.security.SecureRandom;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 final class FirstStartProvisioner {
 	static final String INITIALIZING = ".intruvia-initializing";
 	static final String INITIALIZED = ".intruvia-initialized";
 	private static final byte[] MARKER = "intruvia-initialized-v1\n".getBytes(StandardCharsets.UTF_8);
 	private static final List<String> CONFIG_FILES = List.of("StrolchConfiguration.xml", "PrivilegeConfig.xml",
-			"PrivilegeRoles.xml", "PrivilegeUsers.xml", "viewer.properties", "ingestion.properties", "machine-identities.conf");
+			"PrivilegeRoles.xml", "PrivilegeUsers.xml", "viewer.properties", "ingestion.properties",
+			"machine-identities.conf");
 	private static final SecureRandom RANDOM = new SecureRandom();
 
-	private FirstStartProvisioner() {}
+	private FirstStartProvisioner() {
+	}
 
 	static char[] ensureInitialized(RuntimeLock lock, Path runtime, Path templates, String origin,
 			Map<String, String> environment, Path applicationJar) {
@@ -34,11 +31,13 @@ final class FirstStartProvisioner {
 		String stage = "initialization state validation";
 		try {
 			runtime = runtime.toAbsolutePath().normalize();
-			if (!lock.holds(runtime)) throw ProvisioningFiles.failure();
+			if (!lock.holds(runtime))
+				throw ProvisioningFiles.failure();
 			Path initialized = runtime.resolve(INITIALIZED);
 			Path initializing = runtime.resolve(INITIALIZING);
 			boolean done = Files.exists(initialized, LinkOption.NOFOLLOW_LINKS);
-			if (Files.exists(initializing, LinkOption.NOFOLLOW_LINKS)) throw ProvisioningFiles.failure();
+			if (Files.exists(initializing, LinkOption.NOFOLLOW_LINKS))
+				throw ProvisioningFiles.failure();
 			if (done) {
 				stage = "existing installation validation";
 				validateExisting(lock, runtime);
@@ -46,7 +45,7 @@ final class FirstStartProvisioner {
 				return null;
 			}
 			try (var entries = Files.list(runtime)) {
-			if (entries.anyMatch(path -> !path.getFileName().toString().equals(RuntimeLock.FILE)))
+				if (entries.anyMatch(path -> !path.getFileName().toString().equals(RuntimeLock.FILE)))
 					throw ProvisioningFiles.failure();
 			}
 			stage = "public origin validation";
@@ -90,7 +89,8 @@ final class FirstStartProvisioner {
 		} catch (Exception e) {
 			throw new StartupFailure(stage, e);
 		} finally {
-			if (!completed && password != null) Arrays.fill(password, '\0');
+			if (!completed && password != null)
+				Arrays.fill(password, '\0');
 		}
 	}
 
@@ -119,7 +119,8 @@ final class FirstStartProvisioner {
 			updated = true;
 			return password;
 		} finally {
-			if (!updated) Arrays.fill(password, '\0');
+			if (!updated)
+				Arrays.fill(password, '\0');
 		}
 	}
 
@@ -139,11 +140,13 @@ final class FirstStartProvisioner {
 		try {
 			new ViewerConfiguration(origin);
 		} catch (IllegalArgumentException e) {
-			throw new ConfigurationFailure("INTRUVIA_PUBLIC_ORIGIN must be an HTTP or HTTPS origin with a host and no credentials, path, query, or fragment");
+			throw new ConfigurationFailure(
+					"INTRUVIA_PUBLIC_ORIGIN must be an HTTP or HTTPS origin with a host and no credentials, path, query, or fragment");
 		}
 	}
 
-	private static void stageRuntime(Path stage, Path templates, char[] password, String origin, Path applicationJar) throws Exception {
+	private static void stageRuntime(Path stage, Path templates, char[] password, String origin, Path applicationJar)
+			throws Exception {
 		Path config = stage.resolve("config");
 		ProvisioningFiles.directory(config);
 		ProvisioningFiles.directory(stage.resolve("data"));
@@ -159,8 +162,10 @@ final class FirstStartProvisioner {
 		ProvisioningFiles.writeNew(users, ProvisioningFiles.template(templates, "PrivilegeUsers.xml.example"));
 		String hash = PrivilegeToolRunner.hash(applicationJar, config, password, stage);
 		ProvisioningFiles.replaceStaged(users, initialAdministrator(Files.readAllBytes(users), hash));
-		ProvisioningFiles.writeNew(config.resolve("viewer.properties"), ("origin=" + origin + "\n").getBytes(StandardCharsets.UTF_8));
-		ProvisioningFiles.writeNew(config.resolve("ingestion.properties"), ProvisioningFiles.template(templates, "ingestion.properties.example"));
+		ProvisioningFiles.writeNew(config.resolve("viewer.properties"),
+				("origin=" + origin + "\n").getBytes(StandardCharsets.UTF_8));
+		ProvisioningFiles.writeNew(config.resolve("ingestion.properties"),
+				ProvisioningFiles.template(templates, "ingestion.properties.example"));
 		ProvisioningFiles.writeNew(config.resolve("machine-identities.conf"), new byte[0]);
 		ProvisioningFiles.forceDirectory(config);
 		ProvisioningFiles.forceDirectory(stage);
@@ -170,7 +175,8 @@ final class FirstStartProvisioner {
 		Document document = ProvisioningFiles.xml(ProvisioningFiles.template(templates, "PrivilegeConfig.xml.example"));
 		String key = secret();
 		String salt;
-		do salt = secret(); while (key.equals(salt));
+		do
+			salt = secret(); while (key.equals(salt));
 		Set<String> required = new java.util.HashSet<>(Set.of("secretKey", "secretSalt"));
 		boolean persistSessionsFound = false;
 		var parameters = document.getElementsByTagName("Parameter");
@@ -178,28 +184,34 @@ final class FirstStartProvisioner {
 			Element parameter = (Element) parameters.item(i);
 			String name = parameter.getAttribute("name");
 			if (name.equals("secretKey") || name.equals("secretSalt")) {
-				if (!required.remove(name) || !parameter.getAttribute("value").equals("CHANGE-ME")) throw ProvisioningFiles.failure();
+				if (!required.remove(name) || !parameter.getAttribute("value").equals("CHANGE-ME"))
+					throw ProvisioningFiles.failure();
 				parameter.setAttribute("value", name.equals("secretKey") ? key : salt);
 			} else if (name.equals("persistSessions")) {
-				if (persistSessionsFound) throw ProvisioningFiles.failure();
+				if (persistSessionsFound)
+					throw ProvisioningFiles.failure();
 				parameter.setAttribute("value", "true");
 				persistSessionsFound = true;
 			}
 		}
-		if (!required.isEmpty()) throw ProvisioningFiles.failure();
+		if (!required.isEmpty())
+			throw ProvisioningFiles.failure();
 		if (!persistSessionsFound) {
 			var containers = document.getElementsByTagName("Container");
-			if (containers.getLength() != 1) throw ProvisioningFiles.failure();
+			if (containers.getLength() != 1)
+				throw ProvisioningFiles.failure();
 			Element container = (Element) containers.item(0);
 			Element containerParameters = null;
 			var children = container.getChildNodes();
 			for (int i = 0; i < children.getLength(); i++) {
 				if (children.item(i) instanceof Element element && element.getTagName().equals("Parameters")) {
-					if (containerParameters != null) throw ProvisioningFiles.failure();
+					if (containerParameters != null)
+						throw ProvisioningFiles.failure();
 					containerParameters = element;
 				}
 			}
-			if (containerParameters == null) throw ProvisioningFiles.failure();
+			if (containerParameters == null)
+				throw ProvisioningFiles.failure();
 			Element parameter = document.createElement("Parameter");
 			parameter.setAttribute("name", "persistSessions");
 			parameter.setAttribute("value", "true");
@@ -241,13 +253,15 @@ final class FirstStartProvisioner {
 		Set<String> required = new java.util.HashSet<>(Set.of("Viewer", "Admin", "TokenOperator", "Producer"));
 		for (int i = 0; i < roles.getLength(); i++)
 			required.remove(((Element) roles.item(i)).getAttribute("name"));
-		if (!required.isEmpty()) throw ProvisioningFiles.failure();
+		if (!required.isEmpty())
+			throw ProvisioningFiles.failure();
 	}
 
 	private static byte[] initialAdministrator(byte[] bytes, String hash) throws Exception {
 		Document document = ProvisioningFiles.xml(bytes);
 		Element root = document.getDocumentElement();
-		if (!root.getTagName().equals("Users")) throw ProvisioningFiles.failure();
+		if (!root.getTagName().equals("Users"))
+			throw ProvisioningFiles.failure();
 		var users = document.getElementsByTagName("User");
 		for (int i = 0; i < users.getLength(); i++) {
 			Element user = (Element) users.item(i);
@@ -289,24 +303,29 @@ final class FirstStartProvisioner {
 				continue;
 			var roles = user.getElementsByTagName("Role");
 			for (int j = 0; j < roles.getLength(); j++)
-				if (roles.item(j).getTextContent().strip().equals(roleName)) return true;
+				if (roles.item(j).getTextContent().strip().equals(roleName))
+					return true;
 		}
 		return false;
 	}
 
 	private static byte[] replaceUserPassword(byte[] bytes, String username, String hash) throws Exception {
-		if (hash == null || hash.isBlank()) throw ProvisioningFiles.failure();
+		if (hash == null || hash.isBlank())
+			throw ProvisioningFiles.failure();
 		Document document = ProvisioningFiles.xml(bytes);
 		Element root = document.getDocumentElement();
-		if (!root.getTagName().equals("Users")) throw ProvisioningFiles.failure();
+		if (!root.getTagName().equals("Users"))
+			throw ProvisioningFiles.failure();
 		var users = document.getElementsByTagName("User");
 		Element account = null;
 		for (int i = 0; i < users.getLength(); i++) {
 			Element user = (Element) users.item(i);
 			boolean matchingId = user.getAttribute("userId").equals(username);
 			boolean matchingName = user.getAttribute("username").equals(username);
-			if (!matchingId && !matchingName) continue;
-			if (!matchingId || !matchingName || account != null) throw ProvisioningFiles.failure();
+			if (!matchingId && !matchingName)
+				continue;
+			if (!matchingId || !matchingName || account != null)
+				throw ProvisioningFiles.failure();
 			account = user;
 		}
 		if (account == null || !account.hasAttribute("password") || account.getAttribute("password").isBlank())
@@ -347,14 +366,16 @@ final class FirstStartProvisioner {
 		RuntimeLock.requireDirectory(config);
 		for (String name : CONFIG_FILES) {
 			Path file = config.resolve(name);
-			if (name.equals("machine-identities.conf") && !Files.exists(file, LinkOption.NOFOLLOW_LINKS)) continue;
+			if (name.equals("machine-identities.conf") && !Files.exists(file, LinkOption.NOFOLLOW_LINKS))
+				continue;
 			RuntimeLock.requireFile(file);
 		}
 		RuntimeLock.requireDirectory(runtime.resolve("data"));
 		RuntimeLock.requireDirectory(runtime.resolve("temp"));
 		RuntimeConfiguration.validate(runtime);
 		validateOrigin(ViewerConfiguration.load(config.resolve("viewer.properties")).origin());
-		validateSchemaFlags(ProvisioningFiles.xml(Files.readAllBytes(config.resolve("StrolchConfiguration.xml"))), false);
+		validateSchemaFlags(ProvisioningFiles.xml(Files.readAllBytes(config.resolve("StrolchConfiguration.xml"))),
+				false);
 	}
 
 	private static void validateSchemaFlags(Document document, boolean creation) {
@@ -369,7 +390,8 @@ final class FirstStartProvisioner {
 
 	private static void deleteTree(Path path) throws Exception {
 		try (var entries = Files.walk(path)) {
-			for (Path entry : entries.sorted(Comparator.reverseOrder()).toList()) Files.delete(entry);
+			for (Path entry : entries.sorted(Comparator.reverseOrder()).toList())
+				Files.delete(entry);
 		}
 	}
 }

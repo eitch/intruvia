@@ -34,7 +34,8 @@ public class FirstStartProvisionerIT {
 			"Initial administrator password \\(shown once; save it now\\):\\R([0-9a-f]{64})\\R");
 	private static final Pattern REPLACEMENT_PASSWORD = Pattern.compile(
 			"Replacement account password \\(shown once; save it now\\):\\R([0-9a-f]{64})\\R");
-	@Rule public TemporaryFolder temporary = new TemporaryFolder();
+	@Rule
+	public TemporaryFolder temporary = new TemporaryFolder();
 	private int logNumber;
 
 	@Test(timeout = 240000)
@@ -70,13 +71,15 @@ public class FirstStartProvisionerIT {
 				assertEquals(RuntimeLock.DIRECTORY_PERMISSIONS, Files.getPosixFilePermissions(config));
 				for (String name : List.of("StrolchConfiguration.xml", "PrivilegeConfig.xml", "PrivilegeRoles.xml",
 						"PrivilegeUsers.xml", "viewer.properties", "ingestion.properties", "machine-identities.conf"))
-					assertEquals(name, RuntimeLock.FILE_PERMISSIONS, Files.getPosixFilePermissions(config.resolve(name)));
+					assertEquals(name, RuntimeLock.FILE_PERMISSIONS,
+							Files.getPosixFilePermissions(config.resolve(name)));
 				String strolch = Files.readString(config.resolve("StrolchConfiguration.xml"));
 				for (String flag : List.of("allowSchemaCreation", "allowSchemaMigration", "allowSchemaDrop",
 						"runMigrationsOnStart", "pollMigrations"))
 					assertTrue(flag, strolch.contains("<" + flag + ">false</" + flag + ">"));
 				assertEquals("origin=" + ORIGIN + "\n", Files.readString(config.resolve("viewer.properties")));
-				var parameters = ProvisioningFiles.xml(Files.readAllBytes(config.resolve("PrivilegeConfig.xml")))
+				var parameters = ProvisioningFiles
+						.xml(Files.readAllBytes(config.resolve("PrivilegeConfig.xml")))
 						.getElementsByTagName("Parameter");
 				int persistSessionsCount = 0;
 				for (int i = 0; i < parameters.getLength(); i++) {
@@ -100,22 +103,24 @@ public class FirstStartProvisionerIT {
 				assertTrue(users.contains("<Role>Admin</Role>"));
 				assertTrue(users.contains("<Role>TokenOperator</Role>"));
 				assertRuntimeDoesNotContain(runtime, initialPassword);
-				assertFalse(Files.readString(Path.of("/proc", Long.toString(app.pid()), "cmdline"), StandardCharsets.UTF_8)
+				assertFalse(Files
+						.readString(Path.of("/proc", Long.toString(app.pid()), "cmdline"), StandardCharsets.UTF_8)
 						.contains(initialPassword));
-				assertFalse(Files.readString(Path.of("/proc", Long.toString(app.pid()), "environ"), StandardCharsets.UTF_8)
+				assertFalse(Files
+						.readString(Path.of("/proc", Long.toString(app.pid()), "environ"), StandardCharsets.UTF_8)
 						.contains(initialPassword));
 				try {
 					login(port, initialPassword);
 				} catch (AssertionError e) {
-					throw new AssertionError("Initial administrator login failed:\n" +
-							safeLog(firstLog, runtime, database.environment()), e);
+					throw new AssertionError("Initial administrator login failed:\n" + safeLog(firstLog, runtime,
+							database.environment()), e);
 				}
 				database.execute("CREATE TABLE public.provisioning_test (value integer)");
 				database.execute("INSERT INTO public.provisioning_test VALUES (42)");
 				Path offlinePassword = privateFile(secrets.resolve("offline-password"), PASSWORD);
 				Path blockedLog = log();
-				Process blocked = launch(runtime, logs, blockedLog, database.environment(),
-						"offline", "hash", offlinePassword.toString(), output.toString());
+				Process blocked = launch(runtime, logs, blockedLog, database.environment(), "offline", "hash",
+						offlinePassword.toString(), output.toString());
 				assertTrue(blocked.waitFor(30, TimeUnit.SECONDS));
 				assertNotEquals(0, blocked.exitValue());
 				assertFalse(Files.exists(output));
@@ -123,8 +128,8 @@ public class FirstStartProvisionerIT {
 				assertNoSecrets(firstLog, database.environment(), secretsValues);
 				byte[] usersBeforeBlockedReset = Files.readAllBytes(config.resolve("PrivilegeUsers.xml"));
 				Path blockedResetLog = log();
-				Process blockedReset = launch(runtime, logs, blockedResetLog, database.environment(),
-					"offline", "reset-initial-password");
+				Process blockedReset = launch(runtime, logs, blockedResetLog, database.environment(), "offline",
+						"reset-initial-password");
 				assertTrue(blockedReset.waitFor(30, TimeUnit.SECONDS));
 				assertNotEquals(0, blockedReset.exitValue());
 				assertArrayEquals(usersBeforeBlockedReset, Files.readAllBytes(config.resolve("PrivilegeUsers.xml")));
@@ -134,8 +139,8 @@ public class FirstStartProvisionerIT {
 			}
 			Path offlinePassword = secrets.resolve("offline-password");
 			Path offlineLog = log();
-			Process offline = launch(runtime, logs, offlineLog, database.environment(),
-					"offline", "hash", offlinePassword.toString(), output.toString());
+			Process offline = launch(runtime, logs, offlineLog, database.environment(), "offline", "hash",
+					offlinePassword.toString(), output.toString());
 			assertTrue(offline.waitFor(60, TimeUnit.SECONDS));
 			assertEquals(0, offline.exitValue());
 			assertEquals(RuntimeLock.FILE_PERMISSIONS, Files.getPosixFilePermissions(output));
@@ -146,8 +151,9 @@ public class FirstStartProvisionerIT {
 			Path otherRuntime = directory("other-runtime");
 			Path otherPassword = privateFile(secrets.resolve("other-password"), PASSWORD);
 			try (var lock = RuntimeLock.acquire(otherRuntime)) {
-				assertThrows(ConfigurationFailure.class, () -> FirstStartProvisioner.ensureInitialized(lock, otherRuntime,
-						templates(), ORIGIN, database.environment(), jar()));
+				assertThrows(ConfigurationFailure.class,
+						() -> FirstStartProvisioner.ensureInitialized(lock, otherRuntime, templates(), ORIGIN,
+								database.environment(), jar()));
 			}
 			assertFalse(Files.exists(otherRuntime.resolve(FirstStartProvisioner.INITIALIZING)));
 			assertFalse(Files.exists(otherRuntime.resolve("config")));
@@ -165,14 +171,16 @@ public class FirstStartProvisionerIT {
 				assertEquals(42, database.integer("SELECT value FROM public.provisioning_test"));
 				assertPasswordNotPrinted(restartLog);
 				login(port, initialPassword);
-				assertNoSecrets(restartLog, database.environment(), privilegeSecrets(runtime.resolve("config/PrivilegeConfig.xml")));
+				assertNoSecrets(restartLog, database.environment(),
+						privilegeSecrets(runtime.resolve("config/PrivilegeConfig.xml")));
 			} finally {
 				stop(restart);
 			}
 			Path usersFile = runtime.resolve("config/PrivilegeUsers.xml");
 			byte[] usersBeforeReset = Files.readAllBytes(usersFile);
 			Path resetLog = log();
-			Process reset = launch(runtime, logs, resetLog, database.environment(), "offline", "reset-initial-password");
+			Process reset = launch(runtime, logs, resetLog, database.environment(), "offline",
+					"reset-initial-password");
 			assertTrue(reset.waitFor(60, TimeUnit.SECONDS));
 			assertEquals(safeLog(resetLog, runtime, database.environment()), 0, reset.exitValue());
 			String replacementPassword = password(resetLog, REPLACEMENT_PASSWORD);
@@ -192,8 +200,8 @@ public class FirstStartProvisionerIT {
 				stop(afterReset);
 			}
 			byte[] savedUsers = Files.readAllBytes(runtime.resolve("config/PrivilegeUsers.xml"));
-			Files.move(runtime.resolve(FirstStartProvisioner.INITIALIZED), runtime.resolve(FirstStartProvisioner.INITIALIZING),
-					StandardCopyOption.ATOMIC_MOVE);
+			Files.move(runtime.resolve(FirstStartProvisioner.INITIALIZED),
+					runtime.resolve(FirstStartProvisioner.INITIALIZING), StandardCopyOption.ATOMIC_MOVE);
 			Path interruptedLog = log();
 			Process interrupted = launch(runtime, logs, interruptedLog, database.environment(), "serve");
 			assertTrue(interrupted.waitFor(30, TimeUnit.SECONDS));
@@ -212,8 +220,9 @@ public class FirstStartProvisionerIT {
 				assertThrows(ConfigurationFailure.class, () -> FirstStartProvisioner.ensureInitialized(lock, runtime,
 						runtime.resolve("missing-templates"), ORIGIN, database.environment(), jar()));
 				assertTrue(Files.exists(runtime.resolve(FirstStartProvisioner.INITIALIZING)));
-				assertThrows(ConfigurationFailure.class, () -> FirstStartProvisioner.ensureInitialized(lock, runtime,
-						templates(), ORIGIN, database.environment(), jar()));
+				assertThrows(ConfigurationFailure.class,
+						() -> FirstStartProvisioner.ensureInitialized(lock, runtime, templates(), ORIGIN,
+								database.environment(), jar()));
 			}
 			DeploymentDatabase.requireEmpty(database.environment());
 			assertEquals(PASSWORD, Files.readString(password));
@@ -230,15 +239,16 @@ public class FirstStartProvisionerIT {
 					"public origin validation", "INTRUVIA_PUBLIC_ORIGIN");
 			var invalidDatabase = new java.util.HashMap<>(database.environment());
 			invalidDatabase.put("DB_PASSWORD", PASSWORD);
-			checkStartupFailure(directory("invalid-database-runtime"), directory("invalid-database-logs"), invalidDatabase,
-					"database empty-state verification", "PostgreSQL authentication failed; verify DB_USERNAME and DB_PASSWORD " +
-							"(INTRUVIA_DB_USERNAME and INTRUVIA_DB_PASSWORD in Compose) match the credentials stored in this database");
+			checkStartupFailure(directory("invalid-database-runtime"), directory("invalid-database-logs"),
+					invalidDatabase, "database empty-state verification",
+					"PostgreSQL authentication failed; verify DB_USERNAME and DB_PASSWORD "
+							+ "(INTRUVIA_DB_USERNAME and INTRUVIA_DB_PASSWORD in Compose) match the credentials stored in this database");
 			DeploymentDatabase.requireEmpty(database.environment());
 		}
 	}
 
-	private void checkStartupFailure(Path runtime, Path logs, Map<String, String> environment, String stage, String detail)
-			throws Exception {
+	private void checkStartupFailure(Path runtime, Path logs, Map<String, String> environment, String stage,
+			String detail) throws Exception {
 		Path console = log();
 		Process process = launch(runtime, logs, console, environment, "serve");
 		assertTrue(process.waitFor(30, TimeUnit.SECONDS));
@@ -256,7 +266,8 @@ public class FirstStartProvisionerIT {
 		assertPasswordNotPrinted(console);
 	}
 
-	private Process launch(Path runtime, Path logs, Path log, Map<String, String> database, String... arguments) throws Exception {
+	private Process launch(Path runtime, Path logs, Path log, Map<String, String> database, String... arguments)
+			throws Exception {
 		return launch(runtime, logs, log, database, null, arguments);
 	}
 
@@ -264,31 +275,40 @@ public class FirstStartProvisionerIT {
 			String... arguments) throws Exception {
 		String classpath = jar() + File.pathSeparator + jar().getParent().resolve("lib/*");
 		var command = new ArrayList<>(List.of("/bin/sh", "-c", "umask 077; exec \"$@\"", "intruvia-test",
-				Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Dintruvia.log.dir=" + logs,
-				"-cp", classpath, DeploymentEntrypoint.class.getName(), runtime.toString(), templates().toString(), "0"));
+				Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Dintruvia.log.dir=" + logs, "-cp",
+				classpath, DeploymentEntrypoint.class.getName(), runtime.toString(), templates().toString(), "0"));
 		command.addAll(List.of(arguments));
 		var builder = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile());
 		builder.environment().putAll(database);
 		builder.environment().put("INTRUVIA_PUBLIC_ORIGIN", database.getOrDefault("INTRUVIA_PUBLIC_ORIGIN", ORIGIN));
-		if (legacyPassword != null) builder.environment().put("INTRUVIA_VIEWER_PASSWORD_FILE", legacyPassword.toString());
-		else builder.environment().remove("INTRUVIA_VIEWER_PASSWORD_FILE");
+		if (legacyPassword != null)
+			builder.environment().put("INTRUVIA_VIEWER_PASSWORD_FILE", legacyPassword.toString());
+		else
+			builder.environment().remove("INTRUVIA_VIEWER_PASSWORD_FILE");
 		builder.environment().put("INTRUVIA_BIND_ADDRESS", "127.0.0.1");
 		return builder.start();
 	}
 
-	private static int awaitReady(Process process, Path log, Path runtime, Map<String, String> database) throws Exception {
+	private static int awaitReady(Process process, Path log, Path runtime, Map<String, String> database)
+			throws Exception {
 		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
 		try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build()) {
 			while (System.nanoTime() < deadline) {
-				if (!process.isAlive()) throw new AssertionError("Container entrypoint exited: " + safeLog(log, runtime, database));
+				if (!process.isAlive())
+					throw new AssertionError("Container entrypoint exited: " + safeLog(log, runtime, database));
 				var matcher = STARTED.matcher(Files.readString(log));
 				if (matcher.find()) {
 					int port = Integer.parseInt(matcher.group(1));
 					try {
-						var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/health/ready"))
-								.timeout(Duration.ofSeconds(2)).GET().build();
-						if (client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200) return port;
-					} catch (java.io.IOException ignored) { }
+						var request = HttpRequest
+								.newBuilder(URI.create("http://127.0.0.1:" + port + "/health/ready"))
+								.timeout(Duration.ofSeconds(2))
+								.GET()
+								.build();
+						if (client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200)
+							return port;
+					} catch (java.io.IOException ignored) {
+					}
 				}
 				Thread.sleep(100);
 			}
@@ -301,31 +321,43 @@ public class FirstStartProvisionerIT {
 		Path bootstrap = runtime.resolve(".intruvia-bootstrap");
 		if (Files.isDirectory(bootstrap)) {
 			try (var files = Files.list(bootstrap)) {
-				for (Path file : files.filter(path -> path.getFileName().toString().startsWith("schema-bootstrap-")).toList())
+				for (Path file : files
+						.filter(path -> path.getFileName().toString().startsWith("schema-bootstrap-"))
+						.toList())
 					text += "\n" + Files.readString(file);
 			}
 		}
 		text = INITIAL_PASSWORD.matcher(text).replaceAll("Initial administrator password: [redacted]");
 		text = REPLACEMENT_PASSWORD.matcher(text).replaceAll("Replacement account password: [redacted]");
-		text = text.replace(PASSWORD, "[redacted]").replace(database.get("DB_PASSWORD"), "[redacted]")
+		text = text
+				.replace(PASSWORD, "[redacted]")
+				.replace(database.get("DB_PASSWORD"), "[redacted]")
 				.replace(database.get("DB_URL"), "[redacted]");
 		Path config = runtime.resolve("config/PrivilegeConfig.xml");
 		if (Files.isRegularFile(config))
-			for (String secret : privilegeSecrets(config)) text = text.replace(secret, "[redacted]");
+			for (String secret : privilegeSecrets(config))
+				text = text.replace(secret, "[redacted]");
 		return text.substring(Math.max(0, text.length() - 4000));
 	}
 
 	private static void login(int port, String password) throws Exception {
 		try (var client = HttpClient.newHttpClient()) {
-			var login = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/session"))
-					.header("Origin", ORIGIN).header("X-Intruvia-CSRF", "1").header("Content-Type", "application/json")
-					.POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"admin\",\"password\":\"" + password + "\"}"))
+			var login = HttpRequest
+					.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/session"))
+					.header("Origin", ORIGIN)
+					.header("X-Intruvia-CSRF", "1")
+					.header("Content-Type", "application/json")
+					.POST(HttpRequest.BodyPublishers.ofString(
+							"{\"username\":\"admin\",\"password\":\"" + password + "\"}"))
 					.build();
 			var response = client.send(login, HttpResponse.BodyHandlers.ofString());
 			assertEquals(200, response.statusCode());
 			String cookie = response.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
-			var users = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/admin/users"))
-					.header("Cookie", cookie).GET().build();
+			var users = HttpRequest
+					.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/admin/users"))
+					.header("Cookie", cookie)
+					.GET()
+					.build();
 			var admin = client.send(users, HttpResponse.BodyHandlers.ofString());
 			assertEquals(admin.body(), 200, admin.statusCode());
 			assertTrue(admin.body().contains("\"username\":\"admin\""));
@@ -334,9 +366,13 @@ public class FirstStartProvisionerIT {
 
 	private static int loginStatus(int port, String password) throws Exception {
 		try (var client = HttpClient.newHttpClient()) {
-			var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/session"))
-					.header("Origin", ORIGIN).header("X-Intruvia-CSRF", "1").header("Content-Type", "application/json")
-					.POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"admin\",\"password\":\"" + password + "\"}"))
+			var request = HttpRequest
+					.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/session"))
+					.header("Origin", ORIGIN)
+					.header("X-Intruvia-CSRF", "1")
+					.header("Content-Type", "application/json")
+					.POST(HttpRequest.BodyPublishers.ofString(
+							"{\"username\":\"admin\",\"password\":\"" + password + "\"}"))
 					.build();
 			return client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode();
 		}
@@ -360,13 +396,15 @@ public class FirstStartProvisionerIT {
 		try (var files = Files.walk(runtime)) {
 			for (Path file : files.filter(Files::isRegularFile).toList()) {
 				String content = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
-				for (String secret : secrets) assertFalse(file.toString(), content.contains(secret));
+				for (String secret : secrets)
+					assertFalse(file.toString(), content.contains(secret));
 			}
 		}
 	}
 
 	private static void stop(Process process) throws Exception {
-		if (!process.isAlive()) return;
+		if (!process.isAlive())
+			return;
 		process.destroy();
 		if (!process.waitFor(120, TimeUnit.SECONDS)) {
 			process.destroyForcibly();
@@ -381,8 +419,10 @@ public class FirstStartProvisionerIT {
 		String[] values = new String[2];
 		for (int i = 0; i < parameters.getLength(); i++) {
 			Element parameter = (Element) parameters.item(i);
-			if (parameter.getAttribute("name").equals("secretKey")) values[0] = parameter.getAttribute("value");
-			if (parameter.getAttribute("name").equals("secretSalt")) values[1] = parameter.getAttribute("value");
+			if (parameter.getAttribute("name").equals("secretKey"))
+				values[0] = parameter.getAttribute("value");
+			if (parameter.getAttribute("name").equals("secretSalt"))
+				values[1] = parameter.getAttribute("value");
 		}
 		assertNotNull(values[0]);
 		assertNotNull(values[1]);
@@ -393,7 +433,8 @@ public class FirstStartProvisionerIT {
 		String text = Files.readString(log, StandardCharsets.UTF_8);
 		assertFalse(text.contains(PASSWORD));
 		assertFalse(text.contains(database.get("DB_PASSWORD")));
-		for (String secret : secrets) assertFalse(text.contains(secret));
+		for (String secret : secrets)
+			assertFalse(text.contains(secret));
 	}
 
 	private Path directory(String name) throws Exception {
@@ -413,6 +454,11 @@ public class FirstStartProvisionerIT {
 		return Files.createFile(path, PosixFilePermissions.asFileAttribute(RuntimeLock.FILE_PERMISSIONS));
 	}
 
-	private static Path jar() { return TestArtifacts.applicationJar(); }
-	private static Path templates() { return Path.of("src/main/runtime").toAbsolutePath().normalize(); }
+	private static Path jar() {
+		return TestArtifacts.applicationJar();
+	}
+
+	private static Path templates() {
+		return Path.of("src/main/runtime").toAbsolutePath().normalize();
+	}
 }

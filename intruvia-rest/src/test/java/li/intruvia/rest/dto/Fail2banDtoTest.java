@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.rest.dto;
 
-import java.util.UUID;
 import com.google.gson.JsonParser;
 import li.intruvia.core.model.EventJson;
 import li.intruvia.core.model.GeoStatus;
 import org.junit.Test;
+
+import java.util.UUID;
+
 import static org.junit.Assert.*;
 
 public class Fail2banDtoTest {
@@ -24,7 +26,8 @@ public class Fail2banDtoTest {
 	@Test
 	public void duplicateAndNewResponsesUseStringSequences() {
 		for (boolean duplicate : new boolean[]{false, true}) {
-			var response = new Fail2banResponse(UUID.randomUUID(), Long.toString(Long.MAX_VALUE), duplicate, GeoStatus.NON_PUBLIC);
+			var response = new Fail2banResponse(UUID.randomUUID(), Long.toString(Long.MAX_VALUE), duplicate,
+					GeoStatus.NON_PUBLIC);
 			String json = EventJson.write(response);
 			assertTrue(JsonParser.parseString(json).getAsJsonObject().get("sequence").getAsJsonPrimitive().isString());
 			assertEquals(response, EventJson.read(json, Fail2banResponse.class));

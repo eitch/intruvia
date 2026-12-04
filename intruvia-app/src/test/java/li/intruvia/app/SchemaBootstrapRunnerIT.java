@@ -22,7 +22,8 @@ import static org.junit.Assert.*;
 public class SchemaBootstrapRunnerIT {
 
 	private static final String CANARY = "bootstrap-secret-canary-42f3bc";
-	private static final String FAILURE = "Schema bootstrap failed; preserve the protected runtime and follow recovery instructions";
+	private static final String FAILURE
+			= "Schema bootstrap failed; preserve the protected runtime and follow recovery instructions";
 	private static final Path JAR = TestArtifacts.applicationJar();
 	private DatabaseFixture database;
 
@@ -33,7 +34,8 @@ public class SchemaBootstrapRunnerIT {
 
 	@After
 	public void dropDatabase() throws Exception {
-		if (this.database != null) this.database.close();
+		if (this.database != null)
+			this.database.close();
 	}
 
 	@Test(timeout = 180000)
@@ -53,7 +55,7 @@ public class SchemaBootstrapRunnerIT {
 		assertFalse(output.contains(CANARY));
 		assertFalse(output.contains("Application shutdown failed"));
 		try (var connection = this.database.faultConnection(); var statement = connection.createStatement();
-				var rows = statement.executeQuery("SELECT to_regclass('public.resources') IS NOT NULL")) {
+			 var rows = statement.executeQuery("SELECT to_regclass('public.resources') IS NOT NULL")) {
 			assertTrue(rows.next());
 			assertTrue(rows.getBoolean(1));
 		}
@@ -121,10 +123,15 @@ public class SchemaBootstrapRunnerIT {
 			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
 			while (child == null && runner.isAlive() && System.nanoTime() < deadline) {
 				try (var processes = ProcessHandle.current().descendants()) {
-					child = processes.filter(process -> Arrays.stream(process.info().arguments().orElse(new String[0]))
-							.anyMatch(this.database.runtime.toString()::equals)).findFirst().orElse(null);
+					child = processes
+							.filter(process -> Arrays
+									.stream(process.info().arguments().orElse(new String[0]))
+									.anyMatch(this.database.runtime.toString()::equals))
+							.findFirst()
+							.orElse(null);
 				}
-				if (child == null) Thread.sleep(10);
+				if (child == null)
+					Thread.sleep(10);
 			}
 			assertNotNull("Bootstrap child did not start", child);
 			assertArrayEquals("Unexpected bootstrap child arguments",
@@ -133,15 +140,21 @@ public class SchemaBootstrapRunnerIT {
 			String childEnvironment = "";
 			while (child.isAlive() && System.nanoTime() < deadline) {
 				childEnvironment = Files.readString(Path.of("/proc", Long.toString(child.pid()), "environ"));
-				if (childEnvironment.contains("INTRUVIA_BIND_ADDRESS=127.0.0.1\0")) break;
+				if (childEnvironment.contains("INTRUVIA_BIND_ADDRESS=127.0.0.1\0"))
+					break;
 				Thread.sleep(10);
 			}
-			Set<String> keys = Arrays.stream(childEnvironment.split("\0"))
+			Set<String> keys = Arrays
+					.stream(childEnvironment.split("\0"))
 					.filter(entry -> entry.contains("="))
-					.map(entry -> entry.substring(0, entry.indexOf('='))).collect(Collectors.toSet());
-			assertEquals(Set.of("DB_URL", "DB_USERNAME", "DB_PASSWORD", "DB_POOL_maximumPoolSize", "INTRUVIA_BIND_ADDRESS"), keys);
+					.map(entry -> entry.substring(0, entry.indexOf('=')))
+					.collect(Collectors.toSet());
+			assertEquals(
+					Set.of("DB_URL", "DB_USERNAME", "DB_PASSWORD", "DB_POOL_maximumPoolSize", "INTRUVIA_BIND_ADDRESS"),
+					keys);
 			for (String key : new String[]{"DB_URL", "DB_USERNAME", "DB_PASSWORD", "DB_POOL_maximumPoolSize"})
-				assertTrue("Bootstrap child is missing " + key, childEnvironment.contains(key + "=" + environment.get(key) + "\0"));
+				assertTrue("Bootstrap child is missing " + key,
+						childEnvironment.contains(key + "=" + environment.get(key) + "\0"));
 			assertTrue(childEnvironment.contains("INTRUVIA_BIND_ADDRESS=127.0.0.1\0"));
 			assertFalse(childEnvironment.contains("VIEWER_PASSWORD="));
 			assertFalse(childEnvironment.contains("INTRUVIA_VIEWER_PASSWORD_FILE="));
@@ -168,18 +181,26 @@ public class SchemaBootstrapRunnerIT {
 	public void parentShutdownTerminatesChild() throws Exception {
 		Path parentLog = Files.createTempFile(this.database.runtime, "parent-", ".log",
 				PosixFilePermissions.asFileAttribute(RuntimeLock.FILE_PERMISSIONS));
-		Process parent = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-				"-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), ShutdownProbe.class.getName(),
-				this.database.runtime.toString(), JAR.toString()).redirectErrorStream(true).redirectOutput(parentLog.toFile()).start();
+		Process parent = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-cp",
+				System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")),
+				ShutdownProbe.class.getName(), this.database.runtime.toString(), JAR.toString())
+				.redirectErrorStream(true)
+				.redirectOutput(parentLog.toFile())
+				.start();
 		ProcessHandle child = null;
 		try {
 			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
 			while (child == null && parent.isAlive() && System.nanoTime() < deadline) {
 				try (var processes = parent.descendants()) {
-					child = processes.filter(process -> Arrays.stream(process.info().arguments().orElse(new String[0]))
-							.anyMatch(this.database.runtime.toString()::equals)).findFirst().orElse(null);
+					child = processes
+							.filter(process -> Arrays
+									.stream(process.info().arguments().orElse(new String[0]))
+									.anyMatch(this.database.runtime.toString()::equals))
+							.findFirst()
+							.orElse(null);
 				}
-				if (child == null) Thread.sleep(10);
+				if (child == null)
+					Thread.sleep(10);
 			}
 			assertNotNull("Bootstrap child did not start", child);
 			parent.destroy();
@@ -188,9 +209,12 @@ public class SchemaBootstrapRunnerIT {
 			assertFalse(Files.readString(parentLog).contains(CANARY));
 			assertFalse(Files.readString(log()).contains(CANARY));
 		} finally {
-			if (child != null && child.isAlive()) child.destroyForcibly();
-			if (parent.isAlive()) parent.destroyForcibly();
-			if (child != null) child.onExit().get(5, TimeUnit.SECONDS);
+			if (child != null && child.isAlive())
+				child.destroyForcibly();
+			if (parent.isAlive())
+				parent.destroyForcibly();
+			if (child != null)
+				child.onExit().get(5, TimeUnit.SECONDS);
 			parent.waitFor(5, TimeUnit.SECONDS);
 		}
 	}
@@ -203,7 +227,8 @@ public class SchemaBootstrapRunnerIT {
 
 	private Map<String, String> productionEnvironment() throws Exception {
 		Map<String, String> environment = new HashMap<>(this.database.productionEnvironment());
-		String config = Files.readString(Path.of("src/main/runtime/config/StrolchConfiguration.xml"))
+		String config = Files
+				.readString(Path.of("src/main/runtime/config/StrolchConfiguration.xml"))
 				.replace("<allowSchemaCreation>false", "<allowSchemaCreation>true")
 				.replace("<databasePath></databasePath>",
 						"<databasePath>" + this.database.runtime.resolve("missing.mmdb") + "</databasePath>");
@@ -213,8 +238,10 @@ public class SchemaBootstrapRunnerIT {
 
 	private Path log() throws Exception {
 		try (var paths = Files.list(this.database.runtime)) {
-			return paths.filter(path -> path.getFileName().toString().startsWith("schema-bootstrap-"))
-					.findFirst().orElseThrow();
+			return paths
+					.filter(path -> path.getFileName().toString().startsWith("schema-bootstrap-"))
+					.findFirst()
+					.orElseThrow();
 		}
 	}
 }

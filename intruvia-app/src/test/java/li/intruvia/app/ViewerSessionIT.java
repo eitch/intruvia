@@ -2,15 +2,17 @@
 package li.intruvia.app;
 
 import com.google.gson.JsonParser;
-import li.intruvia.rest.session.ViewerException;
 import li.intruvia.rest.session.ViewerConfiguration;
+import li.intruvia.rest.session.ViewerException;
 import li.intruvia.rest.session.ViewerSessions;
 import li.strolch.privilege.handler.DefaultEncryptionHandler;
 import li.strolch.runtime.sessions.StrolchSessionHandler;
 import org.junit.Test;
 
 import java.net.URI;
-import java.net.http.*;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.*;
@@ -183,8 +185,12 @@ public class ViewerSessionIT {
 						adminSend(client, app, "GET", "/admin/machines", "", headers("Cookie", adminCookie)), 200);
 				assertFalse(machineList.body().contains(machineToken));
 				assertTrue(machineList.body().contains("edge-east"));
-				var machineRecord = JsonParser.parseString(machineList.body()).getAsJsonObject()
-						.getAsJsonArray("machines").get(0).getAsJsonObject();
+				var machineRecord = JsonParser
+						.parseString(machineList.body())
+						.getAsJsonObject()
+						.getAsJsonArray("machines")
+						.get(0)
+						.getAsJsonObject();
 				assertEquals("fail2ban", machineRecord.get("producer").getAsString());
 				var initialTokenMetadata = JsonParser
 						.parseString(machineList.body())
@@ -199,21 +205,23 @@ public class ViewerSessionIT {
 				assertTrue(Instant
 						.parse(initialTokenMetadata.get("validTo").getAsString())
 						.isAfter(Instant.now().plus(Duration.ofDays(3649))));
-				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east/producer", "{\"producer\":\"unknown\"}",
-						headers("Cookie", adminCookie)), 400);
-				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east/producer", "{\"producer\":\"crowdsec\"}",
-						headers("Cookie", adminCookie)), 200);
+				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east/producer",
+						"{\"producer\":\"unknown\"}", headers("Cookie", adminCookie)), 400);
+				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east/producer",
+						"{\"producer\":\"crowdsec\"}", headers("Cookie", adminCookie)), 200);
 				assertEquals("ingest.east=edge-east=crowdsec\n",
 						Files.readString(database.runtime.resolve("config/machine-identities.conf")));
 				Map<String, String> noCsrf = Map.of("Cookie", adminCookie, "Content-Type", "application/json");
-				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east/producer", "{\"producer\":\"fail2ban\"}",
-						noCsrf), 403);
+				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east/producer",
+						"{\"producer\":\"fail2ban\"}", noCsrf), 403);
 				check(adminSend(client, app, "PUT", "/admin/machines/ingest.east", "{\"instanceId\":\"edge-west\"}",
 						headers("Cookie", adminCookie)), 200);
 				assertEquals("ingest.east=edge-west=crowdsec\n",
 						Files.readString(database.runtime.resolve("config/machine-identities.conf")));
-				assertTrue(check(adminSend(client, app, "GET", "/admin/machines", "", headers("Cookie", adminCookie)), 200)
-						.body().contains("\"producer\":\"crowdsec\""));
+				assertTrue(
+						check(adminSend(client, app, "GET", "/admin/machines", "", headers("Cookie", adminCookie)), 200)
+								.body()
+								.contains("\"producer\":\"crowdsec\""));
 				assertEquals(Set.of(java.nio.file.attribute.PosixFilePermission.OWNER_READ,
 								java.nio.file.attribute.PosixFilePermission.OWNER_WRITE),
 						Files.getPosixFilePermissions(database.runtime.resolve("config/machine-identities.conf")));
@@ -291,8 +299,8 @@ public class ViewerSessionIT {
 				check(adminSend(client, app, "GET", "/admin/geoip", "", headers("Cookie", viewerCookie)), 403);
 				String adminLogin = "{\"username\":\"admin\",\"password\":\"" + ADMIN_PASSWORD + "\"}";
 				String adminCookie = cookie(check(send(client, app, "POST", adminLogin, headers()), 200));
-				var response = check(adminSend(client, app, "GET", "/admin/geoip", "",
-						headers("Cookie", adminCookie)), 200);
+				var response = check(adminSend(client, app, "GET", "/admin/geoip", "", headers("Cookie", adminCookie)),
+						200);
 				var status = JsonParser.parseString(response.body()).getAsJsonObject();
 				assertTrue(status.has("configured"));
 				assertTrue(status.has("available"));
@@ -424,8 +432,8 @@ public class ViewerSessionIT {
 				HttpResponse.BodyHandlers.ofString());
 	}
 
-	static HttpResponse<String> adminSend(HttpClient client, IntruviaApplication app, String method,
-			String path, String body, Map<String, String> headers) throws Exception {
+	static HttpResponse<String> adminSend(HttpClient client, IntruviaApplication app, String method, String path,
+			String body, Map<String, String> headers) throws Exception {
 		var request = HttpRequest.newBuilder(URI.create(base(app) + path)).timeout(Duration.ofSeconds(10));
 		headers.forEach(request::header);
 		var publisher = (method.equals("GET") || method.equals("DELETE")) && body.isEmpty() ?

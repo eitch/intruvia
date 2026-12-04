@@ -1,6 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.geo;
 
+import com.maxmind.db.DeserializationException;
+import com.maxmind.db.InvalidNetworkException;
+import com.maxmind.db.NetworksIterationException;
+import com.maxmind.db.Reader;
+import com.maxmind.db.Reader.FileMode;
+import com.maxmind.geoip2.DatabaseReader;
+import com.maxmind.geoip2.exception.GeoIp2Exception;
+import com.maxmind.geoip2.model.CityResponse;
+import li.intruvia.core.ingest.IpLiteral;
+import li.intruvia.core.model.GeoStatus;
+import li.intruvia.core.model.SecurityEvent.Geo;
+import li.strolch.agent.api.ComponentContainer;
+import li.strolch.agent.api.StrolchComponent;
+import li.strolch.runtime.configuration.ComponentConfiguration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.file.Files;
@@ -21,24 +38,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
-import com.maxmind.db.DeserializationException;
-import com.maxmind.db.InvalidNetworkException;
-import com.maxmind.db.NetworksIterationException;
-import com.maxmind.db.Reader;
-import com.maxmind.db.Reader.FileMode;
-import com.maxmind.geoip2.DatabaseReader;
-import com.maxmind.geoip2.exception.GeoIp2Exception;
-import com.maxmind.geoip2.model.CityResponse;
-import li.intruvia.core.ingest.IpLiteral;
-import li.intruvia.core.model.GeoStatus;
-import li.intruvia.core.model.SecurityEvent.Geo;
-import li.strolch.agent.api.ComponentContainer;
-import li.strolch.agent.api.StrolchComponent;
-import li.strolch.runtime.configuration.ComponentConfiguration;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-/** Owns a reusable local reader and staged replacements within the Strolch lifecycle. No network calls or ingestion transactions. */
+/**
+ * Owns a reusable local reader and staged replacements within the Strolch lifecycle. No network calls or ingestion
+ * transactions.
+ */
 public class GeoIpComponent extends StrolchComponent {
 	private static final Logger LOGGER = LoggerFactory.getLogger(GeoIpComponent.class);
 	private final ReentrantReadWriteLock lifecycle = new ReentrantReadWriteLock();
@@ -63,15 +66,18 @@ public class GeoIpComponent extends StrolchComponent {
 	private boolean updateFailed;
 	private ScheduledExecutorService updater;
 
-	/** Safe immutable snapshot for future protected diagnostics; no filesystem paths or exception details. */
+	/**
+	 * Safe immutable snapshot for future protected diagnostics; no filesystem paths or exception details.
+	 */
 	public record Diagnostics(boolean available, String databaseEdition, Instant databaseBuildAt,
-			Instant lastSuccessfulLoadAt, Duration databaseAge, boolean stale, boolean updateFailed) {
+							  Instant lastSuccessfulLoadAt, Duration databaseAge, boolean stale, boolean updateFailed) {
 	}
 
 	public record Status(boolean configured, boolean available, String databaseEdition, String description,
-			Integer ipVersion, List<String> languages, Long nodeCount, Long networkCount, Instant databaseBuildAt,
-			Instant lastSuccessfulLoadAt, Duration databaseAge, Duration staleAfter, boolean stale,
-			long updateIntervalSeconds, boolean updateFailed, Instant lastUpdateFailureAt, Map<GeoStatus, Long> lookups) {
+						 Integer ipVersion, List<String> languages, Long nodeCount, Long networkCount,
+	                     Instant databaseBuildAt, Instant lastSuccessfulLoadAt, Duration databaseAge,
+	                     Duration staleAfter, boolean stale, long updateIntervalSeconds, boolean updateFailed,
+	                     Instant lastUpdateFailureAt, Map<GeoStatus, Long> lookups) {
 		public Status {
 			languages = List.copyOf(languages);
 			lookups = Map.copyOf(lookups);
@@ -125,16 +131,22 @@ public class GeoIpComponent extends StrolchComponent {
 			if (!this.databasePath.isAbsolute())
 				throw new IllegalArgumentException("GeoIP databasePath must be absolute");
 		}
-		if (!java.util.Set.of("databasePath", "staleAfterSeconds", "updateIntervalSeconds").containsAll(configuration.getPropertyKeys()))
+		if (!java.util.Set
+				.of("databasePath", "staleAfterSeconds", "updateIntervalSeconds")
+				.containsAll(configuration.getPropertyKeys()))
 			throw new IllegalArgumentException("Unknown GeoIP setting");
 		try {
-			this.staleAfter = Duration.ofSeconds(Long.parseLong(configuration.getString("staleAfterSeconds", "1209600")));
+			this.staleAfter = Duration.ofSeconds(
+					Long.parseLong(configuration.getString("staleAfterSeconds", "1209600")));
 			this.updateIntervalSeconds = Long.parseLong(configuration.getString("updateIntervalSeconds", "60"));
 		} catch (NumberFormatException e) {
 			throw new IllegalArgumentException("Invalid GeoIP age or update interval");
 		}
-		if (this.staleAfter.isNegative() || this.staleAfter.isZero() || this.staleAfter.compareTo(Duration.ofDays(3650)) > 0 ||
-				this.updateIntervalSeconds < 1 || this.updateIntervalSeconds > 86400)
+		if (this.staleAfter.isNegative()
+				|| this.staleAfter.isZero()
+				|| this.staleAfter.compareTo(Duration.ofDays(3650)) > 0
+				|| this.updateIntervalSeconds < 1
+				|| this.updateIntervalSeconds > 86400)
 			throw new IllegalArgumentException("GeoIP age and update intervals must be positive");
 		super.initialize(configuration);
 	}
@@ -149,14 +161,17 @@ public class GeoIpComponent extends StrolchComponent {
 			if (this.databasePath != null) {
 				try {
 					// The live reader never depends on subsequent changes to the on-disk file.
-					this.reader = new DatabaseReader.Builder(this.databasePath.toFile()).fileMode(FileMode.MEMORY).build();
+					this.reader = new DatabaseReader.Builder(this.databasePath.toFile())
+							.fileMode(FileMode.MEMORY)
+							.build();
 					this.edition = this.reader.metadata().databaseType();
 					if (!this.edition.equals("GeoLite2-City") && !this.edition.equals("GeoIP2-City"))
 						throw new IllegalArgumentException("A City database is required");
 					captureMetadata(this.reader);
 					this.loadedAt = this.clock.instant();
 					this.readerGeneration++;
-				} catch (IOException | IllegalArgumentException | DateTimeException | ClassCastException | DeserializationException e) {
+				} catch (IOException | IllegalArgumentException | DateTimeException | ClassCastException |
+				         DeserializationException e) {
 					closeReader();
 					LOGGER.warn("GeoIP database could not be loaded; enrichment is UNAVAILABLE");
 				}
@@ -182,7 +197,9 @@ public class GeoIpComponent extends StrolchComponent {
 		}
 	}
 
-	/** Consumes databasePath + ".staged". Publish that file by rename, never by writing it in place. */
+	/**
+	 * Consumes databasePath + ".staged". Publish that file by rename, never by writing it in place.
+	 */
 	public synchronized boolean replaceStagedDatabase() {
 		Path candidatePath = null;
 		DatabaseReader candidate = null;
@@ -226,7 +243,8 @@ public class GeoIpComponent extends StrolchComponent {
 				if (!this.running)
 					return false;
 				// No non-atomic fallback: an unsupported filesystem retains the current reader and file.
-				Files.move(candidatePath, this.databasePath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+				Files.move(candidatePath, this.databasePath, StandardCopyOption.ATOMIC_MOVE,
+						StandardCopyOption.REPLACE_EXISTING);
 				closeReader();
 				this.reader = candidate;
 				candidate = null;
@@ -239,12 +257,13 @@ public class GeoIpComponent extends StrolchComponent {
 			} finally {
 				this.lifecycle.writeLock().unlock();
 			}
-		} catch (IOException | GeoIp2Exception | IllegalArgumentException | DateTimeException |
-				ClassCastException | DeserializationException | NetworksIterationException | InvalidNetworkException e) {
+		} catch (IOException | GeoIp2Exception | IllegalArgumentException | DateTimeException | ClassCastException |
+		         DeserializationException | NetworksIterationException | InvalidNetworkException e) {
 			this.lifecycle.writeLock().lock();
 			try {
 				if (!this.updateFailed)
-					LOGGER.warn("GeoIP update rejected; retaining previous database (further warnings suppressed until successful update)");
+					LOGGER.warn(
+							"GeoIP update rejected; retaining previous database (further warnings suppressed until successful update)");
 				this.updateFailed = true;
 				this.lastUpdateFailureAt = this.clock.instant();
 			} finally {
@@ -263,7 +282,9 @@ public class GeoIpComponent extends StrolchComponent {
 		}
 	}
 
-	/** Input must be a validated literal. Invalid caller input is a validation error, not a database failure. */
+	/**
+	 * Input must be a validated literal. Invalid caller input is a validation error, not a database failure.
+	 */
 	public Geo enrich(String literal) {
 		InetAddress address = InetAddress.ofLiteral(IpLiteral.normalize(literal));
 		String lookedUpAt = this.clock.instant().toString();
@@ -277,9 +298,11 @@ public class GeoIpComponent extends StrolchComponent {
 				var response = this.reader.tryCity(address);
 				return counted(response.isPresent() ? map(response.get(), lookedUpAt, this.edition, this.buildAt) :
 						empty(GeoStatus.NOT_FOUND, "maxmind", this.edition, this.buildAt, lookedUpAt));
-			} catch (IOException | GeoIp2Exception | IllegalArgumentException | ClassCastException | DeserializationException e) {
+			} catch (IOException | GeoIp2Exception | IllegalArgumentException | ClassCastException |
+			         DeserializationException e) {
 				if (this.lookupFailureReported.compareAndSet(false, true))
-					LOGGER.warn("GeoIP lookup failed; enrichment returns ERROR (further warnings suppressed until restart)");
+					LOGGER.warn(
+							"GeoIP lookup failed; enrichment returns ERROR (further warnings suppressed until restart)");
 				return counted(empty(GeoStatus.ERROR, "maxmind", this.edition, this.buildAt, lookedUpAt));
 			}
 		} finally {
@@ -296,8 +319,8 @@ public class GeoIpComponent extends StrolchComponent {
 		var metadata = source.metadata();
 		this.edition = metadata.databaseType();
 		Map<String, String> descriptions = metadata.description();
-		this.description = descriptions == null ? null : descriptions.getOrDefault("en",
-				descriptions.values().stream().findFirst().orElse(null));
+		this.description = descriptions == null ? null :
+				descriptions.getOrDefault("en", descriptions.values().stream().findFirst().orElse(null));
 		this.ipVersion = metadata.ipVersion();
 		this.languages = metadata.languages() == null ? List.of() : List.copyOf(metadata.languages());
 		this.nodeCount = metadata.nodeCount();
@@ -307,7 +330,9 @@ public class GeoIpComponent extends StrolchComponent {
 	private void countNetworks(long generation, Path path) {
 		this.lifecycle.readLock().lock();
 		try {
-			if (!this.running || this.reader == null || this.readerGeneration != generation || Thread.currentThread().isInterrupted())
+			if (!this.running || this.reader == null || this.readerGeneration != generation || Thread
+					.currentThread()
+					.isInterrupted())
 				return;
 		} finally {
 			this.lifecycle.readLock().unlock();
@@ -322,7 +347,7 @@ public class GeoIpComponent extends StrolchComponent {
 				count++;
 			}
 		} catch (IOException | NetworksIterationException | InvalidNetworkException | DeserializationException |
-				IllegalArgumentException | ClassCastException e) {
+				 IllegalArgumentException | ClassCastException e) {
 			if (!Thread.currentThread().isInterrupted())
 				LOGGER.warn("GeoIP network count could not be completed");
 			return;

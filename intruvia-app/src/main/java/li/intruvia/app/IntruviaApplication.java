@@ -32,7 +32,9 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Properties;
 
-/** Owns the HTTP and Strolch lifecycles. */
+/**
+ * Owns the HTTP and Strolch lifecycles.
+ */
 public final class IntruviaApplication implements AutoCloseable {
 	private static final Logger logger = LoggerFactory.getLogger(IntruviaApplication.class);
 	private final StrolchAgent agent;
@@ -98,15 +100,17 @@ public final class IntruviaApplication implements AutoCloseable {
 		var admission = new TokenBucket(limits.globalPerSecond(), limits.globalBurst());
 		var api = new IntruviaRestApplication(() -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities,
 				() -> this.agent.getContainer().getComponent(ServiceHandler.class), limits, admission);
-		this.viewers = new ViewerSessions(() -> this.agent.getContainer().getComponent(StrolchSessionHandler.class), viewer, clock);
+		this.viewers = new ViewerSessions(() -> this.agent.getContainer().getComponent(StrolchSessionHandler.class),
+				viewer, clock);
 		api.viewers(this.viewers, () -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities,
 				this.alertingSettings);
 		api.register(new li.intruvia.rest.ops.DiagnosticsResource(this.viewers, this::diagnosticSnapshot));
 		api.register(new li.intruvia.rest.session.GeoIpStatusResource(this.viewers, this::geoIpStatusSnapshot));
-		JakartaWebSocketServletContainerInitializer.configure(context,
-				(servletContext, container) -> {});
-		context.addServlet(new ServletHolder(new EventStreamServlet(
-				() -> this.agent.getContainer().getComponent(EventStreamComponent.class), admission)), "/api/v1/events/stream");
+		JakartaWebSocketServletContainerInitializer.configure(context, (servletContext, container) -> {
+		});
+		context.addServlet(new ServletHolder(
+				new EventStreamServlet(() -> this.agent.getContainer().getComponent(EventStreamComponent.class),
+						admission)), "/api/v1/events/stream");
 		context.addServlet(new ServletHolder(new ServletContainer(api)), "/api/v1/*");
 		this.server.setHandler(context);
 	}
@@ -123,10 +127,15 @@ public final class IntruviaApplication implements AutoCloseable {
 	}
 
 	boolean ready() {
-		if (this.requests.stopping() || this.agent.getContainer().getState() != ComponentState.STARTED) return false;
-		if (!this.readinessProbe.tryAcquire()) return false;
-		try (var connection = ((li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler) this.agent.getContainer()
-				.getComponent(li.strolch.persistence.api.PersistenceHandler.class)).getConnection("defaultRealm")) {
+		if (this.requests.stopping() || this.agent.getContainer().getState() != ComponentState.STARTED)
+			return false;
+		if (!this.readinessProbe.tryAcquire())
+			return false;
+		try (var connection = (
+				(li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler) this.agent
+						.getContainer()
+						.getComponent(li.strolch.persistence.api.PersistenceHandler.class)).getConnection(
+				"defaultRealm")) {
 			return connection.isValid(2);
 		} catch (java.sql.SQLException | RuntimeException e) {
 			return false;
@@ -141,28 +150,43 @@ public final class IntruviaApplication implements AutoCloseable {
 		var stream = container.getComponent(EventStreamComponent.class);
 		return new Diagnostics(this.diagnostics.counts(), stream.connectionCount(), stream.queueDisconnectCount(),
 				new GeoDiagnostics(geo.available(), geo.databaseEdition(), string(geo.databaseBuildAt()),
-						string(geo.lastSuccessfulLoadAt()), geo.databaseAge() == null ? null : geo.databaseAge().getSeconds(),
-						geo.stale(), geo.updateFailed()), stream.limits());
+						string(geo.lastSuccessfulLoadAt()),
+						geo.databaseAge() == null ? null : geo.databaseAge().getSeconds(), geo.stale(),
+						geo.updateFailed()), stream.limits());
 	}
+
 	private Object geoIpStatusSnapshot() {
 		var status = this.agent.getContainer().getComponent(li.intruvia.core.geo.GeoIpComponent.class).status();
 		java.util.Map<String, Long> lookups = new java.util.LinkedHashMap<>();
 		status.lookups().forEach((key, value) -> lookups.put(key.name(), value));
 		return new GeoIpStatus(status.configured(), status.available(), status.databaseEdition(), status.description(),
-				status.ipVersion(), status.languages(), status.nodeCount(), status.networkCount(), string(status.databaseBuildAt()),
-				string(status.lastSuccessfulLoadAt()), status.databaseAge() == null ? null : status.databaseAge().getSeconds(),
+				status.ipVersion(), status.languages(), status.nodeCount(), status.networkCount(),
+				string(status.databaseBuildAt()), string(status.lastSuccessfulLoadAt()),
+				status.databaseAge() == null ? null : status.databaseAge().getSeconds(),
 				status.staleAfter().getSeconds(), status.stale(), status.updateIntervalSeconds(), status.updateFailed(),
 				string(status.lastUpdateFailureAt()), java.util.Map.copyOf(lookups));
 	}
-	private static String string(java.time.Instant value) { return value == null ? null : value.toString(); }
+
+	private static String string(java.time.Instant value) {
+		return value == null ? null : value.toString();
+	}
+
 	private record Diagnostics(li.intruvia.rest.ops.RuntimeDiagnostics.Counts ingestion, int streamConnections,
-			long queueDisconnects, GeoDiagnostics geoIp, li.intruvia.rest.stream.StreamLimits streamLimits) {}
+							   long queueDisconnects, GeoDiagnostics geoIp,
+	                           li.intruvia.rest.stream.StreamLimits streamLimits) {
+	}
+
 	private record GeoDiagnostics(boolean available, String databaseEdition, String databaseBuildAt,
-			String lastSuccessfulLoadAt, Long databaseAgeSeconds, boolean stale, boolean updateFailed) {}
+								  String lastSuccessfulLoadAt, Long databaseAgeSeconds, boolean stale,
+	                              boolean updateFailed) {
+	}
+
 	private record GeoIpStatus(boolean configured, boolean available, String databaseEdition, String description,
-			Integer ipVersion, java.util.List<String> languages, Long nodeCount, Long networkCount, String databaseBuildAt,
-			String lastSuccessfulLoadAt, Long databaseAgeSeconds, long staleAfterSeconds, boolean stale,
-			long updateIntervalSeconds, boolean updateFailed, String lastUpdateFailureAt, java.util.Map<String, Long> lookups) {}
+							   Integer ipVersion, java.util.List<String> languages, Long nodeCount, Long networkCount,
+	                           String databaseBuildAt, String lastSuccessfulLoadAt, Long databaseAgeSeconds,
+	                           long staleAfterSeconds, boolean stale, long updateIntervalSeconds, boolean updateFailed,
+	                           String lastUpdateFailureAt, java.util.Map<String, Long> lookups) {
+	}
 
 	StrolchAgent agent() {
 		return this.agent;
@@ -200,9 +224,11 @@ public final class IntruviaApplication implements AutoCloseable {
 	}
 
 	public static void main(String[] args) {
-		try { run(args); }
-		catch (Exception e) {
-			StartupFailure failure = e instanceof StartupFailure startup ? startup : new StartupFailure("application startup", e);
+		try {
+			run(args);
+		} catch (Exception e) {
+			StartupFailure failure = e instanceof StartupFailure startup ? startup :
+					new StartupFailure("application startup", e);
 			StartupFailureLog.record(failure);
 			throw failure;
 		}
@@ -210,7 +236,8 @@ public final class IntruviaApplication implements AutoCloseable {
 
 	private static void run(String[] args) throws Exception {
 		if (args.length < 1 || args.length > 2)
-			throw new IllegalArgumentException("Usage: java -jar intruvia-app-0.0.1.jar <runtime-directory> [port; default 8080]");
+			throw new IllegalArgumentException(
+					"Usage: java -jar intruvia-app-0.0.1.jar <runtime-directory> [port; default 8080]");
 		int port = args.length == 2 ? Integer.parseInt(args[1]) : 8080;
 		try (IntruviaApplication application = new IntruviaApplication(Path.of(args[0]), port)) {
 			Thread shutdown = new Thread(() -> {

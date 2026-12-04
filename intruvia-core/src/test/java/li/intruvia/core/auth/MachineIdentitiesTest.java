@@ -15,7 +15,8 @@ import java.util.Set;
 import static org.junit.Assert.*;
 
 public class MachineIdentitiesTest {
-	@Rule public TemporaryFolder temporary = new TemporaryFolder();
+	@Rule
+	public TemporaryFolder temporary = new TemporaryFolder();
 
 	@Test
 	public void changesAreLiveAtomicAndPersistedWithOwnerOnlyPermissions() throws Exception {
@@ -27,7 +28,8 @@ public class MachineIdentitiesTest {
 		identities.setInstance("producer", "server-a");
 		assertEquals(Map.of("producer", "server-a"), identities.instances());
 		assertEquals("producer=server-a\n", Files.readString(file));
-		assertEquals(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE), Files.getPosixFilePermissions(file));
+		assertEquals(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
+				Files.getPosixFilePermissions(file));
 		assertEquals(Map.of("producer", "server-a"), MachineIdentities.load(file).instances());
 
 		assertThrows(IllegalArgumentException.class, () -> identities.setInstance("other", "server-a"));

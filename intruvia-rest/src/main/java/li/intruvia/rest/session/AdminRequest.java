@@ -24,7 +24,8 @@ final class AdminRequest {
 		return read(headers, body, allowed, Set.of());
 	}
 
-	static Map<String, String> read(HttpHeaders headers, InputStream body, Set<String> allowed, Set<String> booleanFields) {
+	static Map<String, String> read(HttpHeaders headers, InputStream body, Set<String> allowed,
+			Set<String> booleanFields) {
 		MediaType media = headers.getMediaType();
 		if (media == null || !media.isCompatible(MediaType.APPLICATION_JSON_TYPE) || !media
 				.getParameters()
@@ -34,7 +35,8 @@ final class AdminRequest {
 		try {
 			byte[] bytes = body.readNBytes(8193);
 			if (bytes.length > 8192)
-				throw ViewerHttp.failure(413, "The request body exceeds the 8 KB limit. Reduce the submitted data and try again.");
+				throw ViewerHttp.failure(413,
+						"The request body exceeds the 8 KB limit. Reduce the submitted data and try again.");
 			String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
 			try (var reader = new JsonReader(new StringReader(text))) {
 				reader.setStrictness(Strictness.STRICT);
@@ -44,12 +46,13 @@ final class AdminRequest {
 					String key = reader.nextName();
 					JsonToken value = reader.peek();
 					if (!allowed.contains(key) || fields.containsKey(key) || (
-							value != JsonToken.STRING
-								&& value != JsonToken.NUMBER
-								&& (value != JsonToken.BOOLEAN || !booleanFields.contains(key))))
+							value != JsonToken.STRING && value != JsonToken.NUMBER && (
+									value != JsonToken.BOOLEAN
+											|| !booleanFields.contains(key))))
 						throw ViewerHttp.failure(400,
 								"The request contains an unsupported field or value type. Use true or false for checkbox fields.");
-					fields.put(key, value == JsonToken.BOOLEAN ? Boolean.toString(reader.nextBoolean()) : reader.nextString());
+					fields.put(key,
+							value == JsonToken.BOOLEAN ? Boolean.toString(reader.nextBoolean()) : reader.nextString());
 				}
 				reader.endObject();
 				if (reader.peek() != JsonToken.END_DOCUMENT)
@@ -74,7 +77,8 @@ final class AdminRequest {
 		if (value == null || value.isBlank() || value.length() > maximum || value
 				.chars()
 				.anyMatch(Character::isISOControl))
-			throw ViewerHttp.failure(400, "Field '" + name + "' must be non-empty and no longer than " + maximum + " characters.");
+			throw ViewerHttp.failure(400,
+					"Field '" + name + "' must be non-empty and no longer than " + maximum + " characters.");
 		return value.strip();
 	}
 

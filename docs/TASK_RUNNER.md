@@ -20,7 +20,8 @@ It enables outbound network access inside the sandbox and grants write access to
 sandboxing. The shell propagates CLI failures using `pipefail`; task completion remains a ledger outcome, not an
 interpretation of the process exit code.
 
-An exclusive nonblocking `flock` on `.next-task.lock` lasts for the run and is released when the processes exit. The empty
+An exclusive nonblocking `flock` on `.next-task.lock` lasts for the run and is released when the processes exit. The
+empty
 lock file remains intentionally.
 
 This coordinates script invocations only, not other editors or agent sessions. `--dry-run` prints the workspace,

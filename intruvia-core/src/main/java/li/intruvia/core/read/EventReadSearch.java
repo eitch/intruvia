@@ -38,12 +38,13 @@ final class EventReadSearch extends ResourceSearch {
 		return this.trusted ? ResourceSearch.class.getName() : EventReadService.READ_PRIVILEGE;
 	}
 
-	List<SecurityEvent> window(StrolchTransaction tx, long after, long through, int limit, boolean latest, String searchIp,
-			String searchMachineId) {
+	List<SecurityEvent> window(StrolchTransaction tx, long after, long through, int limit, boolean latest,
+			String searchIp, String searchMachineId) {
 		types(TYPE_SECURITY_EVENT);
-		where(resource -> sequence(resource) > after && sequence(resource) <= through &&
-				(searchIp == null || searchIp.equals(resource.getString(BAG_SUBJECT, PARAM_IP))) &&
-				(searchMachineId == null || searchMachineId.equals(resource.getString(BAG_SOURCE, PARAM_INSTANCE_ID))));
+		where(resource -> sequence(resource) > after && sequence(resource) <= through && (
+				searchIp == null
+						|| searchIp.equals(resource.getString(BAG_SUBJECT, PARAM_IP))) && (
+				searchMachineId == null || searchMachineId.equals(resource.getString(BAG_SOURCE, PARAM_INSTANCE_ID))));
 		Comparator<Resource> order = Comparator.comparingLong(EventReadSearch::sequence);
 		// Keep only limit candidates while scanning the cached realm, rather than sorting all retained resources.
 		var candidates = new PriorityQueue<>(limit, latest ? order : order.reversed());

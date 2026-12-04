@@ -81,13 +81,13 @@ manual recovery note. It never force-pushes, rolls back, retries an external act
 or silently retries an announcement. Since local Git, GitHub and Mastodon operations
 cannot be one transaction, a failure may leave partial state:
 
-| Failure point | Before another action |
-|---|---|
+| Failure point                           | Before another action                                                                                                                                        |
+|-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Version edit or PostgreSQL verification | Inspect all five POMs and verification output. Correct the issue and start a newly reviewed release attempt; the script leaves local changes for inspection. |
-| Release commit, tag, or either push | Inspect local and remote branch/tag state. Complete only the missing operation after confirming the exact commit and ref; never overwrite a ref. |
-| GitHub release creation | Check GitHub for a release that may have succeeded despite a client/network error before retrying. The branch and tag may already be public. |
-| Next-SNAPSHOT commit/push | The GitHub release may already exist. Inspect the five POMs and branch, then complete the development transition manually without force. |
-| Mastodon request | The server may have accepted the post before the client reported failure. Check the account before manually retrying to avoid duplicate public posts. |
+| Release commit, tag, or either push     | Inspect local and remote branch/tag state. Complete only the missing operation after confirming the exact commit and ref; never overwrite a ref.             |
+| GitHub release creation                 | Check GitHub for a release that may have succeeded despite a client/network error before retrying. The branch and tag may already be public.                 |
+| Next-SNAPSHOT commit/push               | The GitHub release may already exist. Inspect the five POMs and branch, then complete the development transition manually without force.                     |
+| Mastodon request                        | The server may have accepted the post before the client reported failure. Check the account before manually retrying to avoid duplicate public posts.        |
 
 The isolated regression suite uses local Git repositories and controlled `gh`/`curl`
 doubles; it never publishes to real services:

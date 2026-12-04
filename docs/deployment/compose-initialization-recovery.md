@@ -23,7 +23,8 @@ services because HTTP does not encrypt viewer credentials or session cookies.
 
 TLS termination is the operator's responsibility. Startup/provisioning diagnostics are kept in
 `/var/log/intruvia/startup-failures.log`, backed by the bundle's `state/app-logs` directory. The log records a stage and
-safe stack details, never arbitrary exception messages or credentials, and does not contain the one-time viewer password.
+safe stack details, never arbitrary exception messages or credentials, and does not contain the one-time viewer
+password.
 
 If the output is missed, stop the app and run the packaged `/usr/local/bin/intruvia-reset-viewer-password` command via
 `docker compose run --rm --no-deps -T --entrypoint ... app`. It takes the runtime lock, replaces only the existing
@@ -75,12 +76,14 @@ Changing `.env` alone is not an ownership migration and never triggers recursive
 ### Repair a database credential mismatch
 
 Compose's `db` healthcheck connects to hostname `db` over the private database network using `INTRUVIA_DB_USERNAME` and
-`INTRUVIA_DB_PASSWORD`, the same authentication route used by the app. If that check fails, dependent `docker compose up`
+`INTRUVIA_DB_PASSWORD`, the same authentication route used by the app. If that check fails, dependent
+`docker compose up`
 startup remains blocked.
 
 Commands using `docker compose run --no-deps app` bypass the dependency health gate, but the app still authenticates to
 `db` and will fail startup until the mismatch is repaired. PostgreSQL's `POSTGRES_*` values and the bootstrap use of
-`INTRUVIA_DB_*` initialize a **new** `state/postgres` directory only; `INTRUVIA_DB_*` still configure app and healthcheck
+`INTRUVIA_DB_*` initialize a **new** `state/postgres` directory only; `INTRUVIA_DB_*` still configure app and
+healthcheck
 connections.
 
 Editing `INTRUVIA_DB_PASSWORD` does not change the role password in an existing database directory. Do not remove or
@@ -90,7 +93,8 @@ Use the Compose file and application image from the same deployment release. Do 
 releases when repairing a credential mismatch.
 
 If the value was changed accidentally, restore the existing password from the protected credential record. To
-intentionally set a new application-role password, stop app writers and connect as an authorized PostgreSQL administrator:
+intentionally set a new application-role password, stop app writers and connect as an authorized PostgreSQL
+administrator:
 
 ```bash
 docker compose stop app
@@ -112,9 +116,11 @@ reconciled safely, keep the database and runtime intact and use the coordinated 
 
 ### If initialization fails
 
-1. Stop the application and all other database and privilege-file writers. Preserve the entire database, runtime and logs
+1. Stop the application and all other database and privilege-file writers. Preserve the entire database, runtime and
+   logs
    before investigating. Treat them as sensitive. Inspect the persistent app log at
-   `/var/log/intruvia/startup-failures.log` for the failed stage and safe stack details. The protected `.intruvia-staging`
+   `/var/log/intruvia/startup-failures.log` for the failed stage and safe stack details. The protected
+   `.intruvia-staging`
    and `.intruvia-bootstrap` directories may also contain diagnostic logs and secrets.
 2. If the runtime contains only `.intruvia.lock` and there is no `.intruvia-initializing` marker, correct the reported
    input, permission, connection or empty-database problem before retrying. Do not point initialization at an existing
@@ -127,6 +133,7 @@ reconciled safely, keep the database and runtime intact and use the coordinated 
    separately and deliberately create a **new** empty database and **new** empty runtime with a new protected initial
    password. Never reset an existing installation automatically.
 
-If initialization reached `.intruvia-initialized` and the in-progress marker is absent but startup output was missed, use
+If initialization reached `.intruvia-initialized` and the in-progress marker is absent but startup output was missed,
+use
 the stopped-app password reset described above. Keep the matching database and runtime together:
 restoring either alone can roll back privilege secrets, users or event cursors independently of the other.

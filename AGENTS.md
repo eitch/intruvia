@@ -17,7 +17,8 @@ The guidelines should be taken from the Strolch Framework Source Code:
 - **Java**: JDK 25 or higher (modern Strolch projects target Java 24/25).
 - **Maven**: Maven 3.6+ (e.g. Maven 3.10+).
 
-Before building or testing, use Bash to verify both `java -version` and `mvn -version`. Maven must report JDK 25 or newer.
+Before building or testing, use Bash to verify both `java -version` and `mvn -version`. Maven must report JDK 25 or
+newer.
 
 Non-interactive shells may not load `~/.bashrc` or initialize SDKMAN automatically. If Java or Maven is missing or the
 versions are unsuitable, initialize SDKMAN when available:

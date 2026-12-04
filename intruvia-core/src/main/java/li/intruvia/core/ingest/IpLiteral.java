@@ -3,9 +3,12 @@ package li.intruvia.core.ingest;
 
 import java.net.InetAddress;
 
-/** Strict literals only. InetAddress.ofLiteral never invokes a name service. */
+/**
+ * Strict literals only. InetAddress.ofLiteral never invokes a name service.
+ */
 public final class IpLiteral {
-	private IpLiteral() {}
+	private IpLiteral() {
+	}
 
 	public static String normalize(String value) {
 		if (value == null || value.isEmpty() || value.length() > 45 || !value.matches("[0-9a-fA-F:.]+"))
@@ -40,7 +43,7 @@ public final class IpLiteral {
 		int bestLength = 1;
 		for (int i = 0; i < words.length; i++)
 			words[i] = (bytes[i * 2] & 255) << 8 | (bytes[i * 2 + 1] & 255);
-		for (int i = 0; i < words.length;) {
+		for (int i = 0; i < words.length; ) {
 			if (words[i] != 0) {
 				i++;
 				continue;

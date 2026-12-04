@@ -3,7 +3,7 @@
 const CONFIG_PATH = '/etc/crowdsec/notifications/intruvia.yaml';
 
 export function crowdsecSetupPython() {
-	return `import getpass,json,os,sys,warnings
+    return `import getpass,json,os,sys,warnings
 origin=sys.argv[1]
 path=sys.argv[2]
 try:
@@ -57,17 +57,17 @@ print("Created "+path+". Add intruvia to an existing profile and reload CrowdSec
 }
 
 function quote(value) {
-	return `'${value.replaceAll("'", "'\\''")}'`;
+    return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 export function crowdsecInstallCommand(origin) {
-	let url;
-	try {
-		url = new URL(origin);
-	} catch {
-		return null;
-	}
-	if (url.protocol !== 'https:' || url.origin !== origin) return null;
-	const script = `exec(${JSON.stringify(crowdsecSetupPython())})`;
-	return `sudo python3 -c ${quote(script)} ${quote(origin)} ${quote(CONFIG_PATH)}`;
+    let url;
+    try {
+        url = new URL(origin);
+    } catch {
+        return null;
+    }
+    if (url.protocol !== 'https:' || url.origin !== origin) return null;
+    const script = `exec(${JSON.stringify(crowdsecSetupPython())})`;
+    return `sudo python3 -c ${quote(script)} ${quote(origin)} ${quote(CONFIG_PATH)}`;
 }

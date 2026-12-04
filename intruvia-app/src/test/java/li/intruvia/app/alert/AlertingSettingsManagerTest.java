@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.app.alert;
 
-import li.intruvia.rest.session.AlertingSettingsService;
 import com.sun.net.httpserver.HttpServer;
+import li.intruvia.rest.session.AlertingSettingsService;
 import org.junit.Test;
 
 import java.net.InetSocketAddress;
@@ -24,8 +24,10 @@ public class AlertingSettingsManagerTest {
 		Path file = directory.resolve("alerts.properties");
 		var manager = manager(file);
 		try {
-			var first = manager.create(update("https://gotify.example.org/message", "X-Gotify-Key", "private-token", false));
-			var second = manager.create(update("https://other.example.org/notify", "Authorization", "other-secret", false));
+			var first = manager.create(
+					update("https://gotify.example.org/message", "X-Gotify-Key", "private-token", false));
+			var second = manager.create(
+					update("https://other.example.org/notify", "Authorization", "other-secret", false));
 			Path firstFile = directory.resolve("alerts.d").resolve(first.id() + ".properties");
 			Path secondFile = directory.resolve("alerts.d").resolve(second.id() + ".properties");
 			assertEquals(2, manager.snapshots().size());
@@ -34,7 +36,8 @@ public class AlertingSettingsManagerTest {
 			assertEquals(AlertFiles.FILE_PERMISSIONS, Files.getPosixFilePermissions(firstFile));
 			assertEquals("private-token", properties(firstFile).getProperty("authentication.header.value"));
 
-			var preserved = manager.update(first.id(), update("https://gotify.example.org/message", "X-Gotify-Key", "", false));
+			var preserved = manager.update(first.id(),
+					update("https://gotify.example.org/message", "X-Gotify-Key", "", false));
 			assertTrue(preserved.authenticationConfigured());
 			assertEquals("private-token", properties(firstFile).getProperty("authentication.header.value"));
 
@@ -43,7 +46,8 @@ public class AlertingSettingsManagerTest {
 			assertNull(properties(firstFile).getProperty("authentication.header.value"));
 			assertEquals("other-secret", properties(secondFile).getProperty("authentication.header.value"));
 			manager.delete(second.id());
-			assertEquals(List.of(first.id()), manager.snapshots().stream().map(AlertingSettingsService.Snapshot::id).toList());
+			assertEquals(List.of(first.id()),
+					manager.snapshots().stream().map(AlertingSettingsService.Snapshot::id).toList());
 		} finally {
 			manager.close();
 			deleteTree(directory);
@@ -71,8 +75,8 @@ public class AlertingSettingsManagerTest {
 				AlertingConfiguration.load(file), Clock.systemUTC());
 		try {
 			restarted.start();
-			assertEquals(List.of("legacy", additionalId), restarted.snapshots().stream()
-					.map(AlertingSettingsService.Snapshot::id).toList());
+			assertEquals(List.of("legacy", additionalId),
+					restarted.snapshots().stream().map(AlertingSettingsService.Snapshot::id).toList());
 		} finally {
 			restarted.close();
 			deleteTree(directory);
@@ -99,9 +103,9 @@ public class AlertingSettingsManagerTest {
 					() -> manager.update(endpoint.id(), update("https://changed.example.org/message", "", "", false)));
 			assertEquals(snapshot, manager.snapshots());
 			assertArrayEquals(saved, Files.readAllBytes(savedFile));
-			assertThrows(IllegalArgumentException.class,
-					() -> manager.update(endpoint.id(), new AlertingSettingsService.Update("", true, "Event", 5, false, "Summary", 5,
-							24, 5, "", "", false)));
+			assertThrows(IllegalArgumentException.class, () -> manager.update(endpoint.id(),
+					new AlertingSettingsService.Update("", true, "Event", 5, false, "Summary", 5, 24, 5, "", "",
+							false)));
 			assertArrayEquals(saved, Files.readAllBytes(savedFile));
 		} finally {
 			manager.close();
@@ -170,7 +174,8 @@ public class AlertingSettingsManagerTest {
 	private static void deleteTree(Path directory) throws Exception {
 		if (Files.exists(directory.resolve("alerts.d"))) {
 			try (var files = Files.list(directory.resolve("alerts.d"))) {
-				for (Path file : files.toList()) Files.deleteIfExists(file);
+				for (Path file : files.toList())
+					Files.deleteIfExists(file);
 			}
 			Files.deleteIfExists(directory.resolve("alerts.d"));
 		}

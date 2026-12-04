@@ -1,23 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.app;
 
-import java.nio.file.Files;
-import java.time.Instant;
-import java.util.UUID;
-
-import li.intruvia.core.model.*;
+import li.intruvia.core.model.EventStreamState;
+import li.intruvia.core.model.GeoStatus;
+import li.intruvia.core.model.IngestReceipt;
+import li.intruvia.core.model.SecurityEvent;
 import li.intruvia.core.persistence.EventRepository;
 import li.strolch.persistence.api.StrolchTransactionException;
 import li.strolch.persistence.postgresql.PostgreSqlStrolchTransaction;
 import org.junit.Test;
+
+import java.nio.file.Files;
+import java.time.Instant;
+import java.util.UUID;
 
 import static org.junit.Assert.*;
 
 public class PersistenceIT {
 	private final EventRepository repository = new EventRepository();
 	private final SecurityEvent event = fixture();
-	private final IngestReceipt receipt = new IngestReceipt("receipt-fixture", "server-a", this.event.source().eventId(),
-			"a".repeat(64), this.event.id(), "1", "2026-10-28T12:00:00Z");
+	private final IngestReceipt receipt = new IngestReceipt("receipt-fixture", "server-a",
+			this.event.source().eventId(), "a".repeat(64), this.event.id(), "1", "2026-10-28T12:00:00Z");
 
 	@Test(timeout = 60000)
 	public void persistsAllModelsAcrossRestartAndRollsBackFailedTransaction() throws Exception {
@@ -37,17 +40,22 @@ public class PersistenceIT {
 			}
 			// Disable creation on restart: existing schema and model must be reused.
 			var config = database.runtime.resolve("config/StrolchConfiguration.xml");
-			Files.writeString(config, Files.readString(config).replace("<allowSchemaCreation>true", "<allowSchemaCreation>false"));
+			Files.writeString(config,
+					Files.readString(config).replace("<allowSchemaCreation>true", "<allowSchemaCreation>false"));
 			try (var app = new IntruviaApplication(database.runtime, 0)) {
 				app.start();
 				assertStored(app);
 				database.rejectRollbackFixture();
 				app.agent().getContainer().getPrivilegeHandler().runAsAgent(ctx -> {
 					assertThrows(StrolchTransactionException.class, () -> {
-						try (var tx = app.agent().openTx(ctx.getCertificate(), "FailedFixture", false).rollbackOnFailure()) {
+						try (var tx = app
+								.agent()
+								.openTx(ctx.getCertificate(), "FailedFixture", false)
+								.rollbackOnFailure()) {
 							this.repository.addEvent(tx, fixture());
-							this.repository.addReceipt(tx, new IngestReceipt("rolled-back", "server-a", UUID.randomUUID(),
-									"b".repeat(64), UUID.randomUUID(), "2", "2026-10-28T12:00:00Z"));
+							this.repository.addReceipt(tx,
+									new IngestReceipt("rolled-back", "server-a", UUID.randomUUID(), "b".repeat(64),
+											UUID.randomUUID(), "2", "2026-10-28T12:00:00Z"));
 							this.repository.updateStreamState(tx, new EventStreamState("2", "0"));
 							tx.commitOnClose();
 						}
@@ -70,7 +78,8 @@ public class PersistenceIT {
 				assertEquals(new EventStreamState("1", "0"), this.repository.streamState(tx));
 				assertEquals(java.util.List.of(this.event), this.repository.events(tx, 1000));
 				assertTrue(this.repository.receipt(tx, "rolled-back").isEmpty());
-				assertEquals("0.0.1", tx.getResourceBy("Migrations", "migrations", true).getString("currentCodeVersion"));
+				assertEquals("0.0.1",
+						tx.getResourceBy("Migrations", "migrations", true).getString("currentCodeVersion"));
 			}
 		});
 	}
@@ -82,20 +91,24 @@ public class PersistenceIT {
 			String original = Files.readString(path);
 			for (String invalid : new String[]{original.replace("CACHED", "TRANSIENT"),
 					original.replace("<allowSchemaDrop>false", "<allowSchemaDrop>true"),
-					original.replace("<realms>defaultRealm", "<realms>anotherRealm")
-							.replace("<dataStoreMode>CACHED</dataStoreMode>", "<dataStoreMode.anotherRealm>CACHED</dataStoreMode.anotherRealm>")}) {
+					original.replace("<realms>defaultRealm", "<realms>anotherRealm").replace(
+							"<dataStoreMode>CACHED</dataStoreMode>",
+							"<dataStoreMode.anotherRealm>CACHED</dataStoreMode.anotherRealm>")}) {
 				Files.writeString(path, invalid);
-				var error = assertThrows(IllegalStateException.class, () -> new IntruviaApplication(database.runtime, 0));
+				var error = assertThrows(IllegalStateException.class,
+						() -> new IntruviaApplication(database.runtime, 0));
 				assertTrue(error.getMessage().contains("CACHED PostgreSQL"));
 			}
 		}
 	}
 
 	private static SecurityEvent fixture() {
-		return new SecurityEvent(1, UUID.randomUUID(), "1", new SecurityEvent.Source("fail2ban", "server-a", UUID.randomUUID()),
-				"network.security", "ban", Instant.parse("2026-09-28T12:00:00Z").toString(), "2026-09-28T12:00:01Z",
+		return new SecurityEvent(1, UUID.randomUUID(), "1",
+				new SecurityEvent.Source("fail2ban", "server-a", UUID.randomUUID()), "network.security", "ban",
+				Instant.parse("2026-09-28T12:00:00Z").toString(), "2026-09-28T12:00:01Z",
 				new SecurityEvent.Subject("2001:db8::42"), new SecurityEvent.Observer("server-a"),
 				new SecurityEvent.Attributes(new SecurityEvent.Fail2ban("sshd", null)),
-				new SecurityEvent.Geo(GeoStatus.NON_PUBLIC, null, null, null, null, null, null, null, null, null, null, null));
+				new SecurityEvent.Geo(GeoStatus.NON_PUBLIC, null, null, null, null, null, null, null, null, null, null,
+						null));
 	}
 }

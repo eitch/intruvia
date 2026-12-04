@@ -13,435 +13,868 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 - Current task: **None**.
 - Next task: **None**.
 - Completed: **50 / 50**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
-- Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below, including application UID/GID handling, first-start administration, version-qualified Docker tags, unified release/Mastodon flow, metrics, optional HTTP alerting, alert administration, and responsive account controls.
-- Foundational decisions specify the MVP boundary, Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack, module boundaries, generic event model, local MaxMind enrichment, authenticated ingestion/viewing, durable replay and map highlighting.
-- Dependency pins, application bootstrap, event contracts, persistence, ingestion, viewer sessions, snapshot/history reads, WebSocket streaming, browser recovery, deployment and release procedures have recorded verification evidence. Historical failures, environment limits and later follow-ups are described in the execution log.
+- Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
+  persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
+  remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
+  administration, version-qualified Docker tags, unified release/Mastodon flow, metrics, optional HTTP alerting, alert
+  administration, and responsive account controls.
+- Foundational decisions specify the MVP boundary, Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack, module
+  boundaries, generic event model, local MaxMind enrichment, authenticated ingestion/viewing, durable replay and map
+  highlighting.
+- Dependency pins, application bootstrap, event contracts, persistence, ingestion, viewer sessions, snapshot/history
+  reads, WebSocket streaming, browser recovery, deployment and release procedures have recorded verification evidence.
+  Historical failures, environment limits and later follow-ups are described in the execution log.
 
 ## Status conventions
 
-`TODO` = not started; `IN_PROGRESS` = the single active task; `BLOCKED` = cannot proceed, with a recorded reason and next action; `DONE` = acceptance criteria passed and evidence recorded. At most one task may be IN_PROGRESS. Change the summary counts, current/next task and update date whenever status changes.
+`TODO` = not started; `IN_PROGRESS` = the single active task; `BLOCKED` = cannot proceed, with a recorded reason and
+next action; `DONE` = acceptance criteria passed and evidence recorded. At most one task may be IN_PROGRESS. Change the
+summary counts, current/next task and update date whenever status changes.
 
 ## Task ledger
 
-| Task | Title | Dependencies | Status | Evidence / blocker |
-|---|---|---|---|---|
-| 001 | Verify and pin the Strolch runtime baseline | — | DONE | Decision (retired task note; see the architecture guide and Git history), [probe](../probes/runtime-baseline/pom.xml), verification (historical output retained in Git history), checksums (historical output retained in Git history). Clean verify: 2 tests passed; REST/WebSocket/lifecycle and Jakarta namespace verified. |
-| 002 | Create the Maven modules and application skeleton | 001 | DONE | Architecture (retired task note; see the architecture guide and Git history), clean verify (historical output retained in Git history), process smoke (historical output retained in Git history). Four modules; 2 integration tests passed; packaged page/health and Strolch/Jetty shutdown verified. |
-| 003 | Define event DTOs and Strolch model mapping | 002 | DONE | Mapping (retired task note; see the architecture guide and Git history), [schema](api/v1.schema.json), [fixture](api/event-v1.json), clean verify (historical output retained in Git history). 7 contract tests and 2 existing integration tests passed. |
-| 004 | Configure durable Strolch persistence | 003 | DONE | Local snapshot verification (historical output retained in Git history), binary checksums (historical output retained in Git history), design (retired task note; see the architecture guide and Git history). 7 contract tests and 4 PostgreSQL integration tests passed; restart, rollback, migration, isolation and configuration guards verified. |
-| 005 | Integrate Strolch PAT machine authentication | 002 | DONE | Design/provisioning (retired task note; see the architecture guide and Git history), real-PAT and full regression (historical output retained in Git history), lifecycle probe (historical output retained in Git history), source review (historical output retained in Git history), hashes (historical output retained in Git history). 9 unit/HTTP + 4 integration + 2 probe tests pass; historical race resolved upstream. |
-| 006 | Implement Fail2ban validation and normalization | 003 | DONE | Validation table/design (retired task note; see the architecture guide and Git history), full verify (historical output retained in Git history), framework hashes (historical output retained in Git history). Strict bounded parsing, canonical IP/time/digest, trusted envelope mapping and separate age policy; 15 unit/HTTP + 4 PostgreSQL integration tests pass. |
-| 007 | Implement local GeoIP enrichment | 003 | DONE | Design/fixture provenance (retired task note; see the architecture guide and Git history), full acceptance (historical output retained in Git history), review (historical output retained in Git history), artifact hashes (historical output retained in Git history). Real MaxMind reader, lifecycle/configuration, address policy and safe result mapping; 24 unit/HTTP + 4 PostgreSQL/application tests passed. |
-| 008 | Add safe GeoIP database replacement | 007 | DONE | [Design/update procedure](architecture/geoip-database-updates.md), full verification (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). Validated staged atomic replacement, concurrent lookup safety, diagnostics and external update example; 30 unit/HTTP + 4 integration tests passed. |
-| 009 | Implement atomic ingestion and deduplication | 004, 006, 007 | DONE | Design (retired task note; see the architecture guide and Git history), full verification (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). Serialized Strolch service/command with receipt recheck and atomic sequence; 30 unit/HTTP + 10 integration tests passed. |
-| 010 | Expose the authenticated ingestion endpoint | 005, 009 | DONE | Design/configuration (retired task note; see the architecture guide and Git history), full verification (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). PAT-authenticated POST, bounded parsing, global/instance admission and safe responses; 33 unit/HTTP + 14 PostgreSQL/application integration tests passed. |
-| 011 | Add authenticated viewer sessions | 002, 005 | DONE | Design/provisioning (retired task note; see the architecture guide and Git history), full acceptance (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). Framework cookie sessions, exact Origin/CSRF, read authorization, PAT separation, logout/expiry; 34 unit/HTTP + 17 PostgreSQL/application tests passed. |
-| 012 | Implement bounded snapshots and cursor history | 004, 009, 011 | DONE | Design (retired task note; see the architecture guide and Git history), full acceptance (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). Locked bounded snapshots, fixed-through pagination, strict/expired cursors and viewer-only reads; 34 unit/HTTP + 22 PostgreSQL/application tests passed. |
-| 013 | Implement bounded retention and receipt cleanup | 009, 012 | DONE | [Design/configuration](architecture/event-retention.md), full acceptance (historical output retained in Git history), review (historical output retained in Git history), artifact hashes (historical output retained in Git history). Atomic prefix pruning/minAfter, independent receipt expiry/capacity, daily lifecycle sweep; 36 unit/HTTP + 28 PostgreSQL/application tests passed. |
-| 014 | Implement the ordered WebSocket event stream | 010, 011, 012, 013 | DONE | Design/protocol (retired task note; see the architecture guide and Git history), full verification (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). Origin/session/PAT boundary, ordered durable replay/live polling, post-commit wakeup, bounded async queue/deadlines, retention resync and shutdown; 40 unit/HTTP + 35 PostgreSQL/application integration tests passed. |
-| 015 | Build the viewer shell and initial map | 011, 012 | DONE | Design/provenance (retired task note; see the architecture guide and Git history), acceptance (historical output retained in Git history), clean verify (historical output retained in Git history), browser results (historical output retained in Git history), screenshot (historical output retained in Git history), hashes (historical output retained in Git history). Local Leaflet/Natural Earth, authenticated bounded snapshot, safe details, unmapped/empty/error states; 40 unit/HTTP + 35 integration tests and real-session Chromium smoke pass. |
-| 016 | Add immediate per-event visual highlighting | 014, 015 | DONE | Design (retired task note; see the architecture guide and Git history), acceptance (historical output retained in Git history), clean verify (historical output retained in Git history), browser (historical output retained in Git history), overlap (historical output retained in Git history), hashes (historical output retained in Git history). Incremental live model, independent three-second halos/list highlights, overlap count, reduced motion, off-screen action and 1000-event eviction; 75 Maven tests pass; foreground receipt-to-next-frame p95 40.1 ms (30 arrivals). |
-| 017 | Implement browser reconnect and resynchronization | 016 | DONE | Design (retired task note; see the architecture guide and Git history), acceptance (historical output retained in Git history), clean verify (historical output retained in Git history), browser (historical output retained in Git history), recovered view (historical output retained in Git history), hashes (historical output retained in Git history). Applied-cursor replay, bounded jitter, session/hello deadlines, visible resnapshot, hidden-event count and lifecycle cleanup; 75 Maven tests and recovery/snapshot/live browser suites pass. |
-| 018 | Ship the Fail2ban action and notification helper | 010 | DONE | Design (retired task note; see the architecture guide and Git history), [installation](../integrations/fail2ban/README.md), acceptance (historical output retained in Git history), helper tests (historical output retained in Git history), deadline setup (historical output retained in Git history), real Fail2ban smoke (historical output retained in Git history), Maven verify (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). |
-| 019 | Complete runtime configuration and diagnostics | 008, 010, 013, 014 | DONE | [Design](architecture/runtime-configuration.md), acceptance (historical output retained in Git history), clean verify (historical output retained in Git history), review (historical output retained in Git history), application hashes (historical output retained in Git history), framework hashes (historical output retained in Git history). 85 tests pass; real DB outage/recovery, operator authorization, counters/IDs, draining commit/restart, socket/reader closure and scaled log rollover. |
-| 020 | Verify the full MVP and capacity targets | 017, 018, 019 | DONE | Report/limits (historical output retained in Git history), method (retired task note; see the architecture guide and Git history), clean verify (historical output retained in Git history), capacity (historical output retained in Git history), raw audit (historical output retained in Git history), browser (historical output retained in Git history), hashes (historical output retained in Git history). 87 Maven tests and browser/helper/action suites pass; 3100 commits, two browsers/identities, 100000 retained. Combined p95 951/961ms; burst-only p95 9171/9163ms (separate 1s burst target not met). |
-| 021 | Document and verify deployment and recovery | 018, 019 | DONE | [Guide](DEPLOYMENT.md), design (retired task note; see the architecture guide and Git history), acceptance/limits (historical output retained in Git history), clean verify (historical output retained in Git history), rehearsal (historical output retained in Git history), browser (historical output retained in Git history), hashes (historical output retained in Git history). 87 Maven tests pass; fresh packaged runtime, TLS/WSS, scoped PAT rotation/revocation, whole-database/runtime restore and ahead-cursor browser resnapshot pass. |
-| 022 | Perform the MVP release review | 020, 021 | DONE | Release review completed; 87 Maven tests, all three browser suites and 10 helper tests passed. Exact release checks, capacity caveats and historical outcomes are summarized in this ledger. |
-| 023 | Package a Compose deployment bundle | 022 | DONE | Prior first-install/admin, release, upgrade, bind-storage, auth and recovery evidence is retained. Arbitrary application UID/GID follow-up passed for default `10001:10001` and custom `23456:34567`, including private ownership/modes, invalid values, startup/restart, password reset and offline operations; exact checks below. |
-| 024 | Automate GitHub source releases and announcements | 022 | DONE | Source-only and unified release workflows pass their isolated suites. Unified Mastodon preview, captured message, final posting order, input validation, cancellation and ambiguous failure recovery pass without external publication; exact checks below. |
-| 025 | Generate and recover initial account passwords without plaintext files | 023 | DONE | Generated initial credential, protected one-time console output, runtime-locked reset and compatibility guide; historical viewer-baseline verification is retained and fresh-install administrator semantics are updated under task 023. See execution log below; published `0.0.2` does not contain this change. |
-| 026 | Allow HTTP origins and persist actionable startup diagnostics | 023, 025 | DONE | HTTP/HTTPS origin and cookie tests, safe persistent startup diagnostics, packaged-entrypoint failure checks, PostgreSQL-backed Maven verify and HTTP Compose/Caddy configuration checks passed; see execution log below. |
-| 027 | Publish version-qualified Docker tags | 023, 024 | DONE | Both workflows publish major, minor and full-version tags, plus mutable `latest` only for non-SNAPSHOT versions; SNAPSHOT suffix detection is case-insensitive. Stable/SNAPSHOT/qualified versions and tag/push failures are covered. Prior and follow-up evidence is retained below. |
-| 028 | Simplify deployment onboarding and Fail2ban setup | 018, 021 | DONE | Release-bundle setup sequence, attached first-start exit/password behavior, subsequent Compose startup, PostgreSQL integration and packaged Compose checks passed; no release was published; see execution log. |
-| 029 | Downloadable Fail2ban onboarding | 018, 023, 028 | DONE | Short token-free browser command downloads a credential-free public launcher; readable setup sections, protected installer flow, and default SSH setup are covered by Python, Node, REST packaging, and app authentication tests. See latest execution-log entry. |
-| 030 | Machine-first provisioning and long-lived tokens | 005, 023, 029 | DONE | Machine-ID defaults, optional overrides, 3650-day/practical non-expiring PAT issuance and rotation, browser flows, and PostgreSQL restart/revocation lifecycle passed; see execution log. |
-| 031 | Usable access administration | 023, 029, 030 | DONE | Separate accessible user/machine lists, later installer access, additive token rotation and one-time secret protection; browser and installer checks passed, see execution log. |
-| 032 | Refresh the Intruvia web interface | 031 | DONE | Design (retired task note; see the architecture guide and Git history), verification and screenshots (historical output retained in Git history), login (historical output retained in Git history), viewer (historical output retained in Git history), admin (historical output retained in Git history). Dark responsive login/viewer/access console, four bounded-snapshot metrics, themed map/event details, and differentiated admin actions; Maven, installer and 015/016/023/032 browser checks passed. |
-| 033 | Clarify user and machine administration | 032 | DONE | Desktop screenshot (historical output retained in Git history), mobile screenshot (historical output retained in Git history). Responsive user/machine tables, create/detail dialogs and shared confirmation dialog; Maven, Node, admin/UI browser regressions and whitespace checks passed. See execution log. |
-| 034 | Show GeoIP database status in administration | 008, 031 | DONE | Immutable GeoIP status snapshot, guarded asynchronous startup count, immediate replacement count, admin-only uncached status API and independent safe-rendering GeoIP tab. 14 core tests, 5 PostgreSQL-backed `ViewerSessionIT` tests and 9 Node tests pass; Maven unit reactor and whitespace checks pass. Broad integration run had one unrelated session-limit threshold mismatch; see execution log. |
-| 035 | Persist viewer sessions by default | 011, 021 | DONE | Template and first-start provisioning enable persistence; absent and false template cases are covered by unit tests, with PostgreSQL-backed provisioner coverage. Existing runtimes remain untouched; manual opt-in/out and session-token backup protection are documented. Exact evidence follows. |
-| 036 | Add a security metrics dashboard | 012, 015, 034 | DONE | Authenticated event metrics API, deterministic aggregation, safe auto-refresh dashboard and map/dashboard navigation; unit, Node and PostgreSQL-backed `EventReadIT` checks pass. See execution log. |
-| 037 | Add configurable HTTP alerting | 002, 004, 012 | DONE | Optional Gotify-compatible event pushes and recurring summaries, protected state, and lifecycle-managed event polling; unit and PostgreSQL-backed delivery/lifecycle checks pass. See execution log below. |
-| 038 | Configure HTTP alerting in the administration UI | 032, 037 | DONE | Authenticated UI/API settings, protected persistence and immediate runtime updates require no backend edits or restarts. Native checkbox JSON is accepted, validation feedback is actionable, and failures appear in an accessible global dialog; see execution log below. |
-| 039 | Simplify the header account controls | 032 | DONE | Map/Dashboard remain visible; Manage access and Log out are grouped under the username with admin-only access, keyboard/outside/navigation/session dismissal, active-admin indication and 320px support. See execution log for focused tests, browser evidence and subsequent unrelated-worktree failures. |
-| 040 | Add IP lookup links to event details and alert pushes | 015, 037 | DONE | Safe CrowdSec CTI and Shodan links in event details and Gotify event pushes; Java, Node, IDE build, syntax and whitespace checks passed. See execution log. |
-| 041 | Highlight event sources in the map event stream | 015, 036 | DONE | Event stream labels safely use allowlisted Fail2ban teal and CrowdSec orange classes matching map markers and legend swatches; unknown sources remain neutral. Node, syntax, IDE build and whitespace checks passed. See execution log. |
-| 042 | Remove the historical GeoIP degradation banner | 015, 034 | DONE | Removed the history-derived map warning while preserving individual GeoIP reasons, rolling metrics and administrator diagnostics. Node, syntax, IDE build and whitespace checks passed; browser smoke prerequisites were unavailable. See execution log. |
-| 043 | Search retained events by IP address | 012, 013, 015, 032 | DONE | Authenticated exact-IP search, fixed-through pagination and retention expiry; focused PostgreSQL-backed integration, Node, IDE build, syntax and whitespace evidence recorded below. |
-| 044 | Navigate from event IPs to retained-event search | 043 | DONE | Accessible snapshot/live IP actions open and run retained-history search; safe text, missing-IP, callback/navigation and delayed-snapshot behavior covered. Full web suite (57), IDE build, syntax and whitespace checks passed; no browser E2E run. See execution log. |
-| 045 | Present IP-search event details in a header and table | 043, 044 | DONE | Shared IP overview with validated CrowdSec/Shodan links and labeled reference GeoIP; accessible paginated table preserves per-event source details/times/GeoIP and safe text, while replaced/expired searches clear stale results. Full web suite (57), syntax, IDE build and whitespace checks passed; no browser E2E. See execution log. |
-| 046 | Remove GeoIP observations from IP-search event rows | 045 | DONE | Five-column event table omits per-event GeoIP while the overview retains its labeled reference observation; focused/full Node, syntax, IDE build and whitespace checks passed. No browser E2E. See execution log. |
-| 047 | Navigate from dashboard IP rankings to retained-event search | 036, 043 | DONE | Most active IP entries with original keys are accessible buttons that navigate to and immediately run retained-event search; missing keys and non-IP rankings stay noninteractive. Focused/full web tests, syntax, IDE build and whitespace checks passed. No browser E2E. See execution log. |
-| 048 | Search retained events by machine | 043, 047 | DONE | Authenticated exact `source.instanceId` search uses fixed-head pagination and expiry semantics; machine actions navigate from the event stream, Dashboard and administration. PostgreSQL integration, web tests, syntax, IDE build and whitespace checks passed; no browser E2E. See execution log. |
-| 049 | Add location to machine event search and omit received time from search tables | 046, 048 | DONE | Machine rows include safe per-event location with unavailable fallback; both IP and machine tables omit Received while IP overview reference GeoIP remains. Focused/full web tests, syntax, whitespace and ledger checks passed; no browser E2E. See execution log. |
-| 050 | Simplify README prose and audit documentation paragraphs | None | DONE | Simplified README sections and split dense prose in project guides. Audited 18 tracked Markdown files: 646 prose paragraphs, none over three sentences; structured list continuations and historical log entries preserved. 133 local links/heading anchors resolve; 12 external links skipped. IDE build and `git diff --check` passed; no browser verification (documentation-only). See execution log. |
+| Task | Title                                                                          | Dependencies       | Status | Evidence / blocker                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+|------|--------------------------------------------------------------------------------|--------------------|--------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 001  | Verify and pin the Strolch runtime baseline                                    | —                  | DONE   | Decision (retired task note; see the architecture guide and Git history), [probe](../probes/runtime-baseline/pom.xml), verification (historical output retained in Git history), checksums (historical output retained in Git history). Clean verify: 2 tests passed; REST/WebSocket/lifecycle and Jakarta namespace verified.                                                                                                                                                                                                                                                                                          |
+| 002  | Create the Maven modules and application skeleton                              | 001                | DONE   | Architecture (retired task note; see the architecture guide and Git history), clean verify (historical output retained in Git history), process smoke (historical output retained in Git history). Four modules; 2 integration tests passed; packaged page/health and Strolch/Jetty shutdown verified.                                                                                                                                                                                                                                                                                                                  |
+| 003  | Define event DTOs and Strolch model mapping                                    | 002                | DONE   | Mapping (retired task note; see the architecture guide and Git history), [schema](api/v1.schema.json), [fixture](api/event-v1.json), clean verify (historical output retained in Git history). 7 contract tests and 2 existing integration tests passed.                                                                                                                                                                                                                                                                                                                                                                |
+| 004  | Configure durable Strolch persistence                                          | 003                | DONE   | Local snapshot verification (historical output retained in Git history), binary checksums (historical output retained in Git history), design (retired task note; see the architecture guide and Git history). 7 contract tests and 4 PostgreSQL integration tests passed; restart, rollback, migration, isolation and configuration guards verified.                                                                                                                                                                                                                                                                   |
+| 005  | Integrate Strolch PAT machine authentication                                   | 002                | DONE   | Design/provisioning (retired task note; see the architecture guide and Git history), real-PAT and full regression (historical output retained in Git history), lifecycle probe (historical output retained in Git history), source review (historical output retained in Git history), hashes (historical output retained in Git history). 9 unit/HTTP + 4 integration + 2 probe tests pass; historical race resolved upstream.                                                                                                                                                                                         |
+| 006  | Implement Fail2ban validation and normalization                                | 003                | DONE   | Validation table/design (retired task note; see the architecture guide and Git history), full verify (historical output retained in Git history), framework hashes (historical output retained in Git history). Strict bounded parsing, canonical IP/time/digest, trusted envelope mapping and separate age policy; 15 unit/HTTP + 4 PostgreSQL integration tests pass.                                                                                                                                                                                                                                                 |
+| 007  | Implement local GeoIP enrichment                                               | 003                | DONE   | Design/fixture provenance (retired task note; see the architecture guide and Git history), full acceptance (historical output retained in Git history), review (historical output retained in Git history), artifact hashes (historical output retained in Git history). Real MaxMind reader, lifecycle/configuration, address policy and safe result mapping; 24 unit/HTTP + 4 PostgreSQL/application tests passed.                                                                                                                                                                                                    |
+| 008  | Add safe GeoIP database replacement                                            | 007                | DONE   | [Design/update procedure](architecture/geoip-database-updates.md), full verification (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). Validated staged atomic replacement, concurrent lookup safety, diagnostics and external update example; 30 unit/HTTP + 4 integration tests passed.                                                                                                                                                                                                                            |
+| 009  | Implement atomic ingestion and deduplication                                   | 004, 006, 007      | DONE   | Design (retired task note; see the architecture guide and Git history), full verification (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). Serialized Strolch service/command with receipt recheck and atomic sequence; 30 unit/HTTP + 10 integration tests passed.                                                                                                                                                                                                                                                 |
+| 010  | Expose the authenticated ingestion endpoint                                    | 005, 009           | DONE   | Design/configuration (retired task note; see the architecture guide and Git history), full verification (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). PAT-authenticated POST, bounded parsing, global/instance admission and safe responses; 33 unit/HTTP + 14 PostgreSQL/application integration tests passed.                                                                                                                                                                                                  |
+| 011  | Add authenticated viewer sessions                                              | 002, 005           | DONE   | Design/provisioning (retired task note; see the architecture guide and Git history), full acceptance (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). Framework cookie sessions, exact Origin/CSRF, read authorization, PAT separation, logout/expiry; 34 unit/HTTP + 17 PostgreSQL/application tests passed.                                                                                                                                                                                                       |
+| 012  | Implement bounded snapshots and cursor history                                 | 004, 009, 011      | DONE   | Design (retired task note; see the architecture guide and Git history), full acceptance (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). Locked bounded snapshots, fixed-through pagination, strict/expired cursors and viewer-only reads; 34 unit/HTTP + 22 PostgreSQL/application tests passed.                                                                                                                                                                                                                   |
+| 013  | Implement bounded retention and receipt cleanup                                | 009, 012           | DONE   | [Design/configuration](architecture/event-retention.md), full acceptance (historical output retained in Git history), review (historical output retained in Git history), artifact hashes (historical output retained in Git history). Atomic prefix pruning/minAfter, independent receipt expiry/capacity, daily lifecycle sweep; 36 unit/HTTP + 28 PostgreSQL/application tests passed.                                                                                                                                                                                                                               |
+| 014  | Implement the ordered WebSocket event stream                                   | 010, 011, 012, 013 | DONE   | Design/protocol (retired task note; see the architecture guide and Git history), full verification (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history). Origin/session/PAT boundary, ordered durable replay/live polling, post-commit wakeup, bounded async queue/deadlines, retention resync and shutdown; 40 unit/HTTP + 35 PostgreSQL/application integration tests passed.                                                                                                                                          |
+| 015  | Build the viewer shell and initial map                                         | 011, 012           | DONE   | Design/provenance (retired task note; see the architecture guide and Git history), acceptance (historical output retained in Git history), clean verify (historical output retained in Git history), browser results (historical output retained in Git history), screenshot (historical output retained in Git history), hashes (historical output retained in Git history). Local Leaflet/Natural Earth, authenticated bounded snapshot, safe details, unmapped/empty/error states; 40 unit/HTTP + 35 integration tests and real-session Chromium smoke pass.                                                         |
+| 016  | Add immediate per-event visual highlighting                                    | 014, 015           | DONE   | Design (retired task note; see the architecture guide and Git history), acceptance (historical output retained in Git history), clean verify (historical output retained in Git history), browser (historical output retained in Git history), overlap (historical output retained in Git history), hashes (historical output retained in Git history). Incremental live model, independent three-second halos/list highlights, overlap count, reduced motion, off-screen action and 1000-event eviction; 75 Maven tests pass; foreground receipt-to-next-frame p95 40.1 ms (30 arrivals).                              |
+| 017  | Implement browser reconnect and resynchronization                              | 016                | DONE   | Design (retired task note; see the architecture guide and Git history), acceptance (historical output retained in Git history), clean verify (historical output retained in Git history), browser (historical output retained in Git history), recovered view (historical output retained in Git history), hashes (historical output retained in Git history). Applied-cursor replay, bounded jitter, session/hello deadlines, visible resnapshot, hidden-event count and lifecycle cleanup; 75 Maven tests and recovery/snapshot/live browser suites pass.                                                             |
+| 018  | Ship the Fail2ban action and notification helper                               | 010                | DONE   | Design (retired task note; see the architecture guide and Git history), [installation](../integrations/fail2ban/README.md), acceptance (historical output retained in Git history), helper tests (historical output retained in Git history), deadline setup (historical output retained in Git history), real Fail2ban smoke (historical output retained in Git history), Maven verify (historical output retained in Git history), review (historical output retained in Git history), hashes (historical output retained in Git history).                                                                            |
+| 019  | Complete runtime configuration and diagnostics                                 | 008, 010, 013, 014 | DONE   | [Design](architecture/runtime-configuration.md), acceptance (historical output retained in Git history), clean verify (historical output retained in Git history), review (historical output retained in Git history), application hashes (historical output retained in Git history), framework hashes (historical output retained in Git history). 85 tests pass; real DB outage/recovery, operator authorization, counters/IDs, draining commit/restart, socket/reader closure and scaled log rollover.                                                                                                              |
+| 020  | Verify the full MVP and capacity targets                                       | 017, 018, 019      | DONE   | Report/limits (historical output retained in Git history), method (retired task note; see the architecture guide and Git history), clean verify (historical output retained in Git history), capacity (historical output retained in Git history), raw audit (historical output retained in Git history), browser (historical output retained in Git history), hashes (historical output retained in Git history). 87 Maven tests and browser/helper/action suites pass; 3100 commits, two browsers/identities, 100000 retained. Combined p95 951/961ms; burst-only p95 9171/9163ms (separate 1s burst target not met). |
+| 021  | Document and verify deployment and recovery                                    | 018, 019           | DONE   | [Guide](DEPLOYMENT.md), design (retired task note; see the architecture guide and Git history), acceptance/limits (historical output retained in Git history), clean verify (historical output retained in Git history), rehearsal (historical output retained in Git history), browser (historical output retained in Git history), hashes (historical output retained in Git history). 87 Maven tests pass; fresh packaged runtime, TLS/WSS, scoped PAT rotation/revocation, whole-database/runtime restore and ahead-cursor browser resnapshot pass.                                                                 |
+| 022  | Perform the MVP release review                                                 | 020, 021           | DONE   | Release review completed; 87 Maven tests, all three browser suites and 10 helper tests passed. Exact release checks, capacity caveats and historical outcomes are summarized in this ledger.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 023  | Package a Compose deployment bundle                                            | 022                | DONE   | Prior first-install/admin, release, upgrade, bind-storage, auth and recovery evidence is retained. Arbitrary application UID/GID follow-up passed for default `10001:10001` and custom `23456:34567`, including private ownership/modes, invalid values, startup/restart, password reset and offline operations; exact checks below.                                                                                                                                                                                                                                                                                    |
+| 024  | Automate GitHub source releases and announcements                              | 022                | DONE   | Source-only and unified release workflows pass their isolated suites. Unified Mastodon preview, captured message, final posting order, input validation, cancellation and ambiguous failure recovery pass without external publication; exact checks below.                                                                                                                                                                                                                                                                                                                                                             |
+| 025  | Generate and recover initial account passwords without plaintext files         | 023                | DONE   | Generated initial credential, protected one-time console output, runtime-locked reset and compatibility guide; historical viewer-baseline verification is retained and fresh-install administrator semantics are updated under task 023. See execution log below; published `0.0.2` does not contain this change.                                                                                                                                                                                                                                                                                                       |
+| 026  | Allow HTTP origins and persist actionable startup diagnostics                  | 023, 025           | DONE   | HTTP/HTTPS origin and cookie tests, safe persistent startup diagnostics, packaged-entrypoint failure checks, PostgreSQL-backed Maven verify and HTTP Compose/Caddy configuration checks passed; see execution log below.                                                                                                                                                                                                                                                                                                                                                                                                |
+| 027  | Publish version-qualified Docker tags                                          | 023, 024           | DONE   | Both workflows publish major, minor and full-version tags, plus mutable `latest` only for non-SNAPSHOT versions; SNAPSHOT suffix detection is case-insensitive. Stable/SNAPSHOT/qualified versions and tag/push failures are covered. Prior and follow-up evidence is retained below.                                                                                                                                                                                                                                                                                                                                   |
+| 028  | Simplify deployment onboarding and Fail2ban setup                              | 018, 021           | DONE   | Release-bundle setup sequence, attached first-start exit/password behavior, subsequent Compose startup, PostgreSQL integration and packaged Compose checks passed; no release was published; see execution log.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 029  | Downloadable Fail2ban onboarding                                               | 018, 023, 028      | DONE   | Short token-free browser command downloads a credential-free public launcher; readable setup sections, protected installer flow, and default SSH setup are covered by Python, Node, REST packaging, and app authentication tests. See latest execution-log entry.                                                                                                                                                                                                                                                                                                                                                       |
+| 030  | Machine-first provisioning and long-lived tokens                               | 005, 023, 029      | DONE   | Machine-ID defaults, optional overrides, 3650-day/practical non-expiring PAT issuance and rotation, browser flows, and PostgreSQL restart/revocation lifecycle passed; see execution log.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 031  | Usable access administration                                                   | 023, 029, 030      | DONE   | Separate accessible user/machine lists, later installer access, additive token rotation and one-time secret protection; browser and installer checks passed, see execution log.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 032  | Refresh the Intruvia web interface                                             | 031                | DONE   | Design (retired task note; see the architecture guide and Git history), verification and screenshots (historical output retained in Git history), login (historical output retained in Git history), viewer (historical output retained in Git history), admin (historical output retained in Git history). Dark responsive login/viewer/access console, four bounded-snapshot metrics, themed map/event details, and differentiated admin actions; Maven, installer and 015/016/023/032 browser checks passed.                                                                                                         |
+| 033  | Clarify user and machine administration                                        | 032                | DONE   | Desktop screenshot (historical output retained in Git history), mobile screenshot (historical output retained in Git history). Responsive user/machine tables, create/detail dialogs and shared confirmation dialog; Maven, Node, admin/UI browser regressions and whitespace checks passed. See execution log.                                                                                                                                                                                                                                                                                                         |
+| 034  | Show GeoIP database status in administration                                   | 008, 031           | DONE   | Immutable GeoIP status snapshot, guarded asynchronous startup count, immediate replacement count, admin-only uncached status API and independent safe-rendering GeoIP tab. 14 core tests, 5 PostgreSQL-backed `ViewerSessionIT` tests and 9 Node tests pass; Maven unit reactor and whitespace checks pass. Broad integration run had one unrelated session-limit threshold mismatch; see execution log.                                                                                                                                                                                                                |
+| 035  | Persist viewer sessions by default                                             | 011, 021           | DONE   | Template and first-start provisioning enable persistence; absent and false template cases are covered by unit tests, with PostgreSQL-backed provisioner coverage. Existing runtimes remain untouched; manual opt-in/out and session-token backup protection are documented. Exact evidence follows.                                                                                                                                                                                                                                                                                                                     |
+| 036  | Add a security metrics dashboard                                               | 012, 015, 034      | DONE   | Authenticated event metrics API, deterministic aggregation, safe auto-refresh dashboard and map/dashboard navigation; unit, Node and PostgreSQL-backed `EventReadIT` checks pass. See execution log.                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 037  | Add configurable HTTP alerting                                                 | 002, 004, 012      | DONE   | Optional Gotify-compatible event pushes and recurring summaries, protected state, and lifecycle-managed event polling; unit and PostgreSQL-backed delivery/lifecycle checks pass. See execution log below.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 038  | Configure HTTP alerting in the administration UI                               | 032, 037           | DONE   | Authenticated UI/API settings, protected persistence and immediate runtime updates require no backend edits or restarts. Native checkbox JSON is accepted, validation feedback is actionable, and failures appear in an accessible global dialog; see execution log below.                                                                                                                                                                                                                                                                                                                                              |
+| 039  | Simplify the header account controls                                           | 032                | DONE   | Map/Dashboard remain visible; Manage access and Log out are grouped under the username with admin-only access, keyboard/outside/navigation/session dismissal, active-admin indication and 320px support. See execution log for focused tests, browser evidence and subsequent unrelated-worktree failures.                                                                                                                                                                                                                                                                                                              |
+| 040  | Add IP lookup links to event details and alert pushes                          | 015, 037           | DONE   | Safe CrowdSec CTI and Shodan links in event details and Gotify event pushes; Java, Node, IDE build, syntax and whitespace checks passed. See execution log.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 041  | Highlight event sources in the map event stream                                | 015, 036           | DONE   | Event stream labels safely use allowlisted Fail2ban teal and CrowdSec orange classes matching map markers and legend swatches; unknown sources remain neutral. Node, syntax, IDE build and whitespace checks passed. See execution log.                                                                                                                                                                                                                                                                                                                                                                                 |
+| 042  | Remove the historical GeoIP degradation banner                                 | 015, 034           | DONE   | Removed the history-derived map warning while preserving individual GeoIP reasons, rolling metrics and administrator diagnostics. Node, syntax, IDE build and whitespace checks passed; browser smoke prerequisites were unavailable. See execution log.                                                                                                                                                                                                                                                                                                                                                                |
+| 043  | Search retained events by IP address                                           | 012, 013, 015, 032 | DONE   | Authenticated exact-IP search, fixed-through pagination and retention expiry; focused PostgreSQL-backed integration, Node, IDE build, syntax and whitespace evidence recorded below.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 044  | Navigate from event IPs to retained-event search                               | 043                | DONE   | Accessible snapshot/live IP actions open and run retained-history search; safe text, missing-IP, callback/navigation and delayed-snapshot behavior covered. Full web suite (57), IDE build, syntax and whitespace checks passed; no browser E2E run. See execution log.                                                                                                                                                                                                                                                                                                                                                 |
+| 045  | Present IP-search event details in a header and table                          | 043, 044           | DONE   | Shared IP overview with validated CrowdSec/Shodan links and labeled reference GeoIP; accessible paginated table preserves per-event source details/times/GeoIP and safe text, while replaced/expired searches clear stale results. Full web suite (57), syntax, IDE build and whitespace checks passed; no browser E2E. See execution log.                                                                                                                                                                                                                                                                              |
+| 046  | Remove GeoIP observations from IP-search event rows                            | 045                | DONE   | Five-column event table omits per-event GeoIP while the overview retains its labeled reference observation; focused/full Node, syntax, IDE build and whitespace checks passed. No browser E2E. See execution log.                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 047  | Navigate from dashboard IP rankings to retained-event search                   | 036, 043           | DONE   | Most active IP entries with original keys are accessible buttons that navigate to and immediately run retained-event search; missing keys and non-IP rankings stay noninteractive. Focused/full web tests, syntax, IDE build and whitespace checks passed. No browser E2E. See execution log.                                                                                                                                                                                                                                                                                                                           |
+| 048  | Search retained events by machine                                              | 043, 047           | DONE   | Authenticated exact `source.instanceId` search uses fixed-head pagination and expiry semantics; machine actions navigate from the event stream, Dashboard and administration. PostgreSQL integration, web tests, syntax, IDE build and whitespace checks passed; no browser E2E. See execution log.                                                                                                                                                                                                                                                                                                                     |
+| 049  | Add location to machine event search and omit received time from search tables | 046, 048           | DONE   | Machine rows include safe per-event location with unavailable fallback; both IP and machine tables omit Received while IP overview reference GeoIP remains. Focused/full web tests, syntax, whitespace and ledger checks passed; no browser E2E. See execution log.                                                                                                                                                                                                                                                                                                                                                     |
+| 050  | Simplify README prose and audit documentation paragraphs                       | None               | DONE   | Simplified README sections and split dense prose in project guides. Audited 18 tracked Markdown files: 646 prose paragraphs, none over three sentences; structured list continuations and historical log entries preserved. 133 local links/heading anchors resolve; 12 external links skipped. IDE build and `git diff --check` passed; no browser verification (documentation-only). See execution log.                                                                                                                                                                                                               |
 
 ## Execution log
 
 ### 2026-12-04 — task 050 started
 
-- Junie: task 050 set to IN_PROGRESS. Counts: DONE 49 / 50, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 050, next task none.
-- Scope: simplify the README, audit all tracked Markdown documentation, and split or tighten affected prose while preserving technical requirements, examples, lists, tables and recorded evidence.
+- Junie: task 050 set to IN_PROGRESS. Counts: DONE 49 / 50, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 050, next
+  task none.
+- Scope: simplify the README, audit all tracked Markdown documentation, and split or tighten affected prose while
+  preserving technical requirements, examples, lists, tables and recorded evidence.
 - Verification: completed; see completion entry below.
 
 ### 2026-12-04 — task 050 completed
 
-- Junie: task 050 IN_PROGRESS → DONE after documentation acceptance checks. Counts: DONE 50 / 50, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Scope: simplified the README's feature overview, search descriptions, alerting and onboarding paragraphs. Audited and split dense prose in tracked Markdown guidance while preserving commands, technical requirements, tables, lists and historical evidence.
-- Verification: Java 25.0.5.1 and Maven 3.10.2 verified. Inline Python paragraph audit scanned all 18 tracked Markdown files and 646 prose paragraphs; zero prose paragraphs exceeded three sentences. Inline Python link/anchor check resolved 133 local Markdown targets and heading anchors; 12 external links were skipped. `git diff --check` passed. IntelliJ IDE build succeeded with no problems.
-- Verification corrections: the first anchor-check invocation exited 2 before scanning because of shell quoting; the corrected checker completed successfully. The first ledger assertion found task 050 was not last in the backlog; moved it to the end and the final assertion passed. The paragraph audit excludes code blocks, headings, tables, list items/list continuations and dated execution-log entries as structured content.
+- Junie: task 050 IN_PROGRESS → DONE after documentation acceptance checks. Counts: DONE 50 / 50, TODO 0, IN_PROGRESS 0,
+  BLOCKED 0; current and next task none.
+- Scope: simplified the README's feature overview, search descriptions, alerting and onboarding paragraphs. Audited and
+  split dense prose in tracked Markdown guidance while preserving commands, technical requirements, tables, lists and
+  historical evidence.
+- Verification: Java 25.0.5.1 and Maven 3.10.2 verified. Inline Python paragraph audit scanned all 18 tracked Markdown
+  files and 646 prose paragraphs; zero prose paragraphs exceeded three sentences. Inline Python link/anchor check
+  resolved 133 local Markdown targets and heading anchors; 12 external links were skipped. `git diff --check` passed.
+  IntelliJ IDE build succeeded with no problems.
+- Verification corrections: the first anchor-check invocation exited 2 before scanning because of shell quoting; the
+  corrected checker completed successfully. The first ledger assertion found task 050 was not last in the backlog; moved
+  it to the end and the final assertion passed. The paragraph audit excludes code blocks, headings, tables, list
+  items/list continuations and dated execution-log entries as structured content.
 - Not run: application tests and browser visual checks; this task changes documentation only.
 
 ### 2026-12-04 — task 049 started
 
-- Junie: task 049 set to IN_PROGRESS. Dependencies 046 and 048 are DONE. Counts: DONE 48 / 49, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 049, next task none.
-- Scope: add each machine event's location to the table and omit Received from both search tables. Preserve the IP-search overview's labeled reference GeoIP, safe text rendering, responsive labels and pagination.
+- Junie: task 049 set to IN_PROGRESS. Dependencies 046 and 048 are DONE. Counts: DONE 48 / 49, TODO 0, IN_PROGRESS 1,
+  BLOCKED 0; current task 049, next task none.
+- Scope: add each machine event's location to the table and omit Received from both search tables. Preserve the
+  IP-search overview's labeled reference GeoIP, safe text rendering, responsive labels and pagination.
 - Verification: implementation and acceptance checks completed; see completion entry below.
 
 ### 2026-12-04 — task 049 completed
 
-- Junie: task 049 IN_PROGRESS → DONE after acceptance checks. Dependencies 046 and 048 are DONE. Counts: DONE 49 / 49, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Scope: the machine-search table now shows each event's location, falling back to `Location unavailable`, and retains text-only event rendering. Both IP and machine search tables omit Received; the IP overview's labeled reference GeoIP remains. README and specification now describe the table columns; search paging and other behavior are unchanged.
-- Verification: `java -version` reported OpenJDK 25.0.5.1; `mvn -version` reported Maven 3.10.2 using that JDK. Node 26.14.0 focused tests (`node --test intruvia-web/src/test/ip-search-page.test.mjs intruvia-web/src/test/machine-search-page.test.mjs`) passed 11/11; full suite (`node --test intruvia-web/src/test`) passed 69/69. `node --check` passed for `IpSearchPage.js` and both modified search test files. `git diff --check`, trailing-whitespace checks and the 49-task ledger assertion passed.
+- Junie: task 049 IN_PROGRESS → DONE after acceptance checks. Dependencies 046 and 048 are DONE. Counts: DONE 49 / 49,
+  TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: the machine-search table now shows each event's location, falling back to `Location unavailable`, and retains
+  text-only event rendering. Both IP and machine search tables omit Received; the IP overview's labeled reference GeoIP
+  remains. README and specification now describe the table columns; search paging and other behavior are unchanged.
+- Verification: `java -version` reported OpenJDK 25.0.5.1; `mvn -version` reported Maven 3.10.2 using that JDK. Node
+  26.14.0 focused tests
+  (`node --test intruvia-web/src/test/ip-search-page.test.mjs intruvia-web/src/test/machine-search-page.test.mjs`)
+  passed 11/11; full suite (`node --test intruvia-web/src/test`) passed 69/69. `node --check` passed for
+  `IpSearchPage.js` and both modified search test files. `git diff --check`, trailing-whitespace checks and the 49-task
+  ledger assertion passed.
 - Not run: Maven tests and IDE build (web-only changes); browser end-to-end/visual verification.
 
 ### 2026-12-04 — task 048 started
 
-- Junie: task 048 set to IN_PROGRESS. Dependencies 043 and 047 are DONE. Counts: DONE 47 / 48, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 048, next task none.
-- Scope: add a separate exact machine-ID search by event `source.instanceId`, retaining locked fixed-head pagination and expiry semantics, and connect accessible navigation from the event stream, Dashboard server ranking and machine administration. Existing IP search and map/stream behavior remain unchanged.
+- Junie: task 048 set to IN_PROGRESS. Dependencies 043 and 047 are DONE. Counts: DONE 47 / 48, TODO 0, IN_PROGRESS 1,
+  BLOCKED 0; current task 048, next task none.
+- Scope: add a separate exact machine-ID search by event `source.instanceId`, retaining locked fixed-head pagination and
+  expiry semantics, and connect accessible navigation from the event stream, Dashboard server ranking and machine
+  administration. Existing IP search and map/stream behavior remain unchanged.
 - Verification: implementation and acceptance checks completed; see completion entry below.
 
 ### 2026-12-04 — task 048 completed
 
-- Junie: task 048 IN_PROGRESS → DONE after acceptance checks. Dependencies 043 and 047 are DONE. Counts: DONE 48 / 48, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Scope: authenticated exact machine-instance search matches historical `source.instanceId`, with a machine-specific paginated table for source IP, source details, server identity and timestamps. Fixed-head paging preserves retention-expiry handling; manual search and accessible stream, Dashboard and administration actions use original machine IDs, while missing IDs remain noninteractive. IP search and map/stream contracts are preserved. README and specification updated.
-- Verification: JDK 25.0.5.1, Maven 3.10.2, Node.js 26.14.0 and PostgreSQL 18.7 verified. `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=EventReadIT` passed: all 7 `EventReadIT` tests and app unit tests passed; the Maven reactor succeeded. `node --test intruvia-web/src/test` passed (68 tests, 0 failures). JavaScript syntax checks, IDE project build (no problems), `git diff --check` and trailing-whitespace checks passed.
-- Verification corrections: an initial Maven test compile caught an invalid authentication-handler call in `EventReadIT`; fixed to use the nested privilege handler. Two subsequent focused runs exposed test-fixture assumptions (IPv4 versus the shared IPv6 assertion, then a Fail2ban-only jail assertion on a CrowdSec row); the fixture and machine-specific assertions were corrected, and the final run passed.
-- Not run: browser end-to-end/visual verification. GeoIP was unavailable in the test runtime; machine search and event reads do not depend on enrichment.
+- Junie: task 048 IN_PROGRESS → DONE after acceptance checks. Dependencies 043 and 047 are DONE. Counts: DONE 48 / 48,
+  TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: authenticated exact machine-instance search matches historical `source.instanceId`, with a machine-specific
+  paginated table for source IP, source details, server identity and timestamps. Fixed-head paging preserves
+  retention-expiry handling; manual search and accessible stream, Dashboard and administration actions use original
+  machine IDs, while missing IDs remain noninteractive. IP search and map/stream contracts are preserved. README and
+  specification updated.
+- Verification: JDK 25.0.5.1, Maven 3.10.2, Node.js 26.14.0 and PostgreSQL 18.7 verified.
+  `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=EventReadIT` passed: all 7 `EventReadIT` tests and app
+  unit tests passed; the Maven reactor succeeded. `node --test intruvia-web/src/test` passed (68 tests, 0 failures).
+  JavaScript syntax checks, IDE project build (no problems), `git diff --check` and trailing-whitespace checks passed.
+- Verification corrections: an initial Maven test compile caught an invalid authentication-handler call in
+  `EventReadIT`; fixed to use the nested privilege handler. Two subsequent focused runs exposed test-fixture assumptions
+  (IPv4 versus the shared IPv6 assertion, then a Fail2ban-only jail assertion on a CrowdSec row); the fixture and
+  machine-specific assertions were corrected, and the final run passed.
+- Not run: browser end-to-end/visual verification. GeoIP was unavailable in the test runtime; machine search and event
+  reads do not depend on enrichment.
 
 ### 2026-12-04 — task 047 completed
 
-- Junie: task 047 IN_PROGRESS → DONE after acceptance checks. Dependencies 036 and 043 are DONE. Counts: DONE 47 / 47, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Scope: Most active IP entries with original nonempty keys now render as safe keyboard-accessible buttons that use the existing immediate-search navigation. Missing keys retain noninteractive fallback text; other rankings, counts/details and periodic refresh remain unchanged. README and specification updated.
-- Verification: JDK 25.0.5.1, Maven 3.10.2 and Node.js 26.14.0 verified. Focused dashboard and event-list tests passed (8 tests); `node --test intruvia-web/src/test` passed (61 tests, 0 failures). JavaScript syntax checks, IDE project build, `git diff --check` and trailing-whitespace checks passed.
+- Junie: task 047 IN_PROGRESS → DONE after acceptance checks. Dependencies 036 and 043 are DONE. Counts: DONE 47 / 47,
+  TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: Most active IP entries with original nonempty keys now render as safe keyboard-accessible buttons that use the
+  existing immediate-search navigation. Missing keys retain noninteractive fallback text; other rankings, counts/details
+  and periodic refresh remain unchanged. README and specification updated.
+- Verification: JDK 25.0.5.1, Maven 3.10.2 and Node.js 26.14.0 verified. Focused dashboard and event-list tests passed
+  (8 tests); `node --test intruvia-web/src/test` passed (61 tests, 0 failures). JavaScript syntax checks, IDE project
+  build, `git diff --check` and trailing-whitespace checks passed.
 - Not run: browser end-to-end/visual verification.
 
 ### 2026-12-04 — task 046 completed
 
-- Junie: task 046 IN_PROGRESS → DONE after acceptance checks. Counts: DONE 46 / 46, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Scope: removed per-event GeoIP table cells while preserving the overview's labeled first-match reference observation, safe threat-intelligence links, source-specific details, five matching responsive columns and paginated search behavior.
-- Verification: JDK 25.0.5.1, Maven 3.10.2 and Node 26.14.0 verified. `node --test intruvia-web/src/test/ip-search-page.test.mjs` passed (6 tests); `node --test intruvia-web/src/test` passed (58 tests, 0 failures). JavaScript syntax checks, IDE project build, `git diff --check` and trailing-whitespace checks passed.
+- Junie: task 046 IN_PROGRESS → DONE after acceptance checks. Counts: DONE 46 / 46, TODO 0, IN_PROGRESS 0, BLOCKED 0;
+  current and next task none.
+- Scope: removed per-event GeoIP table cells while preserving the overview's labeled first-match reference observation,
+  safe threat-intelligence links, source-specific details, five matching responsive columns and paginated search
+  behavior.
+- Verification: JDK 25.0.5.1, Maven 3.10.2 and Node 26.14.0 verified.
+  `node --test intruvia-web/src/test/ip-search-page.test.mjs` passed (6 tests); `node --test intruvia-web/src/test`
+  passed (58 tests, 0 failures). JavaScript syntax checks, IDE project build, `git diff --check` and trailing-whitespace
+  checks passed.
 - Not run: browser end-to-end/visual verification.
 
 ### 2026-12-04 — task 045 completed
 
-- Junie: task 045 IN_PROGRESS → DONE after acceptance checks. Counts: DONE 45 / 45, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Scope: the IP-search view shows a shared searched-address header, validated CrowdSec CTI/Shodan links and a first-match GeoIP reference clearly labeled as historical context. The semantic responsive table shows source, server, Fail2ban jail/CrowdSec scenario and alert ID, occurred/received times and each event's own location, map status and accuracy; event text remains safe. Empty, replacement, failed and expired searches clear stale results, with the original bounded paging, cancellation, timeout, authorization and retention behavior preserved.
-- Verification: JDK 25.0.5.1 and Maven 3.10.2 verified. `node --test intruvia-web/src/test/ip-search-page.test.mjs` passed (5 tests); `node --test intruvia-web/src/test` passed (57 tests, 0 failures). `node --check` passed for `eventDetails.js`, `IpSearchPage.js` and `ip-search-page.test.mjs`; the IDE project build succeeded with no problems. `git diff --check` and trailing-whitespace checks passed for all changed files.
-- IDE lint reported only two weak type warnings in the existing literal-IP validation helpers and two existing `h1`/HTML context warnings; no errors or warnings on the new view styles. Not run: browser end-to-end/visual verification.
+- Junie: task 045 IN_PROGRESS → DONE after acceptance checks. Counts: DONE 45 / 45, TODO 0, IN_PROGRESS 0, BLOCKED 0;
+  current and next task none.
+- Scope: the IP-search view shows a shared searched-address header, validated CrowdSec CTI/Shodan links and a
+  first-match GeoIP reference clearly labeled as historical context. The semantic responsive table shows source, server,
+  Fail2ban jail/CrowdSec scenario and alert ID, occurred/received times and each event's own location, map status and
+  accuracy; event text remains safe. Empty, replacement, failed and expired searches clear stale results, with the
+  original bounded paging, cancellation, timeout, authorization and retention behavior preserved.
+- Verification: JDK 25.0.5.1 and Maven 3.10.2 verified. `node --test intruvia-web/src/test/ip-search-page.test.mjs`
+  passed (5 tests); `node --test intruvia-web/src/test` passed (57 tests, 0 failures). `node --check` passed for
+  `eventDetails.js`, `IpSearchPage.js` and `ip-search-page.test.mjs`; the IDE project build succeeded with no problems.
+  `git diff --check` and trailing-whitespace checks passed for all changed files.
+- IDE lint reported only two weak type warnings in the existing literal-IP validation helpers and two existing `h1`/HTML
+  context warnings; no errors or warnings on the new view styles. Not run: browser end-to-end/visual verification.
 
 ### 2026-12-04 — task 045 started
 
-- Junie: task 045 was set to IN_PROGRESS before implementation edits. Dependencies 043 and 044 were DONE; counts at start: DONE 44 / 45, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 045, no next task while active.
-- Scope: present searched-IP context, validated threat-intelligence links and a labeled reference GeoIP observation in a shared header; show event-specific source, server, jail/scenario, times and per-event GeoIP observations in a semantic table. Preserve existing pagination, cancellation, timeout, authorization and retention behavior.
+- Junie: task 045 was set to IN_PROGRESS before implementation edits. Dependencies 043 and 044 were DONE; counts at
+  start: DONE 44 / 45, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 045, no next task while active.
+- Scope: present searched-IP context, validated threat-intelligence links and a labeled reference GeoIP observation in a
+  shared header; show event-specific source, server, jail/scenario, times and per-event GeoIP observations in a semantic
+  table. Preserve existing pagination, cancellation, timeout, authorization and retention behavior.
 - Verification: pending.
 
 ### 2026-12-04 — task 044 completed
 
-- Junie: task 044 IN_PROGRESS → DONE after implementation and acceptance checks. Counts: DONE 44 / 44, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Scope: snapshot and live event-list IPs are keyboard-accessible actions that open IP search and immediately search retained history. Missing IPs remain text-only, event values remain safely rendered, existing header navigation and search cancellation/pagination remain intact, and delayed snapshot completion does not unhide the map over search.
-- Verification: Node 26.14.0 `node --test intruvia-web/src/test` passed (57 tests, 0 failures); focused event-list, viewer, and IP-search suites passed (14 tests). `node --check` passed for `app.js`, `ViewerPage.js`, `EventList.js`, and both changed Node test files. `git diff --check` and trailing-whitespace checks passed.
-- IDE build succeeded with no problems. Scoped IDE lint reported non-blocking weak warnings for app callback/form/promise patterns, duplicated-code inspections and HTML false positives on hostile-string fixtures; no errors were reported.
+- Junie: task 044 IN_PROGRESS → DONE after implementation and acceptance checks. Counts: DONE 44 / 44, TODO 0,
+  IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: snapshot and live event-list IPs are keyboard-accessible actions that open IP search and immediately search
+  retained history. Missing IPs remain text-only, event values remain safely rendered, existing header navigation and
+  search cancellation/pagination remain intact, and delayed snapshot completion does not unhide the map over search.
+- Verification: Node 26.14.0 `node --test intruvia-web/src/test` passed (57 tests, 0 failures); focused event-list,
+  viewer, and IP-search suites passed (14 tests). `node --check` passed for `app.js`, `ViewerPage.js`, `EventList.js`,
+  and both changed Node test files. `git diff --check` and trailing-whitespace checks passed.
+- IDE build succeeded with no problems. Scoped IDE lint reported non-blocking weak warnings for app
+  callback/form/promise patterns, duplicated-code inspections and HTML false positives on hostile-string fixtures; no
+  errors were reported.
 - Not run: browser end-to-end/visual verification.
 
 ### 2026-12-04 — task 043 completed
 
-- Junie: IN_PROGRESS → DONE after acceptance criteria passed. Counts: DONE 43 / 43, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: Added the authenticated `/api/v1/events/search` endpoint with strict canonical IP matching, locked capture of the retention floor and fixed head, bounded sequence pages, and `410 resync_required` on expired cursors. Added accessible header navigation and a standalone search view with safe shared event details, empty/error/session states, timeouts, cancellation and stable-cursor load-more; the map, snapshot and live stream remain unchanged. README and specification updated; the task 043 backlog scope and acceptance criteria were already present and preserved.
+- Junie: IN_PROGRESS → DONE after acceptance criteria passed. Counts: DONE 43 / 43, TODO 0, IN_PROGRESS 0, BLOCKED 0;
+  current and next task none.
+- Changes: Added the authenticated `/api/v1/events/search` endpoint with strict canonical IP matching, locked capture of
+  the retention floor and fixed head, bounded sequence pages, and `410 resync_required` on expired cursors. Added
+  accessible header navigation and a standalone search view with safe shared event details, empty/error/session states,
+  timeouts, cancellation and stable-cursor load-more; the map, snapshot and live stream remain unchanged. README and
+  specification updated; the task 043 backlog scope and acceptance criteria were already present and preserved.
 - Toolchain: OpenJDK 25.0.5.1 (Zulu), Maven 3.10.2 and Node 26.14.0.
-- PostgreSQL/API: Docker `postgres:18-trixie` reported PostgreSQL 18.7; `mvn -B verify -pl intruvia-app -am -Dit.test=EventReadIT` — exit 0, all five reactor modules SUCCESS, 6 `EventReadIT` tests and 38 application unit tests passed with zero failures/errors/skips. Coverage includes matches beyond the map snapshot, canonical IPv6 and exact IPv4/IPv6 matching, stable head/pagination, invalid parameters, authentication/authorization, pruning expiry and fresh searches at the retained floor. The first run failed because the shared assertion helper expected its existing script-like jail fixture; the fixture was aligned and the rerun passed.
-- Web: `node --test intruvia-web/src/test` — exit 0, 53/53 passed. The first run was 52/53 because the retention-state assertion used “Retention” while the UI says “Retained”; the test expectation was corrected. `node --check` passed for `app.js`, `api/viewer.js`, `IpSearchPage.js` and `ip-search-page.test.mjs`.
-- Quality: IDE build succeeded with no build problems. Scoped warning-level lint found only a weak six-line `DuplicatedCode` warning in the new event summary renderer; no errors. `git diff --check` and targeted trailing-whitespace checks passed.
-- Not run: browser end-to-end/visual smoke and the full PostgreSQL-backed integration suite beyond `EventReadIT`; no release or deployment performed.
+- PostgreSQL/API: Docker `postgres:18-trixie` reported PostgreSQL 18.7;
+  `mvn -B verify -pl intruvia-app -am -Dit.test=EventReadIT` — exit 0, all five reactor modules SUCCESS, 6 `EventReadIT`
+  tests and 38 application unit tests passed with zero failures/errors/skips. Coverage includes matches beyond the map
+  snapshot, canonical IPv6 and exact IPv4/IPv6 matching, stable head/pagination, invalid parameters,
+  authentication/authorization, pruning expiry and fresh searches at the retained floor. The first run failed because
+  the shared assertion helper expected its existing script-like jail fixture; the fixture was aligned and the rerun
+  passed.
+- Web: `node --test intruvia-web/src/test` — exit 0, 53/53 passed. The first run was 52/53 because the retention-state
+  assertion used “Retention” while the UI says “Retained”; the test expectation was corrected. `node --check` passed for
+  `app.js`, `api/viewer.js`, `IpSearchPage.js` and `ip-search-page.test.mjs`.
+- Quality: IDE build succeeded with no build problems. Scoped warning-level lint found only a weak six-line
+  `DuplicatedCode` warning in the new event summary renderer; no errors. `git diff --check` and targeted
+  trailing-whitespace checks passed.
+- Not run: browser end-to-end/visual smoke and the full PostgreSQL-backed integration suite beyond `EventReadIT`; no
+  release or deployment performed.
 
 ### 2026-12-04 — task 043 started
 
-- Junie: task 043 set to IN_PROGRESS before implementation edits. Dependencies 012, 013, 015 and 032 are DONE; counts: DONE 42 / 43, TODO 0, IN_PROGRESS 1, BLOCKED 0; next task none.
-- Scope: authenticated exact IPv4/IPv6 search over retained event history in a dedicated view, with bounded sequence pagination and explicit retention-expiry handling. Acceptance checks are listed in task 043 above; implementation and verification are pending.
+- Junie: task 043 set to IN_PROGRESS before implementation edits. Dependencies 012, 013, 015 and 032 are DONE; counts:
+  DONE 42 / 43, TODO 0, IN_PROGRESS 1, BLOCKED 0; next task none.
+- Scope: authenticated exact IPv4/IPv6 search over retained event history in a dedicated view, with bounded sequence
+  pagination and explicit retention-expiry handling. Acceptance checks are listed in task 043 above; implementation and
+  verification are pending.
 
 ### 2026-12-03 — task 024 unified release Mastodon follow-up completed
 
-- Junie: IN_PROGRESS → DONE after the follow-up acceptance criteria passed. Dependency 022 remains DONE. Counts: DONE 42 / 42, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: `scripts/release.sh` requires a valid HTTPS Mastodon origin, token and reviewed UTF-8 message before approval; previews the captured text and lists Mastodon as action 7. After the next-SNAPSHOT push, it posts once using `curl` stdin configuration for the authorization header. A failed request reports completed actions and tells the operator to inspect the account before retrying. Release guides and README link the process; fixed two stale local references in the source-only guide.
-- Unified release checks: `bash -n scripts/release.sh scripts/test-unified-release.sh scripts/create-github-release.sh scripts/test-github-release.sh` — passed; `bash scripts/test-unified-release.sh` — passed (preview, exact captured text despite post-approval file mutation, stdin-only token, action order, invalid inputs, cancellation and ambiguous post failure/no retry).
-- Source-only regression: `bash scripts/test-github-release.sh` — passed. `git diff --check` and `git diff --cached --check` passed. Python local-reference check across `README.md`, `docs/RELEASE.md` and `docs/GITHUB_RELEASE.md` — passed with zero broken local references.
-- Not run: Maven build/tests and real registry, GitHub or Mastodon publication; this follow-up is validated with isolated shell tests and controlled service doubles.
+- Junie: IN_PROGRESS → DONE after the follow-up acceptance criteria passed. Dependency 022 remains DONE. Counts: DONE
+  42 / 42, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: `scripts/release.sh` requires a valid HTTPS Mastodon origin, token and reviewed UTF-8 message before
+  approval; previews the captured text and lists Mastodon as action 7. After the next-SNAPSHOT push, it posts once using
+  `curl` stdin configuration for the authorization header. A failed request reports completed actions and tells the
+  operator to inspect the account before retrying. Release guides and README link the process; fixed two stale local
+  references in the source-only guide.
+- Unified release checks:
+  `bash -n scripts/release.sh scripts/test-unified-release.sh scripts/create-github-release.sh scripts/test-github-release.sh` —
+  passed; `bash scripts/test-unified-release.sh` — passed (preview, exact captured text despite post-approval file
+  mutation, stdin-only token, action order, invalid inputs, cancellation and ambiguous post failure/no retry).
+- Source-only regression: `bash scripts/test-github-release.sh` — passed. `git diff --check` and
+  `git diff --cached --check` passed. Python local-reference check across `README.md`, `docs/RELEASE.md` and
+  `docs/GITHUB_RELEASE.md` — passed with zero broken local references.
+- Not run: Maven build/tests and real registry, GitHub or Mastodon publication; this follow-up is validated with
+  isolated shell tests and controlled service doubles.
 
 ### 2026-12-03 — task 024 unified release Mastodon follow-up started
 
-- Junie: task 024 follow-up transitioned to IN_PROGRESS. Dependency 022 is DONE; counts are DONE 41 / 42, TODO 0, IN_PROGRESS 1, BLOCKED 0. Current task 024; no next task while active.
-- Scope: add a reviewed Mastodon announcement to the unified release approval plan and as the final one-time action after the next-SNAPSHOT push. Keep token handling off command arguments and preserve duplicate-safe manual recovery; add isolated input, cancellation, order and failure tests plus release documentation.
+- Junie: task 024 follow-up transitioned to IN_PROGRESS. Dependency 022 is DONE; counts are DONE 41 / 42, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0. Current task 024; no next task while active.
+- Scope: add a reviewed Mastodon announcement to the unified release approval plan and as the final one-time action
+  after the next-SNAPSHOT push. Keep token handling off command arguments and preserve duplicate-safe manual recovery;
+  add isolated input, cancellation, order and failure tests plus release documentation.
 - Verification: recorded in the completion entry above.
 
 ### 2026-12-03 — task 042 started
 
-- Junie: TODO → IN_PROGRESS. Dependencies 015 and 034 are DONE; counts are DONE 41 / 42, TODO 0, IN_PROGRESS 1, BLOCKED 0. Current task 042; no next task while active.
-- Scope: remove the map-wide GeoIP degradation notice based on retained event history, while preserving unmapped counts, individual event enrichment reasons, and the administrator GeoIP health panel. Update the browser smoke assertion and product/developer guidance.
-- Junie: IN_PROGRESS → DONE after the acceptance criteria passed. Counts: DONE 42 / 42, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: removed the history-derived GeoIP notice from viewer summary rendering and removed its map markup. Retained bounded-window metrics and event-level unmapped reasons; current GeoIP health remains on the administrator panel. Updated the implementation specification, developer guidance and browser smoke check; the smoke check still asserts all five individual unmapped reasons and now asserts the aggregate notice element is absent.
-- Toolchain: SDKMAN-selected `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0 using that JDK. NVM selected Node 26.14.0.
-- Regression: `node --test intruvia-web/src/test/viewer-geoip-notice.test.mjs` — exit 0; 2 tests passed for degraded snapshot and live events, per-event reasons, and unchanged rolling metrics. Before the fix, both tests failed at the history-banner write to the absent notice element.
-- Full web suite: `node --test intruvia-web/src/test` — exit 0; 48 tests passed, 0 failures. `node --check` passed for `ViewerPage.js`, `docs/verification/snapshot-viewer-browser-smoke.cjs`, and `viewer-geoip-notice.test.mjs`.
-- Build/quality: IntelliJ IDE build succeeded with no reported problems. `git diff --check` and `git diff --cached --check` passed. Documentation review and targeted search confirmed no stale references to the removed notice remain in web resources or docs.
-- Browser smoke: not run. The fixture class and app build outputs are present, but `PLAYWRIGHT_MODULE` and `JUNIT_JAR` are unset, so the existing script cannot load Playwright or launch its JUnit-backed fixture without additional environment configuration.
+- Junie: TODO → IN_PROGRESS. Dependencies 015 and 034 are DONE; counts are DONE 41 / 42, TODO 0, IN_PROGRESS 1,
+  BLOCKED 0. Current task 042; no next task while active.
+- Scope: remove the map-wide GeoIP degradation notice based on retained event history, while preserving unmapped counts,
+  individual event enrichment reasons, and the administrator GeoIP health panel. Update the browser smoke assertion and
+  product/developer guidance.
+- Junie: IN_PROGRESS → DONE after the acceptance criteria passed. Counts: DONE 42 / 42, TODO 0, IN_PROGRESS 0, BLOCKED
+  0; current and next task none.
+- Changes: removed the history-derived GeoIP notice from viewer summary rendering and removed its map markup. Retained
+  bounded-window metrics and event-level unmapped reasons; current GeoIP health remains on the administrator panel.
+  Updated the implementation specification, developer guidance and browser smoke check; the smoke check still asserts
+  all five individual unmapped reasons and now asserts the aggregate notice element is absent.
+- Toolchain: SDKMAN-selected `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0 using that
+  JDK. NVM selected Node 26.14.0.
+- Regression: `node --test intruvia-web/src/test/viewer-geoip-notice.test.mjs` — exit 0; 2 tests passed for degraded
+  snapshot and live events, per-event reasons, and unchanged rolling metrics. Before the fix, both tests failed at the
+  history-banner write to the absent notice element.
+- Full web suite: `node --test intruvia-web/src/test` — exit 0; 48 tests passed, 0 failures. `node --check` passed for
+  `ViewerPage.js`, `docs/verification/snapshot-viewer-browser-smoke.cjs`, and `viewer-geoip-notice.test.mjs`.
+- Build/quality: IntelliJ IDE build succeeded with no reported problems. `git diff --check` and
+  `git diff --cached --check` passed. Documentation review and targeted search confirmed no stale references to the
+  removed notice remain in web resources or docs.
+- Browser smoke: not run. The fixture class and app build outputs are present, but `PLAYWRIGHT_MODULE` and `JUNIT_JAR`
+  are unset, so the existing script cannot load Playwright or launch its JUnit-backed fixture without additional
+  environment configuration.
 
 ### 2026-12-03 — task 041 started
 
-- Junie: TODO → IN_PROGRESS. Dependencies 015 and 036 are DONE; counts are DONE 40 / 41, TODO 0, IN_PROGRESS 1, BLOCKED 0. Current task 041; no next task while active.
-- Scope: highlight source names in map event-stream rows using the existing Fail2ban teal and CrowdSec orange map-marker fill colors, with safe known-source styling and a neutral fallback. Add focused Node coverage for snapshot/live rendering and color consistency.
+- Junie: TODO → IN_PROGRESS. Dependencies 015 and 036 are DONE; counts are DONE 40 / 41, TODO 0, IN_PROGRESS 1,
+  BLOCKED 0. Current task 041; no next task while active.
+- Scope: highlight source names in map event-stream rows using the existing Fail2ban teal and CrowdSec orange map-marker
+  fill colors, with safe known-source styling and a neutral fallback. Add focused Node coverage for snapshot/live
+  rendering and color consistency.
 - Verification: pending.
 
 ### 2026-12-03 — task 041 completed
 
-- Junie: IN_PROGRESS → DONE after task-specific acceptance passed. Counts: DONE 41 / 41, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: event rows render their source label as a separate text-only span. Only the known `fail2ban` and `crowdsec` types receive whitelisted classes; unknown/missing types stay neutral. Labels use the existing marker fill colors (`#42d4c2` and `#ec8b43`), while border/background styles are scoped to legend swatches. Snapshot and live events share the renderer, preserving scenarios, timestamps, locations and live highlighting.
-- Focused web test: `node --test intruvia-web/src/test/event-list-source.test.mjs` under Node 26.14.0 — exit 0; 3 tests passed. The initial focused attempts exposed only test-fixture issues (fragment flattening, a fake `classList` lookup, and an inverted marker color assertion); the fixture and assertion were corrected, with no production behavior or test expectations weakened.
-- Full web checks: `node --test intruvia-web/src/test` under Node 26.14.0 — exit 0; 46 tests passed (0 failures). `node --check` passed for `EventList.js` and `event-list-source.test.mjs`.
-- Build/quality: IntelliJ IDE build completed successfully with no reported problems. `git diff --check` and `git diff --cached --check` passed.
-- Unrun: browser visual inspection and Maven tests; changes are limited to web rendering/CSS and were checked with the full web suite plus the IDE project build.
+- Junie: IN_PROGRESS → DONE after task-specific acceptance passed. Counts: DONE 41 / 41, TODO 0, IN_PROGRESS 0, BLOCKED
+  0; current and next task none.
+- Changes: event rows render their source label as a separate text-only span. Only the known `fail2ban` and `crowdsec`
+  types receive whitelisted classes; unknown/missing types stay neutral. Labels use the existing marker fill colors
+  (`#42d4c2` and `#ec8b43`), while border/background styles are scoped to legend swatches. Snapshot and live events
+  share the renderer, preserving scenarios, timestamps, locations and live highlighting.
+- Focused web test: `node --test intruvia-web/src/test/event-list-source.test.mjs` under Node 26.14.0 — exit 0; 3 tests
+  passed. The initial focused attempts exposed only test-fixture issues (fragment flattening, a fake `classList` lookup,
+  and an inverted marker color assertion); the fixture and assertion were corrected, with no production behavior or test
+  expectations weakened.
+- Full web checks: `node --test intruvia-web/src/test` under Node 26.14.0 — exit 0; 46 tests passed (0 failures).
+  `node --check` passed for `EventList.js` and `event-list-source.test.mjs`.
+- Build/quality: IntelliJ IDE build completed successfully with no reported problems. `git diff --check` and
+  `git diff --cached --check` passed.
+- Unrun: browser visual inspection and Maven tests; changes are limited to web rendering/CSS and were checked with the
+  full web suite plus the IDE project build.
 
 ### 2026-12-03 — task 040 started
 
-- Junie: TODO → IN_PROGRESS. Dependencies 015 and 037 are DONE; counts are DONE 39 / 40, TODO 0, IN_PROGRESS 1, BLOCKED 0. Current task 040; no next task while active.
-- Scope: add fixed-destination CrowdSec CTI and Shodan links for validated IPs in shared event details and event pushes, escape dynamic Markdown, and preserve plain summary/test messages. Document third-party disclosure on click and generic consumer Markdown compatibility.
+- Junie: TODO → IN_PROGRESS. Dependencies 015 and 037 are DONE; counts are DONE 39 / 40, TODO 0, IN_PROGRESS 1,
+  BLOCKED 0. Current task 040; no next task while active.
+- Scope: add fixed-destination CrowdSec CTI and Shodan links for validated IPs in shared event details and event pushes,
+  escape dynamic Markdown, and preserve plain summary/test messages. Document third-party disclosure on click and
+  generic consumer Markdown compatibility.
 - Verification: pending.
 
 ### 2026-12-03 — task 040 completed
 
-- Junie: IN_PROGRESS → DONE after all task-specific acceptance criteria passed. Tasks 015 and 037 remain DONE. Counts: DONE 40 / 40, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: event pushes validate IPs with `IpLiteral`, encode the lookup path, normalize line breaks/control characters before escaping event-derived Markdown, and enable Gotify's Markdown extra only for valid-IP event notifications. Shared map/timeline details expose accessible CrowdSec CTI and Shodan anchors built with DOM APIs and `noopener noreferrer`. Summaries and test notifications retain plain-message payloads; README and specification document the click-time IP disclosure and generic JSON compatibility.
-- Toolchain: the initial direct `java -version && mvn -version` command exited 127 because Java was not on PATH. SDKMAN selected `25.0.5.0+8-tem`; `java -version` reported OpenJDK 25.0.5.0+8 and `mvn -version` reported Maven 3.10.0. NVM selected Node 26.14.0.
-- Java: `mvn -B -pl intruvia-app -am -Dtest=AlertingWorkerTest,AlertHttpDispatcherTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit 0; all five reactor modules built and 9 focused tests passed (0 failures/errors/skips), including Fail2ban/CrowdSec, IPv4/IPv6, escaped text, invalid IP, Gotify Markdown extras and plain summaries.
-- Regression fixture correction: the first post-hardening Maven attempt exited 1 (8 passed, 1 errored) because the model correctly rejects a newline in a CrowdSec scenario. The hostile link payload was moved to the unconstrained event action field; the same targeted command then passed 9/9 without weakening assertions.
-- Web: `node --test intruvia-web/src/test` under Node 26.14.0 — exit 0; 43 tests passed (0 failures). `node --check` passed for `eventDetails.js` and `event-details-links.test.mjs`.
-- IDE build completed successfully with no reported problems. `git diff --check` passed. No live third-party lookup or Gotify server was contacted; links disclose the IP only when clicked.
-- Unrun: PostgreSQL integration and full Maven `verify`; this change does not alter persistence or ingestion, and focused app tests plus the project IDE build were used for validation.
+- Junie: IN_PROGRESS → DONE after all task-specific acceptance criteria passed. Tasks 015 and 037 remain DONE. Counts:
+  DONE 40 / 40, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: event pushes validate IPs with `IpLiteral`, encode the lookup path, normalize line breaks/control characters
+  before escaping event-derived Markdown, and enable Gotify's Markdown extra only for valid-IP event notifications.
+  Shared map/timeline details expose accessible CrowdSec CTI and Shodan anchors built with DOM APIs and
+  `noopener noreferrer`. Summaries and test notifications retain plain-message payloads; README and specification
+  document the click-time IP disclosure and generic JSON compatibility.
+- Toolchain: the initial direct `java -version && mvn -version` command exited 127 because Java was not on PATH. SDKMAN
+  selected `25.0.5.0+8-tem`; `java -version` reported OpenJDK 25.0.5.0+8 and `mvn -version` reported Maven 3.10.0. NVM
+  selected Node 26.14.0.
+- Java:
+  `mvn -B -pl intruvia-app -am -Dtest=AlertingWorkerTest,AlertHttpDispatcherTest -Dsurefire.failIfNoSpecifiedTests=false test` —
+  exit 0; all five reactor modules built and 9 focused tests passed (0 failures/errors/skips), including
+  Fail2ban/CrowdSec, IPv4/IPv6, escaped text, invalid IP, Gotify Markdown extras and plain summaries.
+- Regression fixture correction: the first post-hardening Maven attempt exited 1 (8 passed, 1 errored) because the model
+  correctly rejects a newline in a CrowdSec scenario. The hostile link payload was moved to the unconstrained event
+  action field; the same targeted command then passed 9/9 without weakening assertions.
+- Web: `node --test intruvia-web/src/test` under Node 26.14.0 — exit 0; 43 tests passed (0 failures). `node --check`
+  passed for `eventDetails.js` and `event-details-links.test.mjs`.
+- IDE build completed successfully with no reported problems. `git diff --check` passed. No live third-party lookup or
+  Gotify server was contacted; links disclose the IP only when clicked.
+- Unrun: PostgreSQL integration and full Maven `verify`; this change does not alter persistence or ingestion, and
+  focused app tests plus the project IDE build were used for validation.
 
 ### 2026-12-03 — task 039 started
 
-- Junie: TODO → IN_PROGRESS at the user's request to modernize the crowded top-right controls. Task 032 is DONE; counts are DONE 38 / 39, TODO 0, IN_PROGRESS 1, BLOCKED 0. Current task 039; no next task while active. Initial workspace was clean. Implementation and acceptance checks are pending.
-- Scope: keep Map and Dashboard visible; put Manage access and Log out in a native username disclosure with responsive styling and safe close/focus behavior. Preserve admin authorization, existing actions and session flows; add Node tests and update README guidance.
+- Junie: TODO → IN_PROGRESS at the user's request to modernize the crowded top-right controls. Task 032 is DONE; counts
+  are DONE 38 / 39, TODO 0, IN_PROGRESS 1, BLOCKED 0. Current task 039; no next task while active. Initial workspace was
+  clean. Implementation and acceptance checks are pending.
+- Scope: keep Map and Dashboard visible; put Manage access and Log out in a native username disclosure with responsive
+  styling and safe close/focus behavior. Preserve admin authorization, existing actions and session flows; add Node
+  tests and update README guidance.
 
 ### 2026-12-03 — task 039 completed
 
-- Junie: IN_PROGRESS → DONE after the header controls were simplified and task-specific acceptance passed. Task 032 is DONE; counts are DONE 39 / 39, TODO 0, IN_PROGRESS 0, BLOCKED 0. Current and next task are none.
-- Changes: retained Map/Dashboard navigation and all account-control IDs, moved Manage access/Log out into a native username disclosure, preserved administrator-only visibility, indicated the active administration page, and implemented outside-click/Escape dismissal with Escape focus restoration plus navigation/session cleanup. Updated README guidance and expanded the existing Chromium harness to safely write screenshots to its disposable output directory.
-- Node: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test` passed 37/37 before unrelated concurrent producer-setup edits appeared; the final focused `account-menu.test.mjs` rerun passed 3/3. The latest full web rerun after those unrelated edits had 35/37 pass: two existing machine-creation setup tests failed in `admin-machine-creation.test.mjs` while `AdminPage.js`, `MachineDialog.js`, `MachineTable.js` and `api/viewer.js` were concurrently modified; these files were not changed for task 039.
-- Build/browser: `mvn -B -pl intruvia-app -am -Dit.test=ApplicationIT verify` passed in the earlier full runner, including 36 unit tests and 2 `ApplicationIT` tests. The 032 Chromium suite passed login/viewer/admin rendering, account-menu authorization, outside/Escape/navigation dismissal, focus restoration, active-admin indication, long-username/dropdown bounds at 320px, existing mobile layout checks, and zero browser errors. The broader runner first exposed a stale 015 bad-login message, so its assertion now checks the current exact `#status` text; the next rerun was blocked before tests by a concurrent `MachineIdentities.java:44` type error (`Map.of()` supplied where `Snapshot` is required). No unrelated machine-producer source changes were altered; the 016 browser suite was not reached on the final run.
-- Static/documentation checks: module/test JavaScript syntax checks, 015/032 browser-script checks, `bash -n docs/verification/run-viewer-ui-browser.sh`, error-severity IDE lint, targeted `git diff --check`, and README guidance review passed. JavaScript warning-level inspections showed only existing unresolved form references and callback/promise warnings in `app.js`; existing HTML `h1`-inside-`span` warnings are unchanged.
+- Junie: IN_PROGRESS → DONE after the header controls were simplified and task-specific acceptance passed. Task 032 is
+  DONE; counts are DONE 39 / 39, TODO 0, IN_PROGRESS 0, BLOCKED 0. Current and next task are none.
+- Changes: retained Map/Dashboard navigation and all account-control IDs, moved Manage access/Log out into a native
+  username disclosure, preserved administrator-only visibility, indicated the active administration page, and
+  implemented outside-click/Escape dismissal with Escape focus restoration plus navigation/session cleanup. Updated
+  README guidance and expanded the existing Chromium harness to safely write screenshots to its disposable output
+  directory.
+- Node: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test` passed 37/37 before unrelated
+  concurrent producer-setup edits appeared; the final focused `account-menu.test.mjs` rerun passed 3/3. The latest full
+  web rerun after those unrelated edits had 35/37 pass: two existing machine-creation setup tests failed in
+  `admin-machine-creation.test.mjs` while `AdminPage.js`, `MachineDialog.js`, `MachineTable.js` and `api/viewer.js` were
+  concurrently modified; these files were not changed for task 039.
+- Build/browser: `mvn -B -pl intruvia-app -am -Dit.test=ApplicationIT verify` passed in the earlier full runner,
+  including 36 unit tests and 2 `ApplicationIT` tests. The 032 Chromium suite passed login/viewer/admin rendering,
+  account-menu authorization, outside/Escape/navigation dismissal, focus restoration, active-admin indication,
+  long-username/dropdown bounds at 320px, existing mobile layout checks, and zero browser errors. The broader runner
+  first exposed a stale 015 bad-login message, so its assertion now checks the current exact `#status` text; the next
+  rerun was blocked before tests by a concurrent `MachineIdentities.java:44` type error (`Map.of()` supplied where
+  `Snapshot` is required). No unrelated machine-producer source changes were altered; the 016 browser suite was not
+  reached on the final run.
+- Static/documentation checks: module/test JavaScript syntax checks, 015/032 browser-script checks,
+  `bash -n docs/verification/run-viewer-ui-browser.sh`, error-severity IDE lint, targeted `git diff --check`, and README
+  guidance review passed. JavaScript warning-level inspections showed only existing unresolved form references and
+  callback/promise warnings in `app.js`; existing HTML `h1`-inside-`span` warnings are unchanged.
 
 ### 2026-12-03 — task 038 started
 
-- Junie: TODO → IN_PROGRESS. Tasks 032 and 037 are DONE; counts are DONE 37 / 38, TODO 0, IN_PROGRESS 1, BLOCKED 0. Current task 038; no next task while active. Initial workspace was clean. Implementation and verification are pending.
+- Junie: TODO → IN_PROGRESS. Tasks 032 and 037 are DONE; counts are DONE 37 / 38, TODO 0, IN_PROGRESS 1, BLOCKED 0.
+  Current task 038; no next task while active. Initial workspace was clean. Implementation and verification are pending.
 
 ### 2026-12-02 — task 037 configurable HTTP alerting started
 
-- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 002, 004 and 012 are DONE; no other task is active. Counts: DONE 36 / 37, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 037, next task none while active.
-- Scope: add optional HTTP notifications for each new event, recurring summaries, or both, including Gotify-compatible JSON. Preserve existing installs, keep ingestion independent of delivery failures, and persist protected cursor/summary state. Acceptance and verification are pending.
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 002, 004 and 012 are DONE; no other task is active. Counts:
+  DONE 36 / 37, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 037, next task none while active.
+- Scope: add optional HTTP notifications for each new event, recurring summaries, or both, including Gotify-compatible
+  JSON. Preserve existing installs, keep ingestion independent of delivery failures, and persist protected
+  cursor/summary state. Acceptance and verification are pending.
 
 ### 2026-12-02 — task 037 configurable HTTP alerting completed
 
-- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed. Dependencies 002, 004 and 012 are DONE. Counts: DONE 37 / 37, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: added disabled-by-default operator configuration for independent event pushes and rolling summaries, Gotify-compatible JSON/authentication, strict protected-file validation, bounded redirect-disabled HTTP delivery and atomic cursor/summary state. The lifecycle-managed poller uses committed pages through `EventReadService` as the application agent; the supplied agent role gains `event:read`. Existing operator-owned privilege files are not changed and require that additive grant if missing. README, deployment guide, specification and task acceptance criteria document modes, backup/state handling, failure semantics and non-replay/resynchronization behavior.
-- Unit verification: `JAVA_HOME=~/.sdkman/candidates/java/current PATH=~/.sdkman/candidates/maven/current/bin:$PATH mvn -B -pl intruvia-app -am -Dtest=AlertingConfigurationTest,AlertHttpDispatcherTest,AlertingWorkerTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit 0; all five reactor modules built and 11 focused alert tests passed.
-- PostgreSQL/application verification: `JAVA_HOME=~/.sdkman/candidates/java/current PATH=~/.sdkman/candidates/maven/current/bin:$PATH scripts/verify-postgresql.sh -Dit.test=AlertingIT` — exit 0 against PostgreSQL 18.7 (image digest `sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1`); all five Maven modules built, all 32 app unit tests passed and `AlertingIT` passed (1 test), verifying committed-event delivery, authentication/payload and shutdown.
-- Gotify reference and build: the official API docs were inspected and confirm `POST /message`, application-token authentication with `X-Gotify-Key`, and JSON message fields. The IDE project build completed successfully with no problems; IDE inspection reported no errors for changed Java files.
-- Regression fixes: PostgreSQL testing first exposed an over-strict requirement that existing runtime directories be exactly mode `0700`; it now rejects group/other writes while retaining owner-only alert/state files. The next run exposed the missing agent `event:read` grant; the shipped role and fixture were updated, and the complete rerun passed. Assertions were not weakened.
-- Final checks: focused alert tests rerun after endpoint/token redaction passed (11/11); IDE project build passed; `git diff --check` passed; README, deployment instructions, specification and backlog status were reviewed against the configured behavior and official Gotify API.
-- Limitations: no live Gotify server or production deployment was used; the HTTP contract and failures were tested against local HTTP servers. Existing operator-owned privilege files are intentionally not migrated; add `event:read` to the agent role if absent.
+- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed. Dependencies 002, 004 and 012 are DONE.
+  Counts: DONE 37 / 37, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: added disabled-by-default operator configuration for independent event pushes and rolling summaries,
+  Gotify-compatible JSON/authentication, strict protected-file validation, bounded redirect-disabled HTTP delivery and
+  atomic cursor/summary state. The lifecycle-managed poller uses committed pages through `EventReadService` as the
+  application agent; the supplied agent role gains `event:read`. Existing operator-owned privilege files are not changed
+  and require that additive grant if missing. README, deployment guide, specification and task acceptance criteria
+  document modes, backup/state handling, failure semantics and non-replay/resynchronization behavior.
+- Unit verification:
+  `JAVA_HOME=~/.sdkman/candidates/java/current PATH=~/.sdkman/candidates/maven/current/bin:$PATH mvn -B -pl intruvia-app -am -Dtest=AlertingConfigurationTest,AlertHttpDispatcherTest,AlertingWorkerTest -Dsurefire.failIfNoSpecifiedTests=false test` —
+  exit 0; all five reactor modules built and 11 focused alert tests passed.
+- PostgreSQL/application verification:
+  `JAVA_HOME=~/.sdkman/candidates/java/current PATH=~/.sdkman/candidates/maven/current/bin:$PATH scripts/verify-postgresql.sh -Dit.test=AlertingIT` —
+  exit 0 against PostgreSQL 18.7 (image digest
+  `sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1`); all five Maven modules built, all 32 app
+  unit tests passed and `AlertingIT` passed (1 test), verifying committed-event delivery, authentication/payload and
+  shutdown.
+- Gotify reference and build: the official API docs were inspected and confirm `POST /message`, application-token
+  authentication with `X-Gotify-Key`, and JSON message fields. The IDE project build completed successfully with no
+  problems; IDE inspection reported no errors for changed Java files.
+- Regression fixes: PostgreSQL testing first exposed an over-strict requirement that existing runtime directories be
+  exactly mode `0700`; it now rejects group/other writes while retaining owner-only alert/state files. The next run
+  exposed the missing agent `event:read` grant; the shipped role and fixture were updated, and the complete rerun
+  passed. Assertions were not weakened.
+- Final checks: focused alert tests rerun after endpoint/token redaction passed (11/11); IDE project build passed;
+  `git diff --check` passed; README, deployment instructions, specification and backlog status were reviewed against the
+  configured behavior and official Gotify API.
+- Limitations: no live Gotify server or production deployment was used; the HTTP contract and failures were tested
+  against local HTTP servers. Existing operator-owned privilege files are intentionally not migrated; add `event:read`
+  to the agent role if absent.
 
 ### 2026-12-02 — task 036 security metrics dashboard completed
 
-- Agent: Junie. Transition: TODO → IN_PROGRESS → DONE after acceptance checks passed. Dependencies 012, 015 and 034 are DONE. Counts: DONE 36 / 36, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: added immutable deterministic metrics aggregation and a viewer-protected `GET /api/v1/events/metrics` endpoint with no-store JSON. Added the dashboard view with safe text rendering, deadline/abort handling, visible-page-only automatic refresh, ranked metrics and hourly activity; accessible map/dashboard navigation leaves administration intact, and the brand navigates to the map. Added core, PostgreSQL integration and dashboard formatting tests, plus README/developer/backlog documentation.
+- Agent: Junie. Transition: TODO → IN_PROGRESS → DONE after acceptance checks passed. Dependencies 012, 015 and 034 are
+  DONE. Counts: DONE 36 / 36, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: added immutable deterministic metrics aggregation and a viewer-protected `GET /api/v1/events/metrics`
+  endpoint with no-store JSON. Added the dashboard view with safe text rendering, deadline/abort handling,
+  visible-page-only automatic refresh, ranked metrics and hourly activity; accessible map/dashboard navigation leaves
+  administration intact, and the brand navigates to the map. Added core, PostgreSQL integration and dashboard formatting
+  tests, plus README/developer/backlog documentation.
 - Maven unit reactor: `mvn test` — exit 0 across all five modules; all 21 `intruvia-app` tests passed.
-- PostgreSQL integration: `scripts/verify-postgresql.sh -Dit.it=EventReadIT` — exit 0 against PostgreSQL 18.7 (image digest `sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1`); all 5 `EventReadIT` tests and the full Maven verification passed.
-- Node: Node `v26.13.0`, `node --test intruvia-web/src/test` — exit 0, 12/12 tests passed. `node --check` passed for `DashboardPage.js`, `dashboardFormat.js`, `app.js` and `viewer.js`.
+- PostgreSQL integration: `scripts/verify-postgresql.sh -Dit.it=EventReadIT` — exit 0 against PostgreSQL 18.7 (image
+  digest `sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1`); all 5 `EventReadIT` tests and the
+  full Maven verification passed.
+- Node: Node `v26.13.0`, `node --test intruvia-web/src/test` — exit 0, 12/12 tests passed. `node --check` passed for
+  `DashboardPage.js`, `dashboardFormat.js`, `app.js` and `viewer.js`.
 - Quality: `git diff --check` — exit 0. No task acceptance checks remain unrun.
 
 ### 2026-12-02 — task 035 completed
 
-- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed. Dependencies 011 and 021 are DONE. Counts: DONE 35 / 35, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: shipped `PrivilegeConfig.xml.example` with `persistSessions=true`; first-start provisioning enforces exactly one true parameter and inserts it if an older template omits it, without touching initialized operator-owned configs. Added unit coverage for missing/false values and a fresh-install assertion that the generated config contains exactly one enabled parameter. Architecture/deployment docs explain default restoration, disabling, manual updates for existing runtimes, and encrypted/access-restricted backups of `sessions.xml` because it contains live session tokens.
-- Unit reactor: Java 25.0.5.0+8-tem, Maven 3.10.0; `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am test` — exit 0 across five modules; all 21 app tests passed, including 9 `FirstStartProvisionerTest` cases and `RuntimeConfigurationTest`.
-- PostgreSQL integration: `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirstStartProvisionerIT` — exit 0; all five reactor modules succeeded, 3/3 `FirstStartProvisionerIT` tests and all 21 app unit tests passed. PostgreSQL 18.7 image digest: `sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1`.
-- Quality: `git diff --check` — exit 0. No remaining acceptance checks are unrun; existing initialized runtimes require the documented manual config edit to gain persistence.
+- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed. Dependencies 011 and 021 are DONE.
+  Counts: DONE 35 / 35, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: shipped `PrivilegeConfig.xml.example` with `persistSessions=true`; first-start provisioning enforces exactly
+  one true parameter and inserts it if an older template omits it, without touching initialized operator-owned configs.
+  Added unit coverage for missing/false values and a fresh-install assertion that the generated config contains exactly
+  one enabled parameter. Architecture/deployment docs explain default restoration, disabling, manual updates for
+  existing runtimes, and encrypted/access-restricted backups of `sessions.xml` because it contains live session tokens.
+- Unit reactor: Java 25.0.5.0+8-tem, Maven 3.10.0;
+  `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am test` — exit 0 across five modules; all 21 app tests
+  passed, including 9 `FirstStartProvisionerTest` cases and `RuntimeConfigurationTest`.
+- PostgreSQL integration: `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirstStartProvisionerIT` — exit
+  0; all five reactor modules succeeded, 3/3 `FirstStartProvisionerIT` tests and all 21 app unit tests passed.
+  PostgreSQL 18.7 image digest: `sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1`.
+- Quality: `git diff --check` — exit 0. No remaining acceptance checks are unrun; existing initialized runtimes require
+  the documented manual config edit to gain persistence.
 
 ### 2026-12-02 — task 035 started
 
-- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 011 and 021 are DONE; no other task is active. Counts: DONE 34 / 35, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 035, next task none while active.
-- Scope: enable Strolch viewer-session persistence by default in shipped templates and first-start provisioning. Preserve existing operator-owned runtime configurations; document the manual update and protected `config/sessions.xml` backup handling. Acceptance and verification are pending.
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 011 and 021 are DONE; no other task is active. Counts: DONE
+  34 / 35, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 035, next task none while active.
+- Scope: enable Strolch viewer-session persistence by default in shipped templates and first-start provisioning.
+  Preserve existing operator-owned runtime configurations; document the manual update and protected
+  `config/sessions.xml` backup handling. Acceptance and verification are pending.
 
 ### 2026-12-02 — task 034 completed
 
-- Agent: Junie. Transition: IN_PROGRESS → DONE after all task acceptance checks passed. Dependencies 008 and 031 are DONE. Counts: DONE 34 / 34, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: added an immutable GeoIP status snapshot with configured/available state, database metadata, node/network counts, build/load age, freshness threshold, update failure time and per-`GeoStatus` lookup counters. Startup network counting is interruptible and generation-guarded on a memory-mapped reader; staged replacement counts during validation and publishes with the swap. Added admin-only uncached `GET /api/v1/admin/geoip`, a lazy/independent GeoIP administration tab with refresh and safe text rendering, pure format helpers, README/developer docs and task 034 backlog entries. The operator diagnostics contract is unchanged.
-- Core/Node: `mvn -pl intruvia-core -am -Dtest=GeoIpComponentTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit 0, 14 tests passed. Node `v26.13.0`, `node --test intruvia-web/src/test` — exit 0, 9 tests passed.
-- Reactor/integration: `mvn -pl intruvia-core,intruvia-rest,intruvia-app -am test` — exit 0 across five reactor modules. `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=ViewerSessionIT` — exit 0 with PostgreSQL 18.7, 5/5 integration tests passed (401 anonymous, 403 viewer, 200 admin, no-store response and no runtime path exposure).
-- Additional full integration attempt: `scripts/verify-postgresql.sh -pl intruvia-app -am -Dtest=ViewerSessionIT -Dsurefire.failIfNoSpecifiedTests=false` ran 57 integration tests: 56 passed and `RuntimeOperationsIT.preflightRejectsMissingDbIdentityAndUnboundedSessions` failed because it expects 1441 minutes to be rejected while `RuntimeConfiguration.validateSessions` accepts values through 10080. This session-limit mismatch is unrelated to task 034; the task-specific `ViewerSessionIT` rerun passes.
+- Agent: Junie. Transition: IN_PROGRESS → DONE after all task acceptance checks passed. Dependencies 008 and 031 are
+  DONE. Counts: DONE 34 / 34, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: added an immutable GeoIP status snapshot with configured/available state, database metadata, node/network
+  counts, build/load age, freshness threshold, update failure time and per-`GeoStatus` lookup counters. Startup network
+  counting is interruptible and generation-guarded on a memory-mapped reader; staged replacement counts during
+  validation and publishes with the swap. Added admin-only uncached `GET /api/v1/admin/geoip`, a lazy/independent GeoIP
+  administration tab with refresh and safe text rendering, pure format helpers, README/developer docs and task 034
+  backlog entries. The operator diagnostics contract is unchanged.
+- Core/Node: `mvn -pl intruvia-core -am -Dtest=GeoIpComponentTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit
+  0, 14 tests passed. Node `v26.13.0`, `node --test intruvia-web/src/test` — exit 0, 9 tests passed.
+- Reactor/integration: `mvn -pl intruvia-core,intruvia-rest,intruvia-app -am test` — exit 0 across five reactor modules.
+  `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=ViewerSessionIT` — exit 0 with PostgreSQL 18.7, 5/5
+  integration tests passed (401 anonymous, 403 viewer, 200 admin, no-store response and no runtime path exposure).
+- Additional full integration attempt:
+  `scripts/verify-postgresql.sh -pl intruvia-app -am -Dtest=ViewerSessionIT -Dsurefire.failIfNoSpecifiedTests=false` ran
+  57 integration tests: 56 passed and `RuntimeOperationsIT.preflightRejectsMissingDbIdentityAndUnboundedSessions` failed
+  because it expects 1441 minutes to be rejected while `RuntimeConfiguration.validateSessions` accepts values
+  through 10080. This session-limit mismatch is unrelated to task 034; the task-specific `ViewerSessionIT` rerun passes.
 - Quality: `git diff --check` — exit 0. No browser screenshot or packaged-app smoke test was required by task 034.
 
 ### 2026-12-02 — task 034 started
 
-- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 008 and 031 are DONE; no other task is active. Counts: DONE 33 / 34, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 034, next task none while active.
-- Scope: expose GeoIP metadata, counts and lookup/update state through an administrator-only endpoint and an independent administration tab. Preserve the existing diagnostics contract; the initial network count runs asynchronously and replacement validation counts networks during its existing pass. Acceptance and verification are pending.
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 008 and 031 are DONE; no other task is active. Counts: DONE
+  33 / 34, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 034, next task none while active.
+- Scope: expose GeoIP metadata, counts and lookup/update state through an administrator-only endpoint and an independent
+  administration tab. Preserve the existing diagnostics contract; the initial network count runs asynchronously and
+  replacement validation counts networks during its existing pass. Acceptance and verification are pending.
 
 ### 2026-12-02 — task 033 completed
 
-- Junie: IN_PROGRESS → DONE after all acceptance criteria passed. Dependency 032 is DONE; no other task is active. Counts: DONE 33 / 33, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: user and machine administration now uses responsive tables and titled panels with descriptions/counts; creation, details and management use native overlay dialogs. Shared in-page confirmations preserve cancellation state and focus behavior, while the coordinator retains API calls, action status, security restrictions, one-time secrets and existing Fail2ban flows. README, backlog and browser verification coverage were updated; desktop/mobile screenshots are saved at `docs/verification/admin-tables-desktop.png` and `docs/verification/admin-tables-mobile.png`.
-- Node: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/admin-format.test.mjs` — exit 0, 3/3 tests passed. `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed.
-- Browser/package: `INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/run-deployment-admin-browser.sh` — exit 0; updated admin create/user/machine/token and installation flows passed. `bash docs/verification/run-viewer-ui-browser.sh` — exit 0; UI redesign regression passed. `bash docs/verification/run-admin-tables-browser.sh` — exit 0; tables, dialog Escape/focus, confirmation cancellation, mobile no-overflow and screenshots passed. All runners verified OpenJDK 25.0.5 and Maven 3.10.0, and their Maven reactor package/tests passed.
-- Quality: `git diff --check` — exit 0. No required acceptance checks remain unrun. The first 023 browser attempt exposed its stale expectation for an inline installer link; the harness was updated to check the command in the machine detail dialog and passed on rerun. Initial standalone Node attempts used the old shell-default runtime or the wrong working directory; the project Node 26 runtime and repository-root context resolved those setup issues.
+- Junie: IN_PROGRESS → DONE after all acceptance criteria passed. Dependency 032 is DONE; no other task is active.
+  Counts: DONE 33 / 33, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: user and machine administration now uses responsive tables and titled panels with descriptions/counts;
+  creation, details and management use native overlay dialogs. Shared in-page confirmations preserve cancellation state
+  and focus behavior, while the coordinator retains API calls, action status, security restrictions, one-time secrets
+  and existing Fail2ban flows. README, backlog and browser verification coverage were updated; desktop/mobile
+  screenshots are saved at `docs/verification/admin-tables-desktop.png` and `docs/verification/admin-tables-mobile.png`.
+- Node: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/admin-format.test.mjs` — exit 0,
+  3/3 tests passed.
+  `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0,
+  3/3 tests passed.
+- Browser/package: `INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/run-deployment-admin-browser.sh` — exit 0;
+  updated admin create/user/machine/token and installation flows passed.
+  `bash docs/verification/run-viewer-ui-browser.sh` — exit 0; UI redesign regression passed.
+  `bash docs/verification/run-admin-tables-browser.sh` — exit 0; tables, dialog Escape/focus, confirmation cancellation,
+  mobile no-overflow and screenshots passed. All runners verified OpenJDK 25.0.5 and Maven 3.10.0, and their Maven
+  reactor package/tests passed.
+- Quality: `git diff --check` — exit 0. No required acceptance checks remain unrun. The first 023 browser attempt
+  exposed its stale expectation for an inline installer link; the harness was updated to check the command in the
+  machine detail dialog and passed on rerun. Initial standalone Node attempts used the old shell-default runtime or the
+  wrong working directory; the project Node 26 runtime and repository-root context resolved those setup issues.
 
 ### 2026-12-02 — task 033 started
 
-- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependency 032 is DONE; no other task is active. Counts: DONE 32 / 33, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 033, next task none while active.
-- Scope: replace user and machine list items with responsive tables, move create/detail management into overlay dialogs, centralize confirmation UI, and preserve existing security, API and Fail2ban behavior. Acceptance and verification are pending.
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependency 032 is DONE; no other task is active. Counts: DONE 32 / 33,
+  TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 033, next task none while active.
+- Scope: replace user and machine list items with responsive tables, move create/detail management into overlay dialogs,
+  centralize confirmation UI, and preserve existing security, API and Fail2ban behavior. Acceptance and verification are
+  pending.
 
 ### 2026-12-02 — task 032 completed
 
-- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed; dependency 031 remains DONE. Counts: DONE 32 / 32, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: redesigned the login, viewer, map/recent-event timeline and user/machine administration with a self-contained dark visual system, responsive layout, keyboard focus/reduced-motion styling, and distinct primary/secondary/destructive actions. Added rolling-window event/mapped/IP/server metrics without changing authentication, APIs, labels or existing page selectors. Updated README and design/verification evidence (historical output retained in Git history).
-- Toolchain/build: `bash docs/verification/run-viewer-ui-browser.sh` — exit 0 with OpenJDK 25.0.5.0+8-tem and Maven 3.10.0; PostgreSQL-backed Maven `verify` passed across all five reactor modules, including `ApplicationIT`. The task-specific Chromium harness passed populated metrics, responsive checks, admin selector hooks and no-JavaScript-error checks; screenshots are retained under `docs/verification/032-*.png`.
-- Browser regressions: the same runner passed `snapshot-viewer-browser-smoke.cjs` and `live-highlights-browser.cjs` using a disposable output directory; 016 measured live-event p95 receipt-to-frame latency at 29.7 ms. `INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/run-deployment-admin-browser.sh` — exit 0; all seven admin-browser checks passed, and the archived 023 output was preserved.
-- Installer/quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed; `git diff --check` — exit 0. Non-fatal GeoIP-unavailable/update/lookup warnings were emitted because test fixtures have no GeoIP database.
-- Harness maintenance and failures corrected: 015/016 now accept a temporary output directory and scope login fields to `#login` to avoid hidden administration form inputs; 023's two stale launcher URL expectations now match `/setup.sh`, while authenticated `/install.py` endpoint checks remain intact. Initial runs exposed those stale selectors/expectations; final full browser reruns passed. No tests remain unrun for task 032; no release or deployment was performed.
+- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed; dependency 031 remains DONE. Counts: DONE
+  32 / 32, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: redesigned the login, viewer, map/recent-event timeline and user/machine administration with a self-contained
+  dark visual system, responsive layout, keyboard focus/reduced-motion styling, and distinct
+  primary/secondary/destructive actions. Added rolling-window event/mapped/IP/server metrics without changing
+  authentication, APIs, labels or existing page selectors. Updated README and design/verification evidence (historical
+  output retained in Git history).
+- Toolchain/build: `bash docs/verification/run-viewer-ui-browser.sh` — exit 0 with OpenJDK 25.0.5.0+8-tem and Maven
+  3.10.0; PostgreSQL-backed Maven `verify` passed across all five reactor modules, including `ApplicationIT`. The
+  task-specific Chromium harness passed populated metrics, responsive checks, admin selector hooks and
+  no-JavaScript-error checks; screenshots are retained under `docs/verification/032-*.png`.
+- Browser regressions: the same runner passed `snapshot-viewer-browser-smoke.cjs` and `live-highlights-browser.cjs`
+  using a disposable output directory; 016 measured live-event p95 receipt-to-frame latency at 29.7 ms.
+  `INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/run-deployment-admin-browser.sh` — exit 0; all seven
+  admin-browser checks passed, and the archived 023 output was preserved.
+- Installer/quality:
+  `/home/eitch/.nvm/versions/node/v26.13.0/bin/node intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests
+  passed; `git diff --check` — exit 0. Non-fatal GeoIP-unavailable/update/lookup warnings were emitted because test
+  fixtures have no GeoIP database.
+- Harness maintenance and failures corrected: 015/016 now accept a temporary output directory and scope login fields to
+  `#login` to avoid hidden administration form inputs; 023's two stale launcher URL expectations now match `/setup.sh`,
+  while authenticated `/install.py` endpoint checks remain intact. Initial runs exposed those stale
+  selectors/expectations; final full browser reruns passed. No tests remain unrun for task 032; no release or deployment
+  was performed.
 
 ### 2026-12-02 — task 032 started
 
-- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependency 031 is DONE; no other task is active. Counts: DONE 31 / 32, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 032, next task none while active.
-- Scope: refresh the login, viewer, map/event list and access-administration visuals; add rolling-window summary metrics and consistent action/map styling while preserving UI behavior and selectors. Acceptance and verification are pending.
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependency 031 is DONE; no other task is active. Counts: DONE 31 / 32,
+  TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 032, next task none while active.
+- Scope: refresh the login, viewer, map/event list and access-administration visuals; add rolling-window summary metrics
+  and consistent action/map styling while preserving UI behavior and selectors. Acceptance and verification are pending.
 
 ### 2026-12-02 — task 029 Fail2ban onboarding output follow-up completed
 
-- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed. Dependencies 018, 023 and 028 remain DONE; tasks 030 and 031 remain DONE. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: added a credential-free public `/fail2ban/setup.sh` resource while retaining machine authentication on `/fail2ban/install.py`. The UI command is shortened to download the whole launcher to a private temporary file, require verified HTTPS and HTTP 200, then execute it; the launcher prompts for the hidden token and safely downloads/runs the authenticated setup. Setup output now has readable sections for changes, existing configuration, service impact and confirmation, with clear success verification and failure guidance. Updated deployment/specification/backlog documentation.
-- Fail2ban: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 57 tests passed, including real controlling-PTY token entry, token secrecy, download/TLS/status failures, cleanup and exit propagation. `bash -n integrations/fail2ban/setup.sh` — exit 0.
-- UI: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed, including a real verified local-TLS launcher download and fail-closed untrusted TLS behavior.
-- Java/package/auth: with OpenJDK 25.0.5 and Maven 3.10.0, `mvn -pl intruvia-rest,intruvia-app -am -Dtest=Fail2banSetupResourceTest,MachineAuthenticationTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit 0; 2 launcher resource/package tests and 3 application authentication tests passed. Maven emitted Jersey provider-registration warnings, but the route/auth tests passed. Full `mvn verify` was not run.
-- Quality: IDE incremental build succeeded; final IDE error-level lint reported no findings; `git diff --check` — exit 0. Warning-level lint surfaced weak/existing inspection warnings; new Java response/resource warnings were corrected. A live Fail2ban host smoke was not run and no host configuration was changed.
+- Agent: Junie. Transition: IN_PROGRESS → DONE after acceptance checks passed. Dependencies 018, 023 and 028 remain
+  DONE; tasks 030 and 031 remain DONE. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task
+  none.
+- Changes: added a credential-free public `/fail2ban/setup.sh` resource while retaining machine authentication on
+  `/fail2ban/install.py`. The UI command is shortened to download the whole launcher to a private temporary file,
+  require verified HTTPS and HTTP 200, then execute it; the launcher prompts for the hidden token and safely
+  downloads/runs the authenticated setup. Setup output now has readable sections for changes, existing configuration,
+  service impact and confirmation, with clear success verification and failure guidance. Updated
+  deployment/specification/backlog documentation.
+- Fail2ban: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 57
+  tests passed, including real controlling-PTY token entry, token secrecy, download/TLS/status failures, cleanup and
+  exit propagation. `bash -n integrations/fail2ban/setup.sh` — exit 0.
+- UI: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit
+  0, 3/3 tests passed, including a real verified local-TLS launcher download and fail-closed untrusted TLS behavior.
+- Java/package/auth: with OpenJDK 25.0.5 and Maven 3.10.0,
+  `mvn -pl intruvia-rest,intruvia-app -am -Dtest=Fail2banSetupResourceTest,MachineAuthenticationTest -Dsurefire.failIfNoSpecifiedTests=false test` —
+  exit 0; 2 launcher resource/package tests and 3 application authentication tests passed. Maven emitted Jersey
+  provider-registration warnings, but the route/auth tests passed. Full `mvn verify` was not run.
+- Quality: IDE incremental build succeeded; final IDE error-level lint reported no findings; `git diff --check` —
+  exit 0. Warning-level lint surfaced weak/existing inspection warnings; new Java response/resource warnings were
+  corrected. A live Fail2ban host smoke was not run and no host configuration was changed.
 - No release, image publication or external deployment performed.
 
 ### 2026-12-02 — task 029 reopened for readable Fail2ban onboarding
 
-- Agent: Junie. Transition: DONE → IN_PROGRESS at the user's request; dependencies 018, 023 and 028 remain DONE. Tasks 030 and 031 remain DONE. Counts: DONE 30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, next task none while active.
-- Scope: format the Fail2ban setup prompts and diagnostics into readable sections and replace the long embedded shell command with a short HTTPS launcher download. Preserve the authenticated installer endpoint, token confidentiality, TLS checks, idempotence and rollback; verification pending.
+- Agent: Junie. Transition: DONE → IN_PROGRESS at the user's request; dependencies 018, 023 and 028 remain DONE. Tasks
+  030 and 031 remain DONE. Counts: DONE 30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, next task none
+  while active.
+- Scope: format the Fail2ban setup prompts and diagnostics into readable sections and replace the long embedded shell
+  command with a short HTTPS launcher download. Preserve the authenticated installer endpoint, token confidentiality,
+  TLS checks, idempotence and rollback; verification pending.
 
 ### 2026-12-02 — task 029 Fail2ban action verification follow-up completed
 
-- Agent: Junie. Transition: IN_PROGRESS → DONE after scoped acceptance checks passed. Dependencies 018, 023 and 028 remain DONE; tasks 030 and 031 remain DONE. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: the installer now recognizes comma-separated action lists reported by Fail2ban 1.0.x as well as one-action-per-line output. It requires an exact `intruvia` or `intruvia.py` entry, preventing substring matches; regression fixtures include the real action-list heading, successful reload and targeted-restart paths. README documents the supported output format.
-- Reproducer: before the fix, `PYTHONDONTWRITEBYTECODE=1 python3 integrations/fail2ban/tests/test_install.py` ran 20 tests and exited 1: 10 passed, 2 failed and 8 errored because the comma-separated action was rejected. After the fix, `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 53 tests passed.
-- Toolchain/quality: `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0 using that JDK. IDE incremental build succeeded; IDE error-level lint reported no findings; `git diff --check` — exit 0. Maven compilation/tests were not run because changes are Python and documentation only.
-- Live smoke: `command -v fail2ban-client` — exit 1; a live Fail2ban smoke was unavailable. Tests ran against isolated fixtures; no host configuration was changed.
+- Agent: Junie. Transition: IN_PROGRESS → DONE after scoped acceptance checks passed. Dependencies 018, 023 and 028
+  remain DONE; tasks 030 and 031 remain DONE. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next
+  task none.
+- Changes: the installer now recognizes comma-separated action lists reported by Fail2ban 1.0.x as well as
+  one-action-per-line output. It requires an exact `intruvia` or `intruvia.py` entry, preventing substring matches;
+  regression fixtures include the real action-list heading, successful reload and targeted-restart paths. README
+  documents the supported output format.
+- Reproducer: before the fix, `PYTHONDONTWRITEBYTECODE=1 python3 integrations/fail2ban/tests/test_install.py` ran 20
+  tests and exited 1: 10 passed, 2 failed and 8 errored because the comma-separated action was rejected. After the fix,
+  `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 53 tests
+  passed.
+- Toolchain/quality: `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0 using that JDK. IDE
+  incremental build succeeded; IDE error-level lint reported no findings; `git diff --check` — exit 0. Maven
+  compilation/tests were not run because changes are Python and documentation only.
+- Live smoke: `command -v fail2ban-client` — exit 1; a live Fail2ban smoke was unavailable. Tests ran against isolated
+  fixtures; no host configuration was changed.
 
 ### 2026-12-02 — task 029 reopened for Fail2ban action verification
 
-- Agent: Junie. Transition: DONE → IN_PROGRESS at the user's request; dependencies 018, 023 and 028 remain DONE. Task 030 and 031 remain DONE. Counts: DONE 30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, next task none while active.
-- Scope: fix the action-list parser for Fail2ban 1.0.2's comma-separated output, prove it with regression tests, preserve exact-name matching and the existing restart/rollback safeguards. Verification pending.
+- Agent: Junie. Transition: DONE → IN_PROGRESS at the user's request; dependencies 018, 023 and 028 remain DONE. Task
+  030 and 031 remain DONE. Counts: DONE 30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, next task none
+  while active.
+- Scope: fix the action-list parser for Fail2ban 1.0.2's comma-separated output, prove it with regression tests,
+  preserve exact-name matching and the existing restart/rollback safeguards. Verification pending.
 
 ### 2026-12-02 — task 031 completed
 
-- Agent: Junie. Transition: IN_PROGRESS → DONE; dependencies 023, 029 and 030 remain DONE. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: keyboard-accessible user/machine tabs and list-first actions; each machine offers the token-free HTTPS installer and additive token rotation with explicit old-token revocation guidance. One-time tokens can be dismissed, are cleared on leaving administration, and cannot be replaced without confirmation. README and deployment guide explain the workflow.
-- Toolchain: the initial uninitialized shell reported `java: command not found`. After SDKMAN selection, `java -version` reported Temurin 25.0.5 and `mvn -version` reported Maven 3.10.0 using that JDK.
-- Browser/build: `source "${SDKMAN_DIR:-$HOME/.sdkman}/bin/sdkman-init.sh" && sdk use java 25.0.5.0+8-tem && sdk use maven 3.10.0 && java -version && mvn -version && INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/run-deployment-admin-browser.sh` — exit 0; Maven package succeeded for all five modules and Chromium 158.0.8127.88 passed the real-application/PostgreSQL admin flow, tab keyboard navigation, later installation access, overlapping tokens and individual revocation, dismissal/leave clearing, viewer denial and CSRF checks. HTTPS UI origin was simulated by rewriting the client origin against the HTTP fixture; an end-to-end browser session over real HTTPS was not run.
-- Installer/quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed, including verified real local TLS download; IDE incremental build — success; IDE error-level lint on changed HTML/CSS/JS/browser test — no reported problems; `git diff --check` — exit 0. Maven `verify` integration suite was not rerun; no release or deployment performed. Existing uncommitted task 029 work was preserved.
+- Agent: Junie. Transition: IN_PROGRESS → DONE; dependencies 023, 029 and 030 remain DONE. Counts: DONE 31 / 31, TODO 0,
+  IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: keyboard-accessible user/machine tabs and list-first actions; each machine offers the token-free HTTPS
+  installer and additive token rotation with explicit old-token revocation guidance. One-time tokens can be dismissed,
+  are cleared on leaving administration, and cannot be replaced without confirmation. README and deployment guide
+  explain the workflow.
+- Toolchain: the initial uninitialized shell reported `java: command not found`. After SDKMAN selection, `java -version`
+  reported Temurin 25.0.5 and `mvn -version` reported Maven 3.10.0 using that JDK.
+- Browser/build:
+  `source "${SDKMAN_DIR:-$HOME/.sdkman}/bin/sdkman-init.sh" && sdk use java 25.0.5.0+8-tem && sdk use maven 3.10.0 && java -version && mvn -version && INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/run-deployment-admin-browser.sh` —
+  exit 0; Maven package succeeded for all five modules and Chromium 158.0.8127.88 passed the real-application/PostgreSQL
+  admin flow, tab keyboard navigation, later installation access, overlapping tokens and individual revocation,
+  dismissal/leave clearing, viewer denial and CSRF checks. HTTPS UI origin was simulated by rewriting the client origin
+  against the HTTP fixture; an end-to-end browser session over real HTTPS was not run.
+- Installer/quality:
+  `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0,
+  3/3 tests passed, including verified real local TLS download; IDE incremental build — success; IDE error-level lint on
+  changed HTML/CSS/JS/browser test — no reported problems; `git diff --check` — exit 0. Maven `verify` integration suite
+  was not rerun; no release or deployment performed. Existing uncommitted task 029 work was preserved.
 
 ### 2026-12-02 — task 031 started
 
-- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 023, 029 and 030 are DONE; no other task is active. Scope and acceptance are recorded in the numbered backlog.
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 023, 029 and 030 are DONE; no other task is active. Scope
+  and acceptance are recorded in the numbered backlog.
 - Verification pending. Counts: DONE 30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 031, next task none.
 
 ### 2026-12-01 — task 029 Fail2ban installer follow-up completed
 
-- Agent: Junie. Transition: IN_PROGRESS → DONE after follow-up acceptance checks passed. Dependencies 018, 023 and 028 remain DONE; task 030 is unchanged. No task remains active.
-- Changes: the installer resolves the supported effective jail action in Fail2ban file order and gives an explicit jail action retaining `%(action_)s` or `%(action_mwl)s` before Intruvia. It leaves unrelated jail and `fail2ban.d` settings untouched, refuses unsupported actions or later jail-specific overrides, and gives fixed stage/path/terminal diagnostics without printing credentials or subprocess output. README, deployment guide, specification and task acceptance were updated.
-- Reproducer history: before the fix, the focused suite ran 26 tests and failed 5 as expected: supported jail/default actions were rejected, the override/custom-action diagnostics were generic, and missing `/dev/tty` was reported only as a catch-all. The first post-fix focused rerun had one failure because an older test asserted the superseded custom-action wording; the assertion was updated. The final full suite below passed.
-- Toolchain: initialized SDKMAN Java 25.0.5.0+8-tem and Maven 3.10.0; `java -version` reported OpenJDK 25.0.5 and `mvn -version` reported Maven 3.10.0 with that JDK.
-- Fail2ban: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 37 tests passed. `command -v fail2ban-client` — exit 1; live Fail2ban validation/action smoke was unavailable because the executable is not installed. No host configuration was changed.
-- UI/package/quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0, archive/checksum tests passed; `git diff --check` — exit 0; IDE incremental build — success, no problems. Maven compilation/tests were not run because implementation changes are Python/documentation only.
-- No release, image publication or external deployment performed. Specification and backlog updated to document supported action semantics and manual-path limits. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Agent: Junie. Transition: IN_PROGRESS → DONE after follow-up acceptance checks passed. Dependencies 018, 023 and 028
+  remain DONE; task 030 is unchanged. No task remains active.
+- Changes: the installer resolves the supported effective jail action in Fail2ban file order and gives an explicit jail
+  action retaining `%(action_)s` or `%(action_mwl)s` before Intruvia. It leaves unrelated jail and `fail2ban.d` settings
+  untouched, refuses unsupported actions or later jail-specific overrides, and gives fixed stage/path/terminal
+  diagnostics without printing credentials or subprocess output. README, deployment guide, specification and task
+  acceptance were updated.
+- Reproducer history: before the fix, the focused suite ran 26 tests and failed 5 as expected: supported jail/default
+  actions were rejected, the override/custom-action diagnostics were generic, and missing `/dev/tty` was reported only
+  as a catch-all. The first post-fix focused rerun had one failure because an older test asserted the superseded
+  custom-action wording; the assertion was updated. The final full suite below passed.
+- Toolchain: initialized SDKMAN Java 25.0.5.0+8-tem and Maven 3.10.0; `java -version` reported OpenJDK 25.0.5 and
+  `mvn -version` reported Maven 3.10.0 with that JDK.
+- Fail2ban: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 37
+  tests passed. `command -v fail2ban-client` — exit 1; live Fail2ban validation/action smoke was unavailable because the
+  executable is not installed. No host configuration was changed.
+- UI/package/quality:
+  `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0,
+  3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0, archive/checksum tests passed;
+  `git diff --check` — exit 0; IDE incremental build — success, no problems. Maven compilation/tests were not run
+  because implementation changes are Python/documentation only.
+- No release, image publication or external deployment performed. Specification and backlog updated to document
+  supported action semantics and manual-path limits. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and
+  next task none.
 
 ### 2026-12-01 — task 029 reopened for Fail2ban installer follow-up
 
-- Agent: Junie. Transition: DONE → IN_PROGRESS at the user's request; dependencies 018, 023 and 028 remain DONE. No other task is active.
-- Scope: support a common custom default action such as `%(action_mwl)s` without dropping its mail/firewall behavior, while adding Intruvia notification; provide clear, secret-safe setup failure diagnostics and preserve rollback safeguards.
+- Agent: Junie. Transition: DONE → IN_PROGRESS at the user's request; dependencies 018, 023 and 028 remain DONE. No
+  other task is active.
+- Scope: support a common custom default action such as `%(action_mwl)s` without dropping its mail/firewall behavior,
+  while adding Intruvia notification; provide clear, secret-safe setup failure diagnostics and preserve rollback
+  safeguards.
 - Prior task 029 completion evidence is retained below. Follow-up acceptance checks and verification are pending.
 - Counts: DONE 29 / 30, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, next task none.
 
 ### 2026-11-21 — task 023 reopened for arbitrary application UID/GID
 
-- Junie: DONE → IN_PROGRESS at the user's request to let the Compose deployer choose the application container's numeric UID/GID. Dependency 022 remains DONE; all prior task 023 evidence is retained. Counts: DONE 29 / 30, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 023, no next task while active.
-- Scope: retain default UID:GID `10001:10001`; keep PostgreSQL/proxy identities and standalone deployment unchanged; make immutable app files usable by arbitrary non-root users; validate UID/GID configuration and prepare fresh bind-mount ownership through the root-only one-shot service; preserve private runtime data and avoid automatic ownership changes to existing state. Document deliberate stopped, backed-up ownership migration. Extend bundle, image, Compose, offline-operation, and documentation checks.
+- Junie: DONE → IN_PROGRESS at the user's request to let the Compose deployer choose the application container's numeric
+  UID/GID. Dependency 022 remains DONE; all prior task 023 evidence is retained. Counts: DONE 29 / 30, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 023, no next task while active.
+- Scope: retain default UID:GID `10001:10001`; keep PostgreSQL/proxy identities and standalone deployment unchanged;
+  make immutable app files usable by arbitrary non-root users; validate UID/GID configuration and prepare fresh
+  bind-mount ownership through the root-only one-shot service; preserve private runtime data and avoid automatic
+  ownership changes to existing state. Document deliberate stopped, backed-up ownership migration. Extend bundle, image,
+  Compose, offline-operation, and documentation checks.
 - Verification was pending at the transition. No existing installation, user data, or published image was changed.
 
 ### 2026-11-21 — task 023 arbitrary application UID/GID follow-up completed
 
-- Junie: IN_PROGRESS → DONE after the scoped acceptance criteria passed. Dependency 022 remains DONE. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Prior task 023 release, first-install/admin, upgrade, bind-storage, authentication and recovery evidence remains in effect.
-- Changes: the Compose `.env` now selects a positive numeric application UID/GID, defaulting to `10001:10001`; a root-only one-shot initializer validates values without shell evaluation and adjusts only fresh bind-mount roots. Application binaries are root-owned/read-only and accessible to arbitrary non-root IDs, while runtime data retains owner-only modes. Existing state is never recursively changed at startup; README, deployment guide, recovery procedure and specification document deliberate offline migration. PostgreSQL, proxy and standalone identities are unchanged.
-- Toolchain/build: SDKMAN-initialized Java 25.0.5.0+8-tem and Maven 3.10.0; `mvn package` — exit 0 for all five reactor modules, application unit tests 20 passed with zero failures/errors/skips.
-- Release/script checks: `bash -n scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh scripts/verify-deployment-image.sh scripts/verify-compose-startup.sh` — exit 0; `scripts/test-deployment-tarball.sh` — passed with archive/checksum/template/sanitization checks; `git diff --check` — exit 0.
-- Image/Compose checks: `scripts/verify-deployment-image.sh` — exit 0, default user and `23456:34567` can read immutable app files, alternate user cannot read private default runtime; `scripts/verify-compose-startup.sh` and `INTRUVIA_UID=23456 INTRUVIA_GID=34567 scripts/verify-compose-startup.sh` — both exit 0. Both startup runs cover Compose resolution, injected/nonnumeric/zero-ID rejection, fresh initialization, private owner/modes, restart/data preservation, offline password reset and database-auth rejection.
-- Failures corrected and retained: the initial image test expected obsolete startup/CLI diagnostics; assertions now match the source's earlier required-origin guard and `PrivilegeTool` error. One Compose run attempted Caddy but an unrelated existing `intruvia-caddy-1` already owned host ports 80/443; no existing service was stopped or modified, and this scoped follow-up then started only app plus declared dependencies. A GID rejection fixture initially retained UID zero; the fixture was corrected and default/custom full reruns passed.
-- Unrun/unchanged: the full Maven `verify` suite and a Caddy startup were not repeated for this UID/GID follow-up; prior task 023 proxy/release evidence remains. No release image was pushed, no production data or existing deployment was changed, and host UID namespace/rootless mappings remain operator responsibilities.
+- Junie: IN_PROGRESS → DONE after the scoped acceptance criteria passed. Dependency 022 remains DONE. Counts: DONE 30 /
+  30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Prior task 023 release, first-install/admin,
+  upgrade, bind-storage, authentication and recovery evidence remains in effect.
+- Changes: the Compose `.env` now selects a positive numeric application UID/GID, defaulting to `10001:10001`; a
+  root-only one-shot initializer validates values without shell evaluation and adjusts only fresh bind-mount roots.
+  Application binaries are root-owned/read-only and accessible to arbitrary non-root IDs, while runtime data retains
+  owner-only modes. Existing state is never recursively changed at startup; README, deployment guide, recovery procedure
+  and specification document deliberate offline migration. PostgreSQL, proxy and standalone identities are unchanged.
+- Toolchain/build: SDKMAN-initialized Java 25.0.5.0+8-tem and Maven 3.10.0; `mvn package` — exit 0 for all five reactor
+  modules, application unit tests 20 passed with zero failures/errors/skips.
+- Release/script checks:
+  `bash -n scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh scripts/verify-deployment-image.sh scripts/verify-compose-startup.sh` —
+  exit 0; `scripts/test-deployment-tarball.sh` — passed with archive/checksum/template/sanitization checks;
+  `git diff --check` — exit 0.
+- Image/Compose checks: `scripts/verify-deployment-image.sh` — exit 0, default user and `23456:34567` can read immutable
+  app files, alternate user cannot read private default runtime; `scripts/verify-compose-startup.sh` and
+  `INTRUVIA_UID=23456 INTRUVIA_GID=34567 scripts/verify-compose-startup.sh` — both exit 0. Both startup runs cover
+  Compose resolution, injected/nonnumeric/zero-ID rejection, fresh initialization, private owner/modes, restart/data
+  preservation, offline password reset and database-auth rejection.
+- Failures corrected and retained: the initial image test expected obsolete startup/CLI diagnostics; assertions now
+  match the source's earlier required-origin guard and `PrivilegeTool` error. One Compose run attempted Caddy but an
+  unrelated existing `intruvia-caddy-1` already owned host ports 80/443; no existing service was stopped or modified,
+  and this scoped follow-up then started only app plus declared dependencies. A GID rejection fixture initially retained
+  UID zero; the fixture was corrected and default/custom full reruns passed.
+- Unrun/unchanged: the full Maven `verify` suite and a Caddy startup were not repeated for this UID/GID follow-up; prior
+  task 023 proxy/release evidence remains. No release image was pushed, no production data or existing deployment was
+  changed, and host UID namespace/rootless mappings remain operator responsibilities.
 
 ### 2026-11-20 — task 024 reopened for unified release workflow repair
 
-- Junie: DONE → IN_PROGRESS at the user's request. Dependency 022 remains DONE; no other task is active. Counts: DONE 29, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 024, next task none.
-- Scope: keep patch releases from `-SNAPSHOT` versions on that patch number, retain plain-version and major/minor increments, and replace the two release confirmations with one default-yes approval after displaying the actual plan. Update isolated unified-release tests and operator/backlog documentation; do not publish externally.
+- Junie: DONE → IN_PROGRESS at the user's request. Dependency 022 remains DONE; no other task is active. Counts: DONE
+  29, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 024, next task none.
+- Scope: keep patch releases from `-SNAPSHOT` versions on that patch number, retain plain-version and major/minor
+  increments, and replace the two release confirmations with one default-yes approval after displaying the actual plan.
+  Update isolated unified-release tests and operator/backlog documentation; do not publish externally.
 - Prior task 024 source-release and release-type correction records remain historical and are not replaced.
 
 ### 2026-11-20 — task 024 unified release follow-up completed
 
-- Junie: IN_PROGRESS → DONE after the follow-up acceptance criteria passed. Dependency 022 remains DONE; counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: patch from `MAJOR.MINOR.PATCH-SNAPSHOT` now releases that numeric version; patch from a plain version increments; major/minor behavior is retained; every release prepares the next patch `-SNAPSHOT`. The combined release script displays the build, version transition, Git branch/tag pushes, Docker image pushes and GitHub assets before one `[Y/n]` approval; Enter/yes proceeds, while no, invalid input and EOF stop without changing POMs or Git refs. Source-only release workflow remains separate.
-- Toolchain: SDKMAN-initialized `java -version` reported OpenJDK 25.0.5.0+8; `mvn -version` reported Maven 3.10.0 using that JDK.
-- Baseline reproduction: temporarily restored the old two-confirmation prompt and ran `bash scripts/test-unified-release.sh`; it failed as expected at the old second prompt (`Release approval was not provided`) after only one response. The corrected single-prompt implementation was restored before final verification.
-- Intermediate failures retained: the first sequential-release test failed because the disposable fixture ignored only root `/target/`, leaving nested Maven outputs unignored; changed the fixture to ignore `target/` at every module depth and reran successfully. `git diff --check` initially flagged space-before-tab indentation in new test assertions; corrected it and the final whitespace check passed.
-- Final checks: `bash -n scripts/release.sh scripts/test-unified-release.sh scripts/create-github-release.sh scripts/test-github-release.sh scripts/test-release-workflow.sh` — exit 0; `bash scripts/test-unified-release.sh` — passed, including sequential snapshot patches, Enter/yes approval, no/invalid/EOF cancellation with unchanged POMs and local/remote refs, and existing publication preflights; `bash scripts/test-github-release.sh` — passed; `bash scripts/test-release-workflow.sh` — passed; `git diff --check` — exit 0.
-- Unrun: full `mvn clean verify` (no application Java changes; targeted shell regressions cover this workflow); no live GitHub release, Git push, or registry publication was attempted.
+- Junie: IN_PROGRESS → DONE after the follow-up acceptance criteria passed. Dependency 022 remains DONE; counts: DONE
+  30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: patch from `MAJOR.MINOR.PATCH-SNAPSHOT` now releases that numeric version; patch from a plain version
+  increments; major/minor behavior is retained; every release prepares the next patch `-SNAPSHOT`. The combined release
+  script displays the build, version transition, Git branch/tag pushes, Docker image pushes and GitHub assets before one
+  `[Y/n]` approval; Enter/yes proceeds, while no, invalid input and EOF stop without changing POMs or Git refs.
+  Source-only release workflow remains separate.
+- Toolchain: SDKMAN-initialized `java -version` reported OpenJDK 25.0.5.0+8; `mvn -version` reported Maven 3.10.0 using
+  that JDK.
+- Baseline reproduction: temporarily restored the old two-confirmation prompt and ran
+  `bash scripts/test-unified-release.sh`; it failed as expected at the old second prompt
+  (`Release approval was not provided`) after only one response. The corrected single-prompt implementation was restored
+  before final verification.
+- Intermediate failures retained: the first sequential-release test failed because the disposable fixture ignored only
+  root `/target/`, leaving nested Maven outputs unignored; changed the fixture to ignore `target/` at every module depth
+  and reran successfully. `git diff --check` initially flagged space-before-tab indentation in new test assertions;
+  corrected it and the final whitespace check passed.
+- Final checks:
+  `bash -n scripts/release.sh scripts/test-unified-release.sh scripts/create-github-release.sh scripts/test-github-release.sh scripts/test-release-workflow.sh` —
+  exit 0; `bash scripts/test-unified-release.sh` — passed, including sequential snapshot patches, Enter/yes approval,
+  no/invalid/EOF cancellation with unchanged POMs and local/remote refs, and existing publication preflights;
+  `bash scripts/test-github-release.sh` — passed; `bash scripts/test-release-workflow.sh` — passed; `git diff --check` —
+  exit 0.
+- Unrun: full `mvn clean verify` (no application Java changes; targeted shell regressions cover this workflow); no live
+  GitHub release, Git push, or registry publication was attempted.
 
 ### 2026-11-20 — task 030 started
 
-- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 005, 023 and 029 are DONE; no other task is active. Scope: derive the Strolch username, stable instance ID and default token label from a required machine ID while allowing optional overrides; support 1–3650-day and practical non-expiring tokens on creation and rotation. Preserve existing mappings and API field contracts. The practical non-expiry uses Strolch's required non-null expiry, 9999-12-31 UTC, and must be documented as finite and revocable.
+- Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 005, 023 and 029 are DONE; no other task is active. Scope:
+  derive the Strolch username, stable instance ID and default token label from a required machine ID while allowing
+  optional overrides; support 1–3650-day and practical non-expiring tokens on creation and rotation. Preserve existing
+  mappings and API field contracts. The practical non-expiry uses Strolch's required non-null expiry, 9999-12-31 UTC,
+  and must be documented as finite and revocable.
 - Verification: pending.
 
 ### 2026-11-20 — task 030 completed
 
-- Agent: Junie. Transition: IN_PROGRESS → DONE after all acceptance criteria passed. Dependencies 005, 023 and 029 remain DONE. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: the admin UI now requires only a stable human-readable machine ID, defaulting the username and instance ID to that value and the token label to its first 64 characters. Optional overrides remain independent and reset after success. Both creation and rotation accept 1–3650 days or `0`, using Strolch's required `9999-12-31 23:59:59 UTC` expiry sentinel; the UI clearly marks it as practical, finite non-expiry. The existing API request fields and mappings remain unchanged. README, deployment guide and specification describe identity stability and the security/revocation implications.
+- Agent: Junie. Transition: IN_PROGRESS → DONE after all acceptance criteria passed. Dependencies 005, 023 and 029
+  remain DONE. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: the admin UI now requires only a stable human-readable machine ID, defaulting the username and instance ID to
+  that value and the token label to its first 64 characters. Optional overrides remain independent and reset after
+  success. Both creation and rotation accept 1–3650 days or `0`, using Strolch's required `9999-12-31 23:59:59 UTC`
+  expiry sentinel; the UI clearly marks it as practical, finite non-expiry. The existing API request fields and mappings
+  remain unchanged. README, deployment guide and specification describe identity stability and the security/revocation
+  implications.
 - Toolchain: SDKMAN-initialized `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0.
-- PostgreSQL lifecycle: `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=ViewerSessionIT` exited 0; all five reactor modules built, all 4 `ViewerSessionIT` tests and all 20 app unit tests passed. Assertions cover the accepted 3650-day boundary, rejection of 3651 days, scoped PAT metadata/authentication, the exact practical-expiry timestamp surviving restart, and token revocation after restart.
-- Browser/package: `bash docs/verification/run-deployment-admin-browser.sh` exited 0; all five modules packaged successfully, app unit tests passed (20, no failures/errors), and Chromium 157.0.8103.79 passed all seven checks recorded in browser evidence (historical output retained in Git history): machine defaults, all three overrides, form reset, 400-day token creation, practical non-expiry rotation, live mapping, token lifecycle and existing installer/CSRF checks. An initial run failed only because the test expected zero list items instead of the UI's one empty-state row; the assertion was corrected and the rerun passed.
-- IDE build completed successfully with no build problems. Inspections showed existing warnings including an unused `HexFormat` import and `SameParameterValue`; they did not affect compilation or tests. Full Maven `verify` and the broader integration suite were not run; focused PostgreSQL-backed lifecycle tests and the existing full admin browser/package flow were run instead.
+- PostgreSQL lifecycle: `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=ViewerSessionIT` exited 0; all five
+  reactor modules built, all 4 `ViewerSessionIT` tests and all 20 app unit tests passed. Assertions cover the accepted
+  3650-day boundary, rejection of 3651 days, scoped PAT metadata/authentication, the exact practical-expiry timestamp
+  surviving restart, and token revocation after restart.
+- Browser/package: `bash docs/verification/run-deployment-admin-browser.sh` exited 0; all five modules packaged
+  successfully, app unit tests passed (20, no failures/errors), and Chromium 157.0.8103.79 passed all seven checks
+  recorded in browser evidence (historical output retained in Git history): machine defaults, all three overrides, form
+  reset, 400-day token creation, practical non-expiry rotation, live mapping, token lifecycle and existing
+  installer/CSRF checks. An initial run failed only because the test expected zero list items instead of the UI's one
+  empty-state row; the assertion was corrected and the rerun passed.
+- IDE build completed successfully with no build problems. Inspections showed existing warnings including an unused
+  `HexFormat` import and `SameParameterValue`; they did not affect compilation or tests. Full Maven `verify` and the
+  broader integration suite were not run; focused PostgreSQL-backed lifecycle tests and the existing full admin
+  browser/package flow were run instead.
 
 ### 2026-11-20 — task 029 completed
 
-- Agent: Junie. Transition: IN_PROGRESS → DONE. Registered a scoped machine-PAT-authenticated download that embeds the exact integration files, and added a secure HTTPS-only command beside newly issued UI tokens. The bootstrap prompts for a standard enabled jail, uses the guarded installer, protects the PAT and retains it if rollback is uncertain. Updated the operator guides and specification.
-- `INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/run-deployment-admin-browser.sh` passed with Java 25.0.5 and Maven 3.10.0: Maven package/unit tests and the Chromium/PostgreSQL admin flow passed; actual issued PAT accepted by bootstrap, actual packaged endpoint returns rendered valid Python and rejects an invalid PAT, and simulated HTTPS UI command copy / HTTP refusal passed. The fixture itself uses loopback HTTP; it does not exercise a live HTTPS deployment.
-- `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` passed 32 tests; the first combined run failed 8 and errored 1 because the checkout's group-writable home ancestor was outside the fixture, then passed after isolating that external permission while retaining sandbox safety checks.
-- `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` passed 3 tests, including real curl with verified local TLS, untrusted certificate rejection, token stdin and cleanup/failure handling; the TLS test substitutes sudo and a harmless downloaded script rather than changing the host. `bash scripts/test-deployment-tarball.sh`, IDE build/error lint, six-document local link/anchor/shell validation, and staged/unstaged `git diff --check` passed.
-- Unrun: live installer/action smoke and live HTTPS Intruvia-to-Fail2ban deployment; `fail2ban-client` is not installed. No host configuration was changed and no release/image was published.
+- Agent: Junie. Transition: IN_PROGRESS → DONE. Registered a scoped machine-PAT-authenticated download that embeds the
+  exact integration files, and added a secure HTTPS-only command beside newly issued UI tokens. The bootstrap prompts
+  for a standard enabled jail, uses the guarded installer, protects the PAT and retains it if rollback is uncertain.
+  Updated the operator guides and specification.
+- `INTRUVIA_BROWSER_NO_REPORT=1 bash docs/verification/run-deployment-admin-browser.sh` passed with Java 25.0.5 and
+  Maven 3.10.0: Maven package/unit tests and the Chromium/PostgreSQL admin flow passed; actual issued PAT accepted by
+  bootstrap, actual packaged endpoint returns rendered valid Python and rejects an invalid PAT, and simulated HTTPS UI
+  command copy / HTTP refusal passed. The fixture itself uses loopback HTTP; it does not exercise a live HTTPS
+  deployment.
+- `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` passed 32 tests; the first
+  combined run failed 8 and errored 1 because the checkout's group-writable home ancestor was outside the fixture, then
+  passed after isolating that external permission while retaining sandbox safety checks.
+- `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` passed 3
+  tests, including real curl with verified local TLS, untrusted certificate rejection, token stdin and cleanup/failure
+  handling; the TLS test substitutes sudo and a harmless downloaded script rather than changing the host.
+  `bash scripts/test-deployment-tarball.sh`, IDE build/error lint, six-document local link/anchor/shell validation, and
+  staged/unstaged `git diff --check` passed.
+- Unrun: live installer/action smoke and live HTTPS Intruvia-to-Fail2ban deployment; `fail2ban-client` is not installed.
+  No host configuration was changed and no release/image was published.
 
 ### 2026-11-20 — task 029 started
 
 - Agent: Junie. Transition: TODO → IN_PROGRESS. Dependencies 018, 023 and 028 are DONE; no other task is active.
-- Scope: authenticated, self-contained Fail2ban installer download and a secure copyable command alongside newly issued machine tokens, with documentation and focused verification.
+- Scope: authenticated, self-contained Fail2ban installer download and a secure copyable command alongside newly issued
+  machine tokens, with documentation and focused verification.
 - Existing working tree was clean. Acceptance checks are pending.
 
-2026-09-28 (UTC) — Task 001, Codex: TODO → IN_PROGRESS. Verified the ledger has no active or blocked task; task 001 has no dependencies. Read project and Strolch guidelines (including Vanilla JavaScript), specification, backlog and status. Initial `git status --short` was clean. Scope: baseline decision and isolated compatibility probe only.
+2026-09-28 (UTC) — Task 001, Codex: TODO → IN_PROGRESS. Verified the ledger has no active or blocked task; task 001 has
+no dependencies. Read project and Strolch guidelines (including Vanilla JavaScript), specification, backlog and status.
+Initial `git status --short` was clean. Scope: baseline decision and isolated compatibility probe only.
 
 Append one entry for each task attempt:
 
@@ -459,7 +892,9 @@ Specification/backlog changes, if any:
 Next eligible task:
 ```
 
-A failed check keeps the task incomplete. If a previously completed task needs repair, reopen it and record why; reassess affected downstream evidence. Never erase failed-check history or replace evidence with an unsupported success claim.
+A failed check keeps the task incomplete. If a previously completed task needs repair, reopen it and record why;
+reassess affected downstream evidence. Never erase failed-check history or replace evidence with an unsupported success
+claim.
 
 ### 2026-09-28 (UTC) — task 001 blocked
 
@@ -482,943 +917,2597 @@ A failed check keeps the task incomplete. If a previously completed task needs r
 ### 2026-09-28T06:41:38Z — task 001 authorized retry
 
 - Agent: Codex. Transition: BLOCKED → IN_PROGRESS. No other IN_PROGRESS task; task 001 has no dependencies.
-- Read all required project/framework guidelines, including Vanilla JavaScript and the linked Strolch specification, and all three project documents.
-- Blocker recheck: the recorded `curl -I --connect-timeout 10 --max-time 15` Maven Central URL returned HTTP 200 (exit 0); `rg --files /home/eitch/.m2/repository/org/eclipse/jetty | rg 'websocket.*jar$'` still found no JARs (exit 1). Dependency downloads are now accessible.
-- Existing changes to README.md, this ledger, docs/TASK_RUNNER.md, next-task.sh, docs/architecture/ and docs/verification/ will be preserved. Scope remains task 001 only.
+- Read all required project/framework guidelines, including Vanilla JavaScript and the linked Strolch specification, and
+  all three project documents.
+- Blocker recheck: the recorded `curl -I --connect-timeout 10 --max-time 15` Maven Central URL returned HTTP 200 (exit
+  0); `rg --files /home/eitch/.m2/repository/org/eclipse/jetty | rg 'websocket.*jar$'` still found no JARs (exit 1).
+  Dependency downloads are now accessible.
+- Existing changes to README.md, this ledger, docs/TASK_RUNNER.md, next-task.sh, docs/architecture/ and
+  docs/verification/ will be preserved. Scope remains task 001 only.
 
 ### 2026-09-28T10:53:01Z — task 001 completed
 
 - Agent: Codex. Resumed the single IN_PROGRESS task; no dependencies. Transition: IN_PROGRESS → DONE.
-- Read AGENTS.md, all referenced Strolch guidelines including Vanilla JavaScript and Strolch specification, and all three backlog/specification documents.
-- Preserved existing probe, checksum inventory, prior evidence and unrelated docs/TASK_RUNNER.md changes. Reviewed and verified the existing probe; finalized the baseline decision and README usage instructions. No commit, push or deployment.
-- Artifacts: decision (retired task note; see the architecture guide and Git history), [probe source](../probes/runtime-baseline/src/test/java/li/intruvia/probe/RuntimeBaselineTest.java), exact commands/output (historical output retained in Git history).
-- Acceptance command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -f probes/runtime-baseline/pom.xml clean verify dependency:tree dependency:build-classpath -Dmdep.outputFile=target/classpath.txt` — exit 0; 2 tests, 0 failures/errors/skips. Start/stop, HTTP response, WebSocket exchange/close, namespace and driver loading passed. Empty probe JAR warning expected.
-- Historical dependency checksum check: exit 0, all 150 entries OK; the generated inventory was removed after production deployment.
-- Minor failed inspection: relative classpath path used from Maven-cache cwd; corrected from workspace root successfully. Web reader metadata request failed; Maven and checksum evidence succeeded. Earlier dependency-access failure history preserved.
-- Unrun: actual PostgreSQL durability, viewer authentication, browser and application distribution checks; belong to subsequent tasks. No remaining task 001 blocker. Specification/backlog scope unchanged.
+- Read AGENTS.md, all referenced Strolch guidelines including Vanilla JavaScript and Strolch specification, and all
+  three backlog/specification documents.
+- Preserved existing probe, checksum inventory, prior evidence and unrelated docs/TASK_RUNNER.md changes. Reviewed and
+  verified the existing probe; finalized the baseline decision and README usage instructions. No commit, push or
+  deployment.
+- Artifacts: decision (retired task note; see the architecture guide and Git
+  history), [probe source](../probes/runtime-baseline/src/test/java/li/intruvia/probe/RuntimeBaselineTest.java), exact
+  commands/output (historical output retained in Git history).
+- Acceptance command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -f probes/runtime-baseline/pom.xml clean verify dependency:tree dependency:build-classpath -Dmdep.outputFile=target/classpath.txt` —
+  exit 0; 2 tests, 0 failures/errors/skips. Start/stop, HTTP response, WebSocket exchange/close, namespace and driver
+  loading passed. Empty probe JAR warning expected.
+- Historical dependency checksum check: exit 0, all 150 entries OK; the generated inventory was removed after production
+  deployment.
+- Minor failed inspection: relative classpath path used from Maven-cache cwd; corrected from workspace root
+  successfully. Web reader metadata request failed; Maven and checksum evidence succeeded. Earlier dependency-access
+  failure history preserved.
+- Unrun: actual PostgreSQL durability, viewer authentication, browser and application distribution checks; belong to
+  subsequent tasks. No remaining task 001 blocker. Specification/backlog scope unchanged.
 - Counts: DONE 1, TODO 21, IN_PROGRESS 0, BLOCKED 0. Next eligible task: **002**; not started.
-- Final checks: `git diff --check` — exit 0; Python ledger assertion — 22 rows, DONE 1/TODO 21, task 001 DONE and task 002 TODO, passed.
+- Final checks: `git diff --check` — exit 0; Python ledger assertion — 22 rows, DONE 1/TODO 21, task 001 DONE and task
+  002 TODO, passed.
 
 ### 2026-09-28 — task 002 started
 
-- Agent: Codex. Transition: TODO → IN_PROGRESS. No active task; task 002 is the lowest eligible TODO and dependency 001 is DONE.
-- Read project and framework guidelines, including Vanilla JavaScript and the linked Strolch specification, plus specification, backlog and ledger.
-- Preserving existing changes to this ledger and untracked docs/architecture/, docs/verification/ and probes/. Scope: four Maven modules, minimal page/health and assembled lifecycle verification only.
+- Agent: Codex. Transition: TODO → IN_PROGRESS. No active task; task 002 is the lowest eligible TODO and dependency 001
+  is DONE.
+- Read project and framework guidelines, including Vanilla JavaScript and the linked Strolch specification, plus
+  specification, backlog and ledger.
+- Preserving existing changes to this ledger and untracked docs/architecture/, docs/verification/ and probes/. Scope:
+  four Maven modules, minimal page/health and assembled lifecycle verification only.
 - Counts: DONE 1, TODO 20, IN_PROGRESS 1, BLOCKED 0. Next task 003 awaits 002.
 
 ### 2026-09-28 — task 002 initial verification
 
-- Command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B clean verify` — exit 1.
-- Evidence: initial build output (historical output retained in Git history). Two integration tests ran: assembled-process HTTP/shutdown passed; lifecycle test failed on expected closed-port sentinel -1 versus actual -2. Corrected test to assert a negative port (not listening). No application lifecycle failure observed. Task remains IN_PROGRESS pending a clean rerun.
-- Inspection failure: guessed framework `DefaultComponentContainer.java` path did not exist; `rg --files` located `ComponentContainerImpl.java`. No required guideline was missing.
+- Command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B clean verify` —
+  exit 1.
+- Evidence: initial build output (historical output retained in Git history). Two integration tests ran:
+  assembled-process HTTP/shutdown passed; lifecycle test failed on expected closed-port sentinel -1 versus actual -2.
+  Corrected test to assert a negative port (not listening). No application lifecycle failure observed. Task remains
+  IN_PROGRESS pending a clean rerun.
+- Inspection failure: guessed framework `DefaultComponentContainer.java` path did not exist; `rg --files` located
+  `ComponentContainerImpl.java`. No required guideline was missing.
 
 ### 2026-09-28T11:03:51+00:00 — task 002 completed
 
 - Agent: Codex. Transition: IN_PROGRESS → DONE. All task 002 acceptance criteria passed; no other task started.
-- Changes: root dependency/plugin management with baseline pins; core/rest/web/app modules; explicit Jersey liveness resource; local static page; loopback Jetty/Strolch lifecycle; executable directory distribution; packaged-process and lifecycle integration tests; README build/run instructions.
-- Sources: [root POM](../pom.xml), [bootstrap](../intruvia-app/src/main/java/li/intruvia/app/IntruviaApplication.java), [tests](../intruvia-app/src/test/java/li/intruvia/app/ApplicationIT.java), architecture (retired task note; see the architecture guide and Git history). Generated artifact: `intruvia-app/target/intruvia/intruvia-app-0.0.1.jar` plus `lib/` and `runtime/`; artifact hashes (historical output retained in Git history).
-- Acceptance command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B clean verify dependency:tree` — exit 0; five reactor projects SUCCESS; 2 integration tests, 0 failures/errors/skips. Full output (historical output retained in Git history), test results (historical output retained in Git history), packaged process log (historical output retained in Git history).
-- Packaged Java process starts Strolch/Jetty, serves local `/` and `/index.html` and JSON `/health/live`, returns 404 for absent event/readiness/config paths, and shuts down within 15 seconds after termination signal. Verified STOPPED/DESTROYED and repeat-close behavior. Initial failed assertion and exact failed command remain recorded above.
-- Dependency/source review: `app → rest → core` and `app → web`, no cycles; resource-only frontend with no framework, Node or bundler. Static HTML HTTP delivery tested; visual browser checks not run or required for this minimal static page.
-- Historical dependency checksum check: exit 0, all 150 entries OK; its generated inventory and output were removed after production deployment and remain in Git history. Baseline probe/evidence and initial user changes preserved.
-- Artifact command: `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-{core,rest,web}-0.0.1.jar` — exit 0.
-- Final review: `git diff --check` passed; changed source/XML/HTML line lengths under 160 columns. No credentials, realm or event storage bundled. Database/authentication/WebSocket/browser-capacity checks unrun and outside task 002.
+- Changes: root dependency/plugin management with baseline pins; core/rest/web/app modules; explicit Jersey liveness
+  resource; local static page; loopback Jetty/Strolch lifecycle; executable directory distribution; packaged-process and
+  lifecycle integration tests; README build/run instructions.
+-
+Sources: [root POM](../pom.xml), [bootstrap](../intruvia-app/src/main/java/li/intruvia/app/IntruviaApplication.java), [tests](../intruvia-app/src/test/java/li/intruvia/app/ApplicationIT.java),
+architecture (retired task note; see the architecture guide and Git history). Generated artifact:
+`intruvia-app/target/intruvia/intruvia-app-0.0.1.jar` plus `lib/` and `runtime/`; artifact hashes (historical output
+retained in Git history).
+- Acceptance command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B clean verify dependency:tree` —
+  exit 0; five reactor projects SUCCESS; 2 integration tests, 0 failures/errors/skips. Full output (historical output
+  retained in Git history), test results (historical output retained in Git history), packaged process log (historical
+  output retained in Git history).
+- Packaged Java process starts Strolch/Jetty, serves local `/` and `/index.html` and JSON `/health/live`, returns 404
+  for absent event/readiness/config paths, and shuts down within 15 seconds after termination signal. Verified
+  STOPPED/DESTROYED and repeat-close behavior. Initial failed assertion and exact failed command remain recorded above.
+- Dependency/source review: `app → rest → core` and `app → web`, no cycles; resource-only frontend with no framework,
+  Node or bundler. Static HTML HTTP delivery tested; visual browser checks not run or required for this minimal static
+  page.
+- Historical dependency checksum check: exit 0, all 150 entries OK; its generated inventory and output were removed
+  after production deployment and remain in Git history. Baseline probe/evidence and initial user changes preserved.
+- Artifact command:
+  `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-{core,rest,web}-0.0.1.jar` —
+  exit 0.
+- Final review: `git diff --check` passed; changed source/XML/HTML line lengths under 160 columns. No credentials, realm
+  or event storage bundled. Database/authentication/WebSocket/browser-capacity checks unrun and outside task 002.
 - No blocker. Specification and backlog requirements unchanged. No commit, push or deployment.
 - Counts: DONE 2, TODO 20, IN_PROGRESS 0, BLOCKED 0. Next eligible task: **003**; remains TODO.
 
 ### 2026-09-28 — task 003 started
 
-- Agent: Codex. Transition: TODO → IN_PROGRESS. Ledger verified: no active tasks; lowest eligible TODO is 003, dependency 002 DONE. Initial `git status --short` clean.
-- Read project/framework guidelines, Vanilla JavaScript rules, linked framework specification and all three project planning documents. Scope limited to task 003. No commit, push or deployment.
+- Agent: Codex. Transition: TODO → IN_PROGRESS. Ledger verified: no active tasks; lowest eligible TODO is 003,
+  dependency 002 DONE. Initial `git status --short` clean.
+- Read project/framework guidelines, Vanilla JavaScript rules, linked framework specification and all three project
+  planning documents. Scope limited to task 003. No commit, push or deployment.
 - Counts: DONE 2, TODO 19, IN_PROGRESS 1, BLOCKED 0. Next task 004 awaits 003.
 
 ### 2026-09-28 — task 003 completed
 
 - Agent: Codex. Transition: IN_PROGRESS → DONE. Implemented only task 003; no commit, push or deployment.
-- Changes: immutable event/GeoIP/receipt/stream records; browser-safe decimal string sequences; typed Strolch XML templates and detached bidirectional mapper; Fail2ban request/response and error DTOs; shared Gson codec using the existing dependency; v1 JSON Schema and complete synthetic IPv6 event fixture. All section 3 storage types/nullability documented. README updated.
-- Sources/artifacts: `intruvia-core/src/main/java/li/intruvia/core/model/`, `intruvia-core/src/main/resources/model/templates.xml`, `intruvia-rest/src/main/java/li/intruvia/rest/dto/`, mapping (retired task note; see the architecture guide and Git history), [schema](api/v1.schema.json), [fixture](api/event-v1.json), JAR hashes (historical output retained in Git history).
-- Acceptance command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B clean verify` — exit 0. Initial run: 6 contract tests plus 2 integration tests passed (output (historical output retained in Git history)). Final run after partial-location/text coverage and response invariant: 7 contract tests plus 2 integration tests, zero failures/errors/skips; all reactor modules SUCCESS (output (historical output retained in Git history)).
-- Round trips exercise actual pinned Strolch XML serialization/reload and JSON: IPv6, namespaced attributes and escaped text, missing/null optional values, all five GeoIP statuses, partial FOUND records, real zero coordinates, timestamp nanoseconds and UTC conversion, receipt/state Long.MAX_VALUE and sequence above JavaScript safe integer range. Unsupported schema versions and invalid coordinates/cursors fail.
-- Artifact sanity command: `python3 docs/verification/event-contract-check.py` — exit 0 (output (historical output retained in Git history)); JSON parses, local schema references resolve, complete envelope keys and decimal sequence boundaries pass, Java lines remain under 160 characters. This is not a general JSON Schema validation run. Optional Python `jsonschema` module inspection found it unavailable; no dependency was added and no full schema-validator result is claimed.
-- Artifact command: `sha256sum intruvia-core/target/intruvia-core-0.0.1.jar intruvia-rest/target/intruvia-rest-0.0.1.jar` — exit 0. `git diff --check` — exit 0.
-- Unrun/out of scope: PostgreSQL persistence/restart, strict inbound validation/normalization, HTTP ingestion and browser checks; assigned to subsequent tasks. No failed builds or remaining task 003 blockers. Specification/backlog requirements unchanged.
-- Counts: DONE 3, TODO 19, IN_PROGRESS 0, BLOCKED 0. Next eligible task **004**; remains TODO. Task 005 is also dependency-eligible but follows 004 in ascending order.
+- Changes: immutable event/GeoIP/receipt/stream records; browser-safe decimal string sequences; typed Strolch XML
+  templates and detached bidirectional mapper; Fail2ban request/response and error DTOs; shared Gson codec using the
+  existing dependency; v1 JSON Schema and complete synthetic IPv6 event fixture. All section 3 storage types/nullability
+  documented. README updated.
+- Sources/artifacts: `intruvia-core/src/main/java/li/intruvia/core/model/`,
+  `intruvia-core/src/main/resources/model/templates.xml`, `intruvia-rest/src/main/java/li/intruvia/rest/dto/`, mapping
+  (retired task note; see the architecture guide and Git
+  history), [schema](api/v1.schema.json), [fixture](api/event-v1.json), JAR hashes (historical output retained in Git
+  history).
+- Acceptance command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B clean verify` —
+  exit 0. Initial run: 6 contract tests plus 2 integration tests passed (output (historical output retained in Git
+  history)). Final run after partial-location/text coverage and response invariant: 7 contract tests plus 2 integration
+  tests, zero failures/errors/skips; all reactor modules SUCCESS (output (historical output retained in Git history)).
+- Round trips exercise actual pinned Strolch XML serialization/reload and JSON: IPv6, namespaced attributes and escaped
+  text, missing/null optional values, all five GeoIP statuses, partial FOUND records, real zero coordinates, timestamp
+  nanoseconds and UTC conversion, receipt/state Long.MAX_VALUE and sequence above JavaScript safe integer range.
+  Unsupported schema versions and invalid coordinates/cursors fail.
+- Artifact sanity command: `python3 docs/verification/event-contract-check.py` — exit 0 (output (historical output
+  retained in Git history)); JSON parses, local schema references resolve, complete envelope keys and decimal sequence
+  boundaries pass, Java lines remain under 160 characters. This is not a general JSON Schema validation run. Optional
+  Python `jsonschema` module inspection found it unavailable; no dependency was added and no full schema-validator
+  result is claimed.
+- Artifact command:
+  `sha256sum intruvia-core/target/intruvia-core-0.0.1.jar intruvia-rest/target/intruvia-rest-0.0.1.jar` — exit 0.
+  `git diff --check` — exit 0.
+- Unrun/out of scope: PostgreSQL persistence/restart, strict inbound validation/normalization, HTTP ingestion and
+  browser checks; assigned to subsequent tasks. No failed builds or remaining task 003 blockers. Specification/backlog
+  requirements unchanged.
+- Counts: DONE 3, TODO 19, IN_PROGRESS 0, BLOCKED 0. Next eligible task **004**; remains TODO. Task 005 is also
+  dependency-eligible but follows 004 in ascending order.
 
 ### 2026-09-28 — task 004 started
 
-- Agent: Codex. Transition: TODO → IN_PROGRESS. No active task; task 004 is the lowest eligible TODO, dependency 003 DONE. Current/next summary verified against all 22 ledger rows. Initial `git status --short` clean.
-- Read project/framework guidelines, including Vanilla JavaScript and linked framework specification, and all three project planning documents. Scope limited to task 004; no commit, push or deployment.
-- Checking availability of real PostgreSQL before implementation. Counts: DONE 3, TODO 18, IN_PROGRESS 1, BLOCKED 0. Next eligible task after this attempt: 005.
+- Agent: Codex. Transition: TODO → IN_PROGRESS. No active task; task 004 is the lowest eligible TODO, dependency 003
+  DONE. Current/next summary verified against all 22 ledger rows. Initial `git status --short` clean.
+- Read project/framework guidelines, including Vanilla JavaScript and linked framework specification, and all three
+  project planning documents. Scope limited to task 004; no commit, push or deployment.
+- Checking availability of real PostgreSQL before implementation. Counts: DONE 3, TODO 18, IN_PROGRESS 1, BLOCKED 0.
+  Next eligible task after this attempt: 005.
 
 ### 2026-09-28 — task 004 resume blocked by missing guidelines
 
-- Agent: Codex. Transition: IN_PROGRESS → BLOCKED. Verified all 22 ledger rows: 004 was the sole active task and dependency 003 is DONE. No other task started.
-- Read project AGENTS.md, `/home/eitch/src/git/atx-dev/strolch/AGENTS.md`, its six referenced guidelines and linked STROLCH_SPECIFICATION.md, plus all three Intruvia planning documents.
-- Required Vanilla JavaScript guidelines could not be found. The referenced directory is `/home/eitch/src/git/atx-dev/strolch/guidelines/`; no exact Vanilla JavaScript filename is supplied by the available AGENTS.md. Required next action: provide or restore the guidelines and explicitly resume task 004.
-- Checks: `git status --short` — exit 0, clean before this attempt. `rg` discovery failed with exit 127 (`rg: command not found`); used `find` instead. `find /home/eitch/src/git/atx-dev/strolch/guidelines -type f` listed seven Markdown files, none for JavaScript. `find /home/eitch/src/git -iname '*vanilla*' -o -iname '*javascript*guid*'` — exit 0, no matches. `find . -name AGENTS.md` found only the root AGENTS.md.
-- Preliminary environment inspection: `command -v postgres initdb psql pg_isready docker podman` found only `/usr/bin/docker`; `/usr/lib/postgresql` was absent. Database availability is not established; no database was started or modified.
-- Changes/artifact: this status ledger only. No implementation changes, commit, push or deployment. Specification/backlog requirements unchanged.
-- Unrun: Maven verification and all task 004 real-database restart, rollback, migration, isolation and production-configuration acceptance checks. Task remains incomplete.
-- Counts: DONE 3, TODO 18, IN_PROGRESS 0, BLOCKED 1. Next eligible TODO: **005**, dependency 002 DONE; not started because this invocation is limited to one task.
+- Agent: Codex. Transition: IN_PROGRESS → BLOCKED. Verified all 22 ledger rows: 004 was the sole active task and
+  dependency 003 is DONE. No other task started.
+- Read project AGENTS.md, `/home/eitch/src/git/atx-dev/strolch/AGENTS.md`, its six referenced guidelines and linked
+  STROLCH_SPECIFICATION.md, plus all three Intruvia planning documents.
+- Required Vanilla JavaScript guidelines could not be found. The referenced directory is
+  `/home/eitch/src/git/atx-dev/strolch/guidelines/`; no exact Vanilla JavaScript filename is supplied by the available
+  AGENTS.md. Required next action: provide or restore the guidelines and explicitly resume task 004.
+- Checks: `git status --short` — exit 0, clean before this attempt. `rg` discovery failed with exit 127
+  (`rg: command not found`); used `find` instead. `find /home/eitch/src/git/atx-dev/strolch/guidelines -type f` listed
+  seven Markdown files, none for JavaScript.
+  `find /home/eitch/src/git -iname '*vanilla*' -o -iname '*javascript*guid*'` — exit 0, no matches.
+  `find . -name AGENTS.md` found only the root AGENTS.md.
+- Preliminary environment inspection: `command -v postgres initdb psql pg_isready docker podman` found only
+  `/usr/bin/docker`; `/usr/lib/postgresql` was absent. Database availability is not established; no database was started
+  or modified.
+- Changes/artifact: this status ledger only. No implementation changes, commit, push or deployment.
+  Specification/backlog requirements unchanged.
+- Unrun: Maven verification and all task 004 real-database restart, rollback, migration, isolation and
+  production-configuration acceptance checks. Task remains incomplete.
+- Counts: DONE 3, TODO 18, IN_PROGRESS 0, BLOCKED 1. Next eligible TODO: **005**, dependency 002 DONE; not started
+  because this invocation is limited to one task.
 
 ### 2026-09-28T18:55:39+00:00 — task 004 authorized blocker recheck
 
-- Agent: Codex. Status: BLOCKED → BLOCKED. Explicit retry authorization selects 004, the lowest eligible blocked task; dependency 003 is DONE and no task is IN_PROGRESS. Summary and all 22 ledger rows agree.
-- Rechecked the missing-guidelines blocker after reading both AGENTS.md files, available framework guidelines and linked specification, and all three Intruvia planning documents. Vanilla JavaScript guidelines remain unavailable; no exact filename is specified. Missing required document location: `/home/eitch/src/git/atx-dev/strolch/guidelines/` (Vanilla JavaScript guidelines).
-- Commands/results: `command -v rg` produced no path (unavailable); fallback `find /home/eitch/src/git/atx-dev/strolch/guidelines -type f` — exit 0, seven Markdown files, none for JavaScript. `find /home/eitch/src/git -iname '*vanilla*' -o -iname '*javascript*guid*'` — exit 0, no matches. `git status --short` — exit 0, existing modification only to this ledger; preserved. `git diff -- docs/INTRUVIA_BACKLOG_STATUS.md` — exit 0, reviewed existing changes before appending this entry.
-- Changes/artifact: this ledger only; existing history preserved. No implementation, commit, push, deployment or other task started. Specification/backlog unchanged.
-- Unrun: Maven and all task 004 real-database restart, rollback, migration, isolation and production-configuration acceptance checks. Database availability was not rechecked because required guidelines remain missing.
-- Required next action: restore the Vanilla JavaScript guidelines or supply their actual path, then resume task 004. Current task remains 004 BLOCKED; next eligible TODO is 005, not started under this retry-only authorization.
-- Counts unchanged: DONE 3, TODO 18, IN_PROGRESS 0, BLOCKED 1. Python ledger assertions passed: 22 rows, no active task, only eligible blocked task 004, expected status counts.
+- Agent: Codex. Status: BLOCKED → BLOCKED. Explicit retry authorization selects 004, the lowest eligible blocked task;
+  dependency 003 is DONE and no task is IN_PROGRESS. Summary and all 22 ledger rows agree.
+- Rechecked the missing-guidelines blocker after reading both AGENTS.md files, available framework guidelines and linked
+  specification, and all three Intruvia planning documents. Vanilla JavaScript guidelines remain unavailable; no exact
+  filename is specified. Missing required document location: `/home/eitch/src/git/atx-dev/strolch/guidelines/` (Vanilla
+  JavaScript guidelines).
+- Commands/results: `command -v rg` produced no path (unavailable); fallback
+  `find /home/eitch/src/git/atx-dev/strolch/guidelines -type f` — exit 0, seven Markdown files, none for JavaScript.
+  `find /home/eitch/src/git -iname '*vanilla*' -o -iname '*javascript*guid*'` — exit 0, no matches.
+  `git status --short` — exit 0, existing modification only to this ledger; preserved.
+  `git diff -- docs/INTRUVIA_BACKLOG_STATUS.md` — exit 0, reviewed existing changes before appending this entry.
+- Changes/artifact: this ledger only; existing history preserved. No implementation, commit, push, deployment or other
+  task started. Specification/backlog unchanged.
+- Unrun: Maven and all task 004 real-database restart, rollback, migration, isolation and production-configuration
+  acceptance checks. Database availability was not rechecked because required guidelines remain missing.
+- Required next action: restore the Vanilla JavaScript guidelines or supply their actual path, then resume task 004.
+  Current task remains 004 BLOCKED; next eligible TODO is 005, not started under this retry-only authorization.
+- Counts unchanged: DONE 3, TODO 18, IN_PROGRESS 0, BLOCKED 1. Python ledger assertions passed: 22 rows, no active task,
+  only eligible blocked task 004, expected status counts.
 
 ### 2026-09-28 — task 004 authorized retry; guidelines located
 
-- Agent: Codex. Transition: BLOCKED → IN_PROGRESS. Only eligible blocked task is 004, dependency 003 DONE; no active task. Read both AGENTS.md files, all seven framework guideline documents (including Vanilla JavaScript within CODE_STYLE.md), and all three project planning documents. Earlier missing-file reports are superseded by this content inspection.
-- Existing ledger changes preserved. `rg` unavailable (exit 127); used `find` and direct reads. `find . -name AGENTS.md` found only root guidelines. `docker info --format '{{.ServerVersion}}'` — exit 0, server 29.8.1. PostgreSQL prerequisite check continues.
+- Agent: Codex. Transition: BLOCKED → IN_PROGRESS. Only eligible blocked task is 004, dependency 003 DONE; no active
+  task. Read both AGENTS.md files, all seven framework guideline documents (including Vanilla JavaScript within
+  CODE_STYLE.md), and all three project planning documents. Earlier missing-file reports are superseded by this content
+  inspection.
+- Existing ledger changes preserved. `rg` unavailable (exit 127); used `find` and direct reads. `find . -name AGENTS.md`
+  found only root guidelines. `docker info --format '{{.ServerVersion}}'` — exit 0, server 29.8.1. PostgreSQL
+  prerequisite check continues.
 - Counts: DONE 3, TODO 18, IN_PROGRESS 1, BLOCKED 0. Next TODO 005; no other task started.
 
 ### 2026-09-28T19:00:16.418123+00:00 — task 004 blocked by dependency resolution
 
-- Agent: Codex. Transition: IN_PROGRESS → BLOCKED. Existing persistence implementation, migration, repository, configuration guard, database fixtures and verification script were already present; reviewed without modifying them. Prior ledger changes and history preserved.
-- Resolved prerequisite: Vanilla JavaScript guidelines read in `/home/eitch/src/git/atx-dev/strolch/guidelines/CODE_STYLE.md`. Docker PostgreSQL 18 started and passed `pg_isready` and `SELECT version()` in both attempts; each script removed its own disposable container. Existing user containers were not modified.
-- Exact acceptance command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh` — exit 1 before compilation; cached missing dependencies. Output (historical output retained in Git history).
-- Forced recheck: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -U` — exit 1; mirror `https://repo.atexxi.ch/repository/atx-all/` could not find `li.strolch:strolch-agent` and `li.strolch:strolch-service`, version `2.8.0-20260927.120822-2`. Output and image digest (historical output retained in Git history).
-- Unrun: compilation, model migration, real-database restart/rollback, isolation, production configuration rejection and packaged application acceptance tests. PostgreSQL startup alone does not satisfy task 004.
-- Inspection failures: initially guessed runtime configuration and framework ComponentConfiguration source paths were absent; correct runtime file was located and read. No required guidelines remain missing.
-- Blocker/next action: make the pinned Strolch artifacts available through the configured Maven repository/cache, then retry task 004. No dependency versions or toolchains changed.
-- Changes: this ledger and two verification logs only. No implementation edits, commit, push, deployment or other task started. Specification/backlog unchanged. Counts: DONE 3, TODO 18, IN_PROGRESS 0, BLOCKED 1. Current task 004 BLOCKED; next eligible TODO 005 (not started).
-- Final checks: `git diff --check` — exit 0; Python ledger assertions — 22 rows, DONE 3/TODO 18/BLOCKED 1 and no active task, passed. `docker ps --filter name=intruvia-verify --format '{{.Names}}'` — exit 0, no test containers remain. `git status --short` confirms only the ledger and two new evidence logs changed.
+- Agent: Codex. Transition: IN_PROGRESS → BLOCKED. Existing persistence implementation, migration, repository,
+  configuration guard, database fixtures and verification script were already present; reviewed without modifying them.
+  Prior ledger changes and history preserved.
+- Resolved prerequisite: Vanilla JavaScript guidelines read in
+  `/home/eitch/src/git/atx-dev/strolch/guidelines/CODE_STYLE.md`. Docker PostgreSQL 18 started and passed `pg_isready`
+  and `SELECT version()` in both attempts; each script removed its own disposable container. Existing user containers
+  were not modified.
+- Exact acceptance command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh` —
+  exit 1 before compilation; cached missing dependencies. Output (historical output retained in Git history).
+- Forced recheck:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -U` —
+  exit 1; mirror `https://repo.atexxi.ch/repository/atx-all/` could not find `li.strolch:strolch-agent` and
+  `li.strolch:strolch-service`, version `2.8.0-20260927.120822-2`. Output and image digest (historical output retained
+  in Git history).
+- Unrun: compilation, model migration, real-database restart/rollback, isolation, production configuration rejection and
+  packaged application acceptance tests. PostgreSQL startup alone does not satisfy task 004.
+- Inspection failures: initially guessed runtime configuration and framework ComponentConfiguration source paths were
+  absent; correct runtime file was located and read. No required guidelines remain missing.
+- Blocker/next action: make the pinned Strolch artifacts available through the configured Maven repository/cache, then
+  retry task 004. No dependency versions or toolchains changed.
+- Changes: this ledger and two verification logs only. No implementation edits, commit, push, deployment or other task
+  started. Specification/backlog unchanged. Counts: DONE 3, TODO 18, IN_PROGRESS 0, BLOCKED 1. Current task 004 BLOCKED;
+  next eligible TODO 005 (not started).
+- Final checks: `git diff --check` — exit 0; Python ledger assertions — 22 rows, DONE 3/TODO 18/BLOCKED 1 and no active
+  task, passed. `docker ps --filter name=intruvia-verify --format '{{.Names}}'` — exit 0, no test containers remain.
+  `git status --short` confirms only the ledger and two new evidence logs changed.
 
 ### 2026-09-29 — task 004 local-artifact recovery and completion
 
-- Agent: Codex. Transitions: BLOCKED -> IN_PROGRESS -> DONE. User explicitly requested resolving the Maven blocker using available local artifacts/source. Dependency 003 DONE; no other active task. Existing ledger edits and retry logs preserved.
-- Cause: the requested `2.8.0-20260927.120822-2` agent/service JARs are absent, while locally installed `2.8.0-SNAPSHOT` JARs exist. Maven does not substitute these coordinates. The framework source also declares `2.8.0-SNAPSHOT`; no rebuild was needed.
-- Recovery: used the existing `strolch.version` property override and offline Maven resolution. Default timestamped POM pin retained. README and task-runner instructions now document local inspection, explicit override and source-install recovery before declaring a dependency blocker.
-- Exact acceptance command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` — exit 0, all five reactor projects SUCCESS; 7 contract tests and 4 integration tests, zero failures/errors/skips.
-- Initial sandbox execution failed before Maven because Docker socket access was denied. Reran with approved elevated execution; disposable PostgreSQL container was removed by the script on exit. Full output/image identity: verification (historical output retained in Git history).
-- Acceptance evidence: PersistenceIT verifies event/receipt/stream state and migration across restart, injected PostgreSQL commit failure with no partial state both live and after restart, and rejection of transient/destructive/wrong-realm configuration. DatabaseFixture isolates tests in randomly named databases and drops them. ApplicationIT verifies packaged HTTP and lifecycle/shutdown against PostgreSQL.
-- Actual packaged Strolch JAR identities: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar` — exit 0; checksums (historical output retained in Git history). This verifies local snapshot behavior, not equivalence with the original timestamped baseline.
-- Unrun: framework source rebuild/tests (installed artifacts sufficient), DB crash recovery, backup/restore and later ingestion/browser requirements. No application implementation changes needed; no commit, push or deployment. Specification/backlog requirements unchanged.
+- Agent: Codex. Transitions: BLOCKED -> IN_PROGRESS -> DONE. User explicitly requested resolving the Maven blocker using
+  available local artifacts/source. Dependency 003 DONE; no other active task. Existing ledger edits and retry logs
+  preserved.
+- Cause: the requested `2.8.0-20260927.120822-2` agent/service JARs are absent, while locally installed `2.8.0-SNAPSHOT`
+  JARs exist. Maven does not substitute these coordinates. The framework source also declares `2.8.0-SNAPSHOT`; no
+  rebuild was needed.
+- Recovery: used the existing `strolch.version` property override and offline Maven resolution. Default timestamped POM
+  pin retained. README and task-runner instructions now document local inspection, explicit override and source-install
+  recovery before declaring a dependency blocker.
+- Exact acceptance command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` —
+  exit 0, all five reactor projects SUCCESS; 7 contract tests and 4 integration tests, zero failures/errors/skips.
+- Initial sandbox execution failed before Maven because Docker socket access was denied. Reran with approved elevated
+  execution; disposable PostgreSQL container was removed by the script on exit. Full output/image identity: verification
+  (historical output retained in Git history).
+- Acceptance evidence: PersistenceIT verifies event/receipt/stream state and migration across restart, injected
+  PostgreSQL commit failure with no partial state both live and after restart, and rejection of
+  transient/destructive/wrong-realm configuration. DatabaseFixture isolates tests in randomly named databases and drops
+  them. ApplicationIT verifies packaged HTTP and lifecycle/shutdown against PostgreSQL.
+- Actual packaged Strolch JAR identities: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar` — exit 0; checksums
+  (historical output retained in Git history). This verifies local snapshot behavior, not equivalence with the original
+  timestamped baseline.
+- Unrun: framework source rebuild/tests (installed artifacts sufficient), DB crash recovery, backup/restore and later
+  ingestion/browser requirements. No application implementation changes needed; no commit, push or deployment.
+  Specification/backlog requirements unchanged.
 - Counts: DONE 4, TODO 18, IN_PROGRESS 0, BLOCKED 0. Next task: 005; not started.
 
 ### 2026-09-29 — task 005 started
 
-- Agent: Codex. TODO → IN_PROGRESS. Verified 22 ledger rows, no active task, dependency 002 DONE; selected lowest eligible TODO 005. Initial working tree clean. Read all required guidelines (Vanilla JavaScript in CODE_STYLE.md), specification, backlog and ledger. Scope limited to machine authentication; no other task started.
+- Agent: Codex. TODO → IN_PROGRESS. Verified 22 ledger rows, no active task, dependency 002 DONE; selected lowest
+  eligible TODO 005. Initial working tree clean. Read all required guidelines (Vanilla JavaScript in CODE_STYLE.md),
+  specification, backlog and ledger. Scope limited to machine authentication; no other task started.
 - Counts: DONE 4, TODO 17, IN_PROGRESS 1, BLOCKED 0. Next task 006.
 
 ### 2026-09-29 — task 005 completed
 
-- Agent: Codex. IN_PROGRESS → DONE. Implemented exactly task 005; no commit, push, deployment or subsequent task started. Specification/backlog unchanged.
-- Changes: immutable protected TSV verifier loader, stable machine principals and ingestion privilege, name-bound JAX-RS authentication filter, API servlet wiring, rotation/revocation and failure tests. README documents provisioning and restart-based rotation. Missing file disables credentials; invalid existing file fails startup. No active token or verifier bundled.
-- Sources: `intruvia-core/src/main/java/li/intruvia/core/auth/MachineCredentials.java`, `intruvia-rest/src/main/java/li/intruvia/rest/auth/`, `intruvia-app/src/test/java/li/intruvia/app/MachineAuthenticationTest.java`; design (retired task note; see the architecture guide and Git history), application hashes (historical output retained in Git history).
-- Command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT clean test` — exit 0, 9 tests passed; output (historical output retained in Git history).
-- Full acceptance/regression command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` — exit 0 twice, before and after import cleanup. 9 unit/HTTP tests plus 4 PostgreSQL/application integration tests; zero failures/errors/skips, all five reactor projects SUCCESS. First full output (historical output retained in Git history), final output (historical output retained in Git history). Disposable database cleanup performed by script.
-- Authentication evidence: missing/invalid/malformed/duplicate credentials return 401 with challenge; valid credential without ingestion privilege returns 403; both rotation tokens resolve server-a despite spoofed query identity; removed token fails after reload. Principal has no event:read role. Unsafe file permissions, malformed rows, unknown privileges and duplicate verifiers fail. Error bodies do not echo credentials. Code review confirms no authentication logging and all fixed-size SHA-256 verifiers compared with MessageDigest.isEqual without early match exit; no wall-clock constant-time claim.
-- Actual framework version: locally installed `2.8.0-SNAPSHOT`, also declared by `/home/eitch/src/git/atx-dev/strolch/pom.xml`; local agent JAR inspected. Default timestamped pin unchanged. `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar` — exit 0, hashes (historical output retained in Git history). These results do not establish timestamped-baseline equivalence. Framework rebuild unnecessary.
-- Inspection failure: `rg` unavailable (exit 127); used grep/Python/find. No failed tests. `git diff --check` and new Java line-length inspection passed. Unrun/out of scope: real ingestion endpoint (010), viewer sessions (011), browser checks, TLS proxy rehearsal and production credential provisioning. No new dependencies/toolchains.
+- Agent: Codex. IN_PROGRESS → DONE. Implemented exactly task 005; no commit, push, deployment or subsequent task
+  started. Specification/backlog unchanged.
+- Changes: immutable protected TSV verifier loader, stable machine principals and ingestion privilege, name-bound JAX-RS
+  authentication filter, API servlet wiring, rotation/revocation and failure tests. README documents provisioning and
+  restart-based rotation. Missing file disables credentials; invalid existing file fails startup. No active token or
+  verifier bundled.
+- Sources: `intruvia-core/src/main/java/li/intruvia/core/auth/MachineCredentials.java`,
+  `intruvia-rest/src/main/java/li/intruvia/rest/auth/`,
+  `intruvia-app/src/test/java/li/intruvia/app/MachineAuthenticationTest.java`; design (retired task note; see the
+  architecture guide and Git history), application hashes (historical output retained in Git history).
+- Command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT clean test` —
+  exit 0, 9 tests passed; output (historical output retained in Git history).
+- Full acceptance/regression command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` —
+  exit 0 twice, before and after import cleanup. 9 unit/HTTP tests plus 4 PostgreSQL/application integration tests; zero
+  failures/errors/skips, all five reactor projects SUCCESS. First full output (historical output retained in Git
+  history), final output (historical output retained in Git history). Disposable database cleanup performed by script.
+- Authentication evidence: missing/invalid/malformed/duplicate credentials return 401 with challenge; valid credential
+  without ingestion privilege returns 403; both rotation tokens resolve server-a despite spoofed query identity; removed
+  token fails after reload. Principal has no event:read role. Unsafe file permissions, malformed rows, unknown
+  privileges and duplicate verifiers fail. Error bodies do not echo credentials. Code review confirms no authentication
+  logging and all fixed-size SHA-256 verifiers compared with MessageDigest.isEqual without early match exit; no
+  wall-clock constant-time claim.
+- Actual framework version: locally installed `2.8.0-SNAPSHOT`, also declared by
+  `/home/eitch/src/git/atx-dev/strolch/pom.xml`; local agent JAR inspected. Default timestamped pin unchanged.
+  `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar` — exit 0, hashes (historical output retained in Git
+  history). These results do not establish timestamped-baseline equivalence. Framework rebuild unnecessary.
+- Inspection failure: `rg` unavailable (exit 127); used grep/Python/find. No failed tests. `git diff --check` and new
+  Java line-length inspection passed. Unrun/out of scope: real ingestion endpoint (010), viewer sessions (011), browser
+  checks, TLS proxy rehearsal and production credential provisioning. No new dependencies/toolchains.
 - Counts: DONE 5, TODO 17, IN_PROGRESS 0, BLOCKED 0. Next eligible task **006**, dependency 003 DONE; remains TODO.
 
 ### 2026-09-29 — task 005 reopened for Strolch PAT infrastructure
 
-- Agent: Codex. Transition: 005 DONE → TODO, explicitly requested by the user. Documentation/planning change only; no implementation task started. Existing staged and unstaged implementation changes and all historical evidence preserved.
-- Specification/backlog advanced to v1.1: Strolch owns PAT generation, verification, storage and lifecycle; dedicated technical users map to stable server identities; scoped certificates authorize ingestion; endpoint enforcement separates PATs and viewer sessions. Remove the custom verifier/TSV mechanism during revised task 005, verify actual framework APIs/artifacts and record any framework security gap instead of introducing custom cryptography.
-- Updated task 005 replacement scope and acceptance criteria, plus downstream contracts in 010, 011, 014, 018 and 021. These downstream tasks were already TODO and remain so. Tasks 001–004 remain DONE; their acceptance evidence is unaffected. Tasks depending on 005 cannot start until its revised acceptance criteria pass.
-- Artifacts: [specification](INTRUVIA_SPECIFICATION.md), [backlog](INTRUVIA_BACKLOG.md), this ledger, superseded notice in prior design (retired task note; see the architecture guide and Git history) and README. Prior task 005 logs/hashes remain historical evidence for the custom implementation only, not evidence of PAT integration.
-- Checks: `python3 /tmp/intruvia-pat-docs.py` — exit 0; guarded documentation replacements succeeded. `git diff --check` — exit 0. Inline `python3` ledger/version assertions — exit 0: 22 task rows; DONE 4, TODO 18, IN_PROGRESS 0, BLOCKED 0; 005 TODO with dependency 002 DONE; specification and backlog both v1.1. Manual review confirmed existing implementation files were not edited by this revision.
-- Unrun: Maven, runtime, PAT authentication/lifecycle, PostgreSQL and browser tests; documentation-only revision, all revised task 005 implementation checks remain pending. No failed checks or blocker. No commit, push or deployment.
-- Next execution: select **005**, set it IN_PROGRESS, inspect Strolch PAT infrastructure and replace the superseded implementation according to the revised backlog; do not skip to 006 based on old completion evidence.
+- Agent: Codex. Transition: 005 DONE → TODO, explicitly requested by the user. Documentation/planning change only; no
+  implementation task started. Existing staged and unstaged implementation changes and all historical evidence
+  preserved.
+- Specification/backlog advanced to v1.1: Strolch owns PAT generation, verification, storage and lifecycle; dedicated
+  technical users map to stable server identities; scoped certificates authorize ingestion; endpoint enforcement
+  separates PATs and viewer sessions. Remove the custom verifier/TSV mechanism during revised task 005, verify actual
+  framework APIs/artifacts and record any framework security gap instead of introducing custom cryptography.
+- Updated task 005 replacement scope and acceptance criteria, plus downstream contracts in 010, 011, 014, 018 and 021.
+  These downstream tasks were already TODO and remain so. Tasks 001–004 remain DONE; their acceptance evidence is
+  unaffected. Tasks depending on 005 cannot start until its revised acceptance criteria pass.
+- Artifacts: [specification](INTRUVIA_SPECIFICATION.md), [backlog](INTRUVIA_BACKLOG.md), this ledger, superseded notice
+  in prior design (retired task note; see the architecture guide and Git history) and README. Prior task 005 logs/hashes
+  remain historical evidence for the custom implementation only, not evidence of PAT integration.
+- Checks: `python3 /tmp/intruvia-pat-docs.py` — exit 0; guarded documentation replacements succeeded.
+  `git diff --check` — exit 0. Inline `python3` ledger/version assertions — exit 0: 22 task rows; DONE 4, TODO 18,
+  IN_PROGRESS 0, BLOCKED 0; 005 TODO with dependency 002 DONE; specification and backlog both v1.1. Manual review
+  confirmed existing implementation files were not edited by this revision.
+- Unrun: Maven, runtime, PAT authentication/lifecycle, PostgreSQL and browser tests; documentation-only revision, all
+  revised task 005 implementation checks remain pending. No failed checks or blocker. No commit, push or deployment.
+- Next execution: select **005**, set it IN_PROGRESS, inspect Strolch PAT infrastructure and replace the superseded
+  implementation according to the revised backlog; do not skip to 006 based on old completion evidence.
 
 ### 2026-09-29 — task 005 PAT integration started
 
-- Agent: Codex. TODO → IN_PROGRESS. Verified all 22 rows: no active task; 005 is lowest eligible TODO, dependency 002 DONE. Summary agrees with ledger.
-- Read both AGENTS.md files, all referenced framework guidelines including Vanilla JavaScript in CODE_STYLE.md and STROLCH_SPECIFICATION.md, and all three project planning documents. `rg` unavailable (exit 127); using find/grep/direct reads.
-- Existing staged and unstaged task 005 implementation and documentation changes preserved. Scope limited to revised 005; no commit, push, deployment or other task.
+- Agent: Codex. TODO → IN_PROGRESS. Verified all 22 rows: no active task; 005 is lowest eligible TODO, dependency 002
+  DONE. Summary agrees with ledger.
+- Read both AGENTS.md files, all referenced framework guidelines including Vanilla JavaScript in CODE_STYLE.md and
+  STROLCH_SPECIFICATION.md, and all three project planning documents. `rg` unavailable (exit 127); using
+  find/grep/direct reads.
+- Existing staged and unstaged task 005 implementation and documentation changes preserved. Scope limited to revised
+  005; no commit, push, deployment or other task.
 - Counts: DONE 4, TODO 17, IN_PROGRESS 1, BLOCKED 0. Next task 006 remains TODO.
 
 ### 2026-09-29 — task 005 blocked by reproduced framework PAT revocation race
 
-- Agent: Codex. IN_PROGRESS → BLOCKED. Exactly one task attempted; no other task started. Counts: DONE 4, TODO 17, IN_PROGRESS 0, BLOCKED 1. Next eligible TODO: **006**, dependency 003 DONE. Tasks 010/011 still await 005.
-- Changes: isolated real-framework PAT security probe, source/binary audit, checksums, blocker report and documentation/status updates. Existing staged/unstaged implementation and planning changes preserved; no application implementation, POM, upstream source, commit, push or deployment changes in this attempt.
-- Artifacts: [probe POM](../probes/pat-security/pom.xml), [test](../probes/pat-security/src/test/java/li/intruvia/probe/PatRevocationTest.java), blocker and API/source review (retired task note; see the architecture guide and Git history). Framework clean HEAD `888f0880321ca9bba4274765d55cf85c4e07a96a`.
-- Exact probe command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -f probes/pat-security/pom.xml -Dstrolch.version=2.8.0-SNAPSHOT clean test` — exit 1; 2 tests, 1 failure, 0 errors/skips. Sequential cached revocation and scoped API certificate passed; concurrent authentication restored a revoked token, and a subsequent fresh authentication was wrongly accepted. Output (historical output retained in Git history). Initial same-command run had 2 fixture errors for missing user names; corrected before the meaningful run, initial failure preserved (historical output retained in Git history).
-- Exact resolution command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -f probes/pat-security/pom.xml -Dstrolch.version=2.8.0-SNAPSHOT dependency:tree` — exit 0, tree (historical output retained in Git history). Local repository and framework source inspected; installed artifacts suffice. Actual version is `2.8.0-SNAPSHOT`, not the historical timestamped baseline. Existing workspace POM already has this version; preserved.
-- Binary inspection: `/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin/javap -c -p -classpath /home/eitch/.m2/repository/li/strolch/strolch-privilege/2.8.0-SNAPSHOT/strolch-privilege-2.8.0-SNAPSHOT.jar li.strolch.privilege.handler.DefaultPrivilegeHandler` — exit 0; PAT method bytecode (historical output retained in Git history). Python zipfile/hashlib comparison verified four relevant installed classes equal framework target classes and recorded source SHA-256 values in review (historical output retained in Git history).
-- Historical integrity check: privilege/utils JAR checksums passed; the generated manifest was removed after production deployment. No relabeling or source rebuild; rebuilding unchanged source cannot fix the reproduced lifecycle defect. This is not an artifact-resolution blocker.
-- Blocker/required action: upstream framework lifecycle fix and rebuilt artifact, then explicitly resume 005. Framework source `/home/eitch/src/git/atx-dev/strolch/` is outside writable roots; approval unavailable. No supported existing PAT configuration lock found; an HTTP-only lock cannot coordinate framework revocation. No replacement verifier or private lifecycle added.
-- Unrun: revised real-PAT HTTP suite, identity/rotation/expiry/disabled-owner cases, full Maven/PostgreSQL regression, production provisioning and browser checks. Existing custom-token code was not replaced and task 005 remains incomplete. Specification/backlog requirements unchanged.
-- Inspection failures: `rg` unavailable; one guessed CRUD source filename and one guessed test configuration path did not exist, then actual paths located. Required guidelines all available.
-- Final checks: `git diff --check` — exit 0; Python ledger assertions — 22 rows, DONE 4/TODO 17/BLOCKED 1/IN_PROGRESS 0, next eligible 006; new probe Java lines below 160 characters, passed.
+- Agent: Codex. IN_PROGRESS → BLOCKED. Exactly one task attempted; no other task started. Counts: DONE 4, TODO 17,
+  IN_PROGRESS 0, BLOCKED 1. Next eligible TODO: **006**, dependency 003 DONE. Tasks 010/011 still await 005.
+- Changes: isolated real-framework PAT security probe, source/binary audit, checksums, blocker report and
+  documentation/status updates. Existing staged/unstaged implementation and planning changes preserved; no application
+  implementation, POM, upstream source, commit, push or deployment changes in this attempt.
+-
+Artifacts: [probe POM](../probes/pat-security/pom.xml), [test](../probes/pat-security/src/test/java/li/intruvia/probe/PatRevocationTest.java),
+blocker and API/source review (retired task note; see the architecture guide and Git history). Framework clean HEAD
+`888f0880321ca9bba4274765d55cf85c4e07a96a`.
+- Exact probe command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -f probes/pat-security/pom.xml -Dstrolch.version=2.8.0-SNAPSHOT clean test` —
+  exit 1; 2 tests, 1 failure, 0 errors/skips. Sequential cached revocation and scoped API certificate passed; concurrent
+  authentication restored a revoked token, and a subsequent fresh authentication was wrongly accepted. Output
+  (historical output retained in Git history). Initial same-command run had 2 fixture errors for missing user names;
+  corrected before the meaningful run, initial failure preserved (historical output retained in Git history).
+- Exact resolution command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -f probes/pat-security/pom.xml -Dstrolch.version=2.8.0-SNAPSHOT dependency:tree` —
+  exit 0, tree (historical output retained in Git history). Local repository and framework source inspected; installed
+  artifacts suffice. Actual version is `2.8.0-SNAPSHOT`, not the historical timestamped baseline. Existing workspace POM
+  already has this version; preserved.
+- Binary inspection:
+  `/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin/javap -c -p -classpath /home/eitch/.m2/repository/li/strolch/strolch-privilege/2.8.0-SNAPSHOT/strolch-privilege-2.8.0-SNAPSHOT.jar li.strolch.privilege.handler.DefaultPrivilegeHandler` —
+  exit 0; PAT method bytecode (historical output retained in Git history). Python zipfile/hashlib comparison verified
+  four relevant installed classes equal framework target classes and recorded source SHA-256 values in review
+  (historical output retained in Git history).
+- Historical integrity check: privilege/utils JAR checksums passed; the generated manifest was removed after production
+  deployment. No relabeling or source rebuild; rebuilding unchanged source cannot fix the reproduced lifecycle defect.
+  This is not an artifact-resolution blocker.
+- Blocker/required action: upstream framework lifecycle fix and rebuilt artifact, then explicitly resume 005. Framework
+  source `/home/eitch/src/git/atx-dev/strolch/` is outside writable roots; approval unavailable. No supported existing
+  PAT configuration lock found; an HTTP-only lock cannot coordinate framework revocation. No replacement verifier or
+  private lifecycle added.
+- Unrun: revised real-PAT HTTP suite, identity/rotation/expiry/disabled-owner cases, full Maven/PostgreSQL regression,
+  production provisioning and browser checks. Existing custom-token code was not replaced and task 005 remains
+  incomplete. Specification/backlog requirements unchanged.
+- Inspection failures: `rg` unavailable; one guessed CRUD source filename and one guessed test configuration path did
+  not exist, then actual paths located. Required guidelines all available.
+- Final checks: `git diff --check` — exit 0; Python ledger assertions — 22 rows, DONE 4/TODO 17/BLOCKED 1/IN_PROGRESS 0,
+  next eligible 006; new probe Java lines below 160 characters, passed.
 
 ### 2026-09-29 — task 005 authorized retry after upstream fix
 
-- Agent: Codex. BLOCKED → IN_PROGRESS. Only eligible blocked task 005, dependency 002 DONE; no active task. Required guidelines including Vanilla JavaScript and all planning documents read. Existing staged/unstaged changes preserved.
-- Framework clean HEAD now `b5e5ef3fe19f538d73a94a6c39aa9fc1039b39ac` adds PAT locking and atomic last-used updates; installed snapshot hashes changed. Historical checksum verification failed as expected for rebuilt artifacts.
-- Original probe rerun: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -f probes/pat-security/pom.xml -Dstrolch.version=2.8.0-SNAPSHOT clean test` — exit 1, 2 tests, 0 failures, 1 lock-timeout error. Output (historical output retained in Git history). Its scheduling assumes revocation completes before releasing authentication; adapting it for serialization before integration.
+- Agent: Codex. BLOCKED → IN_PROGRESS. Only eligible blocked task 005, dependency 002 DONE; no active task. Required
+  guidelines including Vanilla JavaScript and all planning documents read. Existing staged/unstaged changes preserved.
+- Framework clean HEAD now `b5e5ef3fe19f538d73a94a6c39aa9fc1039b39ac` adds PAT locking and atomic last-used updates;
+  installed snapshot hashes changed. Historical checksum verification failed as expected for rebuilt artifacts.
+- Original probe rerun:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -f probes/pat-security/pom.xml -Dstrolch.version=2.8.0-SNAPSHOT clean test` —
+  exit 1, 2 tests, 0 failures, 1 lock-timeout error. Output (historical output retained in Git history). Its scheduling
+  assumes revocation completes before releasing authentication; adapting it for serialization before integration.
 - Counts: DONE 4, TODO 17, IN_PROGRESS 1, BLOCKED 0. Next task 006 remains TODO.
 
 ### 2026-10-01 — task 005 resumed
 
-- Agent: Codex. IN_PROGRESS → IN_PROGRESS. Verified all 22 ledger rows: 005 is the only active task, dependency 002 DONE; resume without starting 006. Counts remain DONE 4, TODO 17, IN_PROGRESS 1, BLOCKED 0.
-- Read project/framework AGENTS.md, all seven referenced guidelines including Vanilla JavaScript in CODE_STYLE.md, specification, backlog and ledger. Existing staged/unstaged implementation and evidence preserved. `rg` unavailable; used direct reads/find/grep.
-- Reviewing the existing partial PAT implementation against current local framework and rerunning acceptance checks. No commit, push or deployment authorized or performed.
+- Agent: Codex. IN_PROGRESS → IN_PROGRESS. Verified all 22 ledger rows: 005 is the only active task, dependency 002
+  DONE; resume without starting 006. Counts remain DONE 4, TODO 17, IN_PROGRESS 1, BLOCKED 0.
+- Read project/framework AGENTS.md, all seven referenced guidelines including Vanilla JavaScript in CODE_STYLE.md,
+  specification, backlog and ledger. Existing staged/unstaged implementation and evidence preserved. `rg` unavailable;
+  used direct reads/find/grep.
+- Reviewing the existing partial PAT implementation against current local framework and rerunning acceptance checks. No
+  commit, push or deployment authorized or performed.
 
 ### 2026-10-01 — task 005 PAT integration completed
 
-- Agent: Codex. IN_PROGRESS → DONE. Resumed exactly the single active task; dependency 002 DONE. Counts: DONE 5, TODO 17, IN_PROGRESS 0, BLOCKED 0. Next eligible task **006**, dependency 003 DONE; not started.
-- Completed existing partial replacement: Strolch PAT verification/certificate wiring, protected non-secret technical-user mapping, narrow ingestion authorization and real-PAT HTTP tests. Fixed two existing test fixture defects and added wrong-secret rejection after caching. Updated README and architecture/provisioning instructions; historical blocker report marked resolved without erasing its evidence. Existing unrelated/staged changes preserved; no commit, push, deployment, new dependency/toolchain or upstream modification.
-- Sources: `intruvia-core/src/main/java/li/intruvia/core/auth/MachineIdentities.java`, `intruvia-rest/src/main/java/li/intruvia/rest/auth/`, `intruvia-rest/src/main/java/li/intruvia/rest/IntruviaRestApplication.java`, application wiring and `intruvia-app/src/test/java/li/intruvia/app/MachineAuthenticationTest.java`; design (retired task note; see the architecture guide and Git history). Custom `MachineCredentials.java` remains deleted; no production custom verifier references remain.
-- Framework inspection: clean source HEAD `4d2a4b8d8db4fbd2c254910431e8284edc15c7d8`; installed version `2.8.0-SNAPSHOT`. Read actual authentication, issuance, subsetting, revocation, persistence and upstream PAT test sources. Python zipfile/hashlib comparison passed for four installed handler classes against framework target classes; source/class identities (historical output retained in Git history). Installed dependencies suffice offline; no rebuild needed, no artifacts relabeled as the timestamped baseline. Existing POM version preserved.
-- Exact probe command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -f probes/pat-security/pom.xml -Dstrolch.version=2.8.0-SNAPSHOT clean test` — exit 0, 2 tests, zero failures/errors/skips; output (historical output retained in Git history). Adapted scheduling accommodates upstream locking; new authentication after completed revocation fails.
-- Exact full acceptance command (three attempts): `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
-  - Attempt 1 exit 1: 7 contract tests passed; HTTP suite 2 tests/1 failure because the leak assertion searched for malformed input `:` in JSON punctuation. Output (historical output retained in Git history). Corrected by checking exact safe error fields/messages and checking realistic secret strings separately.
-  - Attempt 2 exit 1: HTTP suite 2 tests/1 error; disabled-owner fixture used DefaultPrivilege for a tuple-valued user-state operation. Output (historical output retained in Git history). Corrected to framework UserAccessPrivilege.
-  - Final exit 0: all five reactor projects SUCCESS; 9 unit/HTTP and 4 PostgreSQL/application integration tests, zero failures/errors/skips. Output and PostgreSQL image identity (historical output retained in Git history). Verifies persisted model restart/rollback and packaged application lifecycle as regression coverage.
-- Acceptance: real issued PATs return API certificates; missing/malformed/invalid/expired/future/revoked tokens and disabled owners yield 401; missing scope/mapping and broad certificates yield 403; duplicate headers, session Bearer/cookie credentials rejected; two mapped users have distinct identities despite spoofed query; rotation retains identity; cached revocation/expiry rejected without reload. Framework certificate privilege set is exactly ingestion-only. No application secret logging; fixed HTTP errors do not echo credentials. Viewer route/WebSocket isolation remains explicitly in 011/014.
-- Historical integrity checks: framework and application JAR checksums passed; generated manifests and hash output were removed after production deployment and remain in Git history.
-- Final checks: `git diff --check` exit 0; Python changed-Java line-length and custom-verifier-removal assertions pass. Script cleanup ran for this invocation's disposable databases/containers. A separately existing container `intruvia-verify-3-10496` was left untouched. Initial guessed resource path was absent; actual `src/main/runtime/config/PrivilegeConfig.xml.example` located and read. `rg` unavailable; fallback reads used.
-- Unrun/out of scope: upstream framework test suite/rebuild, production user/token provisioning, TLS proxy rehearsal, browser/viewer routes and actual ingestion endpoint. No constant-time cryptographic audit claimed. Specification/backlog requirements unchanged; all revised 005 acceptance criteria pass using local snapshot artifacts.
+- Agent: Codex. IN_PROGRESS → DONE. Resumed exactly the single active task; dependency 002 DONE. Counts: DONE 5, TODO
+  17, IN_PROGRESS 0, BLOCKED 0. Next eligible task **006**, dependency 003 DONE; not started.
+- Completed existing partial replacement: Strolch PAT verification/certificate wiring, protected non-secret
+  technical-user mapping, narrow ingestion authorization and real-PAT HTTP tests. Fixed two existing test fixture
+  defects and added wrong-secret rejection after caching. Updated README and architecture/provisioning instructions;
+  historical blocker report marked resolved without erasing its evidence. Existing unrelated/staged changes preserved;
+  no commit, push, deployment, new dependency/toolchain or upstream modification.
+- Sources: `intruvia-core/src/main/java/li/intruvia/core/auth/MachineIdentities.java`,
+  `intruvia-rest/src/main/java/li/intruvia/rest/auth/`,
+  `intruvia-rest/src/main/java/li/intruvia/rest/IntruviaRestApplication.java`, application wiring and
+  `intruvia-app/src/test/java/li/intruvia/app/MachineAuthenticationTest.java`; design (retired task note; see the
+  architecture guide and Git history). Custom `MachineCredentials.java` remains deleted; no production custom verifier
+  references remain.
+- Framework inspection: clean source HEAD `4d2a4b8d8db4fbd2c254910431e8284edc15c7d8`; installed version
+  `2.8.0-SNAPSHOT`. Read actual authentication, issuance, subsetting, revocation, persistence and upstream PAT test
+  sources. Python zipfile/hashlib comparison passed for four installed handler classes against framework target classes;
+  source/class identities (historical output retained in Git history). Installed dependencies suffice offline; no
+  rebuild needed, no artifacts relabeled as the timestamped baseline. Existing POM version preserved.
+- Exact probe command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -f probes/pat-security/pom.xml -Dstrolch.version=2.8.0-SNAPSHOT clean test` —
+  exit 0, 2 tests, zero failures/errors/skips; output (historical output retained in Git history). Adapted scheduling
+  accommodates upstream locking; new authentication after completed revocation fails.
+- Exact full acceptance command (three attempts):
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
+    - Attempt 1 exit 1: 7 contract tests passed; HTTP suite 2 tests/1 failure because the leak assertion searched for
+      malformed input `:` in JSON punctuation. Output (historical output retained in Git history). Corrected by checking
+      exact safe error fields/messages and checking realistic secret strings separately.
+    - Attempt 2 exit 1: HTTP suite 2 tests/1 error; disabled-owner fixture used DefaultPrivilege for a tuple-valued
+      user-state operation. Output (historical output retained in Git history). Corrected to framework
+      UserAccessPrivilege.
+    - Final exit 0: all five reactor projects SUCCESS; 9 unit/HTTP and 4 PostgreSQL/application integration tests, zero
+      failures/errors/skips. Output and PostgreSQL image identity (historical output retained in Git history). Verifies
+      persisted model restart/rollback and packaged application lifecycle as regression coverage.
+- Acceptance: real issued PATs return API certificates; missing/malformed/invalid/expired/future/revoked tokens and
+  disabled owners yield 401; missing scope/mapping and broad certificates yield 403; duplicate headers, session
+  Bearer/cookie credentials rejected; two mapped users have distinct identities despite spoofed query; rotation retains
+  identity; cached revocation/expiry rejected without reload. Framework certificate privilege set is exactly
+  ingestion-only. No application secret logging; fixed HTTP errors do not echo credentials. Viewer route/WebSocket
+  isolation remains explicitly in 011/014.
+- Historical integrity checks: framework and application JAR checksums passed; generated manifests and hash output were
+  removed after production deployment and remain in Git history.
+- Final checks: `git diff --check` exit 0; Python changed-Java line-length and custom-verifier-removal assertions pass.
+  Script cleanup ran for this invocation's disposable databases/containers. A separately existing container
+  `intruvia-verify-3-10496` was left untouched. Initial guessed resource path was absent; actual
+  `src/main/runtime/config/PrivilegeConfig.xml.example` located and read. `rg` unavailable; fallback reads used.
+- Unrun/out of scope: upstream framework test suite/rebuild, production user/token provisioning, TLS proxy rehearsal,
+  browser/viewer routes and actual ingestion endpoint. No constant-time cryptographic audit claimed.
+  Specification/backlog requirements unchanged; all revised 005 acceptance criteria pass using local snapshot artifacts.
 
 ### 2026-10-04 — task 006 started
 
-- Agent: Codex. TODO → IN_PROGRESS. Verified all 22 ledger rows: no active task; lowest eligible TODO 006, dependency 003 DONE. Summary agrees.
-- Read both AGENTS.md files, all referenced framework guidelines including Vanilla JavaScript in CODE_STYLE.md and STROLCH_SPECIFICATION.md, specification, backlog and ledger. `rg` unavailable (exit 127); using find/direct reads.
-- Existing staged/deleted `intruvia-core/src/main/java/li/intruvia/core/auth/MachineCredentials.java` preserved. Scope is validation, canonical payload digest and envelope mapping only; no endpoint, persistence or GeoIP implementation.
+- Agent: Codex. TODO → IN_PROGRESS. Verified all 22 ledger rows: no active task; lowest eligible TODO 006, dependency
+  003 DONE. Summary agrees.
+- Read both AGENTS.md files, all referenced framework guidelines including Vanilla JavaScript in CODE_STYLE.md and
+  STROLCH_SPECIFICATION.md, specification, backlog and ledger. `rg` unavailable (exit 127); using find/direct reads.
+- Existing staged/deleted `intruvia-core/src/main/java/li/intruvia/core/auth/MachineCredentials.java` preserved. Scope
+  is validation, canonical payload digest and envelope mapping only; no endpoint, persistence or GeoIP implementation.
 - Counts: DONE 5, TODO 16, IN_PROGRESS 1, BLOCKED 0. Next task 007 remains TODO. No commit, push or deployment.
 
 ### 2026-10-04 — task 006 completed
 
-- Agent: Codex. IN_PROGRESS → DONE. Executed exactly task 006; dependency 003 DONE. Counts: DONE 6, TODO 16, IN_PROGRESS 0, BLOCKED 0. Next eligible task **007**, dependency 003 DONE; remains TODO.
-- Changes: strict streaming JSON shape/type validation with bounded UTF-8 input and safe errors; literal-only IPv4/IPv6 normalization (mapped IPv6 becomes IPv4); UUID/time normalization; stable versioned SHA-256 payload digest; trusted generic envelope mapping; separately callable configurable timestamp-age policy. Jail length now counts Unicode code points consistently with the schema. No persistence/ingestion endpoint or GeoIP implementation added.
-- Sources: `intruvia-core/src/main/java/li/intruvia/core/ingest/`, `intruvia-rest/src/main/java/li/intruvia/rest/ingest/`, `intruvia-rest/src/test/java/li/intruvia/rest/ingest/Fail2banValidationTest.java`, small model/DTO updates. Validation table and design (retired task note; see the architecture guide and Git history), README usage, application hashes (historical output retained in Git history). Existing staged/deleted MachineCredentials.java state preserved. No commit, push, deployment, dependency or toolchain changes. Specification/backlog requirements unchanged.
-- Initial command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-rest -am clean test` — exit 1; 13 tests, one failure. Output (historical output retained in Git history). Invalid-surrogate fixture was reserialized and UTF-8 encoded as `?`, so it no longer contained the invalid input. Corrected the test to send the raw JSON escape directly; production code unchanged by that correction.
-- Full acceptance/regression command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` — exit 0; all five reactor projects SUCCESS, 15 unit/HTTP tests and 4 PostgreSQL/application integration tests, zero failures/errors/skips. Output and database image identity (historical output retained in Git history). Script cleaned up its disposable container/databases.
-- Acceptance coverage: strict/duplicate/unknown fields and types, exact byte bound/one-byte overflow/endless stream bound, malformed UTF-8 and JSON, UUID/jail/failures boundaries, invalid surrogate, IPv4/IPv6 canonical forms and invalid names/zones/CIDR, timezone normalization, exact age/skew bounds and one-nanosecond violations. Parsing old accepted payloads/digest computation is independent of age rejection. Equivalent ordering/escaping/number/UUID/IP/time forms produce equal digests; each changed producer field differs; missing/null failures agree and zero differs. Envelope identity comes only from the separate authenticated mapping argument. No name-service API or raw-payload logging in validation code.
-- Framework/artifact verification: actual installed and packaged version `2.8.0-SNAPSHOT`; offline Maven succeeded. Python XML/hashlib inspection verified framework source version and each packaged Strolch JAR equals its local Maven-cache JAR; review (historical output retained in Git history). No rebuild needed; no artifact relabeled or claim of timestamped-baseline equivalence. Application and framework JAR checksum checks succeeded; the generated manifests were removed after production deployment and remain in Git history.
-- Minor inspection failure: checksum commands first ran before the in-flight clean build assembled JARs, failing with missing files/empty checksum list (exit 1). Reran successfully after build completion; final checksum files contain verified artifacts. `rg` unavailable; direct reads/find used.
-- Final checks: `git diff --check` exit 0; Python Java length/tab review passed; ledger assertions verify 22 rows, DONE 6/TODO 16/IN_PROGRESS 0/BLOCKED 0 and next eligible 007. Unrun/out of scope: actual ingestion HTTP status/media/rate wiring (010), deduplication persistence (009), GeoIP (007), runtime setting wiring (019), browser checks, framework rebuild/tests. No remaining task 006 blocker.
+- Agent: Codex. IN_PROGRESS → DONE. Executed exactly task 006; dependency 003 DONE. Counts: DONE 6, TODO 16, IN_PROGRESS
+  0, BLOCKED 0. Next eligible task **007**, dependency 003 DONE; remains TODO.
+- Changes: strict streaming JSON shape/type validation with bounded UTF-8 input and safe errors; literal-only IPv4/IPv6
+  normalization (mapped IPv6 becomes IPv4); UUID/time normalization; stable versioned SHA-256 payload digest; trusted
+  generic envelope mapping; separately callable configurable timestamp-age policy. Jail length now counts Unicode code
+  points consistently with the schema. No persistence/ingestion endpoint or GeoIP implementation added.
+- Sources: `intruvia-core/src/main/java/li/intruvia/core/ingest/`,
+  `intruvia-rest/src/main/java/li/intruvia/rest/ingest/`,
+  `intruvia-rest/src/test/java/li/intruvia/rest/ingest/Fail2banValidationTest.java`, small model/DTO updates. Validation
+  table and design (retired task note; see the architecture guide and Git history), README usage, application hashes
+  (historical output retained in Git history). Existing staged/deleted MachineCredentials.java state preserved. No
+  commit, push, deployment, dependency or toolchain changes. Specification/backlog requirements unchanged.
+- Initial command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-rest -am clean test` —
+  exit 1; 13 tests, one failure. Output (historical output retained in Git history). Invalid-surrogate fixture was
+  reserialized and UTF-8 encoded as `?`, so it no longer contained the invalid input. Corrected the test to send the raw
+  JSON escape directly; production code unchanged by that correction.
+- Full acceptance/regression command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` —
+  exit 0; all five reactor projects SUCCESS, 15 unit/HTTP tests and 4 PostgreSQL/application integration tests, zero
+  failures/errors/skips. Output and database image identity (historical output retained in Git history). Script cleaned
+  up its disposable container/databases.
+- Acceptance coverage: strict/duplicate/unknown fields and types, exact byte bound/one-byte overflow/endless stream
+  bound, malformed UTF-8 and JSON, UUID/jail/failures boundaries, invalid surrogate, IPv4/IPv6 canonical forms and
+  invalid names/zones/CIDR, timezone normalization, exact age/skew bounds and one-nanosecond violations. Parsing old
+  accepted payloads/digest computation is independent of age rejection. Equivalent ordering/escaping/number/UUID/IP/time
+  forms produce equal digests; each changed producer field differs; missing/null failures agree and zero differs.
+  Envelope identity comes only from the separate authenticated mapping argument. No name-service API or raw-payload
+  logging in validation code.
+- Framework/artifact verification: actual installed and packaged version `2.8.0-SNAPSHOT`; offline Maven succeeded.
+  Python XML/hashlib inspection verified framework source version and each packaged Strolch JAR equals its local
+  Maven-cache JAR; review (historical output retained in Git history). No rebuild needed; no artifact relabeled or claim
+  of timestamped-baseline equivalence. Application and framework JAR checksum checks succeeded; the generated manifests
+  were removed after production deployment and remain in Git history.
+- Minor inspection failure: checksum commands first ran before the in-flight clean build assembled JARs, failing with
+  missing files/empty checksum list (exit 1). Reran successfully after build completion; final checksum files contain
+  verified artifacts. `rg` unavailable; direct reads/find used.
+- Final checks: `git diff --check` exit 0; Python Java length/tab review passed; ledger assertions verify 22 rows, DONE
+  6/TODO 16/IN_PROGRESS 0/BLOCKED 0 and next eligible 007. Unrun/out of scope: actual ingestion HTTP status/media/rate
+  wiring (010), deduplication persistence (009), GeoIP (007), runtime setting wiring (019), browser checks, framework
+  rebuild/tests. No remaining task 006 blocker.
 
 ### 2026-10-04 — task 007 started
 
-- Agent: Codex. TODO → IN_PROGRESS. Verified 22 rows, no active task; lowest eligible TODO 007, dependency 003 DONE. Summary agrees. Counts: DONE 6, TODO 15, IN_PROGRESS 1, BLOCKED 0. Next 008 awaits 007.
-- Read both AGENTS.md files, all seven framework guideline files including Vanilla JavaScript, and specification/backlog/status. Required guidelines available; `rg` unavailable (exit 127), using find/grep/direct reads.
-- Preserve existing staged/deleted MachineCredentials.java. Scope limited to lifecycle-managed local MaxMind enrichment and fixtures; no task 008 replacement work, commit, push or deployment.
+- Agent: Codex. TODO → IN_PROGRESS. Verified 22 rows, no active task; lowest eligible TODO 007, dependency 003 DONE.
+  Summary agrees. Counts: DONE 6, TODO 15, IN_PROGRESS 1, BLOCKED 0. Next 008 awaits 007.
+- Read both AGENTS.md files, all seven framework guideline files including Vanilla JavaScript, and
+  specification/backlog/status. Required guidelines available; `rg` unavailable (exit 127), using find/grep/direct
+  reads.
+- Preserve existing staged/deleted MachineCredentials.java. Scope limited to lifecycle-managed local MaxMind enrichment
+  and fixtures; no task 008 replacement work, commit, push or deployment.
 
 ### 2026-10-04 — task 007 completed
 
-- Agent: Codex. IN_PROGRESS → DONE. Executed exactly task 007; dependency 003 DONE. Counts: DONE 7, TODO 15, IN_PROGRESS 0, BLOCKED 0. Next eligible **008**, dependency 007 DONE; remains TODO. No commit, push, deployment or another task started.
-- Changes: Strolch-managed reusable local MaxMind City reader; absolute external path configuration and degraded startup; documented conservative IPv4/IPv6 geographic-unicast classification; immutable result/provenance mapping; safe read/decode failure statuses and bounded fixed warnings; reader closure under lifecycle lock. Added original synthetic MMDB test encoder (generated files only under target), fixture/policy tests and application lifecycle assertions; README and architecture/provenance (retired task note; see the architecture guide and Git history). Existing staged/deleted MachineCredentials.java state preserved. Specification/backlog requirements unchanged.
-- Sources: `intruvia-core/src/main/java/li/intruvia/core/geo/`, `intruvia-core/src/test/java/li/intruvia/core/geo/`, root/core POMs, application StrolchConfiguration.xml and ApplicationIT.java. Only specification-required dependency added: `com.maxmind.geoip2:geoip2:5.2.0`, with reader `com.maxmind.db:maxmind-db:4.1.0`; no new toolchain or MMDB/credentials bundled. Actual APIs checked against versioned MaxMind source, Java docs and `javap`; IANA policy references and deliberate exclusions documented.
-- Dependency command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-core -am dependency:resolve` — exit 0; output (historical output retained in Git history). New MaxMind dependencies downloaded through configured Maven repository. Subsequent verification succeeded offline.
-- Focused command, two attempts: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-core -am test`.
-  - Initial exit 1: 12 tests, 6 fixture errors because JUnit's relative target directory produced relative DB paths. Corrected test root to absolute; output (historical output retained in Git history).
-  - Second exit 1: 14 tests, 1 error. Wrong-type synthetic record revealed MaxMind's unchecked ClassCastException; added narrow boundary handling so it returns ERROR. Output (historical output retained in Git history).
-- Full acceptance command, three attempts: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
-  - First exit 1: 14 core tests, 1 error. Invalid radius record exposed unchecked MaxMind DeserializationException; confirmed its JAR hierarchy and added handling at load/lookup boundaries. Output (historical output retained in Git history).
-  - Second exit 1: all 24 unit/HTTP tests passed; 4 integration tests, 1 test error. Newly added shutdown assertion attempted container lookup after agent destruction cleared the container. Retained the component reference before close; no lifecycle implementation defect observed. Output (historical output retained in Git history).
-  - Final exit 0: all five reactor projects SUCCESS; 24 unit/HTTP tests (including 9 new GeoIP/policy tests) and 4 PostgreSQL/application integration tests, zero failures/errors/skips. Acceptance output and PostgreSQL image identity (historical output retained in Git history). Script cleaned up its disposable databases/containers.
-- Acceptance coverage: actual reader decodes synthetic IPv4/IPv6/City and GeoLite2 metadata; missing/partial records, complete zero coordinates, mapped IPv4, non-public records bypassed, invalid record shape/values, corrupt/missing/wrong-edition DB, missing configuration, safe ERROR/UNAVAILABLE results. Tests verify same reader survives file removal, actual close rejects further direct reader use, restart opens another reader, registered Strolch component starts degraded and is destroyed. Public-range boundary/adjacent tests pass. No external lookup, production dataset accuracy or ingestion endpoint claimed.
-- Framework review: source `/home/eitch/src/git/atx-dev/strolch/` HEAD `e34b772f9d58f053a0272457708658d0dceadf76`, version `2.8.0-SNAPSHOT`. Local Maven repository inspected; installed artifacts suffice. `python3 docs/verification/geoip-enrichment-review.py > docs/verification/geoip-enrichment-review.txt` — exit 0: packaged/cache Strolch hashes match, all test reports pass, Java lines/tabs pass, source contains no MMDB, pre-existing staged/deleted file state preserved. No rebuild or relabeling; no timestamped-baseline equivalence claimed.
-- Exact tree command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-core -am dependency:tree` — exit 0; tree (historical output retained in Git history).
-- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`; `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar intruvia-app/target/intruvia/lib/geoip2-*.jar intruvia-app/target/intruvia/lib/maxmind-db-*.jar > docs/verification/artifacts.sha256` — exit 0. Both corresponding `sha256sum -c` commands exited 0, all entries OK.
-- Inspection issues: `rg` unavailable; guessed framework Configuration.java path absent, actual ComponentConfiguration source read. An inspection accidentally printed Maven settings credentials into the tool transcript; no values copied into repository files. Owner informed that those credentials should be rotated. No credential changes made.
-- Final checks: `git diff --check` exit 0; Python ledger assertions verify 22 rows, DONE 7/TODO 15/IN_PROGRESS 0/BLOCKED 0 and next eligible 008. Unrun/out of scope: production licensed-dataset accuracy, framework rebuild/tests, live DB replacement and concurrent replacement (008), ingestion endpoint/service (009/010), geoipupdate deployment, diagnostics/staleness and browser checks. No remaining task 007 blocker.
+- Agent: Codex. IN_PROGRESS → DONE. Executed exactly task 007; dependency 003 DONE. Counts: DONE 7, TODO 15, IN_PROGRESS
+  0, BLOCKED 0. Next eligible **008**, dependency 007 DONE; remains TODO. No commit, push, deployment or another task
+  started.
+- Changes: Strolch-managed reusable local MaxMind City reader; absolute external path configuration and degraded
+  startup; documented conservative IPv4/IPv6 geographic-unicast classification; immutable result/provenance mapping;
+  safe read/decode failure statuses and bounded fixed warnings; reader closure under lifecycle lock. Added original
+  synthetic MMDB test encoder (generated files only under target), fixture/policy tests and application lifecycle
+  assertions; README and architecture/provenance (retired task note; see the architecture guide and Git history).
+  Existing staged/deleted MachineCredentials.java state preserved. Specification/backlog requirements unchanged.
+- Sources: `intruvia-core/src/main/java/li/intruvia/core/geo/`, `intruvia-core/src/test/java/li/intruvia/core/geo/`,
+  root/core POMs, application StrolchConfiguration.xml and ApplicationIT.java. Only specification-required dependency
+  added: `com.maxmind.geoip2:geoip2:5.2.0`, with reader `com.maxmind.db:maxmind-db:4.1.0`; no new toolchain or
+  MMDB/credentials bundled. Actual APIs checked against versioned MaxMind source, Java docs and `javap`; IANA policy
+  references and deliberate exclusions documented.
+- Dependency command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-core -am dependency:resolve` —
+  exit 0; output (historical output retained in Git history). New MaxMind dependencies downloaded through configured
+  Maven repository. Subsequent verification succeeded offline.
+- Focused command, two attempts:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-core -am test`.
+    - Initial exit 1: 12 tests, 6 fixture errors because JUnit's relative target directory produced relative DB paths.
+      Corrected test root to absolute; output (historical output retained in Git history).
+    - Second exit 1: 14 tests, 1 error. Wrong-type synthetic record revealed MaxMind's unchecked ClassCastException;
+      added narrow boundary handling so it returns ERROR. Output (historical output retained in Git history).
+- Full acceptance command, three attempts:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
+    - First exit 1: 14 core tests, 1 error. Invalid radius record exposed unchecked MaxMind DeserializationException;
+      confirmed its JAR hierarchy and added handling at load/lookup boundaries. Output (historical output retained in
+      Git history).
+    - Second exit 1: all 24 unit/HTTP tests passed; 4 integration tests, 1 test error. Newly added shutdown assertion
+      attempted container lookup after agent destruction cleared the container. Retained the component reference before
+      close; no lifecycle implementation defect observed. Output (historical output retained in Git history).
+    - Final exit 0: all five reactor projects SUCCESS; 24 unit/HTTP tests (including 9 new GeoIP/policy tests) and 4
+      PostgreSQL/application integration tests, zero failures/errors/skips. Acceptance output and PostgreSQL image
+      identity (historical output retained in Git history). Script cleaned up its disposable databases/containers.
+- Acceptance coverage: actual reader decodes synthetic IPv4/IPv6/City and GeoLite2 metadata; missing/partial records,
+  complete zero coordinates, mapped IPv4, non-public records bypassed, invalid record shape/values,
+  corrupt/missing/wrong-edition DB, missing configuration, safe ERROR/UNAVAILABLE results. Tests verify same reader
+  survives file removal, actual close rejects further direct reader use, restart opens another reader, registered
+  Strolch component starts degraded and is destroyed. Public-range boundary/adjacent tests pass. No external lookup,
+  production dataset accuracy or ingestion endpoint claimed.
+- Framework review: source `/home/eitch/src/git/atx-dev/strolch/` HEAD `e34b772f9d58f053a0272457708658d0dceadf76`,
+  version `2.8.0-SNAPSHOT`. Local Maven repository inspected; installed artifacts suffice.
+  `python3 docs/verification/geoip-enrichment-review.py > docs/verification/geoip-enrichment-review.txt` — exit 0:
+  packaged/cache Strolch hashes match, all test reports pass, Java lines/tabs pass, source contains no MMDB,
+  pre-existing staged/deleted file state preserved. No rebuild or relabeling; no timestamped-baseline equivalence
+  claimed.
+- Exact tree command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-core -am dependency:tree` —
+  exit 0; tree (historical output retained in Git history).
+- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`;
+  `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar intruvia-app/target/intruvia/lib/geoip2-*.jar intruvia-app/target/intruvia/lib/maxmind-db-*.jar > docs/verification/artifacts.sha256` —
+  exit 0. Both corresponding `sha256sum -c` commands exited 0, all entries OK.
+- Inspection issues: `rg` unavailable; guessed framework Configuration.java path absent, actual ComponentConfiguration
+  source read. An inspection accidentally printed Maven settings credentials into the tool transcript; no values copied
+  into repository files. Owner informed that those credentials should be rotated. No credential changes made.
+- Final checks: `git diff --check` exit 0; Python ledger assertions verify 22 rows, DONE 7/TODO 15/IN_PROGRESS 0/BLOCKED
+  0 and next eligible 008. Unrun/out of scope: production licensed-dataset accuracy, framework rebuild/tests, live DB
+  replacement and concurrent replacement (008), ingestion endpoint/service (009/010), geoipupdate deployment,
+  diagnostics/staleness and browser checks. No remaining task 007 blocker.
 
 ### 2026-10-05 — task 008 started
 
-- Agent: Codex. TODO → IN_PROGRESS. Verified all 22 rows: no active task; lowest eligible TODO 008, dependency 007 DONE. Counts: DONE 7, TODO 14, IN_PROGRESS 1, BLOCKED 0. Next eligible 009; not started.
-- Read project/framework guidelines including Vanilla JavaScript and planning documents. Required guidelines available. Preserve pre-existing staged/deleted MachineCredentials.java. No commit, push or deployment.
+- Agent: Codex. TODO → IN_PROGRESS. Verified all 22 rows: no active task; lowest eligible TODO 008, dependency 007 DONE.
+  Counts: DONE 7, TODO 14, IN_PROGRESS 1, BLOCKED 0. Next eligible 009; not started.
+- Read project/framework guidelines including Vanilla JavaScript and planning documents. Required guidelines available.
+  Preserve pre-existing staged/deleted MachineCredentials.java. No commit, push or deployment.
 
 ### 2026-10-05 — task 008 completed
 
-- Agent: Codex. IN_PROGRESS → DONE. Executed exactly task 008; dependency 007 DONE. Counts: DONE 8, TODO 14, IN_PROGRESS 0, BLOCKED 0. Next eligible **009**, dependencies 004/006/007 DONE; not started.
-- Changes: serialized staged-file claim, complete City record validation while lookups continue, atomic live-file switch and reader swap under the lookup lock, old-reader closure, lifecycle-owned polling and cancellation guard, immutable build/load/age/stale/update-failure diagnostics. Added six replacement/failure/concurrency/configuration tests using the original synthetic fixture generator. README, external credential-placeholder configuration and [operator/design instructions](architecture/geoip-database-updates.md) updated; ignored staging/candidate artifacts. No specification/backlog contract changes, dependencies, toolchains, commit, push or deployment.
-- Sources: `intruvia-core/src/main/java/li/intruvia/core/geo/GeoIpComponent.java`, `intruvia-core/src/test/java/li/intruvia/core/geo/GeoIpComponentTest.java`, and test-isolation correction in `intruvia-app/src/test/java/li/intruvia/app/DatabaseFixture.java`. Existing staged/deleted MachineCredentials.java and the runtime template's configured GeoIP path preserved.
-- Focused command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-core -am test`.
-  - First exit 1 at compilation: MaxMind networks() declares checked InvalidNetworkException; added explicit handling. Output (historical output retained in Git history). No tests ran in this attempt.
-  - Retry exit 0: 18 core tests, zero failures/errors/skips. Output (historical output retained in Git history). Two additional failure/locking tests were added before full verification.
-- Full command, three runs: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
-  - First exit 1: 30 unit/HTTP tests passed; 4 integration tests, one failure. ApplicationIT expected UNAVAILABLE but inherited the runtime template's real local database and got FOUND. Fixed the isolated test fixture to use its own missing database path, preventing tests from reading/updating operator data. Failure output (historical output retained in Git history).
-  - Second exit 0: all five reactor projects SUCCESS; 30 unit/HTTP + 4 integration tests, zero failures/errors/skips. Output (historical output retained in Git history).
-  - Final exit 0 after adding the interrupted-poller guard/test: all five reactor projects SUCCESS; same 34 tests, zero failures/errors/skips. Final acceptance and PostgreSQL image identity (historical output retained in Git history). Each invocation's disposable container/databases cleaned up by the script.
-- Acceptance coverage: 20,000 parallel lookups across ten replacements return coherent old/new results; deterministic held read lock delays swap and old-reader closure. Invalid headers/edition/tree/records/geography retain the working reader and live bytes; failed destination rename and symlinks are rejected; successful swap survives restart; missing database restarts degraded and recovers by staging. Polling, actual reader close, stop/destroy, interrupted-call non-consumption, exact 14-day stale boundary and invalid interval settings pass. Diagnostics preserve successful load/build metadata on rejection. No actual database or license key added.
-- Framework/API inspection: local source HEAD `e34b772f9d58f053a0272457708658d0dceadf76`, actual version `2.8.0-SNAPSHOT`; local Maven repository inspected. Installed artifacts suffice offline; no rebuild/relabeling or timestamped-baseline equivalence claimed. Inspected MaxMind 5.2.0/reader 4.1.0 installed APIs with `javap` and Networks.java source; checked official external update instructions (linked in design).
-- Review command: `python3 docs/verification/geoip-enrichment-review.py > docs/verification/geoip-replacement-review.txt` initially exited 1 because its indentation assertion rejected a pre-existing Javadoc leading space; partial output retained as initial review (historical output retained in Git history). Adapted task-specific review permits Javadoc lines. `python3 docs/verification/geoip-replacement-review.py > docs/verification/geoip-replacement-review.txt` — exit 0 after final build: framework/cache/package hashes match, all test reports pass, Java length/tab review passes, no source MMDB, pre-existing user change preserved.
-- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`; `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar intruvia-app/target/intruvia/lib/geoip2-*.jar intruvia-app/target/intruvia/lib/maxmind-db-*.jar > docs/verification/artifacts.sha256`; both corresponding `sha256sum -c` commands exit 0, all entries OK after final build.
-- Inspection issues: `rg` unavailable (127), used find/direct reads; guessed GeoIp.java/GeoIpTest.java paths absent, actual component/test filenames located and read. Required guidelines were available.
-- Unrun/out of scope: production geoipupdate download/deployment, licensed-dataset accuracy or size/performance measurements, unsupported atomic-filesystem simulation, power-loss durability, framework rebuild/tests, protected HTTP diagnostics (019) and browser checks. Shutdown may wait for current validation; transient heap needs roughly three database sizes. These operational limits are documented; no remaining task 008 blocker.
-- Final checks: `git diff --check` exit 0; Python ledger assertions verify 22 rows, DONE 8/TODO 14/IN_PROGRESS 0/BLOCKED 0, next eligible 009. No other task started.
+- Agent: Codex. IN_PROGRESS → DONE. Executed exactly task 008; dependency 007 DONE. Counts: DONE 8, TODO 14, IN_PROGRESS
+  0, BLOCKED 0. Next eligible **009**, dependencies 004/006/007 DONE; not started.
+- Changes: serialized staged-file claim, complete City record validation while lookups continue, atomic live-file switch
+  and reader swap under the lookup lock, old-reader closure, lifecycle-owned polling and cancellation guard, immutable
+  build/load/age/stale/update-failure diagnostics. Added six replacement/failure/concurrency/configuration tests using
+  the original synthetic fixture generator. README, external credential-placeholder configuration
+  and [operator/design instructions](architecture/geoip-database-updates.md) updated; ignored staging/candidate
+  artifacts. No specification/backlog contract changes, dependencies, toolchains, commit, push or deployment.
+- Sources: `intruvia-core/src/main/java/li/intruvia/core/geo/GeoIpComponent.java`,
+  `intruvia-core/src/test/java/li/intruvia/core/geo/GeoIpComponentTest.java`, and test-isolation correction in
+  `intruvia-app/src/test/java/li/intruvia/app/DatabaseFixture.java`. Existing staged/deleted MachineCredentials.java and
+  the runtime template's configured GeoIP path preserved.
+- Focused command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-core -am test`.
+    - First exit 1 at compilation: MaxMind networks() declares checked InvalidNetworkException; added explicit handling.
+      Output (historical output retained in Git history). No tests ran in this attempt.
+    - Retry exit 0: 18 core tests, zero failures/errors/skips. Output (historical output retained in Git history). Two
+      additional failure/locking tests were added before full verification.
+- Full command, three runs:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
+    - First exit 1: 30 unit/HTTP tests passed; 4 integration tests, one failure. ApplicationIT expected UNAVAILABLE but
+      inherited the runtime template's real local database and got FOUND. Fixed the isolated test fixture to use its own
+      missing database path, preventing tests from reading/updating operator data. Failure output (historical output
+      retained in Git history).
+    - Second exit 0: all five reactor projects SUCCESS; 30 unit/HTTP + 4 integration tests, zero failures/errors/skips.
+      Output (historical output retained in Git history).
+    - Final exit 0 after adding the interrupted-poller guard/test: all five reactor projects SUCCESS; same 34 tests,
+      zero failures/errors/skips. Final acceptance and PostgreSQL image identity (historical output retained in Git
+      history). Each invocation's disposable container/databases cleaned up by the script.
+- Acceptance coverage: 20,000 parallel lookups across ten replacements return coherent old/new results; deterministic
+  held read lock delays swap and old-reader closure. Invalid headers/edition/tree/records/geography retain the working
+  reader and live bytes; failed destination rename and symlinks are rejected; successful swap survives restart; missing
+  database restarts degraded and recovers by staging. Polling, actual reader close, stop/destroy, interrupted-call
+  non-consumption, exact 14-day stale boundary and invalid interval settings pass. Diagnostics preserve successful
+  load/build metadata on rejection. No actual database or license key added.
+- Framework/API inspection: local source HEAD `e34b772f9d58f053a0272457708658d0dceadf76`, actual version
+  `2.8.0-SNAPSHOT`; local Maven repository inspected. Installed artifacts suffice offline; no rebuild/relabeling or
+  timestamped-baseline equivalence claimed. Inspected MaxMind 5.2.0/reader 4.1.0 installed APIs with `javap` and
+  Networks.java source; checked official external update instructions (linked in design).
+- Review command:
+  `python3 docs/verification/geoip-enrichment-review.py > docs/verification/geoip-replacement-review.txt` initially
+  exited 1 because its indentation assertion rejected a pre-existing Javadoc leading space; partial output retained as
+  initial review (historical output retained in Git history). Adapted task-specific review permits Javadoc lines.
+  `python3 docs/verification/geoip-replacement-review.py > docs/verification/geoip-replacement-review.txt` — exit 0
+  after final build: framework/cache/package hashes match, all test reports pass, Java length/tab review passes, no
+  source MMDB, pre-existing user change preserved.
+- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`;
+  `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar intruvia-app/target/intruvia/lib/geoip2-*.jar intruvia-app/target/intruvia/lib/maxmind-db-*.jar > docs/verification/artifacts.sha256`;
+  both corresponding `sha256sum -c` commands exit 0, all entries OK after final build.
+- Inspection issues: `rg` unavailable (127), used find/direct reads; guessed GeoIp.java/GeoIpTest.java paths absent,
+  actual component/test filenames located and read. Required guidelines were available.
+- Unrun/out of scope: production geoipupdate download/deployment, licensed-dataset accuracy or size/performance
+  measurements, unsupported atomic-filesystem simulation, power-loss durability, framework rebuild/tests, protected HTTP
+  diagnostics (019) and browser checks. Shutdown may wait for current validation; transient heap needs roughly three
+  database sizes. These operational limits are documented; no remaining task 008 blocker.
+- Final checks: `git diff --check` exit 0; Python ledger assertions verify 22 rows, DONE 8/TODO 14/IN_PROGRESS 0/BLOCKED
+  0, next eligible 009. No other task started.
 
 ### 2026-10-05 — task 009 started
 
-- Agent: Codex. TODO → IN_PROGRESS. Verified 22 ledger rows, no active task, lowest eligible TODO 009; dependencies 004/006/007 DONE. Counts: DONE 8, TODO 13, IN_PROGRESS 1, BLOCKED 0. Next 010 awaits 009.
-- Read both AGENTS.md files, all referenced framework guidelines including Vanilla JavaScript and Strolch specification, project specification/backlog/status and README. Preserve pre-existing staged/deleted MachineCredentials.java. No other task, commit, push or deployment.
+- Agent: Codex. TODO → IN_PROGRESS. Verified 22 ledger rows, no active task, lowest eligible TODO 009; dependencies
+  004/006/007 DONE. Counts: DONE 8, TODO 13, IN_PROGRESS 1, BLOCKED 0. Next 010 awaits 009.
+- Read both AGENTS.md files, all referenced framework guidelines including Vanilla JavaScript and Strolch specification,
+  project specification/backlog/status and README. Preserve pre-existing staged/deleted MachineCredentials.java. No
+  other task, commit, push or deployment.
 
 ### 2026-10-05 — task 009 completed
 
-- Agent: Codex. IN_PROGRESS → DONE. Executed exactly task 009; dependencies 004/006/007 DONE. Counts: DONE 9, TODO 13, IN_PROGRESS 0, BLOCKED 0. Next eligible **010**, dependencies 005/009 DONE; remains TODO. No other task, commit, push or deployment.
-- Changes: `IngestService`, `IngestCommand`, producer-only argument and typed result; certificate-derived protected identity, framework `event:ingest` authorization, stream-locator locking before receipt/state reads, unlocked GeoIP, locked receipt/age recheck, atomic event/receipt/state writes, checked sequence allocation, 30-day receipt expiry and safe failure outcomes. Registered framework ServiceHandler. Added six real-PostgreSQL integration tests and receipt-failure fixture; README and design (retired task note; see the architecture guide and Git history). No dependencies/toolchains or specification/backlog requirements changed. Pre-existing staged/deleted MachineCredentials.java and operator GeoIP path preserved.
-- Focused command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-core -am test` — exit 0; 20 existing core tests, zero failures/errors/skips. Output (historical output retained in Git history). New task acceptance is in the database tests below, not this compilation/regression check alone.
-- Full command (four attempts): `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
-  - Initial exit 1 at application test compilation: PAT fixture omitted the roles argument of `createPersonalAccessToken`; 28 core/REST tests passed, no app tests ran. Output (historical output retained in Git history).
-  - Second exit 1: 30 unit/HTTP tests passed; 9 integration tests, 5 errors because the test fixture passed its scope in the roles slot. Verified the actual framework signature and corrected argument order. Output (historical output retained in Git history).
-  - Third exit 1: 30 unit/HTTP tests passed; 9 integration tests, 1 failure. Rollback returned a failed result, but the framework attached the database exception because `StrolchTransactionException` is not a `StrolchException`. Added explicit transaction/persistence exception handling; no accepted result is exposed. Output (historical output retained in Git history).
-  - Final exit 0: all five reactor projects SUCCESS; 30 unit/HTTP tests and 10 PostgreSQL/application integration tests, zero failures/errors/skips. Added interrupted-admission and final age-recheck coverage before this run. Final acceptance and PostgreSQL image identity (historical output retained in Git history). Script removed each invocation's disposable container/databases.
-- Acceptance evidence: 24 concurrent identical submissions produce one event/receipt and 23 duplicates with the same ID/sequence; 12 concurrent changed retries conflict without writes; 12 distinct concurrent submissions allocate contiguous sequences 2–13. Injected database receipt constraint failure rolls back all three models, verified immediately and after restart; retry then gets sequence 1. Simulated pruning removes the event and advances minAfter; retained receipt survives restart, returns original ID/sequence at day 8, and bypasses enrichment/age rejection. New old events fail; changed old retries conflict. A paused enrichment lets another request commit, then resolves that receipt on final recheck. Real ingestion-only PATs authenticate/authorize and produce distinct mapped instances; read-only scope and missing mapping fail. Explicit realm override, pre-interrupted admission and age advancing during enrichment produce no writes. GeoIP ERROR/UNAVAILABLE statuses still permit ingestion. No publication or HTTP ingestion behavior claimed.
-- Framework inspection: actual local source/cache/package version `2.8.0-SNAPSHOT`, source HEAD `e34b772f9d58f053a0272457708658d0dceadf76`. Read `DefaultServiceHandler`, `AbstractService`, `Command`, `AbstractTransaction`, `PostgreSqlStrolchTransaction`, PAT signature and element-lock sources. The framework lock API returns with the interrupt flag set on interrupted acquisition; service guards before/after locking prevent writes in that case. Pre-interrupted admission tested; interruption during lock wait was not separately injected. Installed artifacts resolved offline; no rebuild/relabeling or timestamped-baseline equivalence claimed.
-- Review command: `python3 docs/verification/atomic-ingestion-review.py > docs/verification/atomic-ingestion-review.txt` — exit 0: all packaged Strolch hashes equal local Maven cache, all test-report counts pass, Java length/tab review passes, no source MMDB, unrelated staged/deleted file preserved.
-- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`; `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar > docs/verification/artifacts.sha256`; both corresponding `sha256sum -c` commands exit 0, all entries OK. Framework hashes (historical output retained in Git history).
-- Inspection failures: `rg` unavailable (127), used find/grep/Python. Guessed framework service/transaction and REST authentication-test paths absent; located actual agent-module sources and app-module test. Required guidelines available. Earlier failure logs retained; no failed result claimed as acceptance.
-- Unrun/out of scope: framework rebuild/tests, live HTTP ingestion/rate limits (010), automatic receipt expiry/capacity/pruning (013), WebSocket publication (014), browser checks, deployment and power-loss tests. Present receipts deduplicate until task 013 removes expired receipts under the same lock. Duplicate core results intentionally omit geography because a receipt survives event pruning; task 010 must map the specified duplicate ID/sequence contract. No remaining task 009 blocker.
-- Final checks: `git diff --check` exit 0; ledger assertions verify 22 rows, DONE 9/TODO 13/IN_PROGRESS 0/BLOCKED 0 and next eligible 010. No other task started.
+- Agent: Codex. IN_PROGRESS → DONE. Executed exactly task 009; dependencies 004/006/007 DONE. Counts: DONE 9, TODO 13,
+  IN_PROGRESS 0, BLOCKED 0. Next eligible **010**, dependencies 005/009 DONE; remains TODO. No other task, commit, push
+  or deployment.
+- Changes: `IngestService`, `IngestCommand`, producer-only argument and typed result; certificate-derived protected
+  identity, framework `event:ingest` authorization, stream-locator locking before receipt/state reads, unlocked GeoIP,
+  locked receipt/age recheck, atomic event/receipt/state writes, checked sequence allocation, 30-day receipt expiry and
+  safe failure outcomes. Registered framework ServiceHandler. Added six real-PostgreSQL integration tests and
+  receipt-failure fixture; README and design (retired task note; see the architecture guide and Git history). No
+  dependencies/toolchains or specification/backlog requirements changed. Pre-existing staged/deleted
+  MachineCredentials.java and operator GeoIP path preserved.
+- Focused command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-core -am test` —
+  exit 0; 20 existing core tests, zero failures/errors/skips. Output (historical output retained in Git history). New
+  task acceptance is in the database tests below, not this compilation/regression check alone.
+- Full command (four attempts):
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
+    - Initial exit 1 at application test compilation: PAT fixture omitted the roles argument of
+      `createPersonalAccessToken`; 28 core/REST tests passed, no app tests ran. Output (historical output retained in
+      Git history).
+    - Second exit 1: 30 unit/HTTP tests passed; 9 integration tests, 5 errors because the test fixture passed its scope
+      in the roles slot. Verified the actual framework signature and corrected argument order. Output (historical output
+      retained in Git history).
+    - Third exit 1: 30 unit/HTTP tests passed; 9 integration tests, 1 failure. Rollback returned a failed result, but
+      the framework attached the database exception because `StrolchTransactionException` is not a `StrolchException`.
+      Added explicit transaction/persistence exception handling; no accepted result is exposed. Output (historical
+      output retained in Git history).
+    - Final exit 0: all five reactor projects SUCCESS; 30 unit/HTTP tests and 10 PostgreSQL/application integration
+      tests, zero failures/errors/skips. Added interrupted-admission and final age-recheck coverage before this run.
+      Final acceptance and PostgreSQL image identity (historical output retained in Git history). Script removed each
+      invocation's disposable container/databases.
+- Acceptance evidence: 24 concurrent identical submissions produce one event/receipt and 23 duplicates with the same
+  ID/sequence; 12 concurrent changed retries conflict without writes; 12 distinct concurrent submissions allocate
+  contiguous sequences 2–13. Injected database receipt constraint failure rolls back all three models, verified
+  immediately and after restart; retry then gets sequence 1. Simulated pruning removes the event and advances minAfter;
+  retained receipt survives restart, returns original ID/sequence at day 8, and bypasses enrichment/age rejection. New
+  old events fail; changed old retries conflict. A paused enrichment lets another request commit, then resolves that
+  receipt on final recheck. Real ingestion-only PATs authenticate/authorize and produce distinct mapped instances;
+  read-only scope and missing mapping fail. Explicit realm override, pre-interrupted admission and age advancing during
+  enrichment produce no writes. GeoIP ERROR/UNAVAILABLE statuses still permit ingestion. No publication or HTTP
+  ingestion behavior claimed.
+- Framework inspection: actual local source/cache/package version `2.8.0-SNAPSHOT`, source HEAD
+  `e34b772f9d58f053a0272457708658d0dceadf76`. Read `DefaultServiceHandler`, `AbstractService`, `Command`,
+  `AbstractTransaction`, `PostgreSqlStrolchTransaction`, PAT signature and element-lock sources. The framework lock API
+  returns with the interrupt flag set on interrupted acquisition; service guards before/after locking prevent writes in
+  that case. Pre-interrupted admission tested; interruption during lock wait was not separately injected. Installed
+  artifacts resolved offline; no rebuild/relabeling or timestamped-baseline equivalence claimed.
+- Review command:
+  `python3 docs/verification/atomic-ingestion-review.py > docs/verification/atomic-ingestion-review.txt` — exit 0: all
+  packaged Strolch hashes equal local Maven cache, all test-report counts pass, Java length/tab review passes, no source
+  MMDB, unrelated staged/deleted file preserved.
+- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`;
+  `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar > docs/verification/artifacts.sha256`;
+  both corresponding `sha256sum -c` commands exit 0, all entries OK. Framework hashes (historical output retained in Git
+  history).
+- Inspection failures: `rg` unavailable (127), used find/grep/Python. Guessed framework service/transaction and REST
+  authentication-test paths absent; located actual agent-module sources and app-module test. Required guidelines
+  available. Earlier failure logs retained; no failed result claimed as acceptance.
+- Unrun/out of scope: framework rebuild/tests, live HTTP ingestion/rate limits (010), automatic receipt
+  expiry/capacity/pruning (013), WebSocket publication (014), browser checks, deployment and power-loss tests. Present
+  receipts deduplicate until task 013 removes expired receipts under the same lock. Duplicate core results intentionally
+  omit geography because a receipt survives event pruning; task 010 must map the specified duplicate ID/sequence
+  contract. No remaining task 009 blocker.
+- Final checks: `git diff --check` exit 0; ledger assertions verify 22 rows, DONE 9/TODO 13/IN_PROGRESS 0/BLOCKED 0 and
+  next eligible 010. No other task started.
 
 ### 2026-10-06 — task 010 started
 
-- Agent: Codex. TODO → IN_PROGRESS. Verified all 22 rows: no active task; lowest eligible TODO 010, dependencies 005/009 DONE. Counts: DONE 9, TODO 12, IN_PROGRESS 1, BLOCKED 0. Next 011; not started.
-- Read project/framework guidelines, including Vanilla JavaScript and Strolch specification, all project planning documents and README. Required guidelines available. Preserve pre-existing staged/deleted MachineCredentials.java. No commit, push or deployment. `rg` unavailable (127); using find/grep/Python.
+- Agent: Codex. TODO → IN_PROGRESS. Verified all 22 rows: no active task; lowest eligible TODO 010, dependencies 005/009
+  DONE. Counts: DONE 9, TODO 12, IN_PROGRESS 1, BLOCKED 0. Next 011; not started.
+- Read project/framework guidelines, including Vanilla JavaScript and Strolch specification, all project planning
+  documents and README. Required guidelines available. Preserve pre-existing staged/deleted MachineCredentials.java. No
+  commit, push or deployment. `rg` unavailable (127); using find/grep/Python.
 
 ### 2026-10-06 — task 010 completed
 
-- Agent: Codex. IN_PROGRESS → DONE. Executed exactly task 010; dependencies 005/009 DONE. Counts: DONE 10, TODO 12, IN_PROGRESS 0, BLOCKED 0. Next eligible **011**, dependencies 002/005 DONE; remains TODO. No other task, commit, push or deployment.
-- Changes: production `POST /api/v1/fail2ban/events`, original PAT certificate passed to Strolch ServiceHandler/IngestService, bounded UTF-8 parsing and explicit media checks, global pre-authentication and bounded per-instance token buckets, Retry-After, Jetty connection/idle limits, external validated settings, fixed JSON errors and no-store responses. Duplicate response omits geography, matching retained-receipt semantics. Added 4 real-PostgreSQL HTTP tests and 3 admission/error tests. Updated README, HTTP design (retired task note; see the architecture guide and Git history), v1 response schema and packaged configuration example. No dependency/toolchain or specification/backlog requirement changes. Existing staged/deleted MachineCredentials.java and operator GeoIP path preserved.
-- Sources: `intruvia-rest/src/main/java/li/intruvia/rest/ingest/`, `IntruviaRestApplication.java`, `MachineAuthenticationFilter.java`, application bootstrap/config example and `IngestionHttpIT.java`. Reused the task 009 producer fixture via package-private `IngestionIT.database()`; its implementation is unchanged.
-- Focused command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-rest -am test` — exit 1. All 20 core tests passed, REST compilation failed because PrivilegeContext was initially imported from handler instead of model. Located actual framework source and fixed import; no REST acceptance claimed for this run. Failure output (historical output retained in Git history).
-- Full command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
-  - First run exit 0: all five reactor projects SUCCESS; 32 unit/HTTP tests + 14 PostgreSQL/application integration tests, zero failures/errors/skips. Output (historical output retained in Git history).
-  - Final run after adding safe exception-mapper coverage and packaging the configuration example: exit 0; all five reactor projects SUCCESS; 33 unit/HTTP tests + 14 PostgreSQL/application integration tests (47 total), zero failures/errors/skips. Final output and PostgreSQL image identity (historical output retained in Git history). Disposable container/databases cleaned up by script.
-- HTTP acceptance demonstrates all 201/200/400/401/403/409/413/415/429/503 contracts. Tests cover exactly 16 KiB, fixed/chunked overflow, malformed/unknown fields, media/charset, old/future input, authentication before malformed oversized input, scope/mapping denial, query spoofing, certificate-derived persisted identities for two producers, and revocation after successful authentication. Errors have fixed safe fields, UUID requestId and no reflected credentials/payload/database details. New/duplicate response fields and decimal-string sequences asserted.
-- Durability/concurrency: 16 concurrent HTTP submissions yield one 201, fifteen 200s and one event/receipt; restart resolves original ID/sequence. A PostgreSQL constraint failure returns 503, leaves event/receipt counts and sequence unchanged, then the same request succeeds after constraint removal. Existing service regression retains old accepted retry, pruned receipt, out-of-lock enrichment, rollback/restart and privilege checks.
-- Admission: deterministic concurrent burst/refill tests pass; HTTP tests prove Retry-After on global and per-instance rejection, refill, PAT rotation sharing the same bucket, and separate instance buckets. Unknown/invalid external settings fail. Mapper tests prove unexpected internal diagnostic values are not exposed. Existing PAT lifecycle HTTP regression passes. Jersey emits an instance-resource provider-candidate warning; the production route is registered and exercised successfully by all HTTP tests.
-- Framework inspection: actual local source/cache/package version `2.8.0-SNAPSHOT`, source HEAD `e34b772f9d58f053a0272457708658d0dceadf76`. Inspected local repository and DefaultServiceHandler authorization/result handling, PrivilegeContext/PAT lifecycle source, and pinned Jetty 12.0.16 ConnectionLimit API via javap. Cached dependencies suffice offline; no rebuild/relabeling or timestamped-baseline equivalence claimed.
-- Review command: `python3 docs/verification/ingestion-http-review.py > docs/verification/ingestion-http-review.txt` — exit 0: all packaged Strolch hashes match Maven cache, test reports pass, Java tab/line-length review passes, no source MMDB, configuration example matches distribution, unrelated staged/deleted file preserved.
-- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`; `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar > docs/verification/artifacts.sha256`; both corresponding `sha256sum -c` commands exit 0, all entries OK.
-- Inspection failures: `rg` unavailable (127); guessed TimestampPolicy.java and framework service/exception paths absent, actual EventAgePolicy and framework sources located. Required guidelines available. No failed/unrun result represented as success.
-- Unrun/out of scope: connection-saturation load test, proxy/TLS deployment, capacity benchmark, browser tests, framework rebuild/tests, receipt capacity/retention (013), viewer sessions (011), WebSocket delivery (014). Transport-level HTTP framing errors originate in Jetty before JAX-RS and do not use the application envelope. Rate buckets reset on restart; operational limits documented. No remaining task 010 blocker.
-- Final checks: `git diff --check` exit 0; Python ledger assertions verify 22 rows, DONE 10/TODO 12/IN_PROGRESS 0/BLOCKED 0, next eligible 011. No other task started.
+- Agent: Codex. IN_PROGRESS → DONE. Executed exactly task 010; dependencies 005/009 DONE. Counts: DONE 10, TODO 12,
+  IN_PROGRESS 0, BLOCKED 0. Next eligible **011**, dependencies 002/005 DONE; remains TODO. No other task, commit, push
+  or deployment.
+- Changes: production `POST /api/v1/fail2ban/events`, original PAT certificate passed to Strolch
+  ServiceHandler/IngestService, bounded UTF-8 parsing and explicit media checks, global pre-authentication and bounded
+  per-instance token buckets, Retry-After, Jetty connection/idle limits, external validated settings, fixed JSON errors
+  and no-store responses. Duplicate response omits geography, matching retained-receipt semantics. Added 4
+  real-PostgreSQL HTTP tests and 3 admission/error tests. Updated README, HTTP design (retired task note; see the
+  architecture guide and Git history), v1 response schema and packaged configuration example. No dependency/toolchain or
+  specification/backlog requirement changes. Existing staged/deleted MachineCredentials.java and operator GeoIP path
+  preserved.
+- Sources: `intruvia-rest/src/main/java/li/intruvia/rest/ingest/`, `IntruviaRestApplication.java`,
+  `MachineAuthenticationFilter.java`, application bootstrap/config example and `IngestionHttpIT.java`. Reused the task
+  009 producer fixture via package-private `IngestionIT.database()`; its implementation is unchanged.
+- Focused command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-rest -am test` —
+  exit 1. All 20 core tests passed, REST compilation failed because PrivilegeContext was initially imported from handler
+  instead of model. Located actual framework source and fixed import; no REST acceptance claimed for this run. Failure
+  output (historical output retained in Git history).
+- Full command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH INTRUVIA_TEST_POSTGRES_IMAGE=postgres:18-trixie scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
+    - First run exit 0: all five reactor projects SUCCESS; 32 unit/HTTP tests + 14 PostgreSQL/application integration
+      tests, zero failures/errors/skips. Output (historical output retained in Git history).
+    - Final run after adding safe exception-mapper coverage and packaging the configuration example: exit 0; all five
+      reactor projects SUCCESS; 33 unit/HTTP tests + 14 PostgreSQL/application integration tests (47 total), zero
+      failures/errors/skips. Final output and PostgreSQL image identity (historical output retained in Git history).
+      Disposable container/databases cleaned up by script.
+- HTTP acceptance demonstrates all 201/200/400/401/403/409/413/415/429/503 contracts. Tests cover exactly 16 KiB,
+  fixed/chunked overflow, malformed/unknown fields, media/charset, old/future input, authentication before malformed
+  oversized input, scope/mapping denial, query spoofing, certificate-derived persisted identities for two producers, and
+  revocation after successful authentication. Errors have fixed safe fields, UUID requestId and no reflected
+  credentials/payload/database details. New/duplicate response fields and decimal-string sequences asserted.
+- Durability/concurrency: 16 concurrent HTTP submissions yield one 201, fifteen 200s and one event/receipt; restart
+  resolves original ID/sequence. A PostgreSQL constraint failure returns 503, leaves event/receipt counts and sequence
+  unchanged, then the same request succeeds after constraint removal. Existing service regression retains old accepted
+  retry, pruned receipt, out-of-lock enrichment, rollback/restart and privilege checks.
+- Admission: deterministic concurrent burst/refill tests pass; HTTP tests prove Retry-After on global and per-instance
+  rejection, refill, PAT rotation sharing the same bucket, and separate instance buckets. Unknown/invalid external
+  settings fail. Mapper tests prove unexpected internal diagnostic values are not exposed. Existing PAT lifecycle HTTP
+  regression passes. Jersey emits an instance-resource provider-candidate warning; the production route is registered
+  and exercised successfully by all HTTP tests.
+- Framework inspection: actual local source/cache/package version `2.8.0-SNAPSHOT`, source HEAD
+  `e34b772f9d58f053a0272457708658d0dceadf76`. Inspected local repository and DefaultServiceHandler authorization/result
+  handling, PrivilegeContext/PAT lifecycle source, and pinned Jetty 12.0.16 ConnectionLimit API via javap. Cached
+  dependencies suffice offline; no rebuild/relabeling or timestamped-baseline equivalence claimed.
+- Review command: `python3 docs/verification/ingestion-http-review.py > docs/verification/ingestion-http-review.txt` —
+  exit 0: all packaged Strolch hashes match Maven cache, test reports pass, Java tab/line-length review passes, no
+  source MMDB, configuration example matches distribution, unrelated staged/deleted file preserved.
+- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`;
+  `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar > docs/verification/artifacts.sha256`;
+  both corresponding `sha256sum -c` commands exit 0, all entries OK.
+- Inspection failures: `rg` unavailable (127); guessed TimestampPolicy.java and framework service/exception paths
+  absent, actual EventAgePolicy and framework sources located. Required guidelines available. No failed/unrun result
+  represented as success.
+- Unrun/out of scope: connection-saturation load test, proxy/TLS deployment, capacity benchmark, browser tests,
+  framework rebuild/tests, receipt capacity/retention (013), viewer sessions (011), WebSocket delivery (014).
+  Transport-level HTTP framing errors originate in Jetty before JAX-RS and do not use the application envelope. Rate
+  buckets reset on restart; operational limits documented. No remaining task 010 blocker.
+- Final checks: `git diff --check` exit 0; Python ledger assertions verify 22 rows, DONE 10/TODO 12/IN_PROGRESS
+  0/BLOCKED 0, next eligible 011. No other task started.
 
 ### 2026-10-06 (UTC) — task 011 started
 
-- Agent: Codex. Transition: TODO → IN_PROGRESS. Ledger verified: no prior IN_PROGRESS tasks; 011 is the lowest eligible TODO, dependencies 002/005 DONE.
-- Read project/framework guidelines, including Vanilla JavaScript, specification, numbered backlog and status ledger. Required guidelines available. `rg` unavailable (exit 127); using find/grep.
-- Preserve pre-existing `AD intruvia-core/src/main/java/li/intruvia/core/auth/MachineCredentials.java` index/worktree state. No commit, push or deployment. Scope limited to viewer sessions.
+- Agent: Codex. Transition: TODO → IN_PROGRESS. Ledger verified: no prior IN_PROGRESS tasks; 011 is the lowest eligible
+  TODO, dependencies 002/005 DONE.
+- Read project/framework guidelines, including Vanilla JavaScript, specification, numbered backlog and status ledger.
+  Required guidelines available. `rg` unavailable (exit 127); using find/grep.
+- Preserve pre-existing `AD intruvia-core/src/main/java/li/intruvia/core/auth/MachineCredentials.java` index/worktree
+  state. No commit, push or deployment. Scope limited to viewer sessions.
 
 ### 2026-10-06 (UTC) — task 011 completed
 
-- Agent: Codex. IN_PROGRESS → DONE. Exactly task 011 executed; dependencies 002/005 DONE. Counts: DONE 11, TODO 11, IN_PROGRESS 0, BLOCKED 0. Next eligible **012**, dependencies 004/009/011 DONE; not started. Specification/backlog requirements unchanged. No commit, push, deployment, new dependency/toolchain or upstream edits.
-- Changes: registered Strolch SessionHandler; bounded password login, cookie session GET and CSRF-protected logout at `/api/v1/session`; explicit external public Origin; secure/strict/path-restricted cookies; shared REST/future socket validator and read filter with Strolch policy-aware `event:read` checks; PAT/Bearer separation; synchronous absolute expiry and framework invalidation. Added Viewer role and narrow agent session-restoration privilege, packaged config example, README and design/provisioning (retired task note; see the architecture guide and Git history).
-- Sources: `intruvia-rest/src/main/java/li/intruvia/rest/session/`, REST/application registration, external runtime config, `intruvia-app/src/test/java/li/intruvia/app/ViewerSessionIT.java`, `intruvia-rest/src/test/java/li/intruvia/rest/session/ViewerConfigurationTest.java`. Existing staged/deleted MachineCredentials.java and configured operator GeoIP path preserved. No frontend edits or browser credential storage introduced.
-- Initial command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-rest -am test` — exit 0; 31 core/REST tests, zero failures/errors/skips. Output (historical output retained in Git history).
-- Full command (three runs): `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
-  - First exit 0: 33 unit/HTTP + 17 integration tests (50 total); output (historical output retained in Git history).
-  - Second exit 0 after config and duplicate-header/unauthorized-session coverage: 34 unit/HTTP + 17 integration tests (51 total); output (historical output retained in Git history).
-  - Final exit 0 after policy-aware read authorization and explicit-deny regression: all five reactor projects SUCCESS; 51 tests, zero failures/errors/skips. Acceptance output and PostgreSQL image identity (historical output retained in Git history). Each script cleaned up its disposable PostgreSQL container/databases. No failed test/build result in this attempt.
-- Acceptance: real production HTTP wiring validates Secure/HttpOnly/SameSite=Strict/Path cookies, explicit loopback development mode, exact/missing/duplicate Origin and custom CSRF header rules, denied CORS preflight, malformed/oversized/media input, safe errors, incorrect/disabled/unauthorized login and explicit policy denial. Real read-scoped PATs, API certificates, Bearer credentials (even with a valid cookie), duplicate/tampered/session-ID-only cookies fail. Viewer cookies cannot ingest. Valid read sessions work; login rotates; logout and clock-controlled exact 30-minute expiry reject subsequent HTTP and shared-validator calls and invalidate the underlying framework certificate. No actual event read route implemented (012).
-- Review finding resolved before completion: framework `assertHasPrivilege` only checks privilege existence; use `hasPrivilege(event:read, event:read)` to honor the policy as well. Framework idle expiry is periodic, so the shared validator enforces the documented absolute lifetime synchronously. Jersey logs resource-instance provider-candidate warnings, but production session/ingestion routes are registered and pass HTTP tests.
-- Framework: inspected local Maven repository and referenced source, actual `2.8.0-SNAPSHOT`, HEAD `e34b772f9d58f053a0272457708658d0dceadf76`. Installed session handler, privilege handler, certificate and context classes match framework target classes; source hashes recorded. Offline cache suffices; no artifact resolution blocker, rebuild or relabeling. These checks do not establish timestamped-baseline equivalence.
-- Review command: `python3 docs/verification/viewer-sessions-review.py > docs/verification/viewer-sessions-review.txt` — exit 0; package/cache hashes, source/target/JAR identity comparison, Java tabs/line lengths, all test counts, packaged viewer config/roles/component, unchanged frontend and pre-existing staged/deleted file checks pass.
-- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`; `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar > docs/verification/artifacts.sha256`; both `sha256sum -c` commands exit 0, all entries OK.
-- Inspection issues: `rg` unavailable (127); guessed MachineAuthenticator.java absent, actual MachineAuthenticationFilter located/read. Required guidelines available. No permission/dependency/decision blocker remains.
-- Unrun/out of scope: browser visual/TLS-cookie behavior (no UI changed), actual TLS proxy deployment, production provisioning, idle scheduler timing, session persistence/restart, actual WebSocket upgrades/closure (014), history (012), frontend login (015), framework rebuild/tests and load tests. HTTP cookie flag tests use loopback transport, not a TLS browser. No unrun check claimed successful.
-- Final checks: `git diff --check` exit 0; Python ledger assertions verify 22 rows, DONE 11/TODO 11/IN_PROGRESS 0/BLOCKED 0 and next eligible 012. No other task started.
+- Agent: Codex. IN_PROGRESS → DONE. Exactly task 011 executed; dependencies 002/005 DONE. Counts: DONE 11, TODO 11,
+  IN_PROGRESS 0, BLOCKED 0. Next eligible **012**, dependencies 004/009/011 DONE; not started. Specification/backlog
+  requirements unchanged. No commit, push, deployment, new dependency/toolchain or upstream edits.
+- Changes: registered Strolch SessionHandler; bounded password login, cookie session GET and CSRF-protected logout at
+  `/api/v1/session`; explicit external public Origin; secure/strict/path-restricted cookies; shared REST/future socket
+  validator and read filter with Strolch policy-aware `event:read` checks; PAT/Bearer separation; synchronous absolute
+  expiry and framework invalidation. Added Viewer role and narrow agent session-restoration privilege, packaged config
+  example, README and design/provisioning (retired task note; see the architecture guide and Git history).
+- Sources: `intruvia-rest/src/main/java/li/intruvia/rest/session/`, REST/application registration, external runtime
+  config, `intruvia-app/src/test/java/li/intruvia/app/ViewerSessionIT.java`,
+  `intruvia-rest/src/test/java/li/intruvia/rest/session/ViewerConfigurationTest.java`. Existing staged/deleted
+  MachineCredentials.java and configured operator GeoIP path preserved. No frontend edits or browser credential storage
+  introduced.
+- Initial command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-rest -am test` —
+  exit 0; 31 core/REST tests, zero failures/errors/skips. Output (historical output retained in Git history).
+- Full command (three runs):
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
+    - First exit 0: 33 unit/HTTP + 17 integration tests (50 total); output (historical output retained in Git history).
+    - Second exit 0 after config and duplicate-header/unauthorized-session coverage: 34 unit/HTTP + 17 integration tests
+      (51 total); output (historical output retained in Git history).
+    - Final exit 0 after policy-aware read authorization and explicit-deny regression: all five reactor projects
+      SUCCESS; 51 tests, zero failures/errors/skips. Acceptance output and PostgreSQL image identity (historical output
+      retained in Git history). Each script cleaned up its disposable PostgreSQL container/databases. No failed
+      test/build result in this attempt.
+- Acceptance: real production HTTP wiring validates Secure/HttpOnly/SameSite=Strict/Path cookies, explicit loopback
+  development mode, exact/missing/duplicate Origin and custom CSRF header rules, denied CORS preflight,
+  malformed/oversized/media input, safe errors, incorrect/disabled/unauthorized login and explicit policy denial. Real
+  read-scoped PATs, API certificates, Bearer credentials (even with a valid cookie), duplicate/tampered/session-ID-only
+  cookies fail. Viewer cookies cannot ingest. Valid read sessions work; login rotates; logout and clock-controlled exact
+  30-minute expiry reject subsequent HTTP and shared-validator calls and invalidate the underlying framework
+  certificate. No actual event read route implemented (012).
+- Review finding resolved before completion: framework `assertHasPrivilege` only checks privilege existence; use
+  `hasPrivilege(event:read, event:read)` to honor the policy as well. Framework idle expiry is periodic, so the shared
+  validator enforces the documented absolute lifetime synchronously. Jersey logs resource-instance provider-candidate
+  warnings, but production session/ingestion routes are registered and pass HTTP tests.
+- Framework: inspected local Maven repository and referenced source, actual `2.8.0-SNAPSHOT`, HEAD
+  `e34b772f9d58f053a0272457708658d0dceadf76`. Installed session handler, privilege handler, certificate and context
+  classes match framework target classes; source hashes recorded. Offline cache suffices; no artifact resolution
+  blocker, rebuild or relabeling. These checks do not establish timestamped-baseline equivalence.
+- Review command: `python3 docs/verification/viewer-sessions-review.py > docs/verification/viewer-sessions-review.txt` —
+  exit 0; package/cache hashes, source/target/JAR identity comparison, Java tabs/line lengths, all test counts, packaged
+  viewer config/roles/component, unchanged frontend and pre-existing staged/deleted file checks pass.
+- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`;
+  `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar > docs/verification/artifacts.sha256`;
+  both `sha256sum -c` commands exit 0, all entries OK.
+- Inspection issues: `rg` unavailable (127); guessed MachineAuthenticator.java absent, actual
+  MachineAuthenticationFilter located/read. Required guidelines available. No permission/dependency/decision blocker
+  remains.
+- Unrun/out of scope: browser visual/TLS-cookie behavior (no UI changed), actual TLS proxy deployment, production
+  provisioning, idle scheduler timing, session persistence/restart, actual WebSocket upgrades/closure (014), history
+  (012), frontend login (015), framework rebuild/tests and load tests. HTTP cookie flag tests use loopback transport,
+  not a TLS browser. No unrun check claimed successful.
+- Final checks: `git diff --check` exit 0; Python ledger assertions verify 22 rows, DONE 11/TODO 11/IN_PROGRESS
+  0/BLOCKED 0 and next eligible 012. No other task started.
 
 ### 2026-10-06 — task 012 started
 
-- Agent: Codex. TODO → IN_PROGRESS. Verified 22 ledger rows, no active task, lowest eligible TODO 012; dependencies 004/009/011 DONE. Counts: DONE 11, TODO 10, IN_PROGRESS 1, BLOCKED 0. Next 013 awaits 012.
-- Read project/framework guidelines (including Vanilla JavaScript and Strolch specification), specification, backlog/status and README. Required guidelines available. `rg` unavailable (127); using find/grep/Python. Preserve pre-existing staged/deleted MachineCredentials.java. No commit, push, deployment or other task.
+- Agent: Codex. TODO → IN_PROGRESS. Verified 22 ledger rows, no active task, lowest eligible TODO 012; dependencies
+  004/009/011 DONE. Counts: DONE 11, TODO 10, IN_PROGRESS 1, BLOCKED 0. Next 013 awaits 012.
+- Read project/framework guidelines (including Vanilla JavaScript and Strolch specification), specification,
+  backlog/status and README. Required guidelines available. `rg` unavailable (127); using find/grep/Python. Preserve
+  pre-existing staged/deleted MachineCredentials.java. No commit, push, deployment or other task.
 
 ### 2026-10-07 — task 012 resumed
 
-- Agent: Codex. IN_PROGRESS → IN_PROGRESS. Verified all 22 ledger rows: only 012 active, dependencies 004/009/011 DONE; summary agrees. Counts remain DONE 11/TODO 10/IN_PROGRESS 1/BLOCKED 0. Next 013 awaits 012.
-- Read both AGENTS.md files, referenced framework guidelines including Vanilla JavaScript in CODE_STYLE.md and Strolch specification, project specification/backlog/status and README. Required guidelines available. `rg` unavailable (127); using find/grep/Python.
-- Preserve pre-existing staged/deleted MachineCredentials.java. Scope: bounded authenticated snapshot/history reads and acceptance checks only. No commit, push, deployment or other task.
+- Agent: Codex. IN_PROGRESS → IN_PROGRESS. Verified all 22 ledger rows: only 012 active, dependencies 004/009/011 DONE;
+  summary agrees. Counts remain DONE 11/TODO 10/IN_PROGRESS 1/BLOCKED 0. Next 013 awaits 012.
+- Read both AGENTS.md files, referenced framework guidelines including Vanilla JavaScript in CODE_STYLE.md and Strolch
+  specification, project specification/backlog/status and README. Required guidelines available. `rg` unavailable (127);
+  using find/grep/Python.
+- Preserve pre-existing staged/deleted MachineCredentials.java. Scope: bounded authenticated snapshot/history reads and
+  acceptance checks only. No commit, push, deployment or other task.
 
 ### 2026-10-07 (UTC) — task 012 completed
 
-- Agent: Codex. IN_PROGRESS → DONE. Resumed the sole active task with dependencies 004/009/011 DONE. Exactly task 012 executed. Counts: DONE 12/TODO 10/IN_PROGRESS 0/BLOCKED 0. Current task none; next eligible **013**, dependencies 009/012 DONE; not started. No specification/backlog requirement changes, dependency/toolchain additions, commit, push or deployment.
-- Changes: viewer-only GET snapshot/history endpoints, canonical event items, consistent head/minAfter under the shared stream lock, bounded priority-queue search, fixed-through ascending pagination with lookahead, strict signed-64-bit decimal query validation, 400/410 safe errors, browser-safe string cursors and no-store responses. Extracted ingestion's existing lock/interruption protocol for shared reads; no ingestion semantics changed. Added five PostgreSQL/Jetty acceptance tests, updated the assembled-process route assertion and reused the existing viewer fixture. Updated README, v1 response schemas and technical contract (retired task note; see the architecture guide and Git history). Preserved unrelated staged/deleted MachineCredentials.java.
-- Sources/artifacts: `intruvia-core/src/main/java/li/intruvia/core/read/`, `intruvia-core/src/main/java/li/intruvia/core/persistence/EventStreamLock.java`, `intruvia-rest/src/main/java/li/intruvia/rest/read/EventsResource.java`, REST registration and `intruvia-app/src/test/java/li/intruvia/app/EventReadIT.java`. Assembled artifact: `intruvia-app/target/intruvia/intruvia-app-0.0.1.jar` plus `lib/` and `runtime/`; application checksums (historical output retained in Git history).
-- Initial focused command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-rest -am test` — exit 1 at core compilation; no tests ran. Corrected the framework search result accessor from stream() to the actual asStream() API. Output (historical output retained in Git history). Final implementation uses SearchResult.forEach with bounded candidates.
-- Full command for all five attempts: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
-  - Attempt 1 exit 1 at application test compilation, 32 core/REST tests passed; no application tests ran. Corrected the fixture call from guessed envelope() to existing Fail2banEvent.toEvent(). Output (historical output retained in Git history).
-  - Attempt 2 exit 1: 34 unit/HTTP tests passed, 21 integration tests with one failure; all four initial EventReadIT tests passed. ApplicationIT expected absent `/api/v1/events` (404), now correctly 503 when viewer configuration is absent. Updated this obsolete assertion and covered both read routes. Output (historical output retained in Git history).
-  - Attempt 3 exit 1 at application test compilation, 32 core/REST tests passed. New exact-expiry fixture accessed login time on PrivilegeContext instead of its certificate; corrected to getCertificate().getLoginTime(). Output (historical output retained in Git history).
-  - Attempt 4 exit 0: all five reactor projects SUCCESS; 34 unit/HTTP + 22 PostgreSQL/application integration tests, zero failures/errors/skips. Output (historical output retained in Git history).
-  - Final exit 0 after strengthening the ingestion/snapshot race using a per-commit barrier and complete event-field assertions: all five reactor projects SUCCESS; same 56 tests, zero failures/errors/skips. Final acceptance, exact database image identity and PostgreSQL version (historical output retained in Git history). Each script cleaned up its disposable container/databases; final `docker ps --filter name=intruvia-verify --format '{{.Names}}'` returned no containers.
-- Acceptance: empty/pruned snapshots retain captured head/minimum; newest 1000 of 1005 events, limit 1/default/max and truncation checked. Fixed-through 500-item HTTP traversal returns all 1005 sequences once despite five later commits; final/empty/new-window and exact minAfter behavior checked. All malformed/missing/overflow/ahead/window/limit/duplicate/unknown query cases return 400; below-minAfter returns 410 resync_required, including a later page after simulated prefix removal. IPv6/null geography and canonical envelope fields serialize intact. Values above 2^53 survive HTTP/restart; Long.MAX_VALUE preserves exact string event/cursor values.
-- Concurrency/security: 80 actual IngestService commits; the last 40 each race an 11-event snapshot via a barrier and match the captured head. Seven-event pagination remains fixed at through=40 while later ingestion proceeds. A held prefix-removal fixture prevents queued reads from finishing until commit; afterward snapshot state/items agree and expired history returns EXPIRED rather than silently skipping. Automatic pruning is not implemented here. Viewer cookie/read policy, missing/denied/explicitly denied privilege, real read-scoped PAT/API-cookie and Bearer rejection, supplied foreign Origin, logout, exact 30-minute expiry, invalid realm and interrupted-read failure checks pass. Packaged-process routes, page/health and shutdown pass.
-- Framework recovery/identity: inspected `/home/eitch/.m2/repository/li/strolch/strolch-agent/2.8.0-SNAPSHOT/` and referenced framework source `/home/eitch/src/git/atx-dev/strolch/` (clean HEAD `e34b772f9d58f053a0272457708658d0dceadf76`, actual version `2.8.0-SNAPSHOT`). Cached dependencies suffice offline; no rebuild needed, no artifact relabeling and no timestamped-baseline equivalence claimed. Read actual ResourceSearch/StrolchSearch/SearchResult, service authorization and transaction lock APIs. Installed framework classes equal framework target classes; source hashes and packaged/cache JAR hashes recorded in review (historical output retained in Git history).
-- Review command: `python3 docs/verification/event-reads-review.py > docs/verification/event-reads-review.txt 2>&1` — exit 0; source/target/installed identity, packaged/cache hashes, exact test counts, Java tabs/line lengths, response-schema references/bounds, packaged read service/search/resource/configuration and unchanged frontend/pre-existing user change checks pass. This is not a general JSON Schema validation run. No browser UI changed or browser tests run.
-- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`; `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar > docs/verification/artifacts.sha256`; `sha256sum -c docs/verification/strolch.sha256 > docs/verification/integrity.txt`; `sha256sum -c docs/verification/artifacts.sha256 >> docs/verification/integrity.txt` — all exit 0, every entry OK.
-- Inspection failures: `rg` unavailable (127); guessed framework ResourceSearch/AbstractService module paths absent, actual agent-module paths located/read. Required guidelines available; no decision, permission or dependency blocker remains. Earlier failure logs preserved. Jersey instance-resource provider-candidate warnings remain; production routes are exercised successfully.
-- Unrun/out of scope: browser rendering/TLS proxy, automatic retention/capacity cleanup (013), WebSocket stream (014), frontend (015), capacity/load benchmarks (020), deployment, framework rebuild/tests, database outage readiness and power-loss tests. Read scans hold the shared stream lock and use O(N log limit) work with bounded candidate storage; no throughput claim. No unrun check claimed successful.
-- Final verification: `git diff --check` exit 0; `python3 docs/verification/event-reads-ledger-check.py > docs/verification/event-reads-ledger-check.txt` exit 0 verifies 22 rows, DONE 12/TODO 10/IN_PROGRESS 0/BLOCKED 0, selected task DONE with dependencies DONE, summary/date consistency and next eligible task 013. No other task started.
+- Agent: Codex. IN_PROGRESS → DONE. Resumed the sole active task with dependencies 004/009/011 DONE. Exactly task 012
+  executed. Counts: DONE 12/TODO 10/IN_PROGRESS 0/BLOCKED 0. Current task none; next eligible **013**, dependencies
+  009/012 DONE; not started. No specification/backlog requirement changes, dependency/toolchain additions, commit, push
+  or deployment.
+- Changes: viewer-only GET snapshot/history endpoints, canonical event items, consistent head/minAfter under the shared
+  stream lock, bounded priority-queue search, fixed-through ascending pagination with lookahead, strict signed-64-bit
+  decimal query validation, 400/410 safe errors, browser-safe string cursors and no-store responses. Extracted
+  ingestion's existing lock/interruption protocol for shared reads; no ingestion semantics changed. Added five
+  PostgreSQL/Jetty acceptance tests, updated the assembled-process route assertion and reused the existing viewer
+  fixture. Updated README, v1 response schemas and technical contract (retired task note; see the architecture guide and
+  Git history). Preserved unrelated staged/deleted MachineCredentials.java.
+- Sources/artifacts: `intruvia-core/src/main/java/li/intruvia/core/read/`,
+  `intruvia-core/src/main/java/li/intruvia/core/persistence/EventStreamLock.java`,
+  `intruvia-rest/src/main/java/li/intruvia/rest/read/EventsResource.java`, REST registration and
+  `intruvia-app/src/test/java/li/intruvia/app/EventReadIT.java`. Assembled artifact:
+  `intruvia-app/target/intruvia/intruvia-app-0.0.1.jar` plus `lib/` and `runtime/`; application checksums (historical
+  output retained in Git history).
+- Initial focused command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-rest -am test` —
+  exit 1 at core compilation; no tests ran. Corrected the framework search result accessor from stream() to the actual
+  asStream() API. Output (historical output retained in Git history). Final implementation uses SearchResult.forEach
+  with bounded candidates.
+- Full command for all five attempts:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
+    - Attempt 1 exit 1 at application test compilation, 32 core/REST tests passed; no application tests ran. Corrected
+      the fixture call from guessed envelope() to existing Fail2banEvent.toEvent(). Output (historical output retained
+      in Git history).
+    - Attempt 2 exit 1: 34 unit/HTTP tests passed, 21 integration tests with one failure; all four initial EventReadIT
+      tests passed. ApplicationIT expected absent `/api/v1/events` (404), now correctly 503 when viewer configuration is
+      absent. Updated this obsolete assertion and covered both read routes. Output (historical output retained in Git
+      history).
+    - Attempt 3 exit 1 at application test compilation, 32 core/REST tests passed. New exact-expiry fixture accessed
+      login time on PrivilegeContext instead of its certificate; corrected to getCertificate().getLoginTime(). Output
+      (historical output retained in Git history).
+    - Attempt 4 exit 0: all five reactor projects SUCCESS; 34 unit/HTTP + 22 PostgreSQL/application integration tests,
+      zero failures/errors/skips. Output (historical output retained in Git history).
+    - Final exit 0 after strengthening the ingestion/snapshot race using a per-commit barrier and complete event-field
+      assertions: all five reactor projects SUCCESS; same 56 tests, zero failures/errors/skips. Final acceptance, exact
+      database image identity and PostgreSQL version (historical output retained in Git history). Each script cleaned up
+      its disposable container/databases; final `docker ps --filter name=intruvia-verify --format '{{.Names}}'` returned
+      no containers.
+- Acceptance: empty/pruned snapshots retain captured head/minimum; newest 1000 of 1005 events, limit 1/default/max and
+  truncation checked. Fixed-through 500-item HTTP traversal returns all 1005 sequences once despite five later commits;
+  final/empty/new-window and exact minAfter behavior checked. All
+  malformed/missing/overflow/ahead/window/limit/duplicate/unknown query cases return 400; below-minAfter returns 410
+  resync_required, including a later page after simulated prefix removal. IPv6/null geography and canonical envelope
+  fields serialize intact. Values above 2^53 survive HTTP/restart; Long.MAX_VALUE preserves exact string event/cursor
+  values.
+- Concurrency/security: 80 actual IngestService commits; the last 40 each race an 11-event snapshot via a barrier and
+  match the captured head. Seven-event pagination remains fixed at through=40 while later ingestion proceeds. A held
+  prefix-removal fixture prevents queued reads from finishing until commit; afterward snapshot state/items agree and
+  expired history returns EXPIRED rather than silently skipping. Automatic pruning is not implemented here. Viewer
+  cookie/read policy, missing/denied/explicitly denied privilege, real read-scoped PAT/API-cookie and Bearer rejection,
+  supplied foreign Origin, logout, exact 30-minute expiry, invalid realm and interrupted-read failure checks pass.
+  Packaged-process routes, page/health and shutdown pass.
+- Framework recovery/identity: inspected `/home/eitch/.m2/repository/li/strolch/strolch-agent/2.8.0-SNAPSHOT/` and
+  referenced framework source `/home/eitch/src/git/atx-dev/strolch/` (clean HEAD
+  `e34b772f9d58f053a0272457708658d0dceadf76`, actual version `2.8.0-SNAPSHOT`). Cached dependencies suffice offline; no
+  rebuild needed, no artifact relabeling and no timestamped-baseline equivalence claimed. Read actual
+  ResourceSearch/StrolchSearch/SearchResult, service authorization and transaction lock APIs. Installed framework
+  classes equal framework target classes; source hashes and packaged/cache JAR hashes recorded in review (historical
+  output retained in Git history).
+- Review command: `python3 docs/verification/event-reads-review.py > docs/verification/event-reads-review.txt 2>&1` —
+  exit 0; source/target/installed identity, packaged/cache hashes, exact test counts, Java tabs/line lengths,
+  response-schema references/bounds, packaged read service/search/resource/configuration and unchanged
+  frontend/pre-existing user change checks pass. This is not a general JSON Schema validation run. No browser UI changed
+  or browser tests run.
+- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`;
+  `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar > docs/verification/artifacts.sha256`;
+  `sha256sum -c docs/verification/strolch.sha256 > docs/verification/integrity.txt`;
+  `sha256sum -c docs/verification/artifacts.sha256 >> docs/verification/integrity.txt` — all exit 0, every entry OK.
+- Inspection failures: `rg` unavailable (127); guessed framework ResourceSearch/AbstractService module paths absent,
+  actual agent-module paths located/read. Required guidelines available; no decision, permission or dependency blocker
+  remains. Earlier failure logs preserved. Jersey instance-resource provider-candidate warnings remain; production
+  routes are exercised successfully.
+- Unrun/out of scope: browser rendering/TLS proxy, automatic retention/capacity cleanup (013), WebSocket stream (014),
+  frontend (015), capacity/load benchmarks (020), deployment, framework rebuild/tests, database outage readiness and
+  power-loss tests. Read scans hold the shared stream lock and use O(N log limit) work with bounded candidate storage;
+  no throughput claim. No unrun check claimed successful.
+- Final verification: `git diff --check` exit 0;
+  `python3 docs/verification/event-reads-ledger-check.py > docs/verification/event-reads-ledger-check.txt` exit 0
+  verifies 22 rows, DONE 12/TODO 10/IN_PROGRESS 0/BLOCKED 0, selected task DONE with dependencies DONE, summary/date
+  consistency and next eligible task 013. No other task started.
 
 ### 2026-10-07 — task 013 started
 
-- Codex: TODO → IN_PROGRESS. Verified the 22 ledger rows, no active task, lowest eligible TODO 013 with dependencies 009/012 DONE; summary agrees. Counts DONE 12/TODO 9/IN_PROGRESS 1/BLOCKED 0. Next 014 awaits 013.
-- Read both AGENTS.md files, all referenced framework guidelines including Vanilla JavaScript and Strolch specification, project specification/backlog/status and README. All required guidelines available. Preserve pre-existing AD MachineCredentials.java. No commit, push, deployment or another task. `rg` absent (127); using find/grep/Python.
+- Codex: TODO → IN_PROGRESS. Verified the 22 ledger rows, no active task, lowest eligible TODO 013 with dependencies
+  009/012 DONE; summary agrees. Counts DONE 12/TODO 9/IN_PROGRESS 1/BLOCKED 0. Next 014 awaits 013.
+- Read both AGENTS.md files, all referenced framework guidelines including Vanilla JavaScript and Strolch specification,
+  project specification/backlog/status and README. All required guidelines available. Preserve pre-existing AD
+  MachineCredentials.java. No commit, push, deployment or another task. `rg` absent (127); using find/grep/Python.
 
 ### 2026-10-07 — task 013 completed
 
-- Codex: IN_PROGRESS → DONE. Exactly task 013 executed, dependencies 009/012 DONE. Counts DONE 13/TODO 9/IN_PROGRESS 0/BLOCKED 0. Current none; next eligible **014**, dependencies 010/011/012/013 DONE, not started. No specification/backlog changes, new dependency/toolchain, commit, push, deployment or upstream edits.
-- Changes: Strolch-owned scheduled retention component/service/search/command; admission-time event prefix age/count pruning with atomic minAfter; independent receipt expiry, at least 30-day receipt lifetime, expired-key handling, retained duplicate/conflict resolution and receipt-capacity 429 with Retry-After. Cleanup and new event commit/rollback share the existing stream lock/transaction. Added strict externally configured bounds, agent-only maintenance permission, README and [technical contract](architecture/event-retention.md).
-- Sources: `intruvia-core/src/main/java/li/intruvia/core/retention/`, ingestion service/command/result, REST Fail2banResource, packaged runtime configuration/roles, `intruvia-core/src/test/java/li/intruvia/core/retention/RetentionPolicyTest.java` and `intruvia-app/src/test/java/li/intruvia/app/RetentionIT.java`. Assembled application `intruvia-app/target/intruvia/intruvia-app-0.0.1.jar`, lib and runtime; checksums (historical output retained in Git history). Pre-existing staged/deleted MachineCredentials.java and operator GeoIP path preserved; no frontend edits.
-- Initial focused command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-rest -am test` — exit 1, core compilation failed before tests: framework runAsAgent declares checked Exception. Added scheduler boundary handling with fixed safe warning and recurring retry. Output (historical output retained in Git history).
-- Full command for all five attempts: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
-  - Attempt 1 exit 1, 32 core/REST tests passed, application test compilation failed: new test used response() instead of EventReadResult.body(). Corrected actual API. Output (historical output retained in Git history).
-  - Attempt 2 exit 1 at core test compilation, no tests ran: new fixture used the wrong RuntimeConfiguration constructor. Corrected actual seven-argument constructor. Output (historical output retained in Git history).
-  - Attempt 3 exit 1, 22 core tests with one failure/one error: fixture passed null runtime paths. Provided existing writable target directories. Output (historical output retained in Git history).
-  - Attempt 4 exit 1, 22 core tests with one failure: strict blank-setting test found framework getString silently substitutes defaults for blank values. Read explicit raw values instead, so blank external settings fail. Output (historical output retained in Git history).
-  - Attempt 5 exit 0: all five reactor projects SUCCESS, 36 unit/HTTP + 28 PostgreSQL/application integration tests (64 total), zero failures/errors/skips. Acceptance and PostgreSQL image/version (historical output retained in Git history). PostgreSQL 18.6; image ID sha256:8d76d8de17e883d3995f76252e260bc6b7761e9c23edbf3356b0676d37c49ddb, repo digest postgres@sha256:3725f4e2499eef5134592b3b4ab79a543ed7f8e533b05b5b637af926630f6650. Script cleaned disposable containers/databases after every attempt; `docker ps --filter name=intruvia-verify --format '{{.Names}}'` exit 0 returned none.
-- Acceptance: time-controlled exact event-age/receipt-expiry boundaries, count pruning, clock-reversal contiguous prefix, independent unexpired receipts, original duplicate ID/sequence after pruning, conflict/old-input rejection, state/receipt restart and continuing sequence all pass. Real production HTTP demonstrates capacity 429 with safe receipt_capacity error, no-store and Retry-After, retained retries/conflicts while full, viewer history 410 resync_required and snapshot minAfter/head. PostgreSQL constraint failure rolls back event/receipt deletion and minAfter together with the rejected new commit, then retry succeeds after removing the constraint.
-- Concurrency/lifecycle: 20 per-admission barrier races against snapshot/history reads yield a complete ascending snapshot consistent with head/minimum; history from zero returns a complete unpruned window or EXPIRED, never a partial deleted range. Forty concurrent new submissions with 30 remaining receipt slots admit exactly 30, reject 10 and retain exactly 50 receipts. One-second scheduled sweep fixture removes aged events, preserves unexpired receipts, denies machine maintenance invocation and shuts down its worker. Default/unsafe/blank/malformed/unknown configuration tests pass; no unexpired receipt eviction.
-- Framework inspection/recovery: inspected local Maven repository `/home/eitch/.m2/repository/li/strolch/strolch-agent/2.8.0-SNAPSHOT/` and referenced clean framework source HEAD `e34b772f9d58f053a0272457708658d0dceadf76`, actual version **2.8.0-SNAPSHOT**. Read actual transaction command registration/removal/locking, search, configuration and service APIs. Offline installed dependencies suffice; no rebuild/relabeling and no timestamped-baseline equivalence claimed. Review (historical output retained in Git history) records source hashes, installed/target class equality and packaged/cache framework JAR hashes.
-- `python3 docs/verification/retention-review.py > docs/verification/retention-review.txt 2>&1` — exit 0: Java tabs/line lengths, exact test counts, package/cache/source identities, retention classes/default configuration/lifecycle dependencies/agent privilege packaging and unchanged frontend/pre-existing user change checks pass.
-- Integrity: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`; `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar > docs/verification/artifacts.sha256`; `sha256sum -c docs/verification/strolch.sha256 > docs/verification/integrity.txt`; `sha256sum -c docs/verification/artifacts.sha256 >> docs/verification/integrity.txt` — each verification exit 0, every entry OK.
-- Inspection failures: rg unavailable (127); guessed CommitEventCommand.java, runtime/config and framework strolch-runtime module paths absent; actual IngestCommand/main runtime/agent module files located and read. Required guidelines all available. No decision/permission/dependency blocker remains. Failure evidence preserved. Existing Jersey instance-resource registration warnings remain; production routes pass real HTTP tests.
-- Unrun/out of scope: browser/TLS proxy/deployment, WebSocket (014), frontend (015), framework rebuild/tests, production-sized capacity/load benchmarks (020), power-loss and DB outage diagnostics (019). Retention scans receipts and sorts events under the shared lock; O(receipts + events) temporary storage and single atomic deletion transaction. No throughput claim. Age may exceed its bound until the next daily sweep while idle; failed sweeps retry next interval. Audit/backups are not bounded by event/receipt settings. No unrun check claimed successful.
-- Final checks: `git diff --check` exit 0; `python3 docs/verification/retention-ledger-check.py > docs/verification/retention-ledger-check.txt` exit 0 verifies all 22 rows, DONE 13/TODO 9/IN_PROGRESS 0/BLOCKED 0, selected task DONE with dependencies DONE, summary/date consistency and next eligible 014. No other task started.
+- Codex: IN_PROGRESS → DONE. Exactly task 013 executed, dependencies 009/012 DONE. Counts DONE 13/TODO 9/IN_PROGRESS
+  0/BLOCKED 0. Current none; next eligible **014**, dependencies 010/011/012/013 DONE, not started. No
+  specification/backlog changes, new dependency/toolchain, commit, push, deployment or upstream edits.
+- Changes: Strolch-owned scheduled retention component/service/search/command; admission-time event prefix age/count
+  pruning with atomic minAfter; independent receipt expiry, at least 30-day receipt lifetime, expired-key handling,
+  retained duplicate/conflict resolution and receipt-capacity 429 with Retry-After. Cleanup and new event
+  commit/rollback share the existing stream lock/transaction. Added strict externally configured bounds, agent-only
+  maintenance permission, README and [technical contract](architecture/event-retention.md).
+- Sources: `intruvia-core/src/main/java/li/intruvia/core/retention/`, ingestion service/command/result, REST
+  Fail2banResource, packaged runtime configuration/roles,
+  `intruvia-core/src/test/java/li/intruvia/core/retention/RetentionPolicyTest.java` and
+  `intruvia-app/src/test/java/li/intruvia/app/RetentionIT.java`. Assembled application
+  `intruvia-app/target/intruvia/intruvia-app-0.0.1.jar`, lib and runtime; checksums (historical output retained in Git
+  history). Pre-existing staged/deleted MachineCredentials.java and operator GeoIP path preserved; no frontend edits.
+- Initial focused command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-rest -am test` —
+  exit 1, core compilation failed before tests: framework runAsAgent declares checked Exception. Added scheduler
+  boundary handling with fixed safe warning and recurring retry. Output (historical output retained in Git history).
+- Full command for all five attempts:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.4-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.4-tem/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`.
+    - Attempt 1 exit 1, 32 core/REST tests passed, application test compilation failed: new test used response() instead
+      of EventReadResult.body(). Corrected actual API. Output (historical output retained in Git history).
+    - Attempt 2 exit 1 at core test compilation, no tests ran: new fixture used the wrong RuntimeConfiguration
+      constructor. Corrected actual seven-argument constructor. Output (historical output retained in Git history).
+    - Attempt 3 exit 1, 22 core tests with one failure/one error: fixture passed null runtime paths. Provided existing
+      writable target directories. Output (historical output retained in Git history).
+    - Attempt 4 exit 1, 22 core tests with one failure: strict blank-setting test found framework getString silently
+      substitutes defaults for blank values. Read explicit raw values instead, so blank external settings fail. Output
+      (historical output retained in Git history).
+    - Attempt 5 exit 0: all five reactor projects SUCCESS, 36 unit/HTTP + 28 PostgreSQL/application integration tests
+      (64 total), zero failures/errors/skips. Acceptance and PostgreSQL image/version (historical output retained in Git
+      history). PostgreSQL 18.6; image ID sha256:8d76d8de17e883d3995f76252e260bc6b7761e9c23edbf3356b0676d37c49ddb, repo
+      digest postgres@sha256:3725f4e2499eef5134592b3b4ab79a543ed7f8e533b05b5b637af926630f6650. Script cleaned disposable
+      containers/databases after every attempt; `docker ps --filter name=intruvia-verify --format '{{.Names}}'` exit 0
+      returned none.
+- Acceptance: time-controlled exact event-age/receipt-expiry boundaries, count pruning, clock-reversal contiguous
+  prefix, independent unexpired receipts, original duplicate ID/sequence after pruning, conflict/old-input rejection,
+  state/receipt restart and continuing sequence all pass. Real production HTTP demonstrates capacity 429 with safe
+  receipt_capacity error, no-store and Retry-After, retained retries/conflicts while full, viewer history 410
+  resync_required and snapshot minAfter/head. PostgreSQL constraint failure rolls back event/receipt deletion and
+  minAfter together with the rejected new commit, then retry succeeds after removing the constraint.
+- Concurrency/lifecycle: 20 per-admission barrier races against snapshot/history reads yield a complete ascending
+  snapshot consistent with head/minimum; history from zero returns a complete unpruned window or EXPIRED, never a
+  partial deleted range. Forty concurrent new submissions with 30 remaining receipt slots admit exactly 30, reject 10
+  and retain exactly 50 receipts. One-second scheduled sweep fixture removes aged events, preserves unexpired receipts,
+  denies machine maintenance invocation and shuts down its worker. Default/unsafe/blank/malformed/unknown configuration
+  tests pass; no unexpired receipt eviction.
+- Framework inspection/recovery: inspected local Maven repository
+  `/home/eitch/.m2/repository/li/strolch/strolch-agent/2.8.0-SNAPSHOT/` and referenced clean framework source HEAD
+  `e34b772f9d58f053a0272457708658d0dceadf76`, actual version **2.8.0-SNAPSHOT**. Read actual transaction command
+  registration/removal/locking, search, configuration and service APIs. Offline installed dependencies suffice; no
+  rebuild/relabeling and no timestamped-baseline equivalence claimed. Review (historical output retained in Git history)
+  records source hashes, installed/target class equality and packaged/cache framework JAR hashes.
+- `python3 docs/verification/retention-review.py > docs/verification/retention-review.txt 2>&1` — exit 0: Java tabs/line
+  lengths, exact test counts, package/cache/source identities, retention classes/default configuration/lifecycle
+  dependencies/agent privilege packaging and unchanged frontend/pre-existing user change checks pass.
+- Integrity: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`;
+  `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar > docs/verification/artifacts.sha256`;
+  `sha256sum -c docs/verification/strolch.sha256 > docs/verification/integrity.txt`;
+  `sha256sum -c docs/verification/artifacts.sha256 >> docs/verification/integrity.txt` — each verification exit 0, every
+  entry OK.
+- Inspection failures: rg unavailable (127); guessed CommitEventCommand.java, runtime/config and framework
+  strolch-runtime module paths absent; actual IngestCommand/main runtime/agent module files located and read. Required
+  guidelines all available. No decision/permission/dependency blocker remains. Failure evidence preserved. Existing
+  Jersey instance-resource registration warnings remain; production routes pass real HTTP tests.
+- Unrun/out of scope: browser/TLS proxy/deployment, WebSocket (014), frontend (015), framework rebuild/tests,
+  production-sized capacity/load benchmarks (020), power-loss and DB outage diagnostics (019). Retention scans receipts
+  and sorts events under the shared lock; O(receipts + events) temporary storage and single atomic deletion transaction.
+  No throughput claim. Age may exceed its bound until the next daily sweep while idle; failed sweeps retry next
+  interval. Audit/backups are not bounded by event/receipt settings. No unrun check claimed successful.
+- Final checks: `git diff --check` exit 0;
+  `python3 docs/verification/retention-ledger-check.py > docs/verification/retention-ledger-check.txt` exit 0 verifies
+  all 22 rows, DONE 13/TODO 9/IN_PROGRESS 0/BLOCKED 0, selected task DONE with dependencies DONE, summary/date
+  consistency and next eligible 014. No other task started.
 
 ### 2026-11-06 — task 014 started
 
-- Codex: TODO → IN_PROGRESS. Verified 22 rows, no active task, lowest eligible TODO 014; dependencies 010/011/012/013 DONE. Summary agrees. Counts DONE 13/TODO 8/IN_PROGRESS 1/BLOCKED 0; next 015.
-- Read both AGENTS.md files, referenced framework guidelines including Vanilla JavaScript and linked Strolch specification, project specification/backlog/status and README. Guidelines available. Initial `git status --short` clean. Exactly task 014; no commit, push, deployment or other task.
+- Codex: TODO → IN_PROGRESS. Verified 22 rows, no active task, lowest eligible TODO 014; dependencies 010/011/012/013
+  DONE. Summary agrees. Counts DONE 13/TODO 8/IN_PROGRESS 1/BLOCKED 0; next 015.
+- Read both AGENTS.md files, referenced framework guidelines including Vanilla JavaScript and linked Strolch
+  specification, project specification/backlog/status and README. Guidelines available. Initial `git status --short`
+  clean. Exactly task 014; no commit, push, deployment or other task.
 
 ### 2026-11-06 — task 014 completed
 
-- Codex: IN_PROGRESS → DONE. Exactly task 014 executed; dependencies 010/011/012/013 DONE. Counts DONE 14/TODO 8/IN_PROGRESS 0/BLOCKED 0. Current none; next eligible **015**, dependencies 011/012 DONE, not started. Specification/backlog requirements unchanged; no commit, push, deployment, upstream edit, frontend change or new toolchain.
-- Changes: exact authenticated WebSocket servlet mapping, per-request endpoint/configurator, shared viewer validator and global REST/upgrade admission bucket; Strolch-owned durable dispatcher with post-commit coalesced notification and independent 250 ms polling; one asynchronous send per socket, 1000 total in-flight/queued frames, 64 KiB UTF-8 cap, 10-second send deadline, transport ping/pong; session revalidation, explicit resync/errors and lifecycle cleanup. Existing operator GeoIP path preserved.
-- Sources: `intruvia-rest/src/main/java/li/intruvia/rest/stream/`, shared session/admission/REST wiring, `intruvia-core/src/main/java/li/intruvia/core/persistence/EventStreamNotifications.java`, IngestService post-commit signal, application bootstrap/POM/runtime components, StreamConnectionTest and EventStreamIT. Technical contract (retired task note; see the architecture guide and Git history) and README updated. Packaged artifact: `intruvia-app/target/intruvia/intruvia-app-0.0.1.jar` with lib/runtime; application/transport hashes (historical output retained in Git history), framework hashes (historical output retained in Git history).
-- Environment: Java **25.0.5.0+8-tem**, Maven **3.10.0**, Jetty **12.0.16**, Jakarta WebSocket **2.1.1** and Servlet **6.0.0**. Transport coordinates were already managed in root POM/baseline probe; module dependencies now activate them. Initial `mvn` invocation failed exit 127 because Maven was not on PATH (output (historical output retained in Git history)); found installed SDKMAN Maven, without installing a toolchain.
-- Command prefix for every subsequent Maven/script command: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/current/bin:$PATH`.
-  - `mvn -B -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am dependency:go-offline` — exit 0, dependencies downloaded via configured Maven mirror (output (historical output retained in Git history)).
-  - `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am test` — exit 1 before tests: surefire-junit4 provider not cached (output (historical output retained in Git history)). Retried online rather than declaring a blocker.
-  - `mvn -B -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am test` — exit 1 at REST compilation, 22 core tests passed; missing client half of Jakarta WebSocket API (output (historical output retained in Git history)). Added the already pinned client API dependency.
-- Full verification command for the first attempt: prefix above plus `scripts/verify-postgresql.sh -Dstrolch.version=2.8.0-SNAPSHOT`; all subsequent attempts used `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` with the same prefix.
-  - First attempt exit 1: 36 unit/HTTP tests passed; 32 integration tests with one EventStreamIT timeout. The replay test referenced an unprovisioned producer; client cleanup waited for its still-open socket. Corrected to the provisioned ingestion-authorized fixture user and made application close before HttpClient on failure. Output (historical output retained in Git history).
-  - Second attempt exit 0: 40 unit/HTTP + 33 integration tests, zero failures/errors/skips (output (historical output retained in Git history)). Five stream integration tests and four deterministic transport tests passed.
-  - Third attempt exit 1 before tests: duplicate managed dependencies introduced during review; root POM already contained the transport pins. Removed those duplicate declarations, preserving original root POM. Output (historical output retained in Git history).
-  - Fourth attempt exit 0 after adding rollback, full-width/shutdown, shared admission and atomic pruning coverage: 40 unit/HTTP + 35 integration tests, zero failures/errors/skips (output (historical output retained in Git history)).
-  - Final attempt exit 0 after safe handling/testing of ordinary non-upgrade GET: all five reactor projects SUCCESS, **75 total tests (40 unit/HTTP + 35 integration), zero failures/errors/skips** (output (historical output retained in Git history)). Earlier commentary total of 74 was an arithmetic error; actual Maven reports show 75.
-- Acceptance: real HTTP WebSocket upgrades replay snapshot-gap commits ascending, then new service commits; a write without notification arrives via polling. Retries emit no second frame, DB constraint rollback emits no event and advances no head, and restart replays durable events. Canonical event fields and string sequences above 2^53 are preserved. Initial expired/ahead cursors and pruning across an unread range send resync_required rather than skip. Malformed/unknown/duplicate query values fail; foreign/missing Origin, missing/duplicate cookie, denied role, real read-scoped PAT and PAT certificate/Authorization credentials fail before upgrade. Logout and exact maximum-lifetime expiry close established sockets and deny re-upgrade. Client text commands close without changing stored head. Global request admission applies before upgrade and shares REST limits. Ordinary non-upgrade GET returns safe 400. Active-socket shutdown closes 1001, removes connections and stops the worker.
-- Backpressure: a deterministic non-completing transport attached to the production dispatcher overflows the bounded queue with 1013 while real IngestService still commits successfully. Unit tests verify one outstanding send, exact 1000-frame capacity, terminal-frame ordering, late callbacks, UTF-8 byte cap, send deadline, ping/pong and missing-pong closure. This is transport fault injection, not a production-size network benchmark.
-- Framework identity/recovery: inspected local Maven repository `/home/eitch/.m2/repository/li/strolch/` and referenced clean framework source HEAD **d26f020ad14e24d0c62db678b75bc63d0b342e4f**. Requested **2.8.0-SNAPSHOT** resolves packaged binaries matching cached **2.8.0-20261105.152255-22** and local snapshot aliases; hashes and matching paths recorded in review (historical output retained in Git history). Reviewed actual session validation/invalidation, service authorization and Jetty explicit-upgrade implementation; inspected framework checkout source equals published source archive for session handler, AbstractService, DefaultServiceHandler and DefaultPrivilegeHandler. Offline cache suffices after bootstrap; no framework rebuild needed, no artifact relabeling, no equivalence to historical `2.8.0-20260927.120822-2` claimed.
-- `python3 docs/verification/event-stream-review.py > docs/verification/event-stream-review.txt 2>&1` — exit 0: package/cache/source identity, 75-test report totals, changed Java tabs/line lengths/SPDX, unchanged frontend/operator GeoIP path, endpoint/dispatcher and pinned transport/component packaging all pass.
-- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`; `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar intruvia-app/target/intruvia/lib/*websocket*.jar > docs/verification/artifacts.sha256`; `sha256sum -c docs/verification/strolch.sha256 > docs/verification/integrity.txt`; `sha256sum -c docs/verification/artifacts.sha256 >> docs/verification/integrity.txt` — exit 0, every entry OK.
-- PostgreSQL **18.6**, image ID/digest **sha256:f1ea2a1a4fb7b68d4836be1fdcb8a6466a89b072158bf9d97663600538c294c5**, recorded in full outputs. Disposable containers/databases cleaned after all runs; `docker ps --filter name=intruvia-verify --format '{{.Names}}'` exit 0, no containers. Existing expected Jersey instance-provider warnings persist; actual routes pass HTTP tests.
-- Unrun/out of scope: browser UI/reconnect/animation/TLS proxy tests (015–017/021), production-sized load/latency/real-network slow-client benchmarks (020), actual process-kill crash/power-loss tests, framework rebuild/tests and deployment. Crash-window acceptance is exercised through a committed write without wakeup plus durable restart, not an OS crash. Broader external stream settings/diagnostics remain 019. No unrun check claimed successful and no blocker remains.
-- Final checks: `git diff --check` exit 0; `python3 docs/verification/event-stream-ledger-check.py > docs/verification/event-stream-ledger-check.txt` exit 0 verifies 22 rows, DONE 14/TODO 8/IN_PROGRESS 0/BLOCKED 0, only task 014 changed status, summary/date consistency and next eligible 015. No other task started.
+- Codex: IN_PROGRESS → DONE. Exactly task 014 executed; dependencies 010/011/012/013 DONE. Counts DONE 14/TODO
+  8/IN_PROGRESS 0/BLOCKED 0. Current none; next eligible **015**, dependencies 011/012 DONE, not started.
+  Specification/backlog requirements unchanged; no commit, push, deployment, upstream edit, frontend change or new
+  toolchain.
+- Changes: exact authenticated WebSocket servlet mapping, per-request endpoint/configurator, shared viewer validator and
+  global REST/upgrade admission bucket; Strolch-owned durable dispatcher with post-commit coalesced notification and
+  independent 250 ms polling; one asynchronous send per socket, 1000 total in-flight/queued frames, 64 KiB UTF-8 cap,
+  10-second send deadline, transport ping/pong; session revalidation, explicit resync/errors and lifecycle cleanup.
+  Existing operator GeoIP path preserved.
+- Sources: `intruvia-rest/src/main/java/li/intruvia/rest/stream/`, shared session/admission/REST wiring,
+  `intruvia-core/src/main/java/li/intruvia/core/persistence/EventStreamNotifications.java`, IngestService post-commit
+  signal, application bootstrap/POM/runtime components, StreamConnectionTest and EventStreamIT. Technical contract
+  (retired task note; see the architecture guide and Git history) and README updated. Packaged artifact:
+  `intruvia-app/target/intruvia/intruvia-app-0.0.1.jar` with lib/runtime; application/transport hashes (historical
+  output retained in Git history), framework hashes (historical output retained in Git history).
+- Environment: Java **25.0.5.0+8-tem**, Maven **3.10.0**, Jetty **12.0.16**, Jakarta WebSocket **2.1.1** and Servlet
+  **6.0.0**. Transport coordinates were already managed in root POM/baseline probe; module dependencies now activate
+  them. Initial `mvn` invocation failed exit 127 because Maven was not on PATH (output (historical output retained in
+  Git history)); found installed SDKMAN Maven, without installing a toolchain.
+- Command prefix for every subsequent Maven/script command:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/current/bin:$PATH`.
+    - `mvn -B -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am dependency:go-offline` — exit 0, dependencies
+      downloaded via configured Maven mirror (output (historical output retained in Git history)).
+    - `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am test` — exit 1 before tests: surefire-junit4
+      provider not cached (output (historical output retained in Git history)). Retried online rather than declaring a
+      blocker.
+    - `mvn -B -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am test` — exit 1 at REST compilation, 22 core tests
+      passed; missing client half of Jakarta WebSocket API (output (historical output retained in Git history)). Added
+      the already pinned client API dependency.
+- Full verification command for the first attempt: prefix above plus
+  `scripts/verify-postgresql.sh -Dstrolch.version=2.8.0-SNAPSHOT`; all subsequent attempts used
+  `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` with the same prefix.
+    - First attempt exit 1: 36 unit/HTTP tests passed; 32 integration tests with one EventStreamIT timeout. The replay
+      test referenced an unprovisioned producer; client cleanup waited for its still-open socket. Corrected to the
+      provisioned ingestion-authorized fixture user and made application close before HttpClient on failure. Output
+      (historical output retained in Git history).
+    - Second attempt exit 0: 40 unit/HTTP + 33 integration tests, zero failures/errors/skips (output (historical output
+      retained in Git history)). Five stream integration tests and four deterministic transport tests passed.
+    - Third attempt exit 1 before tests: duplicate managed dependencies introduced during review; root POM already
+      contained the transport pins. Removed those duplicate declarations, preserving original root POM. Output
+      (historical output retained in Git history).
+    - Fourth attempt exit 0 after adding rollback, full-width/shutdown, shared admission and atomic pruning coverage: 40
+      unit/HTTP + 35 integration tests, zero failures/errors/skips (output (historical output retained in Git history)).
+    - Final attempt exit 0 after safe handling/testing of ordinary non-upgrade GET: all five reactor projects SUCCESS,
+      **75 total tests (40 unit/HTTP + 35 integration), zero failures/errors/skips** (output (historical output retained
+      in Git history)). Earlier commentary total of 74 was an arithmetic error; actual Maven reports show 75.
+- Acceptance: real HTTP WebSocket upgrades replay snapshot-gap commits ascending, then new service commits; a write
+  without notification arrives via polling. Retries emit no second frame, DB constraint rollback emits no event and
+  advances no head, and restart replays durable events. Canonical event fields and string sequences above 2^53 are
+  preserved. Initial expired/ahead cursors and pruning across an unread range send resync_required rather than skip.
+  Malformed/unknown/duplicate query values fail; foreign/missing Origin, missing/duplicate cookie, denied role, real
+  read-scoped PAT and PAT certificate/Authorization credentials fail before upgrade. Logout and exact maximum-lifetime
+  expiry close established sockets and deny re-upgrade. Client text commands close without changing stored head. Global
+  request admission applies before upgrade and shares REST limits. Ordinary non-upgrade GET returns safe 400.
+  Active-socket shutdown closes 1001, removes connections and stops the worker.
+- Backpressure: a deterministic non-completing transport attached to the production dispatcher overflows the bounded
+  queue with 1013 while real IngestService still commits successfully. Unit tests verify one outstanding send, exact
+  1000-frame capacity, terminal-frame ordering, late callbacks, UTF-8 byte cap, send deadline, ping/pong and
+  missing-pong closure. This is transport fault injection, not a production-size network benchmark.
+- Framework identity/recovery: inspected local Maven repository `/home/eitch/.m2/repository/li/strolch/` and referenced
+  clean framework source HEAD **d26f020ad14e24d0c62db678b75bc63d0b342e4f**. Requested **2.8.0-SNAPSHOT** resolves
+  packaged binaries matching cached **2.8.0-20261105.152255-22** and local snapshot aliases; hashes and matching paths
+  recorded in review (historical output retained in Git history). Reviewed actual session validation/invalidation,
+  service authorization and Jetty explicit-upgrade implementation; inspected framework checkout source equals published
+  source archive for session handler, AbstractService, DefaultServiceHandler and DefaultPrivilegeHandler. Offline cache
+  suffices after bootstrap; no framework rebuild needed, no artifact relabeling, no equivalence to historical
+  `2.8.0-20260927.120822-2` claimed.
+- `python3 docs/verification/event-stream-review.py > docs/verification/event-stream-review.txt 2>&1` — exit 0:
+  package/cache/source identity, 75-test report totals, changed Java tabs/line lengths/SPDX, unchanged frontend/operator
+  GeoIP path, endpoint/dispatcher and pinned transport/component packaging all pass.
+- Integrity commands: `sha256sum intruvia-app/target/intruvia/lib/strolch-*.jar > docs/verification/strolch.sha256`;
+  `sha256sum intruvia-app/target/intruvia/intruvia-app-0.0.1.jar intruvia-app/target/intruvia/lib/intruvia-*.jar intruvia-app/target/intruvia/lib/*websocket*.jar > docs/verification/artifacts.sha256`;
+  `sha256sum -c docs/verification/strolch.sha256 > docs/verification/integrity.txt`;
+  `sha256sum -c docs/verification/artifacts.sha256 >> docs/verification/integrity.txt` — exit 0, every entry OK.
+- PostgreSQL **18.6**, image ID/digest **sha256:f1ea2a1a4fb7b68d4836be1fdcb8a6466a89b072158bf9d97663600538c294c5**,
+  recorded in full outputs. Disposable containers/databases cleaned after all runs;
+  `docker ps --filter name=intruvia-verify --format '{{.Names}}'` exit 0, no containers. Existing expected Jersey
+  instance-provider warnings persist; actual routes pass HTTP tests.
+- Unrun/out of scope: browser UI/reconnect/animation/TLS proxy tests (015–017/021), production-sized
+  load/latency/real-network slow-client benchmarks (020), actual process-kill crash/power-loss tests, framework
+  rebuild/tests and deployment. Crash-window acceptance is exercised through a committed write without wakeup plus
+  durable restart, not an OS crash. Broader external stream settings/diagnostics remain 019. No unrun check claimed
+  successful and no blocker remains.
+- Final checks: `git diff --check` exit 0;
+  `python3 docs/verification/event-stream-ledger-check.py > docs/verification/event-stream-ledger-check.txt` exit 0
+  verifies 22 rows, DONE 14/TODO 8/IN_PROGRESS 0/BLOCKED 0, only task 014 changed status, summary/date consistency and
+  next eligible 015. No other task started.
 
 ### 2026-11-06 — task 015 started
 
-- Transition: TODO → IN_PROGRESS. No active task; lowest eligible TODO 015, dependencies 011/012 DONE. Read project/framework guidelines including Vanilla JavaScript, specification, backlog and ledger. Initial git status clean. Scope: snapshot viewer only; no commit/push/deployment. Counts: DONE 14/TODO 7/IN_PROGRESS 1/BLOCKED 0. Next task 016 awaits 015.
+- Transition: TODO → IN_PROGRESS. No active task; lowest eligible TODO 015, dependencies 011/012 DONE. Read
+  project/framework guidelines including Vanilla JavaScript, specification, backlog and ledger. Initial git status
+  clean. Scope: snapshot viewer only; no commit/push/deployment. Counts: DONE 14/TODO 7/IN_PROGRESS 1/BLOCKED 0. Next
+  task 016 awaits 015.
 
 ### 2026-11-06 — task 015 completed
 
-- Agent: Codex. Transition: IN_PROGRESS → DONE. Exactly task 015 implemented; 016 remains TODO. No commit, push or deployment.
-- Changes: Vanilla JS login/logout and session restore; abortable bounded snapshot model; local world map, recent list, safe popup/details, rolling-window and unmapped/degraded labels, responsive keyboard controls. Packaged Leaflet 1.9.4 (BSD-2-Clause) and Natural Earth v5.1.2 1:110m geometry (public domain), retained notices and visible attribution. Restricted public asset servlet/CSP/MIME routes and packaged HTTP checks. README and design/provenance (retired task note; see the architecture guide and Git history) updated.
-- Exact commands, failed attempts, version details and limitations: acceptance record (historical output retained in Git history). Source: `intruvia-web/src/main/resources/META-INF/resources/`, `StaticPageServlet.java`, `ApplicationIT.java`, optional `ViewerBrowserFixture.java` and [browser harness](verification/snapshot-viewer-browser-smoke.cjs). Distribution/framework hashes (historical output retained in Git history), installed local framework hashes (historical output retained in Git history), asset hashes (historical output retained in Git history).
-- Maven: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` exit 0, final output (historical output retained in Git history): 40 unit/HTTP + 35 PostgreSQL/application integration tests, no failures/errors/skips; all reactor modules SUCCESS. Six assembled framework JARs equal the installed local snapshot. This verifies local 2.8.0-SNAPSHOT, not the historical timestamped baseline; no relabelling or rebuild.
-- Browser: existing Playwright + Chromium 156.0.8078.79 against real Jetty/Strolch/PostgreSQL, final result (historical output retained in Git history) exit 0. 1005 persisted synthetic events produce 1000 rows/167 markers/833 unmapped; all status reasons, zero coordinates, inert HTML-like text, keyboard popup, no initial animation, local-only requests, login/reload/logout/denied access/cookie loss, refresh failure, empty rerender and mobile checks pass. Empty/503 snapshot responses are route fixtures; real authentication and initial snapshot are not mocked. Reviewed login (historical output retained in Git history), snapshot (historical output retained in Git history), empty (historical output retained in Git history), mobile (historical output retained in Git history) screenshots.
-- Failures preserved: first build could not find Maven (historical Java path also absent); corrected to installed Java 25.0.5/Maven 3.10.0. First browser launch failed because Chromium crashpad configuration was outside writable paths; corrected XDG config/cache directories to `/tmp`. Subsequent checks pass. Minor exploratory Playwright import through node_repl failed; existing installed Playwright works directly with Node 26. No dependency/toolchain added.
-- Cleanup: browser fixture drops its unique databases; PostgreSQL database-count check returned 0. Disposable containers removed. Unrun/out of scope: live highlighting/overlap (016), reconnect/idle expiry (017), capacity/latency (020), TLS/deployment (021). Snapshot status explicitly says live updates are not connected. No unrun check claimed successful.
-- No blockers, specification/backlog scope unchanged. Counts: DONE 15/TODO 7/IN_PROGRESS 0/BLOCKED 0. Next eligible task **016**, not started. Final ledger/diff/integrity results recorded in `verification/final-checks.txt`.
+- Agent: Codex. Transition: IN_PROGRESS → DONE. Exactly task 015 implemented; 016 remains TODO. No commit, push or
+  deployment.
+- Changes: Vanilla JS login/logout and session restore; abortable bounded snapshot model; local world map, recent list,
+  safe popup/details, rolling-window and unmapped/degraded labels, responsive keyboard controls. Packaged Leaflet 1.9.4
+  (BSD-2-Clause) and Natural Earth v5.1.2 1:110m geometry (public domain), retained notices and visible attribution.
+  Restricted public asset servlet/CSP/MIME routes and packaged HTTP checks. README and design/provenance (retired task
+  note; see the architecture guide and Git history) updated.
+- Exact commands, failed attempts, version details and limitations: acceptance record (historical output retained in Git
+  history). Source: `intruvia-web/src/main/resources/META-INF/resources/`, `StaticPageServlet.java`,
+  `ApplicationIT.java`, optional `ViewerBrowserFixture.java`
+  and [browser harness](verification/snapshot-viewer-browser-smoke.cjs). Distribution/framework hashes (historical
+  output retained in Git history), installed local framework hashes (historical output retained in Git history), asset
+  hashes (historical output retained in Git history).
+- Maven:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`
+  exit 0, final output (historical output retained in Git history): 40 unit/HTTP + 35 PostgreSQL/application integration
+  tests, no failures/errors/skips; all reactor modules SUCCESS. Six assembled framework JARs equal the installed local
+  snapshot. This verifies local 2.8.0-SNAPSHOT, not the historical timestamped baseline; no relabelling or rebuild.
+- Browser: existing Playwright + Chromium 156.0.8078.79 against real Jetty/Strolch/PostgreSQL, final result (historical
+  output retained in Git history) exit 0. 1005 persisted synthetic events produce 1000 rows/167 markers/833 unmapped;
+  all status reasons, zero coordinates, inert HTML-like text, keyboard popup, no initial animation, local-only requests,
+  login/reload/logout/denied access/cookie loss, refresh failure, empty rerender and mobile checks pass. Empty/503
+  snapshot responses are route fixtures; real authentication and initial snapshot are not mocked. Reviewed login
+  (historical output retained in Git history), snapshot (historical output retained in Git history), empty (historical
+  output retained in Git history), mobile (historical output retained in Git history) screenshots.
+- Failures preserved: first build could not find Maven (historical Java path also absent); corrected to installed Java
+  25.0.5/Maven 3.10.0. First browser launch failed because Chromium crashpad configuration was outside writable paths;
+  corrected XDG config/cache directories to `/tmp`. Subsequent checks pass. Minor exploratory Playwright import through
+  node_repl failed; existing installed Playwright works directly with Node 26. No dependency/toolchain added.
+- Cleanup: browser fixture drops its unique databases; PostgreSQL database-count check returned 0. Disposable containers
+  removed. Unrun/out of scope: live highlighting/overlap (016), reconnect/idle expiry (017), capacity/latency (020),
+  TLS/deployment (021). Snapshot status explicitly says live updates are not connected. No unrun check claimed
+  successful.
+- No blockers, specification/backlog scope unchanged. Counts: DONE 15/TODO 7/IN_PROGRESS 0/BLOCKED 0. Next eligible task
+  **016**, not started. Final ledger/diff/integrity results recorded in `verification/final-checks.txt`.
 
 ### 2026-11-11 — task 016 started
 
-- Codex: TODO → IN_PROGRESS. Verified all 22 ledger rows: no active task; lowest eligible TODO 016, dependencies 014/015 DONE. Summary agrees. Read both AGENTS.md files, framework guidelines including Vanilla JavaScript and linked specification, and project specification/backlog/status/README. Required guidelines available; initial git status clean. Exactly task 016; no commit/push/deployment or new toolchain. Counts DONE 15/TODO 6/IN_PROGRESS 1/BLOCKED 0; next 017 awaits 016.
+- Codex: TODO → IN_PROGRESS. Verified all 22 ledger rows: no active task; lowest eligible TODO 016, dependencies 014/015
+  DONE. Summary agrees. Read both AGENTS.md files, framework guidelines including Vanilla JavaScript and linked
+  specification, and project specification/backlog/status/README. Required guidelines available; initial git status
+  clean. Exactly task 016; no commit/push/deployment or new toolchain. Counts DONE 15/TODO 6/IN_PROGRESS 1/BLOCKED 0;
+  next 017 awaits 016.
 
 ### 2026-11-11 — task 016 completed
 
-- Codex: IN_PROGRESS → DONE. Exactly task 016; dependencies 014/015 DONE. Counts DONE 16/TODO 6/IN_PROGRESS 0/BLOCKED 0. Current none; next eligible **017**, dependency 016 DONE, not started. Specification/backlog requirements unchanged; no commit/push/deployment, upstream edit, dependency or toolchain added.
-- Changes: one authenticated snapshot-to-stream connection; pure decimal-string/BigInt candidate model with duplicate suppression and 1000-event eviction; incremental marker/list updates, independent three-second per-event rings and list indication, shared-coordinate count, staggered/concentric overlap and static reduced-motion halo. Off-screen events have keyboard Show on map; arrivals preserve viewport/popups. Explicit manual error/offline refresh; cleanup owns socket, timers, rows and layers. Automatic recovery remains 017. README and technical contract (retired task note; see the architecture guide and Git history) updated.
-- Sources: `intruvia-web/src/main/resources/META-INF/resources/js/{api/stream.js,utils/live.js,pages/ViewerPage.js,components/EventMap.js,components/EventList.js}`, viewer.css; optional ViewerBrowserFixture stdin append support; [browser harness](verification/live-highlights-browser.cjs). Existing snapshot harness status expectation updated to Live. Distribution: `intruvia-app/target/intruvia/`; application hashes (historical output retained in Git history), framework hashes (historical output retained in Git history).
-- Exact commands/environment/failures/limitations: acceptance (historical output retained in Git history). Maven prefix: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH`. Both `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` runs exit 0; final output (historical output retained in Git history): 40 unit/HTTP + 35 PostgreSQL/application integration tests, all five modules SUCCESS, zero failures/errors/skips. Intermediate `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT package -DskipTests` exit 0, tests skipped only for that packaging step.
-- Browser: existing Node 26.13/Playwright and Chromium 156.0.8078.79, actual Jetty/Strolch/PostgreSQL session/snapshot/WebSocket, synthetic transactionally appended geography without notifications. Final live checks (historical output retained in Git history) exit 0: overlap ring identities/count, no duplicate repulse, unmapped rows/count, oldest eviction, off-screen non-recenter and keyboard action, static reduced motion, refresh/logout cleanup, mobile/full-width sequences, manual invalid-frame/offline recovery. Final foreground p95 **40.1 ms** for 30 arrivals at 10/s, measured receipt to next requestAnimationFrame with highlighted DOM; first indication **3000.9 ms**. Frame-opportunity proxy, not scanout/commit latency. Hardware: Intel Core Ultra X7 358H, 16 logical CPUs; review (historical output retained in Git history). Overlap (historical output retained in Git history) and reduced motion (historical output retained in Git history) screenshots reviewed.
-- Snapshot regression output (historical output retained in Git history) exit 0: login/reload/logout/denied role/cookie loss, inert HTML-like values, zero/partial/unmapped data, keyboard popup, repeated/empty/error rendering, mobile. Only empty/503 reads are intercepted. Outputs use prefixed names, historical evidence preserved.
-- Failures retained: second browser run failed in a new timing observer that missed a class set before row insertion; corrected observer. Fourth failed because the measuring listener dereferenced an intentionally invalid frame with no event; guarded listener. First/third/final pass. No application failure or failed check claimed successful; details in acceptance and `live-highlights-browser-{first,second,third,fourth,final}.txt`.
-- Framework: inspected local cache and clean source HEAD **f8353080a3c8b140accbff6ee171c73deabb0f17**; actual **2.8.0-SNAPSHOT**. Six packaged framework JARs equal installed cache; hashes and version in review. Offline dependencies suffice; no rebuild/relabeling or equivalence to historical timestamped baseline claimed.
-- `python3 docs/verification/live-highlights-review.py > docs/verification/live-highlights-review.txt 2>&1` exit 0: exact packaged frontend bytes, JS tabs/size/line lengths, 75-test totals and framework/cache identities. Changed Java fixture tabs/line lengths also pass. SHA-256 generation and both `sha256sum -c` commands exit 0, every entry OK (integrity (historical output retained in Git history)). Browser fixture database count 0, test container removed; no Intruvia test container remains (cleanup (historical output retained in Git history)).
-- Unrun/out of scope: automatic reconnect/resync, idle session expiry navigation/hidden-tab count (017); five-minute/two-browser/100,000-event capacity and commit-to-highlight (020); TLS/deployment, framework tests/rebuild and power loss. No background-rendering or release claim. No blocker remains.
-- Final checks: `git diff --check` and `git diff HEAD --check` exit 0 after trimming generated output whitespace. An initial `git diff --cached --check` exited 2 for raw log trailing whitespace/new EOF blank lines; output (historical output retained in Git history) preserved. Index staging left untouched; final working-tree content is authoritative. `python3 docs/verification/live-highlights-ledger-check.py > docs/verification/live-highlights-ledger-check.txt` exit 0 verifies all 22 rows, only 016 changed status, DONE 16/TODO 6/IN_PROGRESS 0/BLOCKED 0, summary/date and next eligible 017. No other task started.
+- Codex: IN_PROGRESS → DONE. Exactly task 016; dependencies 014/015 DONE. Counts DONE 16/TODO 6/IN_PROGRESS 0/BLOCKED 0.
+  Current none; next eligible **017**, dependency 016 DONE, not started. Specification/backlog requirements unchanged;
+  no commit/push/deployment, upstream edit, dependency or toolchain added.
+- Changes: one authenticated snapshot-to-stream connection; pure decimal-string/BigInt candidate model with duplicate
+  suppression and 1000-event eviction; incremental marker/list updates, independent three-second per-event rings and
+  list indication, shared-coordinate count, staggered/concentric overlap and static reduced-motion halo. Off-screen
+  events have keyboard Show on map; arrivals preserve viewport/popups. Explicit manual error/offline refresh; cleanup
+  owns socket, timers, rows and layers. Automatic recovery remains 017. README and technical contract (retired task
+  note; see the architecture guide and Git history) updated.
+- Sources:
+  `intruvia-web/src/main/resources/META-INF/resources/js/{api/stream.js,utils/live.js,pages/ViewerPage.js,components/EventMap.js,components/EventList.js}`,
+  viewer.css; optional ViewerBrowserFixture stdin append
+  support; [browser harness](verification/live-highlights-browser.cjs). Existing snapshot harness status expectation
+  updated to Live. Distribution: `intruvia-app/target/intruvia/`; application hashes (historical output retained in Git
+  history), framework hashes (historical output retained in Git history).
+- Exact commands/environment/failures/limitations: acceptance (historical output retained in Git history). Maven prefix:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH`.
+  Both `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` runs exit 0; final output (historical output
+  retained in Git history): 40 unit/HTTP + 35 PostgreSQL/application integration tests, all five modules SUCCESS, zero
+  failures/errors/skips. Intermediate `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT package -DskipTests` exit 0, tests
+  skipped only for that packaging step.
+- Browser: existing Node 26.13/Playwright and Chromium 156.0.8078.79, actual Jetty/Strolch/PostgreSQL
+  session/snapshot/WebSocket, synthetic transactionally appended geography without notifications. Final live checks
+  (historical output retained in Git history) exit 0: overlap ring identities/count, no duplicate repulse, unmapped
+  rows/count, oldest eviction, off-screen non-recenter and keyboard action, static reduced motion, refresh/logout
+  cleanup, mobile/full-width sequences, manual invalid-frame/offline recovery. Final foreground p95 **40.1 ms** for 30
+  arrivals at 10/s, measured receipt to next requestAnimationFrame with highlighted DOM; first indication **3000.9 ms**.
+  Frame-opportunity proxy, not scanout/commit latency. Hardware: Intel Core Ultra X7 358H, 16 logical CPUs; review
+  (historical output retained in Git history). Overlap (historical output retained in Git history) and reduced motion
+  (historical output retained in Git history) screenshots reviewed.
+- Snapshot regression output (historical output retained in Git history) exit 0: login/reload/logout/denied role/cookie
+  loss, inert HTML-like values, zero/partial/unmapped data, keyboard popup, repeated/empty/error rendering, mobile. Only
+  empty/503 reads are intercepted. Outputs use prefixed names, historical evidence preserved.
+- Failures retained: second browser run failed in a new timing observer that missed a class set before row insertion;
+  corrected observer. Fourth failed because the measuring listener dereferenced an intentionally invalid frame with no
+  event; guarded listener. First/third/final pass. No application failure or failed check claimed successful; details in
+  acceptance and `live-highlights-browser-{first,second,third,fourth,final}.txt`.
+- Framework: inspected local cache and clean source HEAD **f8353080a3c8b140accbff6ee171c73deabb0f17**; actual
+  **2.8.0-SNAPSHOT**. Six packaged framework JARs equal installed cache; hashes and version in review. Offline
+  dependencies suffice; no rebuild/relabeling or equivalence to historical timestamped baseline claimed.
+- `python3 docs/verification/live-highlights-review.py > docs/verification/live-highlights-review.txt 2>&1` exit 0:
+  exact packaged frontend bytes, JS tabs/size/line lengths, 75-test totals and framework/cache identities. Changed Java
+  fixture tabs/line lengths also pass. SHA-256 generation and both `sha256sum -c` commands exit 0, every entry OK
+  (integrity (historical output retained in Git history)). Browser fixture database count 0, test container removed; no
+  Intruvia test container remains (cleanup (historical output retained in Git history)).
+- Unrun/out of scope: automatic reconnect/resync, idle session expiry navigation/hidden-tab count (017);
+  five-minute/two-browser/100,000-event capacity and commit-to-highlight (020); TLS/deployment, framework tests/rebuild
+  and power loss. No background-rendering or release claim. No blocker remains.
+- Final checks: `git diff --check` and `git diff HEAD --check` exit 0 after trimming generated output whitespace. An
+  initial `git diff --cached --check` exited 2 for raw log trailing whitespace/new EOF blank lines; output (historical
+  output retained in Git history) preserved. Index staging left untouched; final working-tree content is authoritative.
+  `python3 docs/verification/live-highlights-ledger-check.py > docs/verification/live-highlights-ledger-check.txt` exit
+  0 verifies all 22 rows, only 016 changed status, DONE 16/TODO 6/IN_PROGRESS 0/BLOCKED 0, summary/date and next
+  eligible 017. No other task started.
 
 ### 2026-11-11 — task 017 started
 
-- Codex: TODO → IN_PROGRESS. Verified 22 ledger rows, no active task, lowest eligible TODO 017; dependency 016 DONE. Initial git status clean. Read required project/framework guidelines including Vanilla JavaScript, specification/backlog/status and README. Required guidelines available. Counts DONE 16/TODO 5/IN_PROGRESS 1/BLOCKED 0; next eligible 018. Exactly task 017; no commit/push/deployment or new dependency/toolchain.
+- Codex: TODO → IN_PROGRESS. Verified 22 ledger rows, no active task, lowest eligible TODO 017; dependency 016 DONE.
+  Initial git status clean. Read required project/framework guidelines including Vanilla JavaScript,
+  specification/backlog/status and README. Required guidelines available. Counts DONE 16/TODO 5/IN_PROGRESS 1/BLOCKED 0;
+  next eligible 018. Exactly task 017; no commit/push/deployment or new dependency/toolchain.
 
 ### 2026-11-11 — task 017 completed
 
-- Codex: IN_PROGRESS → DONE. Exactly task 017; dependency 016 DONE. Counts DONE 17/TODO 5/IN_PROGRESS 0/BLOCKED 0. Current none; next eligible **018**, dependency 010 DONE, not started. Specification/backlog unchanged; no commit, push, deployment, upstream edit or dependency/toolchain added. Initial workspace clean.
-- Changes: page-memory applied-cursor reconnect with bounded exponential equal jitter (1–2 to 15–30 seconds), session checks and request/hello deadlines, duplicate-safe replay, expired/ahead/malformed-stream snapshot recovery with persistent gap notice, retry on failed automatic reads while preserving old data, hidden-event count on return, logout/removal cleanup. README and technical contract (retired task note; see the architecture guide and Git history) updated. Optional browser fixture gains atomic prefix pruning/commit acknowledgements/injected expiry clock; existing live harness expectations follow automatic recovery.
-- Sources: `intruvia-web/src/main/resources/META-INF/resources/js/pages/viewer/Recovery.js`, `ViewerPage.js`, `api/stream.js`, `index.html`; `intruvia-app/src/test/java/li/intruvia/app/ViewerBrowserFixture.java`. Distribution: `intruvia-app/target/intruvia/`; application hashes (historical output retained in Git history) and framework hashes (historical output retained in Git history).
-- Exact commands/environment, failed attempts, results, fault injection boundaries and limitations: acceptance (historical output retained in Git history). Java 25.0.5.0+8-tem/Maven 3.10.0 prefix there; `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` passed three times. Final clean output (historical output retained in Git history): all five reactor modules SUCCESS, **75 tests (40 unit/HTTP + 35 PostgreSQL/application integration), zero failures/errors/skips**. Intermediate `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT package -DskipTests` commands exit 0, tests explicitly skipped only in those packaging steps.
-- Browser final output (historical output retained in Git history) exit 0, existing Playwright/Chromium 156.0.8078.79 with real Jetty/Strolch/PostgreSQL session/snapshot/WebSocket. Captured snapshot→commit→stream gap and disconnect before commit/after commit before application replay all retained events. Duplicate frame after indication expiry does not animate twice. Real prefix pruning and an ahead cursor produce visible resnapshot; one 503 snapshot preserves old data then retries to an empty unanimated snapshot. Lost hello triggers recovery; healthy idle socket survives probes. Eight production-coordinator timer registrations meet jitter bounds and leave one retry; stop clears it. Logout cancels pending retry; real cookie removal and actual maximum-lifetime validator expiry return to login with no subsequent reconnect. Server expiry uses an injected clock, not a 30-minute wait or mocked HTTP response.
-- Hidden-tab contract: simulated document.hidden/visibilitychange in Chromium while real events apply to the bounded model; two unique events produce a return count of two. This is not OS background suspension/render timing verification. Reviewed recovered screenshot (historical output retained in Git history): persistent gap disclosure remains separate from Live status and away count. No browser storage, external requests or script errors.
-- Snapshot regression (historical output retained in Git history) exit 0: actual authentication, reload/logout/denied role/cookie loss, inert HTML-like text, zero/partial/unmapped data, keyboard popup, initial/empty/error/repeated/mobile rendering. Empty/503 reads are route fixtures. Serial live regression (historical output retained in Git history) exit 0: overlap identities/rings, unmapped highlights/count, 1000 bound, duplicate suppression, off-screen keyboard action, reduced motion, refresh/logout cleanup, full-width sequence and automatic error/reconnect recovery. Three-second indication measured 3009.9 ms; receipt-to-next-frame p95 **44.3 ms** over 30 arrivals at 10/s. Frame-opportunity regression proxy, not scanout/commit latency or capacity evidence.
-- Failures preserved: first recovery browser test timed out because its prune removed only already-applied events, correctly needing no resync; fixed fixture to prune an unread commit. Initial package-byte review found stale frontend bytes after a source refinement; repackaged and reran successfully. Source review caught a misplaced hello timeout after a successful session probe; removed and added 26-second healthy-idle coverage. First live regression run during concurrent browser suites found expired rings at its timing assertion; serial final run passes. Acceptance (historical output retained in Git history) links exact outputs; no failure or unrun check claimed successful.
-- Framework: inspected local Maven repository and clean referenced source HEAD **f8353080a3c8b140accbff6ee171c73deabb0f17**. Actual version **2.8.0-SNAPSHOT**; all six packaged framework JARs equal installed snapshot bytes. Offline cache suffices; no rebuild/relabeling or equivalence to historical timestamped baseline claimed. `python3 docs/verification/browser-recovery-review.py > docs/verification/browser-recovery-review.txt 2>&1` exit 0 verifies final JS/CSS/HTML packaged bytes, JS size/tabs/line lengths, changed Java style, 75-test totals and framework identity. SHA-256 generation and both `sha256sum -c` commands exit 0, every entry OK (integrity (historical output retained in Git history)). PostgreSQL 18.6/image identity recorded in acceptance/full outputs.
-- Cleanup (historical output retained in Git history): fixture database count 0, disposable browser container removed, no Intruvia test container remains; all commands exit 0. Unrun/out of scope: OS background rendering/suspension, actual network blackhole/process kill/power loss, production TLS/proxy, sustained capacity (020), deployment/restore (021), framework tests/rebuild. No blocker remains.
-- Final checks: `git diff --check` exit 0; `python3 docs/verification/browser-recovery-ledger-check.py > docs/verification/browser-recovery-ledger-check.txt` exit 0: 22 rows, only 017 changed status, DONE 17/TODO 5/IN_PROGRESS 0/BLOCKED 0, dependencies/summary/date consistent and next eligible 018. Final package review and checksum verification exit 0; final checks (historical output retained in Git history). Generated text logs trimmed for whitespace only; facts/failure history preserved. No other task started.
+- Codex: IN_PROGRESS → DONE. Exactly task 017; dependency 016 DONE. Counts DONE 17/TODO 5/IN_PROGRESS 0/BLOCKED 0.
+  Current none; next eligible **018**, dependency 010 DONE, not started. Specification/backlog unchanged; no commit,
+  push, deployment, upstream edit or dependency/toolchain added. Initial workspace clean.
+- Changes: page-memory applied-cursor reconnect with bounded exponential equal jitter (1–2 to 15–30 seconds), session
+  checks and request/hello deadlines, duplicate-safe replay, expired/ahead/malformed-stream snapshot recovery with
+  persistent gap notice, retry on failed automatic reads while preserving old data, hidden-event count on return,
+  logout/removal cleanup. README and technical contract (retired task note; see the architecture guide and Git history)
+  updated. Optional browser fixture gains atomic prefix pruning/commit acknowledgements/injected expiry clock; existing
+  live harness expectations follow automatic recovery.
+- Sources: `intruvia-web/src/main/resources/META-INF/resources/js/pages/viewer/Recovery.js`, `ViewerPage.js`,
+  `api/stream.js`, `index.html`; `intruvia-app/src/test/java/li/intruvia/app/ViewerBrowserFixture.java`. Distribution:
+  `intruvia-app/target/intruvia/`; application hashes (historical output retained in Git history) and framework hashes
+  (historical output retained in Git history).
+- Exact commands/environment, failed attempts, results, fault injection boundaries and limitations: acceptance
+  (historical output retained in Git history). Java 25.0.5.0+8-tem/Maven 3.10.0 prefix there;
+  `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` passed three times. Final clean output (historical
+  output retained in Git history): all five reactor modules SUCCESS, **75 tests (40 unit/HTTP + 35
+  PostgreSQL/application integration), zero failures/errors/skips**. Intermediate
+  `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT package -DskipTests` commands exit 0, tests explicitly skipped only in
+  those packaging steps.
+- Browser final output (historical output retained in Git history) exit 0, existing Playwright/Chromium 156.0.8078.79
+  with real Jetty/Strolch/PostgreSQL session/snapshot/WebSocket. Captured snapshot→commit→stream gap and disconnect
+  before commit/after commit before application replay all retained events. Duplicate frame after indication expiry does
+  not animate twice. Real prefix pruning and an ahead cursor produce visible resnapshot; one 503 snapshot preserves old
+  data then retries to an empty unanimated snapshot. Lost hello triggers recovery; healthy idle socket survives probes.
+  Eight production-coordinator timer registrations meet jitter bounds and leave one retry; stop clears it. Logout
+  cancels pending retry; real cookie removal and actual maximum-lifetime validator expiry return to login with no
+  subsequent reconnect. Server expiry uses an injected clock, not a 30-minute wait or mocked HTTP response.
+- Hidden-tab contract: simulated document.hidden/visibilitychange in Chromium while real events apply to the bounded
+  model; two unique events produce a return count of two. This is not OS background suspension/render timing
+  verification. Reviewed recovered screenshot (historical output retained in Git history): persistent gap disclosure
+  remains separate from Live status and away count. No browser storage, external requests or script errors.
+- Snapshot regression (historical output retained in Git history) exit 0: actual authentication, reload/logout/denied
+  role/cookie loss, inert HTML-like text, zero/partial/unmapped data, keyboard popup,
+  initial/empty/error/repeated/mobile rendering. Empty/503 reads are route fixtures. Serial live regression (historical
+  output retained in Git history) exit 0: overlap identities/rings, unmapped highlights/count, 1000 bound, duplicate
+  suppression, off-screen keyboard action, reduced motion, refresh/logout cleanup, full-width sequence and automatic
+  error/reconnect recovery. Three-second indication measured 3009.9 ms; receipt-to-next-frame p95 **44.3 ms** over 30
+  arrivals at 10/s. Frame-opportunity regression proxy, not scanout/commit latency or capacity evidence.
+- Failures preserved: first recovery browser test timed out because its prune removed only already-applied events,
+  correctly needing no resync; fixed fixture to prune an unread commit. Initial package-byte review found stale frontend
+  bytes after a source refinement; repackaged and reran successfully. Source review caught a misplaced hello timeout
+  after a successful session probe; removed and added 26-second healthy-idle coverage. First live regression run during
+  concurrent browser suites found expired rings at its timing assertion; serial final run passes. Acceptance (historical
+  output retained in Git history) links exact outputs; no failure or unrun check claimed successful.
+- Framework: inspected local Maven repository and clean referenced source HEAD
+  **f8353080a3c8b140accbff6ee171c73deabb0f17**. Actual version **2.8.0-SNAPSHOT**; all six packaged framework JARs equal
+  installed snapshot bytes. Offline cache suffices; no rebuild/relabeling or equivalence to historical timestamped
+  baseline claimed.
+  `python3 docs/verification/browser-recovery-review.py > docs/verification/browser-recovery-review.txt 2>&1` exit 0
+  verifies final JS/CSS/HTML packaged bytes, JS size/tabs/line lengths, changed Java style, 75-test totals and framework
+  identity. SHA-256 generation and both `sha256sum -c` commands exit 0, every entry OK (integrity (historical output
+  retained in Git history)). PostgreSQL 18.6/image identity recorded in acceptance/full outputs.
+- Cleanup (historical output retained in Git history): fixture database count 0, disposable browser container removed,
+  no Intruvia test container remains; all commands exit 0. Unrun/out of scope: OS background rendering/suspension,
+  actual network blackhole/process kill/power loss, production TLS/proxy, sustained capacity (020), deployment/restore
+  (021), framework tests/rebuild. No blocker remains.
+- Final checks: `git diff --check` exit 0;
+  `python3 docs/verification/browser-recovery-ledger-check.py > docs/verification/browser-recovery-ledger-check.txt`
+  exit 0: 22 rows, only 017 changed status, DONE 17/TODO 5/IN_PROGRESS 0/BLOCKED 0, dependencies/summary/date consistent
+  and next eligible 018. Final package review and checksum verification exit 0; final checks (historical output retained
+  in Git history). Generated text logs trimmed for whitespace only; facts/failure history preserved. No other task
+  started.
 
 ### 2026-11-11 — task 018 started
 
-- Codex: TODO → IN_PROGRESS. All 22 ledger rows verified: no active task, lowest eligible TODO 018, dependency 010 DONE; summary agrees. Initial git status clean. Read project/framework AGENTS.md, all seven framework guidelines including Vanilla JavaScript, specification, backlog, status and README. Required guidelines available. Counts DONE 17/TODO 4/IN_PROGRESS 1/BLOCKED 0; next 019. Exactly task 018; no commit/push/deployment or new application dependency/toolchain.
+- Codex: TODO → IN_PROGRESS. All 22 ledger rows verified: no active task, lowest eligible TODO 018, dependency 010 DONE;
+  summary agrees. Initial git status clean. Read project/framework AGENTS.md, all seven framework guidelines including
+  Vanilla JavaScript, specification, backlog, status and README. Required guidelines available. Counts DONE 17/TODO
+  4/IN_PROGRESS 1/BLOCKED 0; next 019. Exactly task 018; no commit/push/deployment or new application
+  dependency/toolchain.
 
 ### 2026-11-11 — task 018 completed
 
-- Codex: IN_PROGRESS → DONE. Exactly task 018, dependency 010 DONE. Counts DONE 18/TODO 4/IN_PROGRESS 0/BLOCKED 0; current none, next eligible **019**, dependencies 008/010/013/014 DONE, not started. Agent made no commit/push/deployment, host firewall/service changes, upstream edit or application dependency/toolchain addition. Specification/backlog unchanged.
-- Changes: standard-library Python helper with protected PAT-file loading, verified HTTPS/Bearer transmission, one UUID/timestamp/JSON byte sequence per invocation, at most three network/429/5xx attempts with jitter/Retry-After and a 15-second invocation alarm; fixed local diagnostics. Additive Fail2ban Python action uses argv without a shell, preserves existing action and absorbs notification failures; start/unban/stop/reban/restored bans do not notify. Maven distribution copies four runtime/instruction files, excluding tests/bytecode. README, [installation](../integrations/fail2ban/README.md) and technical contract (retired task note; see the architecture guide and Git history) document setup, rotation, synchronous 16-second jail-thread limit and explicit long-outage loss/no-queue limitation.
-- Acceptance record (historical output retained in Git history) lists exact commands, artifacts, environment probes, guarded-edit failure and unrun limits. Final helper suite (historical output retained in Git history) exit 0: nine TLS mock-server/CLI tests. Added focused setup deadline test (historical output retained in Git history) exit 0: one test; ten distinct tests pass across these runs. Covers identical retries, 429/5xx/disconnects, terminal other 4xx/redirect, Retry-After, exact three-attempt bound, TLS trust/hostname, private PAT file, safe text/JSON and real 15-second trickled-header cutoff; focused test proves outer deadline includes TLS setup and is not reset.
-- Final real Fail2ban 1.1.0 smoke (historical output retained in Git history) exit 0: shipped additive template parses with actual client, disposable polling daemon loads both existing marker action and Intruvia, IPv6 ban posts JSON, unban/stop do not post, 403 failure still leaves second ban and marker effective. Real module loader preserves adversarial jail text and no shell marker appears; lifecycle/reban callbacks do not notify. Downloaded upstream archive SHA-256/source URL recorded in acceptance/review; target source only in `/tmp`, no host install or third-party source bundled.
-- Java 25.0.5/Maven 3.10.0: `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` exit 0, clean verification (historical output retained in Git history): all five modules SUCCESS, **75 tests (40 unit/HTTP + 35 PostgreSQL/application integration), zero failures/errors/skips**. Following helper-only deadline refinement, `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT package -DskipTests` exit 0, output (historical output retained in Git history); tests skipped only for repackaging, final Python tests/smoke rerun. No Java source changed.
-- `python3 docs/verification/fail2ban-notifications-review.py > docs/verification/fail2ban-notifications-review.txt 2>&1` exit 0: final packaged files equal source, tests/bytecode excluded, source tabs/length/SPDX and 75-test totals verified. Local framework source clean at **f8353080a3c8b140accbff6ee171c73deabb0f17**; actual **2.8.0-SNAPSHOT**, six distribution JARs equal installed local cache. Offline cache sufficed, no rebuild/relabel or historical timestamped-baseline equivalence claimed. Application/integration hashes (historical output retained in Git history), framework hashes (historical output retained in Git history), both `sha256sum -c` exit 0, every entry OK (integrity (historical output retained in Git history)).
-- Temporary TLS/Fail2ban fixtures/processes and Maven PostgreSQL container cleaned; cleanup (historical output retained in Git history) empty. Unrun: production PAT/endpoint/firewall deployment, other Fail2ban versions, browser/capacity/TLS-proxy/restore and framework tests. Mock receiver does not prove actual helper-to-Intruvia delivery; real-PAT ingestion regression passes separately in Maven. No unrun check claimed successful or blocker remains.
-- Final `git diff --check`, review/checksums and ledger assertions (historical output retained in Git history) pass (final checks (historical output retained in Git history)); only 018 changes status, 22 ledger rows, next eligible 019. No other task started.
+- Codex: IN_PROGRESS → DONE. Exactly task 018, dependency 010 DONE. Counts DONE 18/TODO 4/IN_PROGRESS 0/BLOCKED 0;
+  current none, next eligible **019**, dependencies 008/010/013/014 DONE, not started. Agent made no
+  commit/push/deployment, host firewall/service changes, upstream edit or application dependency/toolchain addition.
+  Specification/backlog unchanged.
+- Changes: standard-library Python helper with protected PAT-file loading, verified HTTPS/Bearer transmission, one
+  UUID/timestamp/JSON byte sequence per invocation, at most three network/429/5xx attempts with jitter/Retry-After and a
+  15-second invocation alarm; fixed local diagnostics. Additive Fail2ban Python action uses argv without a shell,
+  preserves existing action and absorbs notification failures; start/unban/stop/reban/restored bans do not notify. Maven
+  distribution copies four runtime/instruction files, excluding tests/bytecode.
+  README, [installation](../integrations/fail2ban/README.md) and technical contract (retired task note; see the
+  architecture guide and Git history) document setup, rotation, synchronous 16-second jail-thread limit and explicit
+  long-outage loss/no-queue limitation.
+- Acceptance record (historical output retained in Git history) lists exact commands, artifacts, environment probes,
+  guarded-edit failure and unrun limits. Final helper suite (historical output retained in Git history) exit 0: nine TLS
+  mock-server/CLI tests. Added focused setup deadline test (historical output retained in Git history) exit 0: one test;
+  ten distinct tests pass across these runs. Covers identical retries, 429/5xx/disconnects, terminal other 4xx/redirect,
+  Retry-After, exact three-attempt bound, TLS trust/hostname, private PAT file, safe text/JSON and real 15-second
+  trickled-header cutoff; focused test proves outer deadline includes TLS setup and is not reset.
+- Final real Fail2ban 1.1.0 smoke (historical output retained in Git history) exit 0: shipped additive template parses
+  with actual client, disposable polling daemon loads both existing marker action and Intruvia, IPv6 ban posts JSON,
+  unban/stop do not post, 403 failure still leaves second ban and marker effective. Real module loader preserves
+  adversarial jail text and no shell marker appears; lifecycle/reban callbacks do not notify. Downloaded upstream
+  archive SHA-256/source URL recorded in acceptance/review; target source only in `/tmp`, no host install or third-party
+  source bundled.
+- Java 25.0.5/Maven 3.10.0: `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` exit 0, clean
+  verification (historical output retained in Git history): all five modules SUCCESS, **75 tests (40 unit/HTTP + 35
+  PostgreSQL/application integration), zero failures/errors/skips**. Following helper-only deadline refinement,
+  `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT package -DskipTests` exit 0, output (historical output retained in Git
+  history); tests skipped only for repackaging, final Python tests/smoke rerun. No Java source changed.
+-
+`python3 docs/verification/fail2ban-notifications-review.py > docs/verification/fail2ban-notifications-review.txt 2>&1`
+exit 0: final packaged files equal source, tests/bytecode excluded, source tabs/length/SPDX and 75-test totals verified.
+Local framework source clean at **f8353080a3c8b140accbff6ee171c73deabb0f17**; actual **2.8.0-SNAPSHOT**, six
+distribution JARs equal installed local cache. Offline cache sufficed, no rebuild/relabel or historical
+timestamped-baseline equivalence claimed. Application/integration hashes (historical output retained in Git history),
+framework hashes (historical output retained in Git history), both `sha256sum -c` exit 0, every entry OK (integrity
+(historical output retained in Git history)).
+- Temporary TLS/Fail2ban fixtures/processes and Maven PostgreSQL container cleaned; cleanup (historical output retained
+  in Git history) empty. Unrun: production PAT/endpoint/firewall deployment, other Fail2ban versions,
+  browser/capacity/TLS-proxy/restore and framework tests. Mock receiver does not prove actual helper-to-Intruvia
+  delivery; real-PAT ingestion regression passes separately in Maven. No unrun check claimed successful or blocker
+  remains.
+- Final `git diff --check`, review/checksums and ledger assertions (historical output retained in Git history) pass
+  (final checks (historical output retained in Git history)); only 018 changes status, 22 ledger rows, next
+  eligible 019. No other task started.
 
-- Concurrent workspace activity: final inspection observed external commits `037f28b` and `eae3736` plus staged additions during this execution. Agent invoked no staging/commit/reset/push command; existing index and commits left untouched. Final review validates current sources against distribution; ledger selection/status checks still pass.
+- Concurrent workspace activity: final inspection observed external commits `037f28b` and `eae3736` plus staged
+  additions during this execution. Agent invoked no staging/commit/reset/push command; existing index and commits left
+  untouched. Final review validates current sources against distribution; ledger selection/status checks still pass.
 
 ### 2026-11-12 — task 019 started
 
-- Codex: TODO → IN_PROGRESS. Verified all 22 ledger rows, no active task, lowest eligible TODO 019 and dependencies 008/010/013/014 DONE; summary agrees. Initial git status clean. Read both AGENTS.md files, all seven framework guidelines including Vanilla JavaScript, specification/backlog/status and README. Required guidelines available. Counts DONE 18/TODO 3/IN_PROGRESS 1/BLOCKED 0. Exactly task 019; no commit/push/deployment or new dependency/toolchain.
+- Codex: TODO → IN_PROGRESS. Verified all 22 ledger rows, no active task, lowest eligible TODO 019 and dependencies
+  008/010/013/014 DONE; summary agrees. Initial git status clean. Read both AGENTS.md files, all seven framework
+  guidelines including Vanilla JavaScript, specification/backlog/status and README. Required guidelines available.
+  Counts DONE 18/TODO 3/IN_PROGRESS 1/BLOCKED 0. Exactly task 019; no commit/push/deployment or new
+  dependency/toolchain.
 
 ### 2026-11-12 — task 019 completed
 
-- Codex: IN_PROGRESS → DONE. Exactly task 019; dependencies 008/010/013/014 DONE. Counts DONE 19/TODO 3/IN_PROGRESS 0/BLOCKED 0. Current none; next eligible **020**, dependencies 017/018/019 DONE, not started. Specification/backlog unchanged. No commit/stage/push/deployment, upstream edit or application dependency/toolchain addition; initial workspace clean.
-- Changes: required runtime/secret/DB and finite pool/session/GeoIP/stream settings; safe live/DB-ready endpoints; cookie operator-only diagnostics with saturating ingestion counters, GeoIP timestamps/age, stream connection and queue-disconnect counts; server request-ID correlation; synchronous bounded rolling operational logs with framework/JUL suppression; shutdown API admission/drain before socket/reader/storage teardown. Removed personal GeoIP path from distributable default. README and [technical contract](architecture/runtime-configuration.md) updated.
-- Exact commands, intermediate failures, test boundaries and unrun limitations: acceptance (historical output retained in Git history). Java 25.0.5.0+8-tem/Maven 3.10.0: final `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` exit 0, clean output (historical output retained in Git history), **85 tests (45 unit/HTTP + 40 PostgreSQL/application integration), zero failures/errors/skips**, all five modules SUCCESS. Previous 80/84-test full runs also pass; early package skipped tests explicitly.
-- Actual Jetty/Strolch/PostgreSQL checks: GeoIP-degraded ready; real DB connection rejection/termination gives ready 503/live 200 then recovery; operator session versus viewer/PAT rejection; real ingestion 201/200/409 produces 1/1/1 counters; API/stream IDs match and ignore incoming ID. Shutdown blocks on a real pending SQL insert while rejecting new writes, then drains a successful 201 commit; restart sees head 1. Real authenticated socket closes 1001, connection count zero, reader DESTROYED. Existing rollback/no-partial-write and executable SIGTERM checks pass. Production logs contain no PAT/body/header/DB/secret canaries; shipped Logback policy rotates with scaled test thresholds. Configured one-frame queue/one-second deadline disconnect 1013; bounded settings/unknown keys rejected.
-- Failures retained: initial readiness implementation used implementation-class lookup instead of registered persistence API; fixed. Second run's new tests assumed instantaneous pool recovery and a container reference after destroy; corrected. New log test initially failed compilation (LoggerContext not AutoCloseable), then failed rotation because its isolated context lacked MDC adapter; fixed test setup, focused and full final checks pass. No failure hidden or claimed successful.
-- Review (historical output retained in Git history) verifies packaged classes/resources against final build output, runtime/logging against source, Java style and all 85 reports. Actual framework **2.8.0-SNAPSHOT**, clean source HEAD **f8353080a3c8b140accbff6ee171c73deabb0f17**; six packaged framework JARs equal installed local cache. Offline cache suffices; no rebuild/relabeling or historical timestamped-baseline equivalence claimed. Application/runtime (historical output retained in Git history) and framework (historical output retained in Git history) `sha256sum -c` both exit 0, every entry OK (application integrity (historical output retained in Git history), framework integrity (historical output retained in Git history)). Distribution `intruvia-app/target/intruvia/`.
-- Cleanup (historical output retained in Git history): no Intruvia container remains. Unrun/out of scope: browser/capacity/release (020), production TLS/proxy/deployment/restore (021), framework tests/rebuild, actual five-day retention soak and power loss. Readiness is pool connectivity, counters reset on restart, console retention belongs to service manager, and timed-out drain does not guarantee hung-request completion. No blocker remains; no other task started.
-- Final `git diff --check`, review, both checksum verifications and ledger assertions (historical output retained in Git history) exit 0 (final checks (historical output retained in Git history)); only 019 changes status, all 22 rows/counts agree and next eligible 020 remains TODO. Generated text output whitespace trimmed only; failure history preserved.
+- Codex: IN_PROGRESS → DONE. Exactly task 019; dependencies 008/010/013/014 DONE. Counts DONE 19/TODO 3/IN_PROGRESS
+  0/BLOCKED 0. Current none; next eligible **020**, dependencies 017/018/019 DONE, not started. Specification/backlog
+  unchanged. No commit/stage/push/deployment, upstream edit or application dependency/toolchain addition; initial
+  workspace clean.
+- Changes: required runtime/secret/DB and finite pool/session/GeoIP/stream settings; safe live/DB-ready endpoints;
+  cookie operator-only diagnostics with saturating ingestion counters, GeoIP timestamps/age, stream connection and
+  queue-disconnect counts; server request-ID correlation; synchronous bounded rolling operational logs with
+  framework/JUL suppression; shutdown API admission/drain before socket/reader/storage teardown. Removed personal GeoIP
+  path from distributable default. README and [technical contract](architecture/runtime-configuration.md) updated.
+- Exact commands, intermediate failures, test boundaries and unrun limitations: acceptance (historical output retained
+  in Git history). Java 25.0.5.0+8-tem/Maven 3.10.0: final
+  `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` exit 0, clean output (historical output retained in
+  Git history), **85 tests (45 unit/HTTP + 40 PostgreSQL/application integration), zero failures/errors/skips**, all
+  five modules SUCCESS. Previous 80/84-test full runs also pass; early package skipped tests explicitly.
+- Actual Jetty/Strolch/PostgreSQL checks: GeoIP-degraded ready; real DB connection rejection/termination gives ready
+  503/live 200 then recovery; operator session versus viewer/PAT rejection; real ingestion 201/200/409 produces 1/1/1
+  counters; API/stream IDs match and ignore incoming ID. Shutdown blocks on a real pending SQL insert while rejecting
+  new writes, then drains a successful 201 commit; restart sees head 1. Real authenticated socket closes 1001,
+  connection count zero, reader DESTROYED. Existing rollback/no-partial-write and executable SIGTERM checks pass.
+  Production logs contain no PAT/body/header/DB/secret canaries; shipped Logback policy rotates with scaled test
+  thresholds. Configured one-frame queue/one-second deadline disconnect 1013; bounded settings/unknown keys rejected.
+- Failures retained: initial readiness implementation used implementation-class lookup instead of registered persistence
+  API; fixed. Second run's new tests assumed instantaneous pool recovery and a container reference after destroy;
+  corrected. New log test initially failed compilation (LoggerContext not AutoCloseable), then failed rotation because
+  its isolated context lacked MDC adapter; fixed test setup, focused and full final checks pass. No failure hidden or
+  claimed successful.
+- Review (historical output retained in Git history) verifies packaged classes/resources against final build output,
+  runtime/logging against source, Java style and all 85 reports. Actual framework **2.8.0-SNAPSHOT**, clean source HEAD
+  **f8353080a3c8b140accbff6ee171c73deabb0f17**; six packaged framework JARs equal installed local cache. Offline cache
+  suffices; no rebuild/relabeling or historical timestamped-baseline equivalence claimed. Application/runtime
+  (historical output retained in Git history) and framework (historical output retained in Git history) `sha256sum -c`
+  both exit 0, every entry OK (application integrity (historical output retained in Git history), framework integrity
+  (historical output retained in Git history)). Distribution `intruvia-app/target/intruvia/`.
+- Cleanup (historical output retained in Git history): no Intruvia container remains. Unrun/out of scope:
+  browser/capacity/release (020), production TLS/proxy/deployment/restore (021), framework tests/rebuild, actual
+  five-day retention soak and power loss. Readiness is pool connectivity, counters reset on restart, console retention
+  belongs to service manager, and timed-out drain does not guarantee hung-request completion. No blocker remains; no
+  other task started.
+- Final `git diff --check`, review, both checksum verifications and ledger assertions (historical output retained in Git
+  history) exit 0 (final checks (historical output retained in Git history)); only 019 changes status, all 22
+  rows/counts agree and next eligible 020 remains TODO. Generated text output whitespace trimmed only; failure history
+  preserved.
 
 ### 2026-11-12 — task 020 started
 
-- Codex: TODO → IN_PROGRESS. Verified all 22 ledger rows: no active task, lowest eligible TODO 020; dependencies 017/018/019 DONE. Initial git status clean. Read project/framework AGENTS.md and applicable guidelines including Vanilla JavaScript and Strolch specification, project specification/backlog/status and README. Counts DONE 19/TODO 2/IN_PROGRESS 1/BLOCKED 0. Next eligible 021, not started. Exactly task 020; no commit/push/deployment or dependency/toolchain addition.
+- Codex: TODO → IN_PROGRESS. Verified all 22 ledger rows: no active task, lowest eligible TODO 020; dependencies
+  017/018/019 DONE. Initial git status clean. Read project/framework AGENTS.md and applicable guidelines including
+  Vanilla JavaScript and Strolch specification, project specification/backlog/status and README. Counts DONE 19/TODO
+  2/IN_PROGRESS 1/BLOCKED 0. Next eligible 021, not started. Exactly task 020; no commit/push/deployment or
+  dependency/toolchain addition.
 
 ### 2026-11-12 — task 020 completed
 
-- Codex: IN_PROGRESS → DONE. Exactly task 020; dependencies 017/018/019 DONE. Counts DONE 20/TODO 2/IN_PROGRESS 0/BLOCKED 0. Current none; next eligible **021**, dependencies 018/019 DONE, remains TODO. No commit/stage/push/deployment, new dependency/toolchain, upstream edit or other task started. Initial workspace clean; specification/backlog unchanged.
-- Changes: optional packaged-runtime capacity fixture, synthetic local MMDB generator, reproducible existing-tool browser runners/audit, README and validation method (retired task note; see the architecture guide and Git history). Narrow correction to task-013 owning retention code replaces full-history sort with oldest-excess selection and skips UTC date parsing away from cutoff day; prefix/receipt/rollback/cursor invariants preserved. Added exact cutoff matrix and real capacity-shrink regression. Sources: `intruvia-core/.../retention/RetentionCommand.java`, `RetentionSearch.java`, `RetentionCutoffTest.java`; app `CapacityBrowserFixture.java`, `RetentionIT.java`; core `SyntheticCityDatabase.java` test utility.
-- Exact commands, all failed/interrupted attempts, instrumentation differences, pool-mode investigation and limits: acceptance (historical output retained in Git history). Java25.0.5/Maven3.10.0: final `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` exit0, clean output (historical output retained in Git history): **87 tests (46 unit/HTTP +41 PostgreSQL/application integration), zero failures/errors/skips**, all five modules SUCCESS. Subsequent package commands explicitly skipped tests for optional fixture-only changes; no later production source changes.
-- Full capacity (historical output retained in Git history) exit0: PostgreSQL18.6, actual asserted environment-mode Hikari defaults10 connections/30000ms acquisition/5000ms validation; isolated XML test credentials. **100000 retained events, two visible Chromium156 contexts, two real PAT server identities, 3000 actual sends spanning299899.209ms plus100 concurrent burst sends spanning4.787ms**. All3100 commits/receipts, all sequences100001..103100 highlighted independently in both browsers; 1550/server,1000 browser rows, head103100/minAfter3100. No HTTP failure, duplicate/gap, measuring/script error or external traffic. Raw data (historical output retained in Git history), independent audit (historical output retained in Git history), screenshot (historical output retained in Git history) reviewed.
-- **Combined-workload end-to-end p95 951/961ms**, receipt-to-next-rAF29/29ms; server-received-to-frame582/579ms (conservative commit-to-frame upper measurement). Sustained-only845/861ms. **Burst-only p95 9171/9163ms**, server-received burst8738/6618ms: a separate1s burst-phase target is NOT met. DONE applies to the stated combined-workload p95 gate, not every phase/request; slower combined result has only39ms margin. Hardware Intel Core Ultra X7 358H/16 logical CPUs/62.28GiB RAM; JVM-Xmx8g; environment (historical output retained in Git history), PostgreSQL image/version (historical output retained in Git history).
-- Final serial snapshot (historical output retained in Git history), live (historical output retained in Git history), recovery (historical output retained in Git history) suites pass on final production build: safe text/partial/zero/unmapped, overlap/reduced motion/duplicate/off-screen/eviction, snapshot and commit disconnect gaps, resync, retry, logout/session expiry/hidden-count contract. Live small regression p95=25.6ms/30 samples, separate from capacity. Helper (historical output retained in Git history)10 tests and real Fail2ban1.1.0 action smoke (historical output retained in Git history) pass; upstream source only in `/tmp`, provenance/hash retained. No host firewall/service change.
-- Failures preserved: fixture compilation declaration/ClassNotFound startup; style-review assertion on existing Javadoc; short capacity diagnostics; interrupted incomplete workloads; full100-worker burst with XML3s timeout returned32 HTTP503 (3068 commits), despite passing aggregate latency. Framework source/task019 contract showed production environment-mode ignores XML pool values and defaults to30s/5s. Final fixture asserts actual unwrapped pool settings; no default changed/relabelled. The final full run, not failed/short runs, supplies acceptance evidence. All details and raw data retained.
-- Framework actual **2.8.0-SNAPSHOT**, clean referenced source HEAD **f8353080a3c8b140accbff6ee171c73deabb0f17**; six distribution JARs equal installed cache. Offline cache sufficed; no rebuild or historical timestamped-baseline equivalence claimed. Review (historical output retained in Git history) checks87 reports, packaged production/frontend/runtime bytes and style; application (historical output retained in Git history)/framework (historical output retained in Git history) checksums all OK (integrity (historical output retained in Git history)). Distribution `intruvia-app/target/intruvia/`.
-- Limits/unrun: next-rAF with highlighted DOM is not physical scanout/OS background rendering. Seed has100000 events but no historical receipts; live requests add3100, so no100000-receipt or1million-receipt capacity claim. Crash window is committed-without-wakeup replay, not OS power loss/kill. Production TLS/proxy/deployment/restore (021), release audit (022), framework rebuild/tests remain unrun. XML3s acquisition has demonstrated burst rejection; monitor budgets must cover configured pool acquisition/validation. These limits are explicit; no hidden failure or unrun check claimed successful.
-- Final cleanup: normal fixture/app/database close, no Intruvia test container remains; interrupted-run disposable DB configs removed (cleanup (historical output retained in Git history)). Final review, raw audit, checksum verification, whitespace and ledger assertions (historical output retained in Git history) pass (final checks (historical output retained in Git history)); only020 changes status. No blocker remains against the combined-workload criterion; next021 not started.
+- Codex: IN_PROGRESS → DONE. Exactly task 020; dependencies 017/018/019 DONE. Counts DONE 20/TODO 2/IN_PROGRESS
+  0/BLOCKED 0. Current none; next eligible **021**, dependencies 018/019 DONE, remains TODO. No
+  commit/stage/push/deployment, new dependency/toolchain, upstream edit or other task started. Initial workspace clean;
+  specification/backlog unchanged.
+- Changes: optional packaged-runtime capacity fixture, synthetic local MMDB generator, reproducible existing-tool
+  browser runners/audit, README and validation method (retired task note; see the architecture guide and Git history).
+  Narrow correction to task-013 owning retention code replaces full-history sort with oldest-excess selection and skips
+  UTC date parsing away from cutoff day; prefix/receipt/rollback/cursor invariants preserved. Added exact cutoff matrix
+  and real capacity-shrink regression. Sources: `intruvia-core/.../retention/RetentionCommand.java`,
+  `RetentionSearch.java`, `RetentionCutoffTest.java`; app `CapacityBrowserFixture.java`, `RetentionIT.java`; core
+  `SyntheticCityDatabase.java` test utility.
+- Exact commands, all failed/interrupted attempts, instrumentation differences, pool-mode investigation and limits:
+  acceptance (historical output retained in Git history). Java25.0.5/Maven3.10.0: final
+  `scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` exit0, clean output (historical output retained in
+  Git history): **87 tests (46 unit/HTTP +41 PostgreSQL/application integration), zero failures/errors/skips**, all five
+  modules SUCCESS. Subsequent package commands explicitly skipped tests for optional fixture-only changes; no later
+  production source changes.
+- Full capacity (historical output retained in Git history) exit0: PostgreSQL18.6, actual asserted environment-mode
+  Hikari defaults10 connections/30000ms acquisition/5000ms validation; isolated XML test credentials. **100000 retained
+  events, two visible Chromium156 contexts, two real PAT server identities, 3000 actual sends spanning299899.209ms
+  plus100 concurrent burst sends spanning4.787ms**. All3100 commits/receipts, all sequences100001..103100 highlighted
+  independently in both browsers; 1550/server,1000 browser rows, head103100/minAfter3100. No HTTP failure,
+  duplicate/gap, measuring/script error or external traffic. Raw data (historical output retained in Git history),
+  independent audit (historical output retained in Git history), screenshot (historical output retained in Git history)
+  reviewed.
+- **Combined-workload end-to-end p95 951/961ms**, receipt-to-next-rAF29/29ms; server-received-to-frame582/579ms
+  (conservative commit-to-frame upper measurement). Sustained-only845/861ms. **Burst-only p95 9171/9163ms**,
+  server-received burst8738/6618ms: a separate1s burst-phase target is NOT met. DONE applies to the stated
+  combined-workload p95 gate, not every phase/request; slower combined result has only39ms margin. Hardware Intel Core
+  Ultra X7 358H/16 logical CPUs/62.28GiB RAM; JVM-Xmx8g; environment (historical output retained in Git history),
+  PostgreSQL image/version (historical output retained in Git history).
+- Final serial snapshot (historical output retained in Git history), live (historical output retained in Git history),
+  recovery (historical output retained in Git history) suites pass on final production build: safe
+  text/partial/zero/unmapped, overlap/reduced motion/duplicate/off-screen/eviction, snapshot and commit disconnect gaps,
+  resync, retry, logout/session expiry/hidden-count contract. Live small regression p95=25.6ms/30 samples, separate from
+  capacity. Helper (historical output retained in Git history)10 tests and real Fail2ban1.1.0 action smoke (historical
+  output retained in Git history) pass; upstream source only in `/tmp`, provenance/hash retained. No host
+  firewall/service change.
+- Failures preserved: fixture compilation declaration/ClassNotFound startup; style-review assertion on existing Javadoc;
+  short capacity diagnostics; interrupted incomplete workloads; full100-worker burst with XML3s timeout returned32
+  HTTP503 (3068 commits), despite passing aggregate latency. Framework source/task019 contract showed production
+  environment-mode ignores XML pool values and defaults to30s/5s. Final fixture asserts actual unwrapped pool settings;
+  no default changed/relabelled. The final full run, not failed/short runs, supplies acceptance evidence. All details
+  and raw data retained.
+- Framework actual **2.8.0-SNAPSHOT**, clean referenced source HEAD **f8353080a3c8b140accbff6ee171c73deabb0f17**; six
+  distribution JARs equal installed cache. Offline cache sufficed; no rebuild or historical timestamped-baseline
+  equivalence claimed. Review (historical output retained in Git history) checks87 reports, packaged
+  production/frontend/runtime bytes and style; application (historical output retained in Git history)/framework
+  (historical output retained in Git history) checksums all OK (integrity (historical output retained in Git history)).
+  Distribution `intruvia-app/target/intruvia/`.
+- Limits/unrun: next-rAF with highlighted DOM is not physical scanout/OS background rendering. Seed has100000 events but
+  no historical receipts; live requests add3100, so no100000-receipt or1million-receipt capacity claim. Crash window is
+  committed-without-wakeup replay, not OS power loss/kill. Production TLS/proxy/deployment/restore (021), release audit
+  (022), framework rebuild/tests remain unrun. XML3s acquisition has demonstrated burst rejection; monitor budgets must
+  cover configured pool acquisition/validation. These limits are explicit; no hidden failure or unrun check claimed
+  successful.
+- Final cleanup: normal fixture/app/database close, no Intruvia test container remains; interrupted-run disposable DB
+  configs removed (cleanup (historical output retained in Git history)). Final review, raw audit, checksum verification,
+  whitespace and ledger assertions (historical output retained in Git history) pass (final checks (historical output
+  retained in Git history)); only020 changes status. No blocker remains against the combined-workload criterion; next021
+  not started.
 
 ### 2026-11-12 — task 021 started
 
-- Codex: TODO → IN_PROGRESS. Verified 22 ledger rows, no active task, lowest eligible TODO 021 and dependencies 018/019 DONE; summary agrees. Read project/framework guidelines including Vanilla JavaScript and linked Strolch specification, specification/backlog/status and README. Required guidelines available; initial workspace clean. Counts DONE 20/TODO 1/IN_PROGRESS 1/BLOCKED 0; next 022 awaits 021. Exactly task 021; no commit/push/deployment or new dependency/toolchain.
+- Codex: TODO → IN_PROGRESS. Verified 22 ledger rows, no active task, lowest eligible TODO 021 and dependencies 018/019
+  DONE; summary agrees. Read project/framework guidelines including Vanilla JavaScript and linked Strolch specification,
+  specification/backlog/status and README. Required guidelines available; initial workspace clean. Counts DONE 20/TODO
+  1/IN_PROGRESS 1/BLOCKED 0; next 022 awaits 021. Exactly task 021; no commit/push/deployment or new
+  dependency/toolchain.
 
 ### 2026-11-12 — task 021 completed
 
-- Codex: IN_PROGRESS → DONE. Exactly task 021; dependencies 018/019 DONE. Counts DONE 21/TODO 1/IN_PROGRESS 0/BLOCKED 0; current none, next eligible **022**, dependencies 020/021 DONE, not started. Specification/backlog unchanged. No commit/push/deployment, upstream edits, host service/firewall changes or application dependency/toolchain addition. Existing index staging observed during work was left untouched.
-- Changes: [deployment guide](DEPLOYMENT.md), [offline privilege recipe and proxy/service examples](deployment/), design (retired task note; see the architecture guide and Git history), README entry and Maven distribution documentation packaging; reproducible isolated rehearsal scripts and records. Acceptance/limits (historical output retained in Git history), actual framework/JDK identity (historical output retained in Git history), framework hashes (historical output retained in Git history), distribution hashes (historical output retained in Git history).
-- Verification: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` — initial clean suite exit 0, 87 tests. Later clean verification hit existing logging archive inspection NoSuchFileException; failure (historical output retained in Git history) retained. Fresh full retry passed (historical output retained in Git history), 87 tests, zero failures/errors/skips. No logging code/test changed. Local source/cache inspected; actual local snapshot verified, no timestamped artifact relabeling or resolution blocker.
-- Rehearsal: exit 0. Fresh external runtime, limited DB role, schema creation then flags disabled, trusted HTTPS/WSS, scoped PAT issuance/rotation/persisted revocation, full dump/runtime restore into NEW DB, all table fingerprints equal, original receipt duplicate/ID/sequence preserved and conflict 409. Browser cursor 2 against restored head 1 resnapshots with visible notice and returns live. Screenshot (historical output retained in Git history) visually reviewed; no page errors/external asset requests/localStorage. All temporary secrets, keys, archives and containers removed.
-- Failures preserved: source recipe initially used unsupported logout method (corrected to invalidate), hidden browser subprocess error, Chromium writable-XDG setup and test injection URL-object assumption; all corrected within task 021. Earlier rehearsal attempts and corrections are summarized here. Final application behavior unchanged.
-- Limits: isolated process/database/proxy rehearsal, no public deployment or host package/systemd installation, real DNS/CA issuance, remote DB TLS or licensed MaxMind download. Production OS provisioning remains site-specific; guide includes explicit steps/references. Older restore can lose later acknowledged data and resurrect revocations/reuse sequences; guide mandates ingress pause, credential reconciliation and viewer reload/login. No zero-loss/RTO claim; task 020 burst limitation preserved. No remaining task 021 blocker.
+- Codex: IN_PROGRESS → DONE. Exactly task 021; dependencies 018/019 DONE. Counts DONE 21/TODO 1/IN_PROGRESS 0/BLOCKED 0;
+  current none, next eligible **022**, dependencies 020/021 DONE, not started. Specification/backlog unchanged. No
+  commit/push/deployment, upstream edits, host service/firewall changes or application dependency/toolchain addition.
+  Existing index staging observed during work was left untouched.
+- Changes: [deployment guide](DEPLOYMENT.md), [offline privilege recipe and proxy/service examples](deployment/), design
+  (retired task note; see the architecture guide and Git history), README entry and Maven distribution documentation
+  packaging; reproducible isolated rehearsal scripts and records. Acceptance/limits (historical output retained in Git
+  history), actual framework/JDK identity (historical output retained in Git history), framework hashes (historical
+  output retained in Git history), distribution hashes (historical output retained in Git history).
+- Verification:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` —
+  initial clean suite exit 0, 87 tests. Later clean verification hit existing logging archive inspection
+  NoSuchFileException; failure (historical output retained in Git history) retained. Fresh full retry passed (historical
+  output retained in Git history), 87 tests, zero failures/errors/skips. No logging code/test changed. Local
+  source/cache inspected; actual local snapshot verified, no timestamped artifact relabeling or resolution blocker.
+- Rehearsal: exit 0. Fresh external runtime, limited DB role, schema creation then flags disabled, trusted HTTPS/WSS,
+  scoped PAT issuance/rotation/persisted revocation, full dump/runtime restore into NEW DB, all table fingerprints
+  equal, original receipt duplicate/ID/sequence preserved and conflict 409. Browser cursor 2 against restored head 1
+  resnapshots with visible notice and returns live. Screenshot (historical output retained in Git history) visually
+  reviewed; no page errors/external asset requests/localStorage. All temporary secrets, keys, archives and containers
+  removed.
+- Failures preserved: source recipe initially used unsupported logout method (corrected to invalidate), hidden browser
+  subprocess error, Chromium writable-XDG setup and test injection URL-object assumption; all corrected within task 021.
+  Earlier rehearsal attempts and corrections are summarized here. Final application behavior unchanged.
+- Limits: isolated process/database/proxy rehearsal, no public deployment or host package/systemd installation, real
+  DNS/CA issuance, remote DB TLS or licensed MaxMind download. Production OS provisioning remains site-specific; guide
+  includes explicit steps/references. Older restore can lose later acknowledged data and resurrect revocations/reuse
+  sequences; guide mandates ingress pause, credential reconciliation and viewer reload/login. No zero-loss/RTO claim;
+  task 020 burst limitation preserved. No remaining task 021 blocker.
 
 ### 2026-11-12 — task 022 started
 
-- Codex: TODO → IN_PROGRESS. All 22 rows checked: no active task, only TODO 022, dependencies 020/021 DONE. Initial workspace clean at `d0e4d5a9f00a57b8399859c3bdd4a559892bbc09`. Required project/framework guidelines (including Vanilla JavaScript and linked Strolch specification), specification/backlog/status and README read. Exactly task 022; no commit/push/deployment or new dependency/toolchain. Counts DONE 21/TODO 0/IN_PROGRESS 1/BLOCKED 0; no subsequent task.
+- Codex: TODO → IN_PROGRESS. All 22 rows checked: no active task, only TODO 022, dependencies 020/021 DONE. Initial
+  workspace clean at `d0e4d5a9f00a57b8399859c3bdd4a559892bbc09`. Required project/framework guidelines (including
+  Vanilla JavaScript and linked Strolch specification), specification/backlog/status and README read. Exactly task 022;
+  no commit/push/deployment or new dependency/toolchain. Counts DONE 21/TODO 0/IN_PROGRESS 1/BLOCKED 0; no subsequent
+  task.
 
 ### 2026-11-12 — task 022 completed
 
-- Codex: IN_PROGRESS → DONE. Exactly task 022; dependencies 020/021 DONE. Counts DONE 22/TODO 0/IN_PROGRESS 0/BLOCKED 0; current/next none. All001–021 DONE with existing evidence links. Initial clean revision `d0e4d5a9f00a57b8399859c3bdd4a559892bbc09` plus uncommitted release-review files; no manufactured commit/tag. No commit/stage/push/deployment, application dependency/toolchain, production source/POM changes or other task started. Specification/backlog unchanged.
-- Changes: documented release scope and limitations, corrected stale README viewer/release wording, completed the all-section defaults and acceptance audit, and added optional browser/package verification. Source manifest (historical output retained in Git history), all resolved dependency JAR identities (historical output retained in Git history), framework hashes (historical output retained in Git history), complete distribution hashes (historical output retained in Git history), archive identity (historical output retained in Git history).
-- Exact fresh clean verification: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT > docs/verification/maven.txt 2>&1` exit0, all five modules SUCCESS; 87 tests (46 unit/HTTP +41 PostgreSQL/application integration), zero failures/errors/skips. First attempt passes; previous task021 logging-test race failure and successful retry remain recorded.
-- `bash docs/verification/run-release-review-browser.sh > docs/verification/browser.txt 2>&1` exit0: snapshot/live/recovery all PASS on final production code. Chromium156, real Strolch sessions/PostgreSQL/Jetty/WebSocket, safe text/partial/zero/unmapped, overlap/reduced-motion/duplicate/eviction, snapshot/commit disconnect gaps, resync/retry/logout/expiry/visibility contract. Live receipt-to-frame p95=25.7ms/30 samples, highlight2999.9ms; no script errors/external asset requests. Overlap/recovered screenshots visually reviewed. Disposable databases/container removed.
-- `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v > docs/verification/helper-tests.txt 2>&1` exit0,10 tests. `python3 docs/verification/capacity-load-test-review.py > docs/verification/capacity-audit.txt 2>&1` exit0 re-audits prior raw data, not a new capacity run. Combined p95 951/961ms passes; burst-only9171/9163ms remains an operating limit; no per-phase1s promise or1million-receipt capacity claim.
-- `python3 docs/verification/release-review-check.py > docs/verification/release-review-check.txt 2>&1` exit0:87 report totals, packaged class/resource/frontend/runtime byte identity,96 library JAR inventory and158 source inputs. Actual Strolch **2.8.0-SNAPSHOT**, clean referenced source HEAD `f8353080a3c8b140accbff6ee171c73deabb0f17`, six packaged JARs equal installed cache. Offline artifacts suffice; no rebuild/relabel or historical timestamp-baseline equivalence.
-- Documentation-only `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -DskipTests package` refreshes assembled docs after clean verification; tests intentionally skipped, no production code change. `python3 docs/verification/release-package-check.py` normalizes archive metadata, proves two passes identical and byte-compares every entry. Distribution `intruvia-app/target/intruvia/`; archive `intruvia-app/target/intruvia-0.0.1-mvp.tar.gz`. This is identical-input archive reproducibility, not cross-machine Maven binary reproducibility or an immutable snapshot repository claim. Final packaging (historical output retained in Git history), integrity (historical output retained in Git history), ledger (historical output retained in Git history), checks (historical output retained in Git history).
-- Limits/unrun: full five-minute capacity and full TLS/restore rehearsal not repeated (020/021 retained evidence, production unchanged); framework suite/rebuild, public deployment, host service/firewall changes, remote DB TLS, live licensed MMDB download, OS power-loss and vulnerability certification unrun. Notification loss after bounded retries, restore credential/sequence rollback, narrow latency margin, pool-mode/timeouts, browser rendering and shutdown limitations remain recorded in this ledger. No unresolved MVP product defect found. Exploratory missing guessed configuration-class path/invalid tail syntax were inspection mistakes only; corrected, no acceptance failure hidden. No remaining blocker; no next task.
+- Codex: IN_PROGRESS → DONE. Exactly task 022; dependencies 020/021 DONE. Counts DONE 22/TODO 0/IN_PROGRESS 0/BLOCKED 0;
+  current/next none. All001–021 DONE with existing evidence links. Initial clean revision
+  `d0e4d5a9f00a57b8399859c3bdd4a559892bbc09` plus uncommitted release-review files; no manufactured commit/tag. No
+  commit/stage/push/deployment, application dependency/toolchain, production source/POM changes or other task started.
+  Specification/backlog unchanged.
+- Changes: documented release scope and limitations, corrected stale README viewer/release wording, completed the
+  all-section defaults and acceptance audit, and added optional browser/package verification. Source manifest
+  (historical output retained in Git history), all resolved dependency JAR identities (historical output retained in Git
+  history), framework hashes (historical output retained in Git history), complete distribution hashes (historical
+  output retained in Git history), archive identity (historical output retained in Git history).
+- Exact fresh clean verification:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT > docs/verification/maven.txt 2>&1`
+  exit0, all five modules SUCCESS; 87 tests (46 unit/HTTP +41 PostgreSQL/application integration), zero
+  failures/errors/skips. First attempt passes; previous task021 logging-test race failure and successful retry remain
+  recorded.
+- `bash docs/verification/run-release-review-browser.sh > docs/verification/browser.txt 2>&1` exit0:
+  snapshot/live/recovery all PASS on final production code. Chromium156, real Strolch
+  sessions/PostgreSQL/Jetty/WebSocket, safe text/partial/zero/unmapped, overlap/reduced-motion/duplicate/eviction,
+  snapshot/commit disconnect gaps, resync/retry/logout/expiry/visibility contract. Live receipt-to-frame p95=25.7ms/30
+  samples, highlight2999.9ms; no script errors/external asset requests. Overlap/recovered screenshots visually reviewed.
+  Disposable databases/container removed.
+-
+`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v > docs/verification/helper-tests.txt 2>&1`
+exit0,10 tests. `python3 docs/verification/capacity-load-test-review.py > docs/verification/capacity-audit.txt 2>&1`
+exit0 re-audits prior raw data, not a new capacity run. Combined p95 951/961ms passes; burst-only9171/9163ms remains an
+operating limit; no per-phase1s promise or1million-receipt capacity claim.
+- `python3 docs/verification/release-review-check.py > docs/verification/release-review-check.txt 2>&1` exit0:87 report
+  totals, packaged class/resource/frontend/runtime byte identity,96 library JAR inventory and158 source inputs. Actual
+  Strolch **2.8.0-SNAPSHOT**, clean referenced source HEAD `f8353080a3c8b140accbff6ee171c73deabb0f17`, six packaged JARs
+  equal installed cache. Offline artifacts suffice; no rebuild/relabel or historical timestamp-baseline equivalence.
+- Documentation-only `mvn -B -o -Dstrolch.version=2.8.0-SNAPSHOT -DskipTests package` refreshes assembled docs after
+  clean verification; tests intentionally skipped, no production code change.
+  `python3 docs/verification/release-package-check.py` normalizes archive metadata, proves two passes identical and
+  byte-compares every entry. Distribution `intruvia-app/target/intruvia/`; archive
+  `intruvia-app/target/intruvia-0.0.1-mvp.tar.gz`. This is identical-input archive reproducibility, not cross-machine
+  Maven binary reproducibility or an immutable snapshot repository claim. Final packaging (historical output retained in
+  Git history), integrity (historical output retained in Git history), ledger (historical output retained in Git
+  history), checks (historical output retained in Git history).
+- Limits/unrun: full five-minute capacity and full TLS/restore rehearsal not repeated (020/021 retained evidence,
+  production unchanged); framework suite/rebuild, public deployment, host service/firewall changes, remote DB TLS, live
+  licensed MMDB download, OS power-loss and vulnerability certification unrun. Notification loss after bounded retries,
+  restore credential/sequence rollback, narrow latency margin, pool-mode/timeouts, browser rendering and shutdown
+  limitations remain recorded in this ledger. No unresolved MVP product defect found. Exploratory missing guessed
+  configuration-class path/invalid tail syntax were inspection mistakes only; corrected, no acceptance failure hidden.
+  No remaining blocker; no next task.
 
 ### 2026-11-12 — task 023 started
 
-- Junie: TODO → IN_PROGRESS. Verified tasks 001–022 are DONE and task 023 depends on completed task 022. Read the implementation specification, numbered backlog/status, Intruvia `AGENTS.md`, and the required Strolch framework guidelines. Existing repository changes: only the current untracked plan file. Exactly task 023; no commit, staging, push or release publication. Summary: DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0. Registry repository/image identity has not been supplied and will not be guessed.
+- Junie: TODO → IN_PROGRESS. Verified tasks 001–022 are DONE and task 023 depends on completed task 022. Read the
+  implementation specification, numbered backlog/status, Intruvia `AGENTS.md`, and the required Strolch framework
+  guidelines. Existing repository changes: only the current untracked plan file. Exactly task 023; no commit, staging,
+  push or release publication. Summary: DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0. Registry repository/image identity has
+  not been supplied and will not be guessed.
 
 ### 2026-11-12 — task 023 Step 1 completed
 
-- Step 1 complete; task 023 remains IN_PROGRESS, with no later task active. Summary remains DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0. Added numeric-only IPv4/IPv6 `INTRUVIA_BIND_ADDRESS` parsing with loopback default and fixed safe errors; Jetty uses the setting and now has a 90-second stop timeout. Its subprocess integration test binds to `127.0.0.2` and checks HTTP/health there.
-- Added `deployment/Dockerfile` using `maven:3.10.0-eclipse-temurin-25` and `eclipse-temurin:25-jre`; the Maven distribution is packaged with precompiled `PrivilegeTool`, runtime directories are owner-only/non-root, and the image uses UID/GID 10001 with `0.0.0.0` as its container bind default. `scripts/verify-deployment-image.sh` builds a uniquely tagged image, checks Java/JAR/tool/config/UID, and removes only its own image tag.
-- Verification: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` exit 0; all five modules and PostgreSQL-backed listener/lifecycle coverage passed (PostgreSQL 18.6). `mvn -o -B -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am -Dtest=BindAddressTest -Dsurefire.failIfNoSpecifiedTests=false test` exit 0; 2 tests passed. `scripts/verify-deployment-image.sh` exit 0; Java 25.0.5 and non-root/artifact checks passed. Docker warned that its legacy builder is deprecated; no build failures.
-- Image build first failed before building because `maven:3.9.9-eclipse-temurin-25` does not exist. Replaced it with Docker Hub's published `maven:3.10.0-eclipse-temurin-25` and reran successfully. Image smoke uses `-DskipTests` for packaging; JUnit verification is separately recorded above. No published Intruvia image/reference was supplied, built or released.
-- Correction to progress narration: a prior message said a pre-implementation parser test had failed, but no such command was actually run. All reported test results above are from commands executed after implementation; no pre-change test failure is claimed.
+- Step 1 complete; task 023 remains IN_PROGRESS, with no later task active. Summary remains DONE 22/TODO 0/IN_PROGRESS
+  1/BLOCKED 0. Added numeric-only IPv4/IPv6 `INTRUVIA_BIND_ADDRESS` parsing with loopback default and fixed safe errors;
+  Jetty uses the setting and now has a 90-second stop timeout. Its subprocess integration test binds to `127.0.0.2` and
+  checks HTTP/health there.
+- Added `deployment/Dockerfile` using `maven:3.10.0-eclipse-temurin-25` and `eclipse-temurin:25-jre`; the Maven
+  distribution is packaged with precompiled `PrivilegeTool`, runtime directories are owner-only/non-root, and the image
+  uses UID/GID 10001 with `0.0.0.0` as its container bind default. `scripts/verify-deployment-image.sh` builds a
+  uniquely tagged image, checks Java/JAR/tool/config/UID, and removes only its own image tag.
+- Verification:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`
+  exit 0; all five modules and PostgreSQL-backed listener/lifecycle coverage passed (PostgreSQL 18.6).
+  `mvn -o -B -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am -Dtest=BindAddressTest -Dsurefire.failIfNoSpecifiedTests=false test`
+  exit 0; 2 tests passed. `scripts/verify-deployment-image.sh` exit 0; Java 25.0.5 and non-root/artifact checks passed.
+  Docker warned that its legacy builder is deprecated; no build failures.
+- Image build first failed before building because `maven:3.9.9-eclipse-temurin-25` does not exist. Replaced it with
+  Docker Hub's published `maven:3.10.0-eclipse-temurin-25` and reran successfully. Image smoke uses `-DskipTests` for
+  packaging; JUnit verification is separately recorded above. No published Intruvia image/reference was supplied, built
+  or released.
+- Correction to progress narration: a prior message said a pre-implementation parser test had failed, but no such
+  command was actually run. All reported test results above are from commands executed after implementation; no
+  pre-change test failure is claimed.
 
 ### 2026-11-12 — task 023 image-build requirement refined
 
-- User requested that the image copy only prebuilt application and dependency JARs, not the source tree. The prior multi-stage Dockerfile copied source into its intermediate builder and the assembled distribution into the final image; it will be revised during active provisioning work. The release bundle will supply allowlisted runtime templates separately, and the offline privilege tool will be packaged in the application JAR while retaining the standalone recipe. Task 023 remains IN_PROGRESS; no release or image publication claimed.
+- User requested that the image copy only prebuilt application and dependency JARs, not the source tree. The prior
+  multi-stage Dockerfile copied source into its intermediate builder and the assembled distribution into the final
+  image; it will be revised during active provisioning work. The release bundle will supply allowlisted runtime
+  templates separately, and the offline privilege tool will be packaged in the application JAR while retaining the
+  standalone recipe. Task 023 remains IN_PROGRESS; no release or image publication claimed.
 
 ### 2026-11-12 — task 023 registry workflow requested
 
-- User referenced Chronivaro's prebuilt-JAR Dockerfile and `build-and-push-docker.sh` for `repo.strolch.li`. Add a comparable build-and-push wrapper, requiring the actual full versioned Intruvia image reference because only the registry hostname was supplied; do not infer a repository path or push during verification. Task 023 remains IN_PROGRESS.
+- User referenced Chronivaro's prebuilt-JAR Dockerfile and `build-and-push-docker.sh` for `repo.strolch.li`. Add a
+  comparable build-and-push wrapper, requiring the actual full versioned Intruvia image reference because only the
+  registry hostname was supplied; do not infer a repository path or push during verification. Task 023 remains
+  IN_PROGRESS.
 
 ### 2026-11-12 — task 023 Step 2 completed
 
-- Step 2 complete; task 023 remains IN_PROGRESS. Summary remains DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0. Added owner-only locked runtime staging, independent generated privilege secrets, Strolch password-file hashing, enabled viewer/origin provisioning, durable in-progress/completion markers, verified-empty dedicated PostgreSQL checks and a clean loopback-only schema bootstrap. Existing runtimes, credentials and data are not regenerated; offline operations share the runtime lock. Recovery and the requirement to exclude other DB writers are documented in [initialization recovery](deployment/compose-initialization-recovery.md).
-- The image now copies only prebuilt application/dependency JARs, including compiled offline tooling and license resources; the build context contains no source tree. `build-and-push-docker.sh` requires a full versioned `repo.strolch.li` reference and does not infer a repository or push a mutable `latest` alias. No registry push/publication was attempted.
-- `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT` exit 0: all five modules, all unit tests and **54 PostgreSQL integration tests**, zero failures/errors/skips. New checks cover viewer login, restart and credential/data preservation, offline lock exclusion, nonempty DB/runtime, invalid origin, unsafe or missing password, interrupted setup, role privileges, replication subscriptions, loopback bootstrap and no secret canaries in logs.
-- `scripts/verify-deployment-image.sh` with Java 25 passed its local image checks; the final independently recorded rerun and image identity are summarized in this ledger. The initial image and snapshot identity were not reliably retained; see the correction below. IDE project build and `bash -n`/invalid-registry-reference checks exit 0.
-- Failures corrected and retained: generated viewer initially lacked the Strolch-required `ValueSet` and login returned 401; subscription-fixture cleanup initially attempted an unreachable replication slot; a log-rotation test raced asynchronous cleanup; added regressions exposed pre-existing-subscription and replication-role guard gaps. Corrections were applied and the full suite above passed. The working-tree check found task-created files automatically staged; those paths were unstaged without changing their contents. Compose, image upgrade, HTTPS/WSS, actual registry access and release acceptance remain unverified.
+- Step 2 complete; task 023 remains IN_PROGRESS. Summary remains DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0. Added
+  owner-only locked runtime staging, independent generated privilege secrets, Strolch password-file hashing, enabled
+  viewer/origin provisioning, durable in-progress/completion markers, verified-empty dedicated PostgreSQL checks and a
+  clean loopback-only schema bootstrap. Existing runtimes, credentials and data are not regenerated; offline operations
+  share the runtime lock. Recovery and the requirement to exclude other DB writers are documented
+  in [initialization recovery](deployment/compose-initialization-recovery.md).
+- The image now copies only prebuilt application/dependency JARs, including compiled offline tooling and license
+  resources; the build context contains no source tree. `build-and-push-docker.sh` requires a full versioned
+  `repo.strolch.li` reference and does not infer a repository or push a mutable `latest` alias. No registry
+  push/publication was attempted.
+-
+`JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -o -Dstrolch.version=2.8.0-SNAPSHOT`
+exit 0: all five modules, all unit tests and **54 PostgreSQL integration tests**, zero failures/errors/skips. New checks
+cover viewer login, restart and credential/data preservation, offline lock exclusion, nonempty DB/runtime, invalid
+origin, unsafe or missing password, interrupted setup, role privileges, replication subscriptions, loopback bootstrap
+and no secret canaries in logs.
+- `scripts/verify-deployment-image.sh` with Java 25 passed its local image checks; the final independently recorded
+  rerun and image identity are summarized in this ledger. The initial image and snapshot identity were not reliably
+  retained; see the correction below. IDE project build and `bash -n`/invalid-registry-reference checks exit 0.
+- Failures corrected and retained: generated viewer initially lacked the Strolch-required `ValueSet` and login returned
+  401; subscription-fixture cleanup initially attempted an unreachable replication slot; a log-rotation test raced
+  asynchronous cleanup; added regressions exposed pre-existing-subscription and replication-role guard gaps. Corrections
+  were applied and the full suite above passed. The working-tree check found task-created files automatically staged;
+  those paths were unstaged without changing their contents. Compose, image upgrade, HTTPS/WSS, actual registry access
+  and release acceptance remain unverified.
 
 ### 2026-11-12 — task 023 Step 3 completed
 
-- Step 3 complete; task 023 remains IN_PROGRESS. Summary remains DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0. Added PostgreSQL 18, non-root app and replaceable Caddy services with separate proxy/database networks, persistent volumes, readiness gating, no app/database host ports, a 180-second shutdown grace and protected first-password mount. PostgreSQL initialization creates a dedicated non-superuser owner and uses `psql`'s SCRAM password command without putting the plaintext password in SQL.
-- Added `scripts/build-deployment-tarball.sh VERSION IMAGE_REFERENCE OUTPUT_DIRECTORY`, requiring an explicit versioned image, staging only allowlisted templates/support files and licenses, publishing an archive and checksum without overwriting existing files, and rejecting altered reviewed templates or `.env.example`. `scripts/test-deployment-tarball.sh` exit 0: exact archive list, modes, checksums, empty secret fields, invalid references, overwrite/symlink refusal and injected secret/data canaries checked. Intended template changes require updating reviewed hashes.
-- `scripts/verify-compose-postgres.sh` exit 0: real PostgreSQL 18 initialization, non-superuser ownership, SCRAM, equal-credential rejection and absence of password canaries in logs. `mvn -o -B -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am package` exit 0: all reactor modules and unit tests passed, including the new Java readiness probe. IDE project build and shell syntax passed. The previously recorded checksum-pass claim is withdrawn: the first 023 checksum file incorrectly repeated the older 022 hashes; see the correction below.
-- `scripts/verify-compose-startup.sh` passed its local startup/restart checks; the final independently recorded rerun and image identity are summarized in this ledger. The earlier reported image identity was not independently retained. The test did not start Caddy.
-- Unrun: default Caddy HTTPS/WSS and public health filtering, viewer login through proxy, image upgrade, offline PAT issuance/revocation, coordinated restore, real registry publication/access and public CA/DNS. These are not claimed as passed; continue with Step 4. Task-created files automatically staged by editing were unstaged without changing their contents.
+- Step 3 complete; task 023 remains IN_PROGRESS. Summary remains DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0. Added
+  PostgreSQL 18, non-root app and replaceable Caddy services with separate proxy/database networks, persistent volumes,
+  readiness gating, no app/database host ports, a 180-second shutdown grace and protected first-password mount.
+  PostgreSQL initialization creates a dedicated non-superuser owner and uses `psql`'s SCRAM password command without
+  putting the plaintext password in SQL.
+- Added `scripts/build-deployment-tarball.sh VERSION IMAGE_REFERENCE OUTPUT_DIRECTORY`, requiring an explicit versioned
+  image, staging only allowlisted templates/support files and licenses, publishing an archive and checksum without
+  overwriting existing files, and rejecting altered reviewed templates or `.env.example`.
+  `scripts/test-deployment-tarball.sh` exit 0: exact archive list, modes, checksums, empty secret fields, invalid
+  references, overwrite/symlink refusal and injected secret/data canaries checked. Intended template changes require
+  updating reviewed hashes.
+- `scripts/verify-compose-postgres.sh` exit 0: real PostgreSQL 18 initialization, non-superuser ownership, SCRAM,
+  equal-credential rejection and absence of password canaries in logs.
+  `mvn -o -B -Dstrolch.version=2.8.0-SNAPSHOT -pl intruvia-app -am package` exit 0: all reactor modules and unit tests
+  passed, including the new Java readiness probe. IDE project build and shell syntax passed. The previously recorded
+  checksum-pass claim is withdrawn: the first 023 checksum file incorrectly repeated the older 022 hashes; see the
+  correction below.
+- `scripts/verify-compose-startup.sh` passed its local startup/restart checks; the final independently recorded rerun
+  and image identity are summarized in this ledger. The earlier reported image identity was not independently retained.
+  The test did not start Caddy.
+- Unrun: default Caddy HTTPS/WSS and public health filtering, viewer login through proxy, image upgrade, offline PAT
+  issuance/revocation, coordinated restore, real registry publication/access and public CA/DNS. These are not claimed as
+  passed; continue with Step 4. Task-created files automatically staged by editing were unstaged without changing their
+  contents.
 
 ### 2026-11-12 — task 023 snapshot evidence correction
 
-- The first `strolch.sha256` was mistakenly populated with task 022's older timestamped snapshot hashes. A final `sha256sum -c docs/verification/strolch.sha256` failed for all six files; the current distribution matches the generic locally installed `2.8.0-SNAPSHOT` JARs in the Maven cache instead. The 023 manifest now records those measured current hashes. The 022 historical manifest remains unchanged; no equivalence between the two snapshot sets is claimed. Maven cache metadata reports a local snapshot update at 15:06 CET; its cause and exact source provenance remain unknown. The database-guard agent's recorded commands used read-only cached dependencies and did not install Strolch.
+- The first `strolch.sha256` was mistakenly populated with task 022's older timestamped snapshot hashes. A final
+  `sha256sum -c docs/verification/strolch.sha256` failed for all six files; the current distribution matches the generic
+  locally installed `2.8.0-SNAPSHOT` JARs in the Maven cache instead. The 023 manifest now records those measured
+  current hashes. The 022 historical manifest remains unchanged; no equivalence between the two snapshot sets is
+  claimed. Maven cache metadata reports a local snapshot update at 15:06 CET; its cause and exact source provenance
+  remain unknown. The database-guard agent's recorded commands used read-only cached dependencies and did not install
+  Strolch.
 
 ### 2026-11-12 — task 023 blocked after local rehearsal
 
-- Junie: IN_PROGRESS → BLOCKED. Counts DONE 22/TODO 0/IN_PROGRESS 0/BLOCKED 1; current task none, next 023 after blockers are resolved. Completed the administrator quick start, standalone-preserving guide, offline PAT/credential/origin procedures, coordinated recovery and relevant specification update. Exact local commands, hashes, failures and limitations are summarized in this ledger; no commit, registry push or release publication was performed.
-- Final Java 25/Maven PostgreSQL regression passed all five modules and 54 integration tests; image, archive, PostgreSQL initializer and delayed-readiness Compose checks passed. The local Caddy-CA rehearsal passed HTTPS/WSS, viewer login, PAT issuance/revocation, ingestion, restart, image replacement and matching DB/runtime restore. The replacement image had a new ID but identical application binaries; no cross-version compatibility is claimed.
-- Blockers/next action: the release owner must supply the actual full versioned `repo.strolch.li` image reference and make the image available, verify registry authentication and `docker compose pull`, establish the provenance of the locally installed Strolch snapshot or build from an approved identifiable snapshot, and complete release acceptance including a genuine different-binary upgrade. Public DNS/CA issuance, rootless UID mapping and power-loss checks remain unrun; they are not claimed as passed. Continue no dependent release work until the blockers are addressed.
+- Junie: IN_PROGRESS → BLOCKED. Counts DONE 22/TODO 0/IN_PROGRESS 0/BLOCKED 1; current task none, next 023 after
+  blockers are resolved. Completed the administrator quick start, standalone-preserving guide, offline
+  PAT/credential/origin procedures, coordinated recovery and relevant specification update. Exact local commands,
+  hashes, failures and limitations are summarized in this ledger; no commit, registry push or release publication was
+  performed.
+- Final Java 25/Maven PostgreSQL regression passed all five modules and 54 integration tests; image, archive, PostgreSQL
+  initializer and delayed-readiness Compose checks passed. The local Caddy-CA rehearsal passed HTTPS/WSS, viewer login,
+  PAT issuance/revocation, ingestion, restart, image replacement and matching DB/runtime restore. The replacement image
+  had a new ID but identical application binaries; no cross-version compatibility is claimed.
+- Blockers/next action: the release owner must supply the actual full versioned `repo.strolch.li` image reference and
+  make the image available, verify registry authentication and `docker compose pull`, establish the provenance of the
+  locally installed Strolch snapshot or build from an approved identifiable snapshot, and complete release acceptance
+  including a genuine different-binary upgrade. Public DNS/CA issuance, rootless UID mapping and power-loss checks
+  remain unrun; they are not claimed as passed. Continue no dependent release work until the blockers are addressed.
 
 ### 2026-11-13 — task 023 release workflow resumed
 
-- Junie: BLOCKED → IN_PROGRESS per user request. The image repository is now the changeable project constant `repo.strolch.li/intruvia`; scripts will derive the version from the root Maven POM and require no release-variable assignments. Prior registry login remains required. Counts: DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0.
-- This change does not claim publication or resolve provenance. Registry availability/authentication, pull of the resulting image, actual Strolch snapshot provenance and remaining release acceptance stay pending; no push is authorized as part of implementation verification.
+- Junie: BLOCKED → IN_PROGRESS per user request. The image repository is now the changeable project constant
+  `repo.strolch.li/intruvia`; scripts will derive the version from the root Maven POM and require no release-variable
+  assignments. Prior registry login remains required. Counts: DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0.
+- This change does not claim publication or resolve provenance. Registry availability/authentication, pull of the
+  resulting image, actual Strolch snapshot provenance and remaining release acceptance stay pending; no push is
+  authorized as part of implementation verification.
 
 ### 2026-11-13 — task 023 release automation implemented; release remains blocked
 
-- Junie: IN_PROGRESS → BLOCKED. The task table had remained BLOCKED during the interim resumption; the summary and table are now reconciled. Counts: DONE 22/TODO 0/IN_PROGRESS 0/BLOCKED 1.
-- Changes: centralized `repo.strolch.li/intruvia` and validated the root POM version; the no-argument image wrapper verifies/builds/pushes that reference and the no-argument archive builder stages the matching bundle under `target/deployment-release/`. Explicit archive arguments remain available for isolated rehearsals. Updated the release and administrator guides.
-- Checks: `bash -n build-and-push-docker.sh scripts/release-config.sh scripts/build-deployment-tarball.sh scripts/test-release-workflow.sh scripts/test-deployment-tarball.sh`, `scripts/test-release-workflow.sh` and `scripts/test-deployment-tarball.sh` passed. A first oversized-version test failed because a 129-character tag was accepted; validation was fixed and both suites passed. Selected-file IDE build passed; all 25 Bash documentation examples passed `bash -n`; `git diff --check` passed.
-- Unrun: the real no-argument Maven/image/push workflow, published-image pull, public-CA validation and a genuine different-binary upgrade. No image was pushed. Prior local Compose rehearsal evidence remains unchanged.
-- Blockers/next action: establish the provenance of the Strolch snapshot, authenticate to `repo.strolch.li`, run `./build-and-push-docker.sh` and `scripts/build-deployment-tarball.sh`, verify pulling the published image, and complete the remaining release acceptance checks before marking task 023 DONE.
+- Junie: IN_PROGRESS → BLOCKED. The task table had remained BLOCKED during the interim resumption; the summary and table
+  are now reconciled. Counts: DONE 22/TODO 0/IN_PROGRESS 0/BLOCKED 1.
+- Changes: centralized `repo.strolch.li/intruvia` and validated the root POM version; the no-argument image wrapper
+  verifies/builds/pushes that reference and the no-argument archive builder stages the matching bundle under
+  `target/deployment-release/`. Explicit archive arguments remain available for isolated rehearsals. Updated the release
+  and administrator guides.
+- Checks:
+  `bash -n build-and-push-docker.sh scripts/release-config.sh scripts/build-deployment-tarball.sh scripts/test-release-workflow.sh scripts/test-deployment-tarball.sh`,
+  `scripts/test-release-workflow.sh` and `scripts/test-deployment-tarball.sh` passed. A first oversized-version test
+  failed because a 129-character tag was accepted; validation was fixed and both suites passed. Selected-file IDE build
+  passed; all 25 Bash documentation examples passed `bash -n`; `git diff --check` passed.
+- Unrun: the real no-argument Maven/image/push workflow, published-image pull, public-CA validation and a genuine
+  different-binary upgrade. No image was pushed. Prior local Compose rehearsal evidence remains unchanged.
+- Blockers/next action: establish the provenance of the Strolch snapshot, authenticate to `repo.strolch.li`, run
+  `./build-and-push-docker.sh` and `scripts/build-deployment-tarball.sh`, verify pulling the published image, and
+  complete the remaining release acceptance checks before marking task 023 DONE.
 
 ### 2026-11-13 — task 023 release test execution option started
 
-- Junie: BLOCKED → IN_PROGRESS per user request. The no-argument image wrapper currently runs PostgreSQL-backed Maven verification; the requested default is package-only with tests skipped, retaining full verification behind `--with-tests`. Counts: DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0.
-- Scope: update the wrapper, isolated workflow test, release guidance and task 023 acceptance wording. Existing publication, snapshot provenance and upgrade blockers remain; no image push is authorized as part of implementation verification.
+- Junie: BLOCKED → IN_PROGRESS per user request. The no-argument image wrapper currently runs PostgreSQL-backed Maven
+  verification; the requested default is package-only with tests skipped, retaining full verification behind
+  `--with-tests`. Counts: DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 0.
+- Scope: update the wrapper, isolated workflow test, release guidance and task 023 acceptance wording. Existing
+  publication, snapshot provenance and upgrade blockers remain; no image push is authorized as part of implementation
+  verification.
 
 ### 2026-11-13 — task 023 release test execution option implemented; release remains blocked
 
-- Junie: IN_PROGRESS → BLOCKED. Counts: DONE 22/TODO 0/IN_PROGRESS 0/BLOCKED 1; current task none, next task 023 after its release blockers are addressed.
-- Changes: `build-and-push-docker.sh` now runs `mvn -B -f <root-pom> clean package -DskipTests` by default; `--with-tests` runs the existing PostgreSQL-backed `scripts/verify-postgresql.sh`. Invalid options fail before build or push. Updated the release guide and task 023 acceptance criteria; skipped tests explicitly do not satisfy release acceptance.
-- Checks: `bash -n build-and-push-docker.sh scripts/test-release-workflow.sh && scripts/test-release-workflow.sh` — exit 0; covers default and opt-in sequencing, invalid arguments, and package/verification/image/push failure short-circuiting without a real push. Java 25 command `mvn -B -f pom.xml clean package -DskipTests` — exit 0, all five Maven modules SUCCESS; test sources compiled and Surefire reported tests skipped. Confirmed the assembled distribution has one application JAR and 96 dependency JARs.
-- Documentation and tooling: Bash syntax passed for 26 README/deployment examples; `git diff --check` and `git diff --cached --check` passed; IDE selected-file build reported no problems.
-- Unrun: actual PostgreSQL-backed `--with-tests` publishing workflow (it would push after verification), image publication/pull, public-CA validation, and genuine different-binary upgrade. No image was pushed. Local Compose rehearsal evidence remains unchanged.
-- Blockers/next action: establish Strolch snapshot provenance, authenticate and publish to `repo.strolch.li/intruvia`, verify pulling the published image, and complete remaining release acceptance, including a genuine different-binary upgrade, before marking task 023 DONE.
+- Junie: IN_PROGRESS → BLOCKED. Counts: DONE 22/TODO 0/IN_PROGRESS 0/BLOCKED 1; current task none, next task 023 after
+  its release blockers are addressed.
+- Changes: `build-and-push-docker.sh` now runs `mvn -B -f <root-pom> clean package -DskipTests` by default;
+  `--with-tests` runs the existing PostgreSQL-backed `scripts/verify-postgresql.sh`. Invalid options fail before build
+  or push. Updated the release guide and task 023 acceptance criteria; skipped tests explicitly do not satisfy release
+  acceptance.
+- Checks: `bash -n build-and-push-docker.sh scripts/test-release-workflow.sh && scripts/test-release-workflow.sh` — exit
+  0; covers default and opt-in sequencing, invalid arguments, and package/verification/image/push failure
+  short-circuiting without a real push. Java 25 command `mvn -B -f pom.xml clean package -DskipTests` — exit 0, all five
+  Maven modules SUCCESS; test sources compiled and Surefire reported tests skipped. Confirmed the assembled distribution
+  has one application JAR and 96 dependency JARs.
+- Documentation and tooling: Bash syntax passed for 26 README/deployment examples; `git diff --check` and
+  `git diff --cached --check` passed; IDE selected-file build reported no problems.
+- Unrun: actual PostgreSQL-backed `--with-tests` publishing workflow (it would push after verification), image
+  publication/pull, public-CA validation, and genuine different-binary upgrade. No image was pushed. Local Compose
+  rehearsal evidence remains unchanged.
+- Blockers/next action: establish Strolch snapshot provenance, authenticate and publish to `repo.strolch.li/intruvia`,
+  verify pulling the published image, and complete remaining release acceptance, including a genuine different-binary
+  upgrade, before marking task 023 DONE.
 
 ### 2026-11-16 — task 024 started
 
-- Junie: TODO → IN_PROGRESS. Verified tasks 001–022 are DONE and task 024 depends only on completed task 022; task 023 remains independently BLOCKED. Read the specification, backlog/status, Intruvia `AGENTS.md`, and required Strolch `AGENTS.md` and linked guidelines. Existing staged and unstaged README/deployment/tarball edits are preserved. No commit, tag, push, GitHub release or Mastodon post is authorized during implementation verification. Counts: DONE 22/TODO 0/IN_PROGRESS 1/BLOCKED 1; current task 024, next task 023 after its blockers are addressed.
+- Junie: TODO → IN_PROGRESS. Verified tasks 001–022 are DONE and task 024 depends only on completed task 022; task 023
+  remains independently BLOCKED. Read the specification, backlog/status, Intruvia `AGENTS.md`, and required Strolch
+  `AGENTS.md` and linked guidelines. Existing staged and unstaged README/deployment/tarball edits are preserved. No
+  commit, tag, push, GitHub release or Mastodon post is authorized during implementation verification. Counts: DONE
+  22/TODO 0/IN_PROGRESS 1/BLOCKED 1; current task 024, next task 023 after its blockers are addressed.
 
 ### 2026-11-16 — task 024 completed
 
-- Junie: IN_PROGRESS → DONE. Dependency 022 is DONE; task 023 remains independently BLOCKED. Counts: DONE 23/TODO 0/IN_PROGRESS 0/BLOCKED 1; current task none, next task 023 after its blockers are addressed.
-- Changes: added the explicit-approval GitHub release/Mastodon runner, five-POM version helper, isolated publication-double test harness, and [operator procedure](GITHUB_RELEASE.md); README links to the guide. `ApplicationIT`, `FirstStartProvisionerIT` and `SchemaBootstrapRunnerIT` now find the packaged application JAR from the Maven version supplied by Failsafe, so release versions other than 0.0.1 can pass verification. Existing staged/unstaged README, deployment and tarball changes were preserved. No commit, remote tag/push, GitHub release, or Mastodon post was made.
-- `bash -n scripts/create-github-release.sh scripts/test-github-release.sh` — exit 0. The first `bash scripts/test-github-release.sh` run failed because the out-of-sync fixture's bare remote had no `HEAD -> main`; the fixture was corrected and the complete rerun exited 0. Local bare remotes and fake `gh`/`curl` verified successful release/tag/SNAPSHOT/post order, changed and equal-current release versions, dirty/out-of-sync worktrees, local/remote existing tags, wrong approval, and verification/branch-push/tag-push/GitHub/SNAPSHOT-push/Mastodon failures with recovery messages. `python3 scripts/update-maven-reactor-version.py check .` — exit 0, root version `0.0.1` and all four module parents consistent.
-- Release-version Maven verification first exposed five failures/errors caused by hard-coded `intruvia-app-0.0.1.jar` test paths at POM version 0.0.2; this failure is retained here and was fixed with the Failsafe-provided project version, without weakening tests. Targeted retry `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH "$verify_root/scripts/verify-postgresql.sh" -o -Dit.test=ApplicationIT,FirstStartProvisionerIT,SchemaBootstrapRunnerIT` on an isolated 0.0.2 copy — exit 0, all 9 tests passed. Full retry with the same Java/PATH prefix and `"$verify_root/scripts/verify-postgresql.sh" -o` — exit 0, all five Maven modules SUCCESS; **54 PostgreSQL integration tests, zero failures/errors/skips** (PostgreSQL 18.6). The original repository `target/` was not cleaned or overwritten.
-- `git diff --check` — exit 0. External publication checks intentionally unrun: no real GitHub push/release or Mastodon post. Task 023's registry publication/pull, Strolch provenance and different-binary upgrade remain blocked; this task does not claim or clear them.
+- Junie: IN_PROGRESS → DONE. Dependency 022 is DONE; task 023 remains independently BLOCKED. Counts: DONE 23/TODO
+  0/IN_PROGRESS 0/BLOCKED 1; current task none, next task 023 after its blockers are addressed.
+- Changes: added the explicit-approval GitHub release/Mastodon runner, five-POM version helper, isolated
+  publication-double test harness, and [operator procedure](GITHUB_RELEASE.md); README links to the guide.
+  `ApplicationIT`, `FirstStartProvisionerIT` and `SchemaBootstrapRunnerIT` now find the packaged application JAR from
+  the Maven version supplied by Failsafe, so release versions other than 0.0.1 can pass verification. Existing
+  staged/unstaged README, deployment and tarball changes were preserved. No commit, remote tag/push, GitHub release, or
+  Mastodon post was made.
+- `bash -n scripts/create-github-release.sh scripts/test-github-release.sh` — exit 0. The first
+  `bash scripts/test-github-release.sh` run failed because the out-of-sync fixture's bare remote had no `HEAD -> main`;
+  the fixture was corrected and the complete rerun exited 0. Local bare remotes and fake `gh`/`curl` verified successful
+  release/tag/SNAPSHOT/post order, changed and equal-current release versions, dirty/out-of-sync worktrees, local/remote
+  existing tags, wrong approval, and verification/branch-push/tag-push/GitHub/SNAPSHOT-push/Mastodon failures with
+  recovery messages. `python3 scripts/update-maven-reactor-version.py check .` — exit 0, root version `0.0.1` and all
+  four module parents consistent.
+- Release-version Maven verification first exposed five failures/errors caused by hard-coded `intruvia-app-0.0.1.jar`
+  test paths at POM version 0.0.2; this failure is retained here and was fixed with the Failsafe-provided project
+  version, without weakening tests. Targeted retry
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH "$verify_root/scripts/verify-postgresql.sh" -o -Dit.test=ApplicationIT,FirstStartProvisionerIT,SchemaBootstrapRunnerIT`
+  on an isolated 0.0.2 copy — exit 0, all 9 tests passed. Full retry with the same Java/PATH prefix and
+  `"$verify_root/scripts/verify-postgresql.sh" -o` — exit 0, all five Maven modules SUCCESS; **54 PostgreSQL integration
+  tests, zero failures/errors/skips** (PostgreSQL 18.6). The original repository `target/` was not cleaned or
+  overwritten.
+- `git diff --check` — exit 0. External publication checks intentionally unrun: no real GitHub push/release or Mastodon
+  post. Task 023's registry publication/pull, Strolch provenance and different-binary upgrade remain blocked; this task
+  does not claim or clear them.
 
 ### 2026-11-16 — task 023 resumed for Strolch release validation
 
-- Junie: BLOCKED → IN_PROGRESS per user request to validate Strolch `2.8.0-1` and remove obsolete snapshot-related documentation. Task 022 and task 024 are DONE; task 023 dependencies are satisfied. Counts: DONE 23/TODO 0/IN_PROGRESS 1/BLOCKED 0; current task 023, no next task while validation is active.
-- Read the required Strolch and Intruvia guidelines, specification, numbered backlog and status ledger. Initial Intruvia worktree was clean. Strolch source root POM declares `2.8.0-1`; Intruvia's root POM still used `2.8.0-SNAPSHOT` and the probe pinned a timestamped snapshot, both through the snapshots repository. No implementation or documentation edits had been made yet at this point in the attempt.
-- Scope: verify official release repository/artifact identity and upstream release/PAT history; switch current dependency resolution to the release, run the planned compatibility and PostgreSQL checks, and update current docs while preserving historical run records. Registry publication/pull, a real different-binary upgrade, public CA/DNS, rootless UID mapping and power-loss checks are not authorized or claimed by this resumption.
+- Junie: BLOCKED → IN_PROGRESS per user request to validate Strolch `2.8.0-1` and remove obsolete snapshot-related
+  documentation. Task 022 and task 024 are DONE; task 023 dependencies are satisfied. Counts: DONE 23/TODO 0/IN_PROGRESS
+  1/BLOCKED 0; current task 023, no next task while validation is active.
+- Read the required Strolch and Intruvia guidelines, specification, numbered backlog and status ledger. Initial Intruvia
+  worktree was clean. Strolch source root POM declares `2.8.0-1`; Intruvia's root POM still used `2.8.0-SNAPSHOT` and
+  the probe pinned a timestamped snapshot, both through the snapshots repository. No implementation or documentation
+  edits had been made yet at this point in the attempt.
+- Scope: verify official release repository/artifact identity and upstream release/PAT history; switch current
+  dependency resolution to the release, run the planned compatibility and PostgreSQL checks, and update current docs
+  while preserving historical run records. Registry publication/pull, a real different-binary upgrade, public CA/DNS,
+  rootless UID mapping and power-loss checks are not authorized or claimed by this resumption.
 
 ### 2026-11-16 — task 023 release validated; deployment remains blocked
 
-- Junie: IN_PROGRESS → BLOCKED. Counts: DONE 23/TODO 0/IN_PROGRESS 0/BLOCKED 1; current task none, next task 023 after its external deployment blockers are addressed. Task 023 dependencies remain satisfied; release validation is complete but the Compose deployment acceptance is not.
-- Changes: pinned the root and probe POMs to Strolch `2.8.0-1`, configured `strolch-releases`, and disabled snapshots. Updated README, administrator/developer deployment guides, GitHub release guidance, `next-task.sh`, runtime-baseline architecture and this acceptance/ledger record. Preserved historical snapshot logs/checksums; added published release JAR manifest (historical output retained in Git history).
-- Provenance: Strolch tag `2.8.0-1` has a good signature at commit `f5413cf19025f7ddb39517a4bf203dd1402388ba`. The source-reviewed baseline and upstream PAT persistence commits `ffe14854e56bcf6f1a319d10bbada4925ef62088` / `65393890d5a1e2b0902a1a9fc0b4d113371e87c6` are ancestors. Fresh Maven resolution fetched all six Strolch artifacts from `https://repo.strolch.li/repository/strolch-releases/`; packaged JARs match their hashes.
-- Verification: cold-cache dependency resolution succeeded; the Java 25.0.5 probe passed 2/2 tests, and all five modules plus 54 PostgreSQL integration tests passed on PostgreSQL 18.6. From the isolated build copy, `sha256sum -c /home/eitch/src/git/intruvia/docs/verification/strolch-2.8.0-1.sha256` passed. Full IDE rebuild succeeded with no problems; `bash -n next-task.sh` and `git diff --check` passed.
-- Failed/qualified checks: an initial default-cache build passed tests but four of six same-coordinate local JARs differed from the published release, so that run is not accepted as release evidence; rebuilding with a fresh Maven repository matched all six. An attempted `/dev/null` Maven settings file was rejected before resolution; the release fetch succeeded with Maven's bundled neutral settings. No failures remained in the cold-cache probe or PostgreSQL suite.
-- Unrun/blockers: no registry login/publication or `docker compose pull` of an Intruvia image; no genuine different-binary upgrade. Public DNS/CA issuance, rootless UID mapping and power-loss checks also remain unrun. Required next action: release owner authorizes and publishes the versioned image, verifies its pull, and completes the remaining task 023 acceptance checks. No image was pushed or release claimed.
+- Junie: IN_PROGRESS → BLOCKED. Counts: DONE 23/TODO 0/IN_PROGRESS 0/BLOCKED 1; current task none, next task 023 after
+  its external deployment blockers are addressed. Task 023 dependencies remain satisfied; release validation is complete
+  but the Compose deployment acceptance is not.
+- Changes: pinned the root and probe POMs to Strolch `2.8.0-1`, configured `strolch-releases`, and disabled snapshots.
+  Updated README, administrator/developer deployment guides, GitHub release guidance, `next-task.sh`, runtime-baseline
+  architecture and this acceptance/ledger record. Preserved historical snapshot logs/checksums; added published release
+  JAR manifest (historical output retained in Git history).
+- Provenance: Strolch tag `2.8.0-1` has a good signature at commit `f5413cf19025f7ddb39517a4bf203dd1402388ba`. The
+  source-reviewed baseline and upstream PAT persistence commits `ffe14854e56bcf6f1a319d10bbada4925ef62088` /
+  `65393890d5a1e2b0902a1a9fc0b4d113371e87c6` are ancestors. Fresh Maven resolution fetched all six Strolch artifacts
+  from `https://repo.strolch.li/repository/strolch-releases/`; packaged JARs match their hashes.
+- Verification: cold-cache dependency resolution succeeded; the Java 25.0.5 probe passed 2/2 tests, and all five modules
+  plus 54 PostgreSQL integration tests passed on PostgreSQL 18.6. From the isolated build copy,
+  `sha256sum -c /home/eitch/src/git/intruvia/docs/verification/strolch-2.8.0-1.sha256` passed. Full IDE rebuild
+  succeeded with no problems; `bash -n next-task.sh` and `git diff --check` passed.
+- Failed/qualified checks: an initial default-cache build passed tests but four of six same-coordinate local JARs
+  differed from the published release, so that run is not accepted as release evidence; rebuilding with a fresh Maven
+  repository matched all six. An attempted `/dev/null` Maven settings file was rejected before resolution; the release
+  fetch succeeded with Maven's bundled neutral settings. No failures remained in the cold-cache probe or PostgreSQL
+  suite.
+- Unrun/blockers: no registry login/publication or `docker compose pull` of an Intruvia image; no genuine
+  different-binary upgrade. Public DNS/CA issuance, rootless UID mapping and power-loss checks also remain unrun.
+  Required next action: release owner authorizes and publishes the versioned image, verifies its pull, and completes the
+  remaining task 023 acceptance checks. No image was pushed or release claimed.
 
 ### 2026-11-16 — task 023 resumed for published image validation
 
-- Junie: BLOCKED → IN_PROGRESS per user report that `repo.strolch.li/intruvia:0.0.1` has been pushed. Tasks 022 and 024 are DONE; task 023 dependencies are satisfied. Counts: DONE 23/TODO 0/IN_PROGRESS 1/BLOCKED 0; current task 023, no next task while validation is active.
-- Initial working-tree check: `git status --short` and `git diff --check` produced no output. Prior Java 25 probe and PostgreSQL results remain evidence for the released Strolch/runtime, not for the published container.
-- Scope: pull and inspect the exact image, audit embedded Strolch JAR identities, verify the sanitized archive and run the existing isolated Compose rehearsal against the published image where feasible. No image build/push or claim of a different-binary upgrade is authorized.
+- Junie: BLOCKED → IN_PROGRESS per user report that `repo.strolch.li/intruvia:0.0.1` has been pushed. Tasks 022 and 024
+  are DONE; task 023 dependencies are satisfied. Counts: DONE 23/TODO 0/IN_PROGRESS 1/BLOCKED 0; current task 023, no
+  next task while validation is active.
+- Initial working-tree check: `git status --short` and `git diff --check` produced no output. Prior Java 25 probe and
+  PostgreSQL results remain evidence for the released Strolch/runtime, not for the published container.
+- Scope: pull and inspect the exact image, audit embedded Strolch JAR identities, verify the sanitized archive and run
+  the existing isolated Compose rehearsal against the published image where feasible. No image build/push or claim of a
+  different-binary upgrade is authorized.
 
 ### 2026-11-16 — task 023 published image validated; deployment remains blocked
 
-- Junie: IN_PROGRESS → BLOCKED. Tasks 022 and 024 are DONE and task 023's dependency is satisfied. Counts: DONE 23/TODO 0/IN_PROGRESS 0/BLOCKED 1; current task none, next task 023 after its remaining acceptance blockers are addressed.
-- Changes: updated the Compose rehearsal to accept a pre-pulled image via `INTRUVIA_REHEARSAL_IMAGE`, leave that image untouched during cleanup, include the developer guide in the archive allowlist, and label its synthetic same-binary replacement accurately. Updated acceptance, developer deployment and GitHub source-release guidance; historical snapshot and local-image evidence remains unchanged.
-- Registry and image audit: the first Compose pull attempt exited 1 because required values in `.env.example` are blank. Retried with disposable command-scoped placeholders using `INTRUVIA_IMAGE=repo.strolch.li/intruvia:0.0.1 INTRUVIA_DB_PASSWORD=pull-check-unused POSTGRES_ADMIN_PASSWORD=pull-check-unused INTRUVIA_PUBLIC_ORIGIN=https://localhost:8443 docker compose --env-file deployment/.env.example -f deployment/compose.yaml pull app` — exit 0. Image ID/digest: `sha256:3a43db5706491af084c3892b24860db6a4d8c6e7cff4ee16a07ea597e5035406`, Linux/amd64, UID/GID 10001. All 96 libraries were compared to the assembled distribution; all six Strolch JARs passed the `2.8.0-1` release manifest, and app JAR SHA-256 `12d637cdcee13a6a0927aec2b52a15fecbb18c90169cb3b946e5eccc112ff260` matched the current package.
-- Acceptance: `scripts/test-deployment-tarball.sh` — exit 0. The isolated published-image Compose rehearsal exited 0; sanitized archive hash `f593dc5358e45e00247e9da721b7fe0f78676c8f5406520745d4f622e26db783`; both isolated projects passed HTTPS/WSS, viewer/PAT, ingestion, restart, port/security and matching DB/runtime restore checks. The simulated upgrade only adds a label to the same binaries. Full output was captured at session scratch path `/tmp/junie-session-261116-090008-11qu/.output.txt`; it is not a distributable project artifact.
-- Failures/unrun: the initial Compose pull parse failure was corrected; no other rehearsal checks failed. No explicit `docker login` or push was run. A different-binary upgrade, public DNS/CA issuance, rootless UID mapping and power-loss behavior remain unrun; the successful local rehearsal does not satisfy those checks. Next action: run a genuine upgrade with a distinct application binary and complete the remaining release acceptance checks before marking task 023 DONE.
-- Final verification: `git diff --check` — exit 0; `bash -n scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh` — exit 0; Python AST parse and 24-task ledger count/status assertion — passed (DONE 23, TODO 0, IN_PROGRESS 0, BLOCKED 1). Specification/backlog scope unchanged. No published application image was built or pushed; only uniquely tagged temporary rehearsal images were built and cleaned up.
+- Junie: IN_PROGRESS → BLOCKED. Tasks 022 and 024 are DONE and task 023's dependency is satisfied. Counts: DONE 23/TODO
+  0/IN_PROGRESS 0/BLOCKED 1; current task none, next task 023 after its remaining acceptance blockers are addressed.
+- Changes: updated the Compose rehearsal to accept a pre-pulled image via `INTRUVIA_REHEARSAL_IMAGE`, leave that image
+  untouched during cleanup, include the developer guide in the archive allowlist, and label its synthetic same-binary
+  replacement accurately. Updated acceptance, developer deployment and GitHub source-release guidance; historical
+  snapshot and local-image evidence remains unchanged.
+- Registry and image audit: the first Compose pull attempt exited 1 because required values in `.env.example` are blank.
+  Retried with disposable command-scoped placeholders using
+  `INTRUVIA_IMAGE=repo.strolch.li/intruvia:0.0.1 INTRUVIA_DB_PASSWORD=pull-check-unused POSTGRES_ADMIN_PASSWORD=pull-check-unused INTRUVIA_PUBLIC_ORIGIN=https://localhost:8443 docker compose --env-file deployment/.env.example -f deployment/compose.yaml pull app` —
+  exit 0. Image ID/digest: `sha256:3a43db5706491af084c3892b24860db6a4d8c6e7cff4ee16a07ea597e5035406`, Linux/amd64,
+  UID/GID 10001. All 96 libraries were compared to the assembled distribution; all six Strolch JARs passed the `2.8.0-1`
+  release manifest, and app JAR SHA-256 `12d637cdcee13a6a0927aec2b52a15fecbb18c90169cb3b946e5eccc112ff260` matched the
+  current package.
+- Acceptance: `scripts/test-deployment-tarball.sh` — exit 0. The isolated published-image Compose rehearsal exited 0;
+  sanitized archive hash `f593dc5358e45e00247e9da721b7fe0f78676c8f5406520745d4f622e26db783`; both isolated projects
+  passed HTTPS/WSS, viewer/PAT, ingestion, restart, port/security and matching DB/runtime restore checks. The simulated
+  upgrade only adds a label to the same binaries. Full output was captured at session scratch path
+  `/tmp/junie-session-261116-090008-11qu/.output.txt`; it is not a distributable project artifact.
+- Failures/unrun: the initial Compose pull parse failure was corrected; no other rehearsal checks failed. No explicit
+  `docker login` or push was run. A different-binary upgrade, public DNS/CA issuance, rootless UID mapping and
+  power-loss behavior remain unrun; the successful local rehearsal does not satisfy those checks. Next action: run a
+  genuine upgrade with a distinct application binary and complete the remaining release acceptance checks before marking
+  task 023 DONE.
+- Final verification: `git diff --check` — exit 0;
+  `bash -n scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh` — exit 0; Python AST parse and
+  24-task ledger count/status assertion — passed (DONE 23, TODO 0, IN_PROGRESS 0, BLOCKED 1). Specification/backlog
+  scope unchanged. No published application image was built or pushed; only uniquely tagged temporary rehearsal images
+  were built and cleaned up.
 
 ### 2026-11-16 — task 023 resumed for 0.0.2 upgrade validation
 
-- Junie: BLOCKED → IN_PROGRESS per user authorization to create a new `0.0.2` candidate rather than replace `0.0.1`. Counts: DONE 23/TODO 0/IN_PROGRESS 1/BLOCKED 0; current task 023, no next task while validation is active.
-- Registry check: `docker manifest inspect repo.strolch.li/intruvia:0.0.2` returned `no such manifest`; the `0.0.1` manifest is available. The build environment provides Maven 3.10.0, Java 25.0.5 and Docker 29.9.3 through the SDKMAN Java/Maven paths and Docker.
-- Scope: use an isolated copy under `target`, change only its five reactor POM versions to `0.0.2`, run `build-and-push-docker.sh --with-tests`, then pull/audit the candidate and rehearse upgrade from `0.0.1`. The checkout's POM versions and existing working changes remain untouched.
+- Junie: BLOCKED → IN_PROGRESS per user authorization to create a new `0.0.2` candidate rather than replace `0.0.1`.
+  Counts: DONE 23/TODO 0/IN_PROGRESS 1/BLOCKED 0; current task 023, no next task while validation is active.
+- Registry check: `docker manifest inspect repo.strolch.li/intruvia:0.0.2` returned `no such manifest`; the `0.0.1`
+  manifest is available. The build environment provides Maven 3.10.0, Java 25.0.5 and Docker 29.9.3 through the SDKMAN
+  Java/Maven paths and Docker.
+- Scope: use an isolated copy under `target`, change only its five reactor POM versions to `0.0.2`, run
+  `build-and-push-docker.sh --with-tests`, then pull/audit the candidate and rehearse upgrade from `0.0.1`. The
+  checkout's POM versions and existing working changes remain untouched.
 
 ### 2026-11-16 — task 023 completed after 0.0.2 upgrade validation
 
-- Junie: IN_PROGRESS → DONE after the published candidate upgrade and remaining required acceptance checks passed. Tasks 001–024 are DONE; counts: DONE 24/TODO 0/IN_PROGRESS 0/BLOCKED 0; current task none, next task none.
-- Built and pushed `repo.strolch.li/intruvia:0.0.2` from the isolated `target/intruvia-deployment-0.0.2-validation` copy after changing only that copy's five reactor POM versions. `cd target/intruvia-deployment-0.0.2-validation && JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH ./build-and-push-docker.sh --with-tests` — exit 0; five Maven modules and all 54 PostgreSQL integration tests passed. The project checkout remains at POM version `0.0.1`.
-- Registry evidence: `docker pull repo.strolch.li/intruvia:0.0.2` — exit 0. Candidate OCI index/image ID `sha256:ad9e1e72e7384918bcf1af98064043ef7f19fb345e7f287327ccc0b90ae91660`; Linux/amd64 manifest `sha256:48db4740f82df8c9bad99a953012a542e4c6e3074fbeb49e042ff798b990a864`; baseline `0.0.1` index `sha256:3a43db5706491af084c3892b24860db6a4d8c6e7cff4ee16a07ea597e5035406`, manifest `sha256:ef99daa17c5ca3367d9dc38babfedf3251a8b983dd8aeb8001f89ee0592e7d4f`. Both are Linux/amd64, user `10001:10001`; all 96 embedded libraries match their assembled distributions and the six candidate Strolch JARs pass the published-release manifest.
-- Upgrade acceptance: the isolated Compose upgrade rehearsal exited 0. Baseline/candidate app JAR hashes `12d637cdcee13a6a0927aec2b52a15fecbb18c90169cb3b946e5eccc112ff260` / `b11c6056cb2fe63ff5149b8f49ca87668ea8cb132dbf823a15eb4a15d645f25c`; the 22 `.class` entries are identical, so this validates a packaging/version upgrade, not changed code or schema migration. The `0.0.2` archive checksum is `980b5eceee4f0a03ece6de21c03c376d944f32c0d3141e160d1f21f1403f2fcb`; persisted event/receipt, PAT validity/revocation, login/WSS, database startup fingerprint, runtime secrets, credentials and coordinated restore passed. `scripts/test-deployment-tarball.sh` and required shell syntax checks passed.
-- Compatibility: the isolated rehearsal with the baseline image exited 0; the label-only fallback and restore path passed without being called a real app-binary upgrade.
-- Failures and limits: a first rehearsal assertion compared all database rows after request-side duplicate ingestion/login and failed; the startup snapshot was moved before those requests and the exact request-side row difference was not isolated. A negative same-JAR candidate check exited 1 as expected before Compose startup. Public DNS/CA, rootless UID mapping and power-loss behavior remain unrun; the local Docker daemon did not report the `name=rootless` security option. No source provenance or future tag immutability is inferred from the image digest. Specification and numbered backlog scope unchanged.
-- Final checks: full IDE project rebuild — success, no problems; Python AST parse — passed; `git diff --check` — exit 0; ledger totals and task statuses — DONE 24, TODO 0, IN_PROGRESS 0, BLOCKED 0.
+- Junie: IN_PROGRESS → DONE after the published candidate upgrade and remaining required acceptance checks passed. Tasks
+  001–024 are DONE; counts: DONE 24/TODO 0/IN_PROGRESS 0/BLOCKED 0; current task none, next task none.
+- Built and pushed `repo.strolch.li/intruvia:0.0.2` from the isolated `target/intruvia-deployment-0.0.2-validation` copy
+  after changing only that copy's five reactor POM versions.
+  `cd target/intruvia-deployment-0.0.2-validation && JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH ./build-and-push-docker.sh --with-tests` —
+  exit 0; five Maven modules and all 54 PostgreSQL integration tests passed. The project checkout remains at POM version
+  `0.0.1`.
+- Registry evidence: `docker pull repo.strolch.li/intruvia:0.0.2` — exit 0. Candidate OCI index/image ID
+  `sha256:ad9e1e72e7384918bcf1af98064043ef7f19fb345e7f287327ccc0b90ae91660`; Linux/amd64 manifest
+  `sha256:48db4740f82df8c9bad99a953012a542e4c6e3074fbeb49e042ff798b990a864`; baseline `0.0.1` index
+  `sha256:3a43db5706491af084c3892b24860db6a4d8c6e7cff4ee16a07ea597e5035406`, manifest
+  `sha256:ef99daa17c5ca3367d9dc38babfedf3251a8b983dd8aeb8001f89ee0592e7d4f`. Both are Linux/amd64, user `10001:10001`;
+  all 96 embedded libraries match their assembled distributions and the six candidate Strolch JARs pass the
+  published-release manifest.
+- Upgrade acceptance: the isolated Compose upgrade rehearsal exited 0. Baseline/candidate app JAR hashes
+  `12d637cdcee13a6a0927aec2b52a15fecbb18c90169cb3b946e5eccc112ff260` /
+  `b11c6056cb2fe63ff5149b8f49ca87668ea8cb132dbf823a15eb4a15d645f25c`; the 22 `.class` entries are identical, so this
+  validates a packaging/version upgrade, not changed code or schema migration. The `0.0.2` archive checksum is
+  `980b5eceee4f0a03ece6de21c03c376d944f32c0d3141e160d1f21f1403f2fcb`; persisted event/receipt, PAT validity/revocation,
+  login/WSS, database startup fingerprint, runtime secrets, credentials and coordinated restore passed.
+  `scripts/test-deployment-tarball.sh` and required shell syntax checks passed.
+- Compatibility: the isolated rehearsal with the baseline image exited 0; the label-only fallback and restore path
+  passed without being called a real app-binary upgrade.
+- Failures and limits: a first rehearsal assertion compared all database rows after request-side duplicate
+  ingestion/login and failed; the startup snapshot was moved before those requests and the exact request-side row
+  difference was not isolated. A negative same-JAR candidate check exited 1 as expected before Compose startup. Public
+  DNS/CA, rootless UID mapping and power-loss behavior remain unrun; the local Docker daemon did not report the
+  `name=rootless` security option. No source provenance or future tag immutability is inferred from the image digest.
+  Specification and numbered backlog scope unchanged.
+- Final checks: full IDE project rebuild — success, no problems; Python AST parse — passed; `git diff --check` — exit 0;
+  ledger totals and task statuses — DONE 24, TODO 0, IN_PROGRESS 0, BLOCKED 0.
 
 ### 2026-11-16 — task 024 reopened for release-type correction
 
-- Junie: DONE → IN_PROGRESS at the user's request. Dependency 022 remains DONE; no other task is active. Counts: DONE 23, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 024, next task none.
-- Scope: replace the unified release workflow's `updated` type with `patch`, update its regression tests and operator guide, and verify without external publication. Existing task 023 deployment evidence is unaffected.
-- Initial `git status --short` — exit 0, clean worktree. Prior task 024 source-release evidence remains historical and is not replaced.
+- Junie: DONE → IN_PROGRESS at the user's request. Dependency 022 remains DONE; no other task is active. Counts: DONE
+  23, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 024, next task none.
+- Scope: replace the unified release workflow's `updated` type with `patch`, update its regression tests and operator
+  guide, and verify without external publication. Existing task 023 deployment evidence is unaffected.
+- Initial `git status --short` — exit 0, clean worktree. Prior task 024 source-release evidence remains historical and
+  is not replaced.
 
 ### 2026-11-16 — task 024 release-type correction completed
 
-- Junie: IN_PROGRESS → DONE. Counts: DONE 24, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Dependency 022 remains DONE; task 023 deployment evidence is unaffected.
-- Changes: `scripts/release.sh` now prompts for and accepts `patch` rather than `updated`; `scripts/test-unified-release.sh` verifies plain and SNAPSHOT patch increments and rejects the old type before release actions; `docs/RELEASE.md` documents the corrected selection.
-- Reproduction: `bash scripts/test-unified-release.sh` before the fix — exit 1, because `patch` was rejected. After the fix, `bash -n scripts/release.sh scripts/test-unified-release.sh && bash scripts/test-unified-release.sh` — exit 0; `bash -n scripts/create-github-release.sh scripts/test-github-release.sh && bash scripts/test-github-release.sh` — exit 0.
-- Unrun: real PostgreSQL-backed verification and external publication; the modified release selection was exercised with isolated Git repositories and publication doubles, without a real release, image push, GitHub release or Mastodon post. Prior source-release and deployment acceptance evidence remains historical.
+- Junie: IN_PROGRESS → DONE. Counts: DONE 24, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Dependency
+  022 remains DONE; task 023 deployment evidence is unaffected.
+- Changes: `scripts/release.sh` now prompts for and accepts `patch` rather than `updated`;
+  `scripts/test-unified-release.sh` verifies plain and SNAPSHOT patch increments and rejects the old type before release
+  actions; `docs/RELEASE.md` documents the corrected selection.
+- Reproduction: `bash scripts/test-unified-release.sh` before the fix — exit 1, because `patch` was rejected. After the
+  fix, `bash -n scripts/release.sh scripts/test-unified-release.sh && bash scripts/test-unified-release.sh` — exit 0;
+  `bash -n scripts/create-github-release.sh scripts/test-github-release.sh && bash scripts/test-github-release.sh` —
+  exit 0.
+- Unrun: real PostgreSQL-backed verification and external publication; the modified release selection was exercised with
+  isolated Git repositories and publication doubles, without a real release, image push, GitHub release or Mastodon
+  post. Prior source-release and deployment acceptance evidence remains historical.
 
 ### 2026-11-17 — task 023 reopened for deployment-guide correction
 
-- Junie: DONE → IN_PROGRESS at the user's request to simplify the Compose installation instructions. Tasks 022 and 024 remain DONE; prior task 023 release and upgrade evidence is retained. Counts: DONE 23, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 023, no next task while the follow-up is active.
-- Scope: replace the embedded Python database-password generator with the specified `0.0.2` download, checksum, extraction and OpenSSL commands; remove vague trust-label wording and reconcile the remaining setup steps and password-length documentation. No release, image or application changes are in scope.
-- Release asset check: `curl -fL --max-time 30 https://github.com/eitch/intruvia/releases/download/v0.0.2/intruvia-deployment-0.0.2.tar.gz.sha256` — exit 0; the published checksum names `intruvia-deployment-0.0.2.tar.gz` and reports `ec569ac0fa98b3758f64554cc12e6819cc91a58285419cef57f1ae480fdd4292`. The release-page extractor failed to parse GitHub metadata; the asset itself was reachable.
-- Junie: IN_PROGRESS → DONE after the documentation checks passed. Counts: DONE 24, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Prior task 023 release and upgrade evidence remains unchanged.
-- Changes: updated [the deployment guide](DEPLOYMENT.md) with the requested `0.0.2` download/checksum/extraction and OpenSSL commands; removed the Python generator and stale 64-character claim; clarified one-time password generation, GNU `tar`/`sed` requirements, setup-step numbering, and concrete Docker network access restrictions.
-- Verification: `curl -fL --max-time 30 https://github.com/eitch/intruvia/releases/download/v0.0.2/intruvia-deployment-0.0.2.tar.gz.sha256` — exit 0, checksum `ec569ac0fa98b3758f64554cc12e6819cc91a58285419cef57f1ae480fdd4292`. `curl -fsSL --max-time 60 https://github.com/eitch/intruvia/releases/download/v0.0.2/intruvia-deployment-0.0.2.tar.gz | sha256sum` — exit 0, matching digest. `git diff --check` — exit 0; guide review found no old Python generator, 64-character password claim, or vague trusted-host/network wording.
-- Failed/unrun checks: the unprefixed GitHub tag page returned 404 and the release-page extractor failed to parse metadata for the `v0.0.2` page; both direct release asset URLs were reachable and the archive digest matched its published checksum. Maven/application tests were not run because this was a documentation-only correction. Public DNS/CA, rootless UID mapping and power-loss checks remain unrun as previously recorded.
+- Junie: DONE → IN_PROGRESS at the user's request to simplify the Compose installation instructions. Tasks 022 and 024
+  remain DONE; prior task 023 release and upgrade evidence is retained. Counts: DONE 23, TODO 0, IN_PROGRESS 1, BLOCKED
+  0; current task 023, no next task while the follow-up is active.
+- Scope: replace the embedded Python database-password generator with the specified `0.0.2` download, checksum,
+  extraction and OpenSSL commands; remove vague trust-label wording and reconcile the remaining setup steps and
+  password-length documentation. No release, image or application changes are in scope.
+- Release asset check:
+  `curl -fL --max-time 30 https://github.com/eitch/intruvia/releases/download/v0.0.2/intruvia-deployment-0.0.2.tar.gz.sha256` —
+  exit 0; the published checksum names `intruvia-deployment-0.0.2.tar.gz` and reports
+  `ec569ac0fa98b3758f64554cc12e6819cc91a58285419cef57f1ae480fdd4292`. The release-page extractor failed to parse GitHub
+  metadata; the asset itself was reachable.
+- Junie: IN_PROGRESS → DONE after the documentation checks passed. Counts: DONE 24, TODO 0, IN_PROGRESS 0, BLOCKED 0;
+  current and next task none. Prior task 023 release and upgrade evidence remains unchanged.
+- Changes: updated [the deployment guide](DEPLOYMENT.md) with the requested `0.0.2` download/checksum/extraction and
+  OpenSSL commands; removed the Python generator and stale 64-character claim; clarified one-time password generation,
+  GNU `tar`/`sed` requirements, setup-step numbering, and concrete Docker network access restrictions.
+- Verification:
+  `curl -fL --max-time 30 https://github.com/eitch/intruvia/releases/download/v0.0.2/intruvia-deployment-0.0.2.tar.gz.sha256` —
+  exit 0, checksum `ec569ac0fa98b3758f64554cc12e6819cc91a58285419cef57f1ae480fdd4292`.
+  `curl -fsSL --max-time 60 https://github.com/eitch/intruvia/releases/download/v0.0.2/intruvia-deployment-0.0.2.tar.gz | sha256sum` —
+  exit 0, matching digest. `git diff --check` — exit 0; guide review found no old Python generator, 64-character
+  password claim, or vague trusted-host/network wording.
+- Failed/unrun checks: the unprefixed GitHub tag page returned 404 and the release-page extractor failed to parse
+  metadata for the `v0.0.2` page; both direct release asset URLs were reachable and the archive digest matched its
+  published checksum. Maven/application tests were not run because this was a documentation-only correction. Public
+  DNS/CA, rootless UID mapping and power-loss checks remain unrun as previously recorded.
 
 ### 2026-11-17 — task 025 started
 
-- Junie: TODO → IN_PROGRESS. Verified tasks 001–024 are DONE and task 025 depends on completed task 023. Preserved existing unstaged deployment-guide and status-ledger changes. Counts: DONE 24, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 025, next task none.
-- Scope: replace Compose's first-start password file with in-memory credential generation and one-time post-initialization display; add a stopped-app runtime-locked reset; preserve initialized installations, standalone deployment and legacy password files. The specification and backlog record the security contract; implementation verification remains pending.
+- Junie: TODO → IN_PROGRESS. Verified tasks 001–024 are DONE and task 025 depends on completed task 023. Preserved
+  existing unstaged deployment-guide and status-ledger changes. Counts: DONE 24, TODO 0, IN_PROGRESS 1, BLOCKED 0;
+  current task 025, next task none.
+- Scope: replace Compose's first-start password file with in-memory credential generation and one-time
+  post-initialization display; add a stopped-app runtime-locked reset; preserve initialized installations, standalone
+  deployment and legacy password files. The specification and backlog record the security contract; implementation
+  verification remains pending.
 
 ### 2026-11-17 — task 025 completed
 
-- Junie: IN_PROGRESS → DONE. Counts: DONE 25, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Dependency 023 is DONE. Preserved existing deployment-guide and status-ledger changes; no commit or publication.
-- Changes: generate a 256-bit viewer password in memory and hash through the configured Strolch handler; print it once after successful initialization. The packaged offline reset uses the runtime lock and protected atomic replacement, preserves other users and legacy files, and prints only on success. Docker app logging uses `none`; the guide documents an attached one-off first start and reset, logging limitations, standalone compatibility and the lack of a compatible published release.
-- Checks: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH mvn -B verify` with a disposable PostgreSQL 18 database and `INTRUVIA_TEST_DB_URL`, `INTRUVIA_TEST_DB_USERNAME`, `INTRUVIA_TEST_DB_PASSWORD` set — exit 0, all five modules and 54 integration tests passed. `FirstStartProvisionerIT` verified initial login, no redisplay on restart, lock contention, replacement login and old-password rejection; `FirstStartProvisionerTest` verified generation, safe XML replacement and missing/ambiguous viewer rejection.
-- `bash -n scripts/verify-compose-startup.sh && sh -n deployment/reset-viewer-password.sh && scripts/verify-compose-startup.sh` — exit 0, built a local image, verified attached first-start one-time output, delayed database readiness, app logging isolation, state-preserving restart and offline reset. The local image was cleaned up. `mvn -B -pl intruvia-app -am -Dtest=FirstStartProvisionerTest -Dsurefire.failIfNoSpecifiedTests=false test` with the Java/Maven paths above — exit 0, six tests. IDE selected-file build succeeded; shell syntax and `git diff --check` passed.
-- Failed checks corrected: an initial targeted Maven command failed because the test filter matched no tests in dependency modules; the corrected reactor filter passed. The first attached Compose smoke using `docker compose up app` did not show the password with the `none` logging driver; the guide and smoke now use the verified attached `docker compose run` path.
-- Unrun: publication or pull of an image containing task 025, public DNS/CA, rootless UID mapping and power-loss validation. The published `0.0.2` image predates the change; no compatible released version is claimed.
+- Junie: IN_PROGRESS → DONE. Counts: DONE 25, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Dependency
+  023 is DONE. Preserved existing deployment-guide and status-ledger changes; no commit or publication.
+- Changes: generate a 256-bit viewer password in memory and hash through the configured Strolch handler; print it once
+  after successful initialization. The packaged offline reset uses the runtime lock and protected atomic replacement,
+  preserves other users and legacy files, and prints only on success. Docker app logging uses `none`; the guide
+  documents an attached one-off first start and reset, logging limitations, standalone compatibility and the lack of a
+  compatible published release.
+- Checks:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH mvn -B verify`
+  with a disposable PostgreSQL 18 database and `INTRUVIA_TEST_DB_URL`, `INTRUVIA_TEST_DB_USERNAME`,
+  `INTRUVIA_TEST_DB_PASSWORD` set — exit 0, all five modules and 54 integration tests passed. `FirstStartProvisionerIT`
+  verified initial login, no redisplay on restart, lock contention, replacement login and old-password rejection;
+  `FirstStartProvisionerTest` verified generation, safe XML replacement and missing/ambiguous viewer rejection.
+-
+`bash -n scripts/verify-compose-startup.sh && sh -n deployment/reset-viewer-password.sh && scripts/verify-compose-startup.sh` —
+exit 0, built a local image, verified attached first-start one-time output, delayed database readiness, app logging
+isolation, state-preserving restart and offline reset. The local image was cleaned up.
+`mvn -B -pl intruvia-app -am -Dtest=FirstStartProvisionerTest -Dsurefire.failIfNoSpecifiedTests=false test` with the
+Java/Maven paths above — exit 0, six tests. IDE selected-file build succeeded; shell syntax and `git diff --check`
+passed.
+- Failed checks corrected: an initial targeted Maven command failed because the test filter matched no tests in
+  dependency modules; the corrected reactor filter passed. The first attached Compose smoke using
+  `docker compose up app` did not show the password with the `none` logging driver; the guide and smoke now use the
+  verified attached `docker compose run` path.
+- Unrun: publication or pull of an image containing task 025, public DNS/CA, rootless UID mapping and power-loss
+  validation. The published `0.0.2` image predates the change; no compatible released version is claimed.
 
 ### 2026-11-17 — task 026 started
 
-- Junie: TODO → IN_PROGRESS. Verified tasks 001–025 are DONE and task 026 depends on completed tasks 023 and 025. Counts: DONE 25, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 026, next task none.
-- Scope: allow valid HTTP viewer origins for local/private testing without certificates, preserve HTTPS and exact Origin/CSRF checks, choose Secure cookies by scheme, and write actionable secret-safe startup/provisioning diagnostics to the protected persistent application log. Preserve fail-closed state and keep the one-time password out of persistent logs.
-- Existing deployment contract: Compose mounts `app_logs` at `/var/log/intruvia` and sets Docker's app logging driver to `none`; implementation and documentation must use that boundary rather than persisting console output.
+- Junie: TODO → IN_PROGRESS. Verified tasks 001–025 are DONE and task 026 depends on completed tasks 023 and 025.
+  Counts: DONE 25, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 026, next task none.
+- Scope: allow valid HTTP viewer origins for local/private testing without certificates, preserve HTTPS and exact
+  Origin/CSRF checks, choose Secure cookies by scheme, and write actionable secret-safe startup/provisioning diagnostics
+  to the protected persistent application log. Preserve fail-closed state and keep the one-time password out of
+  persistent logs.
+- Existing deployment contract: Compose mounts `app_logs` at `/var/log/intruvia` and sets Docker's app logging driver to
+  `none`; implementation and documentation must use that boundary rather than persisting console output.
 - Verification pending; no implementation files have been changed.
 
 ### 2026-11-17 — task 026 completed
 
-- Junie: IN_PROGRESS → DONE. Dependencies 023 and 025 are DONE; counts: DONE 26, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. No release, image push or changes to the user's deployment/runtime/database.
-- Changes: validated exact HTTP/HTTPS origins, including rejection of empty ports, and retained scheme-dependent session-cookie security and Origin/CSRF checks. Added stage-specific bounded protected startup diagnostics with safe nested details and stack locations; raw exception messages and one-time passwords are not persisted. Documented HTTP risks, TLS responsibility, log inspection and recovery.
-- Final PostgreSQL-backed verification: started disposable `postgres:18-bookworm` bound to `127.0.0.1:32832`, then ran `docker run --rm --network host --user "$(id -u):$(id -g)" --mount type=bind,source=/home/eitch/src/git/intruvia,target=/workspace --mount type=bind,source=/home/eitch/.m2,target=/tmp/m2 --workdir /workspace --env MAVEN_CONFIG=/tmp/m2 --env INTRUVIA_TEST_DB_URL=jdbc:postgresql://127.0.0.1:32832/intruvia_test --env INTRUVIA_TEST_DB_USERNAME=intruvia_test --env INTRUVIA_TEST_DB_PASSWORD=intruvia_test maven:3.10.0-eclipse-temurin-25 mvn -B -s /tmp/m2/settings.xml -Dmaven.repo.local=/tmp/m2/repository clean verify` — exit 0; all five modules, 55 PostgreSQL integration tests, and all unit tests passed. `FirstStartProvisionerIT` checked malformed-origin and bad-password process failures and protected log canaries, initialization/restart and HTTPS login; `ViewerSessionIT` exercised HTTP login/cookies and existing HTTPS/session/Origin/CSRF coverage. The disposable container was removed.
-- After a final safe-nested-diagnostic refinement, `docker run --rm --user "$(id -u):$(id -g)" --mount type=bind,source=/home/eitch/src/git/intruvia,target=/workspace --mount type=bind,source=/home/eitch/.m2,target=/tmp/m2 --workdir /workspace --env MAVEN_CONFIG=/tmp/m2 maven:3.10.0-eclipse-temurin-25 mvn -B -s /tmp/m2/settings.xml -Dmaven.repo.local=/tmp/m2/repository -pl intruvia-app -am -Dtest=FirstStartProvisionerTest,ViewerConfigurationTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit 0; 8 app and 1 origin tests passed. IDE project build passed without problems.
-- Compose: `INTRUVIA_IMAGE=intruvia:test INTRUVIA_PUBLIC_ORIGIN=http://localhost POSTGRES_ADMIN_USERNAME=admin POSTGRES_ADMIN_PASSWORD=dummy INTRUVIA_DB_NAME=intruvia INTRUVIA_DB_USERNAME=intruvia INTRUVIA_DB_PASSWORD=dummy docker compose -f deployment/compose.yaml config --quiet` — exit 0. `docker run --rm --network none --env INTRUVIA_PUBLIC_ORIGIN=http://localhost --mount type=bind,source=/home/eitch/src/git/intruvia/deployment/Caddyfile,target=/etc/caddy/Caddyfile,readonly caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` — exit 0; Caddy confirmed HTTP-only. `git diff --check` — exit 0.
-- Failed checks fixed: the new empty-port regression initially failed; raw exception causes initially failed existing SQL/bootstrap confidentiality assertions, and were isolated from ordinary stack traces. One full run failed `OperationalLoggingTest` because no compressed archive was found; `mvn -B -s /tmp/m2/settings.xml -Dmaven.repo.local=/tmp/m2/repository -pl intruvia-app -am -Dtest=OperationalLoggingTest -Dsurefire.failIfNoSpecifiedTests=false test` in the same Maven image passed, as did both later full verifications. No assertion was weakened.
-- Unrun: a rebuilt Compose image/end-to-end browser rehearsal and release/push were not performed; the currently published image does not contain this fix. The last full Maven run preceded the final nested-message refinement, which was covered by the targeted tests and IDE build.
+- Junie: IN_PROGRESS → DONE. Dependencies 023 and 025 are DONE; counts: DONE 26, TODO 0, IN_PROGRESS 0, BLOCKED 0;
+  current and next task none. No release, image push or changes to the user's deployment/runtime/database.
+- Changes: validated exact HTTP/HTTPS origins, including rejection of empty ports, and retained scheme-dependent
+  session-cookie security and Origin/CSRF checks. Added stage-specific bounded protected startup diagnostics with safe
+  nested details and stack locations; raw exception messages and one-time passwords are not persisted. Documented HTTP
+  risks, TLS responsibility, log inspection and recovery.
+- Final PostgreSQL-backed verification: started disposable `postgres:18-bookworm` bound to `127.0.0.1:32832`, then ran
+  `docker run --rm --network host --user "$(id -u):$(id -g)" --mount type=bind,source=/home/eitch/src/git/intruvia,target=/workspace --mount type=bind,source=/home/eitch/.m2,target=/tmp/m2 --workdir /workspace --env MAVEN_CONFIG=/tmp/m2 --env INTRUVIA_TEST_DB_URL=jdbc:postgresql://127.0.0.1:32832/intruvia_test --env INTRUVIA_TEST_DB_USERNAME=intruvia_test --env INTRUVIA_TEST_DB_PASSWORD=intruvia_test maven:3.10.0-eclipse-temurin-25 mvn -B -s /tmp/m2/settings.xml -Dmaven.repo.local=/tmp/m2/repository clean verify` —
+  exit 0; all five modules, 55 PostgreSQL integration tests, and all unit tests passed. `FirstStartProvisionerIT`
+  checked malformed-origin and bad-password process failures and protected log canaries, initialization/restart and
+  HTTPS login; `ViewerSessionIT` exercised HTTP login/cookies and existing HTTPS/session/Origin/CSRF coverage. The
+  disposable container was removed.
+- After a final safe-nested-diagnostic refinement,
+  `docker run --rm --user "$(id -u):$(id -g)" --mount type=bind,source=/home/eitch/src/git/intruvia,target=/workspace --mount type=bind,source=/home/eitch/.m2,target=/tmp/m2 --workdir /workspace --env MAVEN_CONFIG=/tmp/m2 maven:3.10.0-eclipse-temurin-25 mvn -B -s /tmp/m2/settings.xml -Dmaven.repo.local=/tmp/m2/repository -pl intruvia-app -am -Dtest=FirstStartProvisionerTest,ViewerConfigurationTest -Dsurefire.failIfNoSpecifiedTests=false test` —
+  exit 0; 8 app and 1 origin tests passed. IDE project build passed without problems.
+- Compose:
+  `INTRUVIA_IMAGE=intruvia:test INTRUVIA_PUBLIC_ORIGIN=http://localhost POSTGRES_ADMIN_USERNAME=admin POSTGRES_ADMIN_PASSWORD=dummy INTRUVIA_DB_NAME=intruvia INTRUVIA_DB_USERNAME=intruvia INTRUVIA_DB_PASSWORD=dummy docker compose -f deployment/compose.yaml config --quiet` —
+  exit 0.
+  `docker run --rm --network none --env INTRUVIA_PUBLIC_ORIGIN=http://localhost --mount type=bind,source=/home/eitch/src/git/intruvia/deployment/Caddyfile,target=/etc/caddy/Caddyfile,readonly caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` —
+  exit 0; Caddy confirmed HTTP-only. `git diff --check` — exit 0.
+- Failed checks fixed: the new empty-port regression initially failed; raw exception causes initially failed existing
+  SQL/bootstrap confidentiality assertions, and were isolated from ordinary stack traces. One full run failed
+  `OperationalLoggingTest` because no compressed archive was found;
+  `mvn -B -s /tmp/m2/settings.xml -Dmaven.repo.local=/tmp/m2/repository -pl intruvia-app -am -Dtest=OperationalLoggingTest -Dsurefire.failIfNoSpecifiedTests=false test`
+  in the same Maven image passed, as did both later full verifications. No assertion was weakened.
+- Unrun: a rebuilt Compose image/end-to-end browser rehearsal and release/push were not performed; the currently
+  published image does not contain this fix. The last full Maven run preceded the final nested-message refinement, which
+  was covered by the targeted tests and IDE build.
 
 ### 2026-11-19 — task 023 reopened for Compose database authentication
 
-- Junie: DONE → IN_PROGRESS at the user's request to fix `docker compose run --rm --no-deps -T app` failing with `Unable to verify PostgreSQL database safety`. Task 022 remains DONE and dependency 023 is satisfied. Historical task 023 release/upgrade and task 024–026 evidence remains unchanged. Counts: DONE 25, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 023, no next task while active.
-- Reproduction supplied with the issue: the Compose database healthcheck authenticates to `127.0.0.1`, which can use PostgreSQL's trusted loopback rule, while the app connects to service `db` and must authenticate through network host rules. A wrong application password can therefore appear healthy and then fail startup. The existing startup diagnostic lacks a safe, actionable authentication-specific message.
-- Scope: use the Compose database service address for readiness checks, identify PostgreSQL authentication SQLSTATEs with fixed secret-safe diagnostics, test network authentication and wrong-password health behavior in disposable resources, and document existing-volume credential persistence and safe operator recovery. No database volume, credential, running app, runtime or published image is changed.
-- At reopening, verification was pending and no implementation files had yet been edited. The next eligible work was the task 023 authentication follow-up.
+- Junie: DONE → IN_PROGRESS at the user's request to fix `docker compose run --rm --no-deps -T app` failing with
+  `Unable to verify PostgreSQL database safety`. Task 022 remains DONE and dependency 023 is satisfied. Historical task
+  023 release/upgrade and task 024–026 evidence remains unchanged. Counts: DONE 25, TODO 0, IN_PROGRESS 1, BLOCKED 0;
+  current task 023, no next task while active.
+- Reproduction supplied with the issue: the Compose database healthcheck authenticates to `127.0.0.1`, which can use
+  PostgreSQL's trusted loopback rule, while the app connects to service `db` and must authenticate through network host
+  rules. A wrong application password can therefore appear healthy and then fail startup. The existing startup
+  diagnostic lacks a safe, actionable authentication-specific message.
+- Scope: use the Compose database service address for readiness checks, identify PostgreSQL authentication SQLSTATEs
+  with fixed secret-safe diagnostics, test network authentication and wrong-password health behavior in disposable
+  resources, and document existing-volume credential persistence and safe operator recovery. No database volume,
+  credential, running app, runtime or published image is changed.
+- At reopening, verification was pending and no implementation files had yet been edited. The next eligible work was the
+  task 023 authentication follow-up.
 
 ### Task 023 Compose auth fix completed (2026-11-19)
 
-- Junie: IN_PROGRESS → DONE after the follow-up acceptance passed. Tasks 022 and 024–026 remain DONE, and the historical task 023 release/upgrade evidence above and in prior execution entries is retained. Counts: DONE 26 / 26, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: the Compose database healthcheck and disposable network smoke now authenticate to host `db`; database authentication SQLSTATEs `28000`/`28P01` produce a fixed diagnostic naming standalone and Compose setting keys without retaining SQL exception details. Added direct wrong-password and Compose retained-volume health/app-start rejection checks. Documented `.env` persistence and safe interactive role-password repair without deleting the database volume.
-- Pre-fix reproduction: `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -Dit.test=DeploymentDatabaseIT,FirstStartProvisionerIT` — exit 1 as expected; authentication failures still exposed only the generic safety-verification message. After the fix, the same command — exit 0 on PostgreSQL 18.7; `DeploymentDatabaseIT` (6 tests) and `FirstStartProvisionerIT` (3 tests) passed, all five Maven modules built, and 19 app unit tests passed.
-- `scripts/verify-compose-postgres.sh` — exit 0; initialization, dedicated role, SCRAM and intentionally wrong-password network authentication checks passed. `scripts/verify-compose-startup.sh` — final run exit 0 against local image `sha256:f63cd318bbaf62c282fea862316095b400b66f478bb878ba2897c1011ee85bc0`; normal delayed initialization, app startup, restart and offline password reset passed, then the retained test volume became unhealthy with the wrong `.env` password and Compose blocked dependent app startup. Temporary image, containers, network and volumes were cleaned up.
-- Failed check retained: the first Compose startup smoke exited 1 because its test-only healthcheck override set `start_period: 0s`, marking the intentionally delayed 10-second database initialization unhealthy. Restored a 30-second start grace and extended the deliberate wrong-password wait to 60 seconds; subsequent Compose smoke runs passed.
-- Final checks: `bash -n scripts/verify-compose-postgres.sh scripts/verify-compose-startup.sh` — exit 0; `INTRUVIA_IMAGE=intruvia:test INTRUVIA_PUBLIC_ORIGIN=http://localhost POSTGRES_ADMIN_USERNAME=admin POSTGRES_ADMIN_PASSWORD=dummy INTRUVIA_DB_NAME=intruvia INTRUVIA_DB_USERNAME=intruvia INTRUVIA_DB_PASSWORD=dummy docker compose -f deployment/compose.yaml config --quiet` — exit 0; `git diff --check` — exit 0.
-- Unrun/not changed: no unfiltered full PostgreSQL integration suite, published image build/push or release was performed. No user database, credential, running app, runtime or published image was accessed or changed; only isolated disposable test resources were used.
+- Junie: IN_PROGRESS → DONE after the follow-up acceptance passed. Tasks 022 and 024–026 remain DONE, and the historical
+  task 023 release/upgrade evidence above and in prior execution entries is retained. Counts: DONE 26 / 26, TODO 0,
+  IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: the Compose database healthcheck and disposable network smoke now authenticate to host `db`; database
+  authentication SQLSTATEs `28000`/`28P01` produce a fixed diagnostic naming standalone and Compose setting keys without
+  retaining SQL exception details. Added direct wrong-password and Compose retained-volume health/app-start rejection
+  checks. Documented `.env` persistence and safe interactive role-password repair without deleting the database volume.
+- Pre-fix reproduction:
+  `JAVA_HOME=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem PATH=/home/eitch/.sdkman/candidates/java/25.0.5.0+8-tem/bin:/home/eitch/.sdkman/candidates/maven/3.10.0/bin:$PATH scripts/verify-postgresql.sh -Dit.test=DeploymentDatabaseIT,FirstStartProvisionerIT` —
+  exit 1 as expected; authentication failures still exposed only the generic safety-verification message. After the fix,
+  the same command — exit 0 on PostgreSQL 18.7; `DeploymentDatabaseIT` (6 tests) and `FirstStartProvisionerIT` (3 tests)
+  passed, all five Maven modules built, and 19 app unit tests passed.
+- `scripts/verify-compose-postgres.sh` — exit 0; initialization, dedicated role, SCRAM and intentionally wrong-password
+  network authentication checks passed. `scripts/verify-compose-startup.sh` — final run exit 0 against local image
+  `sha256:f63cd318bbaf62c282fea862316095b400b66f478bb878ba2897c1011ee85bc0`; normal delayed initialization, app startup,
+  restart and offline password reset passed, then the retained test volume became unhealthy with the wrong `.env`
+  password and Compose blocked dependent app startup. Temporary image, containers, network and volumes were cleaned up.
+- Failed check retained: the first Compose startup smoke exited 1 because its test-only healthcheck override set
+  `start_period: 0s`, marking the intentionally delayed 10-second database initialization unhealthy. Restored a
+  30-second start grace and extended the deliberate wrong-password wait to 60 seconds; subsequent Compose smoke runs
+  passed.
+- Final checks: `bash -n scripts/verify-compose-postgres.sh scripts/verify-compose-startup.sh` — exit 0;
+  `INTRUVIA_IMAGE=intruvia:test INTRUVIA_PUBLIC_ORIGIN=http://localhost POSTGRES_ADMIN_USERNAME=admin POSTGRES_ADMIN_PASSWORD=dummy INTRUVIA_DB_NAME=intruvia INTRUVIA_DB_USERNAME=intruvia INTRUVIA_DB_PASSWORD=dummy docker compose -f deployment/compose.yaml config --quiet` —
+  exit 0; `git diff --check` — exit 0.
+- Unrun/not changed: no unfiltered full PostgreSQL integration suite, published image build/push or release was
+  performed. No user database, credential, running app, runtime or published image was accessed or changed; only
+  isolated disposable test resources were used.
 
 ### 2026-11-19 — task 027 started
 
-- Junie: TODO → IN_PROGRESS. Verified tasks 023 and 024 are DONE and task 027 depends on both. Counts: DONE 26, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 027, next task none.
-- Scope: publish one built image as major, minor and full-version tags from both Docker publication workflows; preserve version qualifiers on every tag and never use `latest`. Keep unified-release full-version immutability preflight and report already completed tag pushes after a partial failure.
-- Initial `git status --short` — exit 0, clean worktree. Implementation and acceptance checks pending; no image was built or pushed.
+- Junie: TODO → IN_PROGRESS. Verified tasks 023 and 024 are DONE and task 027 depends on both. Counts: DONE 26, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 027, next task none.
+- Scope: publish one built image as major, minor and full-version tags from both Docker publication workflows; preserve
+  version qualifiers on every tag and never use `latest`. Keep unified-release full-version immutability preflight and
+  report already completed tag pushes after a partial failure.
+- Initial `git status --short` — exit 0, clean worktree. Implementation and acceptance checks pending; no image was
+  built or pushed.
 
 ### 2026-11-19 — task 027 completed
 
-- Junie: IN_PROGRESS → DONE after the version-tagging acceptance checks passed. Tasks 001–027 are complete; counts: DONE 27 / 27, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Dependencies 023 and 024 are DONE.
-- Changes: `scripts/release-config.sh` strictly derives the major, major.minor and full-version Docker tags, preserving qualifiers on all three. `build-and-push-docker.sh` and `scripts/release.sh` build once, tag aliases and push every reference; no path creates or pushes `latest`. The unified workflow keeps its full-version registry preflight and reports successful earlier pushes on a later failure. Updated `README.md` and `docs/RELEASE.md` with the tag policy and partial-recovery guidance.
-- Verification: `bash -n build-and-push-docker.sh scripts/release-config.sh scripts/release.sh scripts/test-release-workflow.sh scripts/test-unified-release.sh` — exit 0. `scripts/test-release-workflow.sh` — exit 0; stable and `-SNAPSHOT` three-tag publication, no `latest`, invalid versions, and tag/push failures verified with Docker doubles. `bash scripts/test-unified-release.sh` — exit 0; major/minor/full release tags, full-version preflight, tag failure and partial-push reporting verified with isolated Git repositories and publication doubles.
-- Additional checks: `source scripts/release-config.sh && printf '%s\n' "${INTRUVIA_IMAGE_REFERENCES[@]}"` — exit 0; current `0.0.7-SNAPSHOT` POM derived `repo.strolch.li/intruvia:0-SNAPSHOT`, `repo.strolch.li/intruvia:0.0-SNAPSHOT`, and `repo.strolch.li/intruvia:0.0.7-SNAPSHOT`. `git diff --check` — exit 0.
-- Test corrections: the first standalone run exposed a stale invalid-version fixture still substituting the prior `2.3.4-test` version; the first unified run exposed expected logs that omitted the new local alias tags. Both fixtures were corrected, and both complete suites passed afterward. The final status-ledger edit caused `git diff --check` to exit 2 with `docs/INTRUVIA_BACKLOG_STATUS.md:865: new blank line at EOF`; the extra blank line was removed before final whitespace verification.
-- Unrun/not changed: no actual Docker image build, registry push, unified release, PostgreSQL/Maven suite, or GitHub publication was performed. All workflow tests used isolated fixtures and command doubles; no user runtime or published image was accessed or changed.
+- Junie: IN_PROGRESS → DONE after the version-tagging acceptance checks passed. Tasks 001–027 are complete; counts: DONE
+  27 / 27, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Dependencies 023 and 024 are DONE.
+- Changes: `scripts/release-config.sh` strictly derives the major, major.minor and full-version Docker tags, preserving
+  qualifiers on all three. `build-and-push-docker.sh` and `scripts/release.sh` build once, tag aliases and push every
+  reference; no path creates or pushes `latest`. The unified workflow keeps its full-version registry preflight and
+  reports successful earlier pushes on a later failure. Updated `README.md` and `docs/RELEASE.md` with the tag policy
+  and partial-recovery guidance.
+- Verification:
+  `bash -n build-and-push-docker.sh scripts/release-config.sh scripts/release.sh scripts/test-release-workflow.sh scripts/test-unified-release.sh` —
+  exit 0. `scripts/test-release-workflow.sh` — exit 0; stable and `-SNAPSHOT` three-tag publication, no `latest`,
+  invalid versions, and tag/push failures verified with Docker doubles. `bash scripts/test-unified-release.sh` — exit 0;
+  major/minor/full release tags, full-version preflight, tag failure and partial-push reporting verified with isolated
+  Git repositories and publication doubles.
+- Additional checks: `source scripts/release-config.sh && printf '%s\n' "${INTRUVIA_IMAGE_REFERENCES[@]}"` — exit 0;
+  current `0.0.7-SNAPSHOT` POM derived `repo.strolch.li/intruvia:0-SNAPSHOT`, `repo.strolch.li/intruvia:0.0-SNAPSHOT`,
+  and `repo.strolch.li/intruvia:0.0.7-SNAPSHOT`. `git diff --check` — exit 0.
+- Test corrections: the first standalone run exposed a stale invalid-version fixture still substituting the prior
+  `2.3.4-test` version; the first unified run exposed expected logs that omitted the new local alias tags. Both fixtures
+  were corrected, and both complete suites passed afterward. The final status-ledger edit caused `git diff --check` to
+  exit 2 with `docs/INTRUVIA_BACKLOG_STATUS.md:865: new blank line at EOF`; the extra blank line was removed before
+  final whitespace verification.
+- Unrun/not changed: no actual Docker image build, registry push, unified release, PostgreSQL/Maven suite, or GitHub
+  publication was performed. All workflow tests used isolated fixtures and command doubles; no user runtime or published
+  image was accessed or changed.
 
 ### 2026-11-19 — task 027 reopened for stable `latest` tag
 
-- Junie: DONE → IN_PROGRESS at the user's request to publish `latest` for fixed versions while ensuring SNAPSHOT versions never receive it. Tasks 023 and 024 remain DONE and satisfy task 027 dependencies. Counts: DONE 26 / 27, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 027, next task none.
-- Prior task 027 implementation, tests and completion evidence above are retained. Updated scope: add and push `latest` for non-SNAPSHOT versions in both standalone and unified release workflows; keep all three version-derived tags; omit `latest` for case-insensitive `-SNAPSHOT` suffixes. Verification pending; no actual image build or publication is authorized.
+- Junie: DONE → IN_PROGRESS at the user's request to publish `latest` for fixed versions while ensuring SNAPSHOT
+  versions never receive it. Tasks 023 and 024 remain DONE and satisfy task 027 dependencies. Counts: DONE 26 / 27, TODO
+  0, IN_PROGRESS 1, BLOCKED 0; current task 027, next task none.
+- Prior task 027 implementation, tests and completion evidence above are retained. Updated scope: add and push `latest`
+  for non-SNAPSHOT versions in both standalone and unified release workflows; keep all three version-derived tags; omit
+  `latest` for case-insensitive `-SNAPSHOT` suffixes. Verification pending; no actual image build or publication is
+  authorized.
 
 ### 2026-11-19 — task 027 stable `latest` tag follow-up completed
 
-- Junie: IN_PROGRESS → DONE after the follow-up acceptance checks passed. Counts: DONE 27 / 27, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Dependencies 023 and 024 remain DONE; earlier task 027 completion evidence above is retained.
-- Changes: shared tag derivation now appends `latest` to the three version-derived tags unless the version ends in `-SNAPSHOT` (case-insensitive). Both workflows tag and push `latest` last for eligible versions; unified full-version preflight and completed-push reporting remain intact. README and release guidance document `latest` mutability and recovery.
-- Verification: `bash -n build-and-push-docker.sh scripts/release-config.sh scripts/release.sh scripts/test-release-workflow.sh scripts/test-unified-release.sh` — exit 0. `scripts/test-release-workflow.sh` — exit 0; stable, qualified non-SNAPSHOT, standard and mixed-case SNAPSHOT tag sets, order, and latest tag/push failures passed with command doubles. `bash scripts/test-unified-release.sh` — exit 0; four-tag stable publication, full-version preflight, tag failure and latest partial-push reporting passed in isolated repositories.
-- Additional checks: `source scripts/release-config.sh && ... intruvia_image_tags_for_version 0.0.8 ...` — exit 0, stable tags `0`, `0.0`, `0.0.8`, `latest`; current `0.0.7-SNAPSHOT` POM tags are `0-SNAPSHOT`, `0.0-SNAPSHOT`, `0.0.7-SNAPSHOT`, without `latest`. `git diff --check` — exit 0.
-- Test correction retained: the first unified suite rerun failed because bundle/branch/tag failure expectations omitted the new local `latest` tag step. Updated those expected logs; the complete suite passed on rerun. No assertion was weakened.
-- Unrun/not changed: no actual Docker image build, registry push, unified release, Maven/PostgreSQL suite, or GitHub publication was performed. All workflow tests used isolated fixtures and command doubles; no user runtime or published image was accessed or changed.
+- Junie: IN_PROGRESS → DONE after the follow-up acceptance checks passed. Counts: DONE 27 / 27, TODO 0, IN_PROGRESS 0,
+  BLOCKED 0; current and next task none. Dependencies 023 and 024 remain DONE; earlier task 027 completion evidence
+  above is retained.
+- Changes: shared tag derivation now appends `latest` to the three version-derived tags unless the version ends in
+  `-SNAPSHOT` (case-insensitive). Both workflows tag and push `latest` last for eligible versions; unified full-version
+  preflight and completed-push reporting remain intact. README and release guidance document `latest` mutability and
+  recovery.
+- Verification:
+  `bash -n build-and-push-docker.sh scripts/release-config.sh scripts/release.sh scripts/test-release-workflow.sh scripts/test-unified-release.sh` —
+  exit 0. `scripts/test-release-workflow.sh` — exit 0; stable, qualified non-SNAPSHOT, standard and mixed-case SNAPSHOT
+  tag sets, order, and latest tag/push failures passed with command doubles. `bash scripts/test-unified-release.sh` —
+  exit 0; four-tag stable publication, full-version preflight, tag failure and latest partial-push reporting passed in
+  isolated repositories.
+- Additional checks: `source scripts/release-config.sh && ... intruvia_image_tags_for_version 0.0.8 ...` — exit 0,
+  stable tags `0`, `0.0`, `0.0.8`, `latest`; current `0.0.7-SNAPSHOT` POM tags are `0-SNAPSHOT`, `0.0-SNAPSHOT`,
+  `0.0.7-SNAPSHOT`, without `latest`. `git diff --check` — exit 0.
+- Test correction retained: the first unified suite rerun failed because bundle/branch/tag failure expectations omitted
+  the new local `latest` tag step. Updated those expected logs; the complete suite passed on rerun. No assertion was
+  weakened.
+- Unrun/not changed: no actual Docker image build, registry push, unified release, Maven/PostgreSQL suite, or GitHub
+  publication was performed. All workflow tests used isolated fixtures and command doubles; no user runtime or published
+  image was accessed or changed.
 
 ### 2026-11-19 — task 023 reopened for local bind storage
 
-- Junie: DONE → IN_PROGRESS at the user's request to avoid Compose named volumes and include ready-to-use local storage directories in the extracted bundle. Dependency 022 remains DONE; prior task 023 release, upgrade, database-authentication and guide evidence is retained. Counts: DONE 26 / 27, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 023, no next task while active.
-- Scope: replace Compose named volumes with protected bundle-relative bind directories, prepare application directory ownership before service startup, extend archive and Compose first-start/restart/persistence checks, document previous named-volume migration, and update the specification/backlog contract. Preserve standalone deployment and do not alter existing installations or published artifacts.
-- Initial `git status` was clean; this follow-up changes only the source bundle and documentation, not any existing Compose service, volume, database, runtime or published image.
+- Junie: DONE → IN_PROGRESS at the user's request to avoid Compose named volumes and include ready-to-use local storage
+  directories in the extracted bundle. Dependency 022 remains DONE; prior task 023 release, upgrade,
+  database-authentication and guide evidence is retained. Counts: DONE 26 / 27, TODO 0, IN_PROGRESS 1, BLOCKED 0;
+  current task 023, no next task while active.
+- Scope: replace Compose named volumes with protected bundle-relative bind directories, prepare application directory
+  ownership before service startup, extend archive and Compose first-start/restart/persistence checks, document previous
+  named-volume migration, and update the specification/backlog contract. Preserve standalone deployment and do not alter
+  existing installations or published artifacts.
+- Initial `git status` was clean; this follow-up changes only the source bundle and documentation, not any existing
+  Compose service, volume, database, runtime or published image.
 
 ### 2026-11-19 — task 023 local bind-storage follow-up completed
 
-- Junie: IN_PROGRESS → DONE after the follow-up acceptance checks. Dependency 022 remains DONE; prior task 023 evidence is retained. Counts: DONE 27 / 27, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: Compose persistent state now uses protected local bind directories included empty in the extracted archive; a one-shot initializer prepares application runtime/log/secret directory ownership. Archive and extracted Compose checks cover the mount type, directory modes, first start, restart and persistence. Deployment and recovery guidance documents safe offline copying of previous named volumes, and project specification/backlog requirements are aligned.
-- Verification: `for script in scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh scripts/verify-compose-startup.sh; do bash -n "$script" || exit; done` — exit 0; `bash scripts/test-deployment-tarball.sh` — exit 0, including checksums, allowlisted archive contents, packaged empty directories and protected modes; `bash scripts/verify-compose-startup.sh` — exit 0, including fresh extracted bind mounts, first start, restart and persistent app/database data; IDE project build — successful with no problems; `git diff --check` — exit 0.
-- Failed/unrun checks: `mvn -B -o verify` could not start (exit 127, `mvn: command not found`); the IDE build passed. No live legacy-volume migration or release/image publication was performed, and no existing installation was changed.
+- Junie: IN_PROGRESS → DONE after the follow-up acceptance checks. Dependency 022 remains DONE; prior task 023 evidence
+  is retained. Counts: DONE 27 / 27, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: Compose persistent state now uses protected local bind directories included empty in the extracted archive; a
+  one-shot initializer prepares application runtime/log/secret directory ownership. Archive and extracted Compose checks
+  cover the mount type, directory modes, first start, restart and persistence. Deployment and recovery guidance
+  documents safe offline copying of previous named volumes, and project specification/backlog requirements are aligned.
+- Verification:
+  `for script in scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh scripts/verify-compose-startup.sh; do bash -n "$script" || exit; done` —
+  exit 0; `bash scripts/test-deployment-tarball.sh` — exit 0, including checksums, allowlisted archive contents,
+  packaged empty directories and protected modes; `bash scripts/verify-compose-startup.sh` — exit 0, including fresh
+  extracted bind mounts, first start, restart and persistent app/database data; IDE project build — successful with no
+  problems; `git diff --check` — exit 0.
+- Failed/unrun checks: `mvn -B -o verify` could not start (exit 127, `mvn: command not found`); the IDE build passed. No
+  live legacy-volume migration or release/image publication was performed, and no existing installation was changed.
 
 ### 2026-11-19 — task 024 reopened for optional release verification
 
-- Junie: DONE → IN_PROGRESS at the user's request to make release verification/tests opt-in by default. Dependency 022 remains DONE; previous task 024 acceptance evidence is retained. Counts: DONE 26 / 27, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 024, no next task while active.
-- Scope: default the unified release to a fresh `mvn clean package -DskipTests` build, keep PostgreSQL-backed verification available through `--with-tests`, and preserve release preflights, explicit approval, publication ordering and recovery behavior. No actual release or publication is authorized.
+- Junie: DONE → IN_PROGRESS at the user's request to make release verification/tests opt-in by default. Dependency 022
+  remains DONE; previous task 024 acceptance evidence is retained. Counts: DONE 26 / 27, TODO 0, IN_PROGRESS 1, BLOCKED
+  0; current task 024, no next task while active.
+- Scope: default the unified release to a fresh `mvn clean package -DskipTests` build, keep PostgreSQL-backed
+  verification available through `--with-tests`, and preserve release preflights, explicit approval, publication
+  ordering and recovery behavior. No actual release or publication is authorized.
 
 ### 2026-11-19 — task 024 optional release verification completed
 
-- Junie: IN_PROGRESS → DONE after the follow-up checks passed. Dependencies 022 and 023 remain DONE; prior task 024 evidence is retained. Counts: DONE 27 / 27, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: `scripts/release.sh` defaults to rebuilding with `mvn clean package -DskipTests` and accepts `--with-tests` for PostgreSQL-backed verification. The isolated release regression covers both modes, invalid options and packaging/verification failure short-circuiting. `docs/RELEASE.md` and task 024 acceptance criteria now explain the default, opt-in and requirement that test skipping does not replace release acceptance.
-- Verification: `bash -n build-and-push-docker.sh scripts/release-config.sh scripts/release.sh scripts/test-release-workflow.sh scripts/test-unified-release.sh` — exit 0; `bash scripts/test-unified-release.sh` — exit 0, covering default packaging, opt-in PostgreSQL verification, invalid options and failure short-circuiting in isolated repositories; `bash scripts/test-release-workflow.sh` — exit 0; IDE project build — successful with no problems; `git diff --check` — exit 0.
-- Test correction: the first `bash scripts/test-unified-release.sh` run failed because the existing success fixture still expected unconditional verification. Updated it to assert the selected build mode; the complete rerun exited 0, and no assertion was weakened.
-- Unrun/not changed: no actual Docker image build, registry push, unified release, Maven/PostgreSQL verification run, GitHub publication or image publication was performed.
+- Junie: IN_PROGRESS → DONE after the follow-up checks passed. Dependencies 022 and 023 remain DONE; prior task 024
+  evidence is retained. Counts: DONE 27 / 27, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: `scripts/release.sh` defaults to rebuilding with `mvn clean package -DskipTests` and accepts `--with-tests`
+  for PostgreSQL-backed verification. The isolated release regression covers both modes, invalid options and
+  packaging/verification failure short-circuiting. `docs/RELEASE.md` and task 024 acceptance criteria now explain the
+  default, opt-in and requirement that test skipping does not replace release acceptance.
+- Verification:
+  `bash -n build-and-push-docker.sh scripts/release-config.sh scripts/release.sh scripts/test-release-workflow.sh scripts/test-unified-release.sh` —
+  exit 0; `bash scripts/test-unified-release.sh` — exit 0, covering default packaging, opt-in PostgreSQL verification,
+  invalid options and failure short-circuiting in isolated repositories; `bash scripts/test-release-workflow.sh` — exit
+  0; IDE project build — successful with no problems; `git diff --check` — exit 0.
+- Test correction: the first `bash scripts/test-unified-release.sh` run failed because the existing success fixture
+  still expected unconditional verification. Updated it to assert the selected build mode; the complete rerun exited 0,
+  and no assertion was weakened.
+- Unrun/not changed: no actual Docker image build, registry push, unified release, Maven/PostgreSQL verification run,
+  GitHub publication or image publication was performed.
 
 ### 2026-11-19 — task 023 reopened for first-install administration
 
-- Junie: DONE → IN_PROGRESS at the user's request to make a fresh Compose installation administrable from the UI without runtime file edits. Dependency 022 remains DONE; tasks 024–027 remain DONE and prior task 023 deployment, storage, authentication and release evidence is retained. The stale task 023 ledger row was reconciled with its prior completion before this reopening. Counts: DONE 26 / 27, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 023, no next task while active.
-- Scope: provision the initial account with administrator and viewer access; provide authenticated, privilege-checked, CSRF-protected browser management of viewer users, machine identities and scoped Strolch PATs; persist identity mappings safely and reflect updates immediately in ingestion; preserve existing initialized installations without automatic privilege elevation. No live deployment, database, runtime or published image is changed.
+- Junie: DONE → IN_PROGRESS at the user's request to make a fresh Compose installation administrable from the UI without
+  runtime file edits. Dependency 022 remains DONE; tasks 024–027 remain DONE and prior task 023 deployment, storage,
+  authentication and release evidence is retained. The stale task 023 ledger row was reconciled with its prior
+  completion before this reopening. Counts: DONE 26 / 27, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 023, no next
+  task while active.
+- Scope: provision the initial account with administrator and viewer access; provide authenticated, privilege-checked,
+  CSRF-protected browser management of viewer users, machine identities and scoped Strolch PATs; persist identity
+  mappings safely and reflect updates immediately in ingestion; preserve existing initialized installations without
+  automatic privilege elevation. No live deployment, database, runtime or published image is changed.
 - Implementation and Maven-backed acceptance checks pending at reopening.
 
 ### 2026-11-19 — task 023 first-install administration follow-up blocked
 
-- Junie: IN_PROGRESS → BLOCKED because the required Maven-backed tests cannot run in this environment. Counts: DONE 26 / 27, TODO 0, IN_PROGRESS 0, BLOCKED 1; task 023 remains the current blocked task, with no next task.
-- Changes: fresh Compose provisioning now creates `admin` with `Viewer`, `Admin` and `TokenOperator` roles; the existing reset path targets the initial account while retaining the legacy command alias and viewer fallback. Added administrator-only REST operations and UI flows for viewer accounts, Producer machines, persistent live identity mappings, and one-time ingest-scoped PAT issue/rotation/revocation. Existing initialized installations are not promoted or overwritten. Updated deployment guidance, README, specification and backlog; prior task 023/025 evidence is retained.
-- Verification: IDE project build — successful with no reported problems; Java IDE inspections — no errors; UI IDE inspections — no errors in `AdminPage.js`, with weak existing form-field/promise warnings in `app.js`; `git diff --check` — exit 0 after correcting one whitespace issue.
-- Failed/unrun: `mvn -B -o -pl intruvia-app -Dtest=FirstStartProvisionerTest test` — exit 127, `mvn: command not found`. The new PostgreSQL-backed `FirstStartProvisionerIT` and `ViewerSessionIT` administration scenarios, Compose startup smoke, and browser interaction smoke remain unrun; no release, image build/push or live deployment was performed.
-- Blocker and next action: provide Maven 3.10+ and the required PostgreSQL test service, then run the targeted first-start and viewer/admin integration tests (including restart, CSRF, user operations, token scope/revocation and live mapping persistence). Resolve any failures before changing task 023 from BLOCKED to DONE.
+- Junie: IN_PROGRESS → BLOCKED because the required Maven-backed tests cannot run in this environment. Counts: DONE 26 /
+  27, TODO 0, IN_PROGRESS 0, BLOCKED 1; task 023 remains the current blocked task, with no next task.
+- Changes: fresh Compose provisioning now creates `admin` with `Viewer`, `Admin` and `TokenOperator` roles; the existing
+  reset path targets the initial account while retaining the legacy command alias and viewer fallback. Added
+  administrator-only REST operations and UI flows for viewer accounts, Producer machines, persistent live identity
+  mappings, and one-time ingest-scoped PAT issue/rotation/revocation. Existing initialized installations are not
+  promoted or overwritten. Updated deployment guidance, README, specification and backlog; prior task 023/025 evidence
+  is retained.
+- Verification: IDE project build — successful with no reported problems; Java IDE inspections — no errors; UI IDE
+  inspections — no errors in `AdminPage.js`, with weak existing form-field/promise warnings in `app.js`;
+  `git diff --check` — exit 0 after correcting one whitespace issue.
+- Failed/unrun: `mvn -B -o -pl intruvia-app -Dtest=FirstStartProvisionerTest test` — exit 127, `mvn: command not found`.
+  The new PostgreSQL-backed `FirstStartProvisionerIT` and `ViewerSessionIT` administration scenarios, Compose startup
+  smoke, and browser interaction smoke remain unrun; no release, image build/push or live deployment was performed.
+- Blocker and next action: provide Maven 3.10+ and the required PostgreSQL test service, then run the targeted
+  first-start and viewer/admin integration tests (including restart, CSRF, user operations, token scope/revocation and
+  live mapping persistence). Resolve any failures before changing task 023 from BLOCKED to DONE.
 
 ### 2026-11-20 — task 023 reopened for acceptance retry
 
-- Junie: BLOCKED → IN_PROGRESS at the user's request after the JDK/Maven instructions in `AGENTS.md` were updated. Task 022 remains DONE and dependencies are satisfied; prior implementation and failed/unrun evidence above is retained. Counts: DONE 26 / 27, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 023, no next task while active.
-- Scope: retry task 023's pending first-start/admin Maven and PostgreSQL acceptance, plus Compose smoke and browser interaction checks where feasible. Preserve the existing implementation and all other working-tree changes; do not touch an existing installation or publish an image/release.
+- Junie: BLOCKED → IN_PROGRESS at the user's request after the JDK/Maven instructions in `AGENTS.md` were updated. Task
+  022 remains DONE and dependencies are satisfied; prior implementation and failed/unrun evidence above is retained.
+  Counts: DONE 26 / 27, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 023, no next task while active.
+- Scope: retry task 023's pending first-start/admin Maven and PostgreSQL acceptance, plus Compose smoke and browser
+  interaction checks where feasible. Preserve the existing implementation and all other working-tree changes; do not
+  touch an existing installation or publish an image/release.
 - Toolchain verification: OpenJDK 25.0.5 (Temurin), Maven 3.10.0; selected through SDKMAN as required by `AGENTS.md`.
 
 ### 2026-11-20 — task 023 first-install administration acceptance completed
 
-- Junie: IN_PROGRESS → DONE after all remaining acceptance checks passed. Counts: DONE 27 / 27, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Earlier task 023 and the previous blocked administration attempt are retained above.
-- Fixes validated: Strolch account creation generates the user ID, so viewer and machine `UserRep` instances leave it unset; Admin account CRUD uses `UserAccessPrivilege`, while PAT target checks retain tuple-aware `UserAccessPrivilege`. Browser verification exposed and fixed non-submitting password, machine-identity and token-rotation buttons.
-- PostgreSQL acceptance: `scripts/verify-postgresql.sh` — exit 0 on PostgreSQL 18.7 with OpenJDK 25.0.5 and Maven 3.10.0; all five modules and 56 tests passed with no failures, errors or skips. This covers first-start provisioning, admin login, user and machine operations, scoped tokens, CSRF/origin boundaries, live mappings and persistence/restart checks.
-- Browser acceptance: `bash docs/verification/run-deployment-admin-browser.sh` — exit 0; real Jetty/Strolch/PostgreSQL fixture and Chromium 157.0.8103.79 passed admin/viewer access, viewer account lifecycle and password login, machine creation/mapping, one-time scoped token display, rotation/revocation, machine removal, CSRF headers, and no JavaScript errors or external requests. See browser report (historical output retained in Git history).
-- Deployment checks: `for script in scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh scripts/verify-compose-startup.sh docs/verification/run-deployment-admin-browser.sh; do bash -n "$script" || exit; done && bash scripts/test-deployment-tarball.sh && bash scripts/verify-compose-startup.sh` — exit 0; archive checksums/allowlist/protected bind directories, Compose fresh start, restart and persistent state passed. Full IDE rebuild succeeded with no problems; `git diff --check` passed after this ledger update.
-- Corrected failed attempts: initial PostgreSQL admin operations exposed incorrect Strolch privilege policy and preassigned user IDs; fixed without weakening assertions. Browser runner initially hit SDKMAN `ZSH_VERSION` under nounset and a stale repeated-status wait; both harness issues were fixed, then the complete browser scenario passed. No assertions were weakened.
-- Unrun/not changed: no browser walkthrough against a published Compose image, live legacy-volume migration, registry image build/push, release or production deployment was performed. Only isolated disposable test databases/containers were used; no existing installation or user runtime was touched.
+- Junie: IN_PROGRESS → DONE after all remaining acceptance checks passed. Counts: DONE 27 / 27, TODO 0, IN_PROGRESS 0,
+  BLOCKED 0; current and next task none. Earlier task 023 and the previous blocked administration attempt are retained
+  above.
+- Fixes validated: Strolch account creation generates the user ID, so viewer and machine `UserRep` instances leave it
+  unset; Admin account CRUD uses `UserAccessPrivilege`, while PAT target checks retain tuple-aware
+  `UserAccessPrivilege`. Browser verification exposed and fixed non-submitting password, machine-identity and
+  token-rotation buttons.
+- PostgreSQL acceptance: `scripts/verify-postgresql.sh` — exit 0 on PostgreSQL 18.7 with OpenJDK 25.0.5 and Maven
+  3.10.0; all five modules and 56 tests passed with no failures, errors or skips. This covers first-start provisioning,
+  admin login, user and machine operations, scoped tokens, CSRF/origin boundaries, live mappings and persistence/restart
+  checks.
+- Browser acceptance: `bash docs/verification/run-deployment-admin-browser.sh` — exit 0; real Jetty/Strolch/PostgreSQL
+  fixture and Chromium 157.0.8103.79 passed admin/viewer access, viewer account lifecycle and password login, machine
+  creation/mapping, one-time scoped token display, rotation/revocation, machine removal, CSRF headers, and no JavaScript
+  errors or external requests. See browser report (historical output retained in Git history).
+- Deployment checks:
+  `for script in scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh scripts/verify-compose-startup.sh docs/verification/run-deployment-admin-browser.sh; do bash -n "$script" || exit; done && bash scripts/test-deployment-tarball.sh && bash scripts/verify-compose-startup.sh` —
+  exit 0; archive checksums/allowlist/protected bind directories, Compose fresh start, restart and persistent state
+  passed. Full IDE rebuild succeeded with no problems; `git diff --check` passed after this ledger update.
+- Corrected failed attempts: initial PostgreSQL admin operations exposed incorrect Strolch privilege policy and
+  preassigned user IDs; fixed without weakening assertions. Browser runner initially hit SDKMAN `ZSH_VERSION` under
+  nounset and a stale repeated-status wait; both harness issues were fixed, then the complete browser scenario passed.
+  No assertions were weakened.
+- Unrun/not changed: no browser walkthrough against a published Compose image, live legacy-volume migration, registry
+  image build/push, release or production deployment was performed. Only isolated disposable test databases/containers
+  were used; no existing installation or user runtime was touched.
 
 ### 2026-11-20 — task 028 started
 
-- Junie: TODO → IN_PROGRESS after confirming dependencies 018 and 021 are DONE. Counts: DONE 27 / 28, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 028, no next task while active.
-- Scope: clarify development/release availability, reorder deployment documentation around a fresh start and easy-to-find troubleshooting, document and package a guarded Fail2ban setup command, and verify secret/action/file preservation. No supported release, existing installation, or production deployment is claimed.
+- Junie: TODO → IN_PROGRESS after confirming dependencies 018 and 021 are DONE. Counts: DONE 27 / 28, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 028, no next task while active.
+- Scope: clarify development/release availability, reorder deployment documentation around a fresh start and
+  easy-to-find troubleshooting, document and package a guarded Fail2ban setup command, and verify secret/action/file
+  preservation. No supported release, existing installation, or production deployment is claimed.
 - Baseline: `git status --short` was clean before task changes. Implementation and acceptance checks are pending.
 
 ### 2026-11-20 — task 028 completed
 
-- Junie: IN_PROGRESS → DONE after the documentation, installer, test and packaging checks passed. Dependencies 018 and 021 remain DONE. Counts: DONE 28 / 28, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: README and deployment/developer guidance now state that Intruvia is in development with no supported installation, compatible published Compose image or installed deployment to upgrade. The Compose happy path builds/verifies a local-only bundle, links to troubleshooting before operational/recovery material, and proceeds to scoped-token Fail2ban onboarding. Added a guarded default-action jail installer, preserved the manual/custom-action path, and included the installer in deployment archives.
-- Verification: SDKMAN-initialized `java -version`/`mvn -version` — OpenJDK 25.0.5 and Maven 3.10.0. `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, 19 tests passed. `bash scripts/test-deployment-tarball.sh` — exit 0, allowlist/checksum/content comparisons including `install.py` passed. `PYTHONDONTWRITEBYTECODE=1 python3 integrations/fail2ban/install.py --help` — exit 0. `bash -n scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh`, interactive token-command syntax check, `git diff --check`, and local Markdown link/anchor check over README and three guides — all exit 0. The first shell check without SDKMAN initialization reported `java: command not found` (exit 127); sourcing SDKMAN exposed the required installed toolchain.
-- Regression found and fixed: the first installer `--help` run failed because `argparse` interpreted the literal `%(action_)s` as a format placeholder. Escaped the percent in the help text and added `test_cli_help_formats_default_action`; the complete 19-test suite and CLI help then passed. No assertion was weakened.
-- Unrun/not changed: no `mvn clean package`, Docker image build/push, release, live Fail2ban host setup or production deployment was performed. The real Fail2ban action smoke requires an unpacked Fail2ban 1.1.0 tree; neither `fail2ban-client` nor its Python module is installed here. Existing helper/HTTP/TLS tests passed; no user host, jail, token, database or runtime was changed.
+- Junie: IN_PROGRESS → DONE after the documentation, installer, test and packaging checks passed. Dependencies 018 and
+  021 remain DONE. Counts: DONE 28 / 28, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: README and deployment/developer guidance now state that Intruvia is in development with no supported
+  installation, compatible published Compose image or installed deployment to upgrade. The Compose happy path
+  builds/verifies a local-only bundle, links to troubleshooting before operational/recovery material, and proceeds to
+  scoped-token Fail2ban onboarding. Added a guarded default-action jail installer, preserved the manual/custom-action
+  path, and included the installer in deployment archives.
+- Verification: SDKMAN-initialized `java -version`/`mvn -version` — OpenJDK 25.0.5 and Maven 3.10.0.
+  `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, 19 tests passed.
+  `bash scripts/test-deployment-tarball.sh` — exit 0, allowlist/checksum/content comparisons including `install.py`
+  passed. `PYTHONDONTWRITEBYTECODE=1 python3 integrations/fail2ban/install.py --help` — exit 0.
+  `bash -n scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh`, interactive token-command syntax
+  check, `git diff --check`, and local Markdown link/anchor check over README and three guides — all exit 0. The first
+  shell check without SDKMAN initialization reported `java: command not found` (exit 127); sourcing SDKMAN exposed the
+  required installed toolchain.
+- Regression found and fixed: the first installer `--help` run failed because `argparse` interpreted the literal
+  `%(action_)s` as a format placeholder. Escaped the percent in the help text and added
+  `test_cli_help_formats_default_action`; the complete 19-test suite and CLI help then passed. No assertion was
+  weakened.
+- Unrun/not changed: no `mvn clean package`, Docker image build/push, release, live Fail2ban host setup or production
+  deployment was performed. The real Fail2ban action smoke requires an unpacked Fail2ban 1.1.0 tree; neither
+  `fail2ban-client` nor its Python module is installed here. Existing helper/HTTP/TLS tests passed; no user host, jail,
+  token, database or runtime was changed.
 
 ### 2026-11-20 — task 028 reopened for deployment-guide revision
 
-- Junie: DONE → IN_PROGRESS at the user's request to remove development-status/version discussion and focus deployment instructions on the successful setup path, with edge cases and failures at the end. Dependencies 018 and 021 remain DONE; the previous task 028 implementation and verification evidence are retained above. Counts: DONE 27 / 28, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 028, no next task while active.
-- Revised scope: make the deployment instructions direct and actionable, correctly generate distinct database credentials for a fresh bundle, keep secure setup cautions beside relevant steps, and put recovery/troubleshooting after normal deployment and producer onboarding. Preserve the existing guarded Fail2ban setup and manual alternative.
-- Review finding: the archive builder leaves `POSTGRES_ADMIN_PASSWORD` and `INTRUVIA_DB_PASSWORD` empty and only inserts the image reference; the prior guide text incorrectly said passwords were already generated. No implementation or production environment changes were made for this follow-up.
+- Junie: DONE → IN_PROGRESS at the user's request to remove development-status/version discussion and focus deployment
+  instructions on the successful setup path, with edge cases and failures at the end. Dependencies 018 and 021 remain
+  DONE; the previous task 028 implementation and verification evidence are retained above. Counts: DONE 27 / 28, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 028, no next task while active.
+- Revised scope: make the deployment instructions direct and actionable, correctly generate distinct database
+  credentials for a fresh bundle, keep secure setup cautions beside relevant steps, and put recovery/troubleshooting
+  after normal deployment and producer onboarding. Preserve the existing guarded Fail2ban setup and manual alternative.
+- Review finding: the archive builder leaves `POSTGRES_ADMIN_PASSWORD` and `INTRUVIA_DB_PASSWORD` empty and only inserts
+  the image reference; the prior guide text incorrectly said passwords were already generated. No implementation or
+  production environment changes were made for this follow-up.
 
 ### 2026-11-20 — task 028 deployment-guide follow-up completed
 
-- Junie: IN_PROGRESS → DONE after the revised documentation acceptance passed. Dependencies 018 and 021 remain DONE; the initial task 028 evidence and implementation remain recorded above. Counts: DONE 28 / 28, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: deployment instructions now lead with the actionable Compose build, configuration, startup and Fail2ban onboarding path; the standalone procedure is clearly an alternative. Fresh blank database passwords are generated as distinct private values without terminal output, and reset/recovery/troubleshooting procedures follow the successful setup path. Removed development/compatibility availability commentary and corrected the changed standalone anchor.
-- Verification: inline Python documentation validation — exit 0; checked local Markdown paths/anchors in seven documents, parsed all Bash/shell fenced examples, and executed the documented password setup in a temporary fresh-bundle fixture. It produced two distinct 64-character hexadecimal passwords in a mode-`0600` `.env`, then refused a second run without changing the file. The Compose → Fail2ban → troubleshooting order and absence of obsolete development/version availability language were checked. `git diff --check` — exit 0.
-- Unrun/not changed: no Maven build, Docker image/bundle build, live Fail2ban setup or real host deployment was performed for this documentation-only follow-up. The initial task's Fail2ban unit tests, archive checks and installer CLI verification remain recorded above; no live host configuration was changed.
+- Junie: IN_PROGRESS → DONE after the revised documentation acceptance passed. Dependencies 018 and 021 remain DONE; the
+  initial task 028 evidence and implementation remain recorded above. Counts: DONE 28 / 28, TODO 0, IN_PROGRESS 0,
+  BLOCKED 0; current and next task none.
+- Changes: deployment instructions now lead with the actionable Compose build, configuration, startup and Fail2ban
+  onboarding path; the standalone procedure is clearly an alternative. Fresh blank database passwords are generated as
+  distinct private values without terminal output, and reset/recovery/troubleshooting procedures follow the successful
+  setup path. Removed development/compatibility availability commentary and corrected the changed standalone anchor.
+- Verification: inline Python documentation validation — exit 0; checked local Markdown paths/anchors in seven
+  documents, parsed all Bash/shell fenced examples, and executed the documented password setup in a temporary
+  fresh-bundle fixture. It produced two distinct 64-character hexadecimal passwords in a mode-`0600` `.env`, then
+  refused a second run without changing the file. The Compose → Fail2ban → troubleshooting order and absence of obsolete
+  development/version availability language were checked. `git diff --check` — exit 0.
+- Unrun/not changed: no Maven build, Docker image/bundle build, live Fail2ban setup or real host deployment was
+  performed for this documentation-only follow-up. The initial task's Fail2ban unit tests, archive checks and installer
+  CLI verification remain recorded above; no live host configuration was changed.
 
 ### 2026-11-20 — task 028 reopened for simplified release deployment
 
-- Junie: DONE → IN_PROGRESS at the user's request to restore the short release-bundle installation flow and remove build/Python setup from the user path. Dependencies 018 and 021 remain DONE; all earlier task 028 implementation and verification records are retained. Counts: DONE 27 / 28, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 028, no next task while active.
-- Revised scope: versioned GitHub bundle download and checksum verification; extract, generate the two database passwords with OpenSSL, set the public origin, pull the image, start PostgreSQL, run an attached first-start provisioning command, then start all services. The first-start command must exit after printing the one-time admin password; initialized runs must still serve normally.
-- Review finding: `DeploymentEntrypoint` proceeded into the server immediately after first-time provisioning, and the Compose smoke test truncated that server with a timeout. Implementation and acceptance checks were pending.
+- Junie: DONE → IN_PROGRESS at the user's request to restore the short release-bundle installation flow and remove
+  build/Python setup from the user path. Dependencies 018 and 021 remain DONE; all earlier task 028 implementation and
+  verification records are retained. Counts: DONE 27 / 28, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 028, no next
+  task while active.
+- Revised scope: versioned GitHub bundle download and checksum verification; extract, generate the two database
+  passwords with OpenSSL, set the public origin, pull the image, start PostgreSQL, run an attached first-start
+  provisioning command, then start all services. The first-start command must exit after printing the one-time admin
+  password; initialized runs must still serve normally.
+- Review finding: `DeploymentEntrypoint` proceeded into the server immediately after first-time provisioning, and the
+  Compose smoke test truncated that server with a timeout. Implementation and acceptance checks were pending.
 
 ### 2026-11-20 — task 028 simplified release deployment completed
 
-- Junie: IN_PROGRESS → DONE after the release-bundle happy path and first-start lifecycle acceptance passed. Dependencies 018 and 021 remain DONE. Counts: DONE 28 / 28, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. All earlier task 028 evidence remains recorded above.
-- Changes: `docs/DEPLOYMENT.md` now leads with the versioned GitHub archive/checksum download, extraction, two OpenSSL-generated PostgreSQL passwords, public origin, image pull, database readiness, attached one-time administrator provisioning, and the final `docker compose up -d`. No build or Python password-generation step is in the Compose happy path. `DeploymentEntrypoint` exits successfully after initial provisioning/password output and lock release; initialized starts still run the server. Updated the integration test, packaged Compose smoke, README, initialization recovery guide and specification.
+- Junie: IN_PROGRESS → DONE after the release-bundle happy path and first-start lifecycle acceptance passed.
+  Dependencies 018 and 021 remain DONE. Counts: DONE 28 / 28, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task
+  none. All earlier task 028 evidence remains recorded above.
+- Changes: `docs/DEPLOYMENT.md` now leads with the versioned GitHub archive/checksum download, extraction, two
+  OpenSSL-generated PostgreSQL passwords, public origin, image pull, database readiness, attached one-time administrator
+  provisioning, and the final `docker compose up -d`. No build or Python password-generation step is in the Compose
+  happy path. `DeploymentEntrypoint` exits successfully after initial provisioning/password output and lock release;
+  initialized starts still run the server. Updated the integration test, packaged Compose smoke, README, initialization
+  recovery guide and specification.
 - Toolchain: SDKMAN-initialized `java -version` — OpenJDK 25.0.5; `mvn -version` — Maven 3.10.0.
-- Regression evidence: before the entrypoint fix, `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirstStartProvisionerIT` exited 1 as expected; `freshInitializationLoginOfflineLockAndRestartPreserveState` failed with `first-start provisioning did not exit` after 30 seconds. After the fix, the same command exited 0; all five reactor modules built, `FirstStartProvisionerIT` passed 3 tests, and `intruvia-app` unit tests passed 19 tests with no failures/errors/skips.
-- Deployment/package checks: `bash scripts/verify-compose-startup.sh` — exit 0; fresh extracted bundle checksum, attached one-time first start, normal `docker compose up -d`, health, restart and offline password reset passed. `bash scripts/test-deployment-tarball.sh` — exit 0; bundle contents/checksums passed. Documentation validation — exit 0; checked local links/anchors and shell syntax in eight documents, release-command ordering, no build/Python setup in the Compose happy path, and two distinct 128-bit passwords in a mode-0600 `.env` using the documented OpenSSL/sed commands. `bash -n scripts/verify-compose-startup.sh` and `git diff --check` — exit 0.
-- Corrected verification harness attempts: an intermediate test edit tried to use `Process` as `AutoCloseable` and failed compilation; it was reverted because Java `Process` is not `AutoCloseable`, then the test passed. The first documentation-order assertion matched `docker compose up -d` as a prefix of the database command; it was corrected to compare exact command lines, and the full documentation validation passed. No assertions were weakened.
-- Release limitation: GitHub's public releases API confirms the versioned archive and checksum asset naming pattern, but no image or release was built or published in this task. A future release must include this entrypoint change before the attached first-start behavior is available from its downloadable bundle; no live deployment was run.
+- Regression evidence: before the entrypoint fix,
+  `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirstStartProvisionerIT` exited 1 as expected;
+  `freshInitializationLoginOfflineLockAndRestartPreserveState` failed with `first-start provisioning did not exit` after
+  30 seconds. After the fix, the same command exited 0; all five reactor modules built, `FirstStartProvisionerIT` passed
+  3 tests, and `intruvia-app` unit tests passed 19 tests with no failures/errors/skips.
+- Deployment/package checks: `bash scripts/verify-compose-startup.sh` — exit 0; fresh extracted bundle checksum,
+  attached one-time first start, normal `docker compose up -d`, health, restart and offline password reset passed.
+  `bash scripts/test-deployment-tarball.sh` — exit 0; bundle contents/checksums passed. Documentation validation — exit
+  0; checked local links/anchors and shell syntax in eight documents, release-command ordering, no build/Python setup in
+  the Compose happy path, and two distinct 128-bit passwords in a mode-0600 `.env` using the documented OpenSSL/sed
+  commands. `bash -n scripts/verify-compose-startup.sh` and `git diff --check` — exit 0.
+- Corrected verification harness attempts: an intermediate test edit tried to use `Process` as `AutoCloseable` and
+  failed compilation; it was reverted because Java `Process` is not `AutoCloseable`, then the test passed. The first
+  documentation-order assertion matched `docker compose up -d` as a prefix of the database command; it was corrected to
+  compare exact command lines, and the full documentation validation passed. No assertions were weakened.
+- Release limitation: GitHub's public releases API confirms the versioned archive and checksum asset naming pattern, but
+  no image or release was built or published in this task. A future release must include this entrypoint change before
+  the attached first-start behavior is available from its downloadable bundle; no live deployment was run.
 
 ### 2026-12-02 — task 029 interactive terminal follow-up completed
 
-- Junie: DONE → IN_PROGRESS → DONE at the user's request to resolve the reported `/dev/tty` refusal. Dependencies 018, 023 and 028 remain DONE; task 030 is unchanged. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Previous completion evidence is retained above.
-- Changes: the bootstrap opens `/dev/tty` as separate read-only and write-only streams, avoiding unsupported random-access behavior while preserving the PAT-on-standard-input flow. The README now requires an interactive shell/SSH session with a controlling terminal. Existing confirmation, installation safeguards, rollback and secret-safe diagnostics are unchanged.
-- Regression evidence: a new `pty.fork()` test runs the real bootstrap with the PAT on a separate pipe, enters the jail and confirmation through its controlling terminal, confirms setup success and verifies the PAT is not echoed. Its first post-change run exposed only that the test child used `os._exit()` without flushing captured stdout; explicit test-harness flushes fixed that, and the focused regression passed.
-- Toolchain: initialized SDKMAN Java 25.0.5.0+8-tem and Maven 3.10.0; `java -version` reported OpenJDK 25.0.5 and `mvn -version` reported Maven 3.10.0 with that JDK.
-- Final checks: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, 38 tests passed; `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0; `git diff --check` — exit 0; IDE incremental build — success, no problems.
-- Unrun: live Fail2ban smoke was unavailable because `fail2ban-client` is not installed; no host configuration was changed. Maven compilation/tests were not run because the implementation changes are Python/documentation only.
+- Junie: DONE → IN_PROGRESS → DONE at the user's request to resolve the reported `/dev/tty` refusal. Dependencies 018,
+  023 and 028 remain DONE; task 030 is unchanged. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and
+  next task none. Previous completion evidence is retained above.
+- Changes: the bootstrap opens `/dev/tty` as separate read-only and write-only streams, avoiding unsupported
+  random-access behavior while preserving the PAT-on-standard-input flow. The README now requires an interactive
+  shell/SSH session with a controlling terminal. Existing confirmation, installation safeguards, rollback and
+  secret-safe diagnostics are unchanged.
+- Regression evidence: a new `pty.fork()` test runs the real bootstrap with the PAT on a separate pipe, enters the jail
+  and confirmation through its controlling terminal, confirms setup success and verifies the PAT is not echoed. Its
+  first post-change run exposed only that the test child used `os._exit()` without flushing captured stdout; explicit
+  test-harness flushes fixed that, and the focused regression passed.
+- Toolchain: initialized SDKMAN Java 25.0.5.0+8-tem and Maven 3.10.0; `java -version` reported OpenJDK 25.0.5 and
+  `mvn -version` reported Maven 3.10.0 with that JDK.
+- Final checks: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, 38
+  tests passed;
+  `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0,
+  3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0; `git diff --check` — exit 0; IDE incremental
+  build — success, no problems.
+- Unrun: live Fail2ban smoke was unavailable because `fail2ban-client` is not installed; no host configuration was
+  changed. Maven compilation/tests were not run because the implementation changes are Python/documentation only.
 
 ### 2026-12-02 — task 029 guided setup completed
 
-- Junie: DONE → IN_PROGRESS → DONE at the user's request to make every installer step understandable after the jail prompt appeared blank. Dependencies 018, 023 and 028 remain DONE; task 030 is unchanged. Counts: DONE 30 / 30, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none. Previous completion evidence is retained above.
-- Revised scope: discover active jails, explain choosing one and preserving its action, guide confirmation and post-install verification, and clarify safe recovery from download errors without exposing the PAT or subprocess output.
-- Changes: the bootstrap now lists validated active jail names from `fail2ban-client status`, supports numbered or named selection, single-jail Enter, invalid-choice retry and cancellation, then explains the preserved action, root-only PAT file, validation/reload, and confirmation. Success prints concrete commands to inspect jail actions/status and directs operators to service logs if either action is absent. The UI command labels its hidden-token, HTTPS download and root setup stages, gives safe actionable recovery guidance, propagates failures and removes its private downloaded file. README and deployment instructions document the flow.
-- Regression evidence: before correction, the new missing-terminal test failed because the test host had no real `fail2ban-client`; an intermediate attempt to mock the status output had a syntax error. The fixture now supplies a successful status response so the assertion reaches the intended missing-terminal path. Focused guided-flow tests passed 7/7; final `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` passed all 43 tests.
-- Final checks: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0, tarball and SHA-256 checks passed; IDE incremental build — success, no problems; `git diff --check` — exit 0; backlog count/current-task consistency assertions passed.
-- Toolchain: initialized SDKMAN Java 25.0.5.0+8-tem and Maven 3.10.0; `java -version` reported OpenJDK 25.0.5 and `mvn -version` reported Maven 3.10.0 with that JDK. Maven compilation/tests were not run because implementation changes are Python, JavaScript and documentation.
-- Unrun: live Fail2ban smoke was unavailable because `fail2ban-client` is not installed; no host configuration was changed.
+- Junie: DONE → IN_PROGRESS → DONE at the user's request to make every installer step understandable after the jail
+  prompt appeared blank. Dependencies 018, 023 and 028 remain DONE; task 030 is unchanged. Counts: DONE 30 / 30, TODO 0,
+  IN_PROGRESS 0, BLOCKED 0; current and next task none. Previous completion evidence is retained above.
+- Revised scope: discover active jails, explain choosing one and preserving its action, guide confirmation and
+  post-install verification, and clarify safe recovery from download errors without exposing the PAT or subprocess
+  output.
+- Changes: the bootstrap now lists validated active jail names from `fail2ban-client status`, supports numbered or named
+  selection, single-jail Enter, invalid-choice retry and cancellation, then explains the preserved action, root-only PAT
+  file, validation/reload, and confirmation. Success prints concrete commands to inspect jail actions/status and directs
+  operators to service logs if either action is absent. The UI command labels its hidden-token, HTTPS download and root
+  setup stages, gives safe actionable recovery guidance, propagates failures and removes its private downloaded file.
+  README and deployment instructions document the flow.
+- Regression evidence: before correction, the new missing-terminal test failed because the test host had no real
+  `fail2ban-client`; an intermediate attempt to mock the status output had a syntax error. The fixture now supplies a
+  successful status response so the assertion reaches the intended missing-terminal path. Focused guided-flow tests
+  passed 7/7; final `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` passed
+  all 43 tests.
+- Final checks:
+  `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0,
+  3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0, tarball and SHA-256 checks passed; IDE
+  incremental build — success, no problems; `git diff --check` — exit 0; backlog count/current-task consistency
+  assertions passed.
+- Toolchain: initialized SDKMAN Java 25.0.5.0+8-tem and Maven 3.10.0; `java -version` reported OpenJDK 25.0.5 and
+  `mvn -version` reported Maven 3.10.0 with that JDK. Maven compilation/tests were not run because implementation
+  changes are Python, JavaScript and documentation.
+- Unrun: live Fail2ban smoke was unavailable because `fail2ban-client` is not installed; no host configuration was
+  changed.
 
 ### 2026-12-02 — task 029 reload-action recovery in progress
 
-- Junie: DONE → IN_PROGRESS at the user's request after setup rolled back because Fail2ban did not report the new Intruvia action after reload. Dependencies 018, 023 and 028 remain DONE; later tasks remain completed. Counts: DONE 30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, no next task while active.
-- Scope: confirm action-list command errors fail safely; if a successful reload leaves Intruvia absent, restart only the selected jail and verify again. If restart is attempted, remove owned files and restart that jail for rollback; delete the newly written PAT only after confirmed rollback and absence of the configuration. Warn operators before confirmation that restarting a jail can temporarily remove and restore bans.
+- Junie: DONE → IN_PROGRESS at the user's request after setup rolled back because Fail2ban did not report the new
+  Intruvia action after reload. Dependencies 018, 023 and 028 remain DONE; later tasks remain completed. Counts: DONE
+  30 / 31, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 029, no next task while active.
+- Scope: confirm action-list command errors fail safely; if a successful reload leaves Intruvia absent, restart only the
+  selected jail and verify again. If restart is attempted, remove owned files and restart that jail for rollback; delete
+  the newly written PAT only after confirmed rollback and absence of the configuration. Warn operators before
+  confirmation that restarting a jail can temporarily remove and restore bans.
 - Implementation and verification are pending.
 
 ### 2026-12-02 — task 029 reload-action recovery completed
 
-- Junie: IN_PROGRESS → DONE after implementation and verification. Dependencies 018, 023 and 028 remain DONE; tasks 030 and 031 remain completed. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: after a successful reload the installer checks that the selected jail reports Intruvia. If not, it restarts only that jail and verifies again; it never restarts the full Fail2ban service. If recovery fails after a jail restart, it removes only its owned files and targets that jail for rollback, retaining the PAT unless rollback is confirmed and the installed jail configuration is absent. The prompt and operator guides warn that restarting the selected jail may temporarily remove and restore bans, without Intruvia notifications for restored bans; backlog acceptance criteria record these safeguards.
-- Python regression: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 50 tests passed, including missing action after reload, action-query failure, targeted restart success/failure, restart rollback and PAT-retention cases.
-- UI/package/quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0, archive and SHA-256 checks passed; `git diff --check` — exit 0.
-- Build/toolchain: SDKMAN-selected OpenJDK 25.0.5 and Maven 3.10.0 verified; IDE incremental build succeeded with no problems; IDE lint at error severity found no errors. Warning-level Python inspections reported warnings, chiefly exception-constructor argument and naming/protected-member inspections.
-- Unrun: live/isolated Fail2ban smoke was unavailable because both `fail2ban-client` and the Fail2ban Python package are absent. Maven compilation/tests were not run because implementation changes are Python and documentation. No host configuration, release or image was changed.
+- Junie: IN_PROGRESS → DONE after implementation and verification. Dependencies 018, 023 and 028 remain DONE; tasks 030
+  and 031 remain completed. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: after a successful reload the installer checks that the selected jail reports Intruvia. If not, it restarts
+  only that jail and verifies again; it never restarts the full Fail2ban service. If recovery fails after a jail
+  restart, it removes only its owned files and targets that jail for rollback, retaining the PAT unless rollback is
+  confirmed and the installed jail configuration is absent. The prompt and operator guides warn that restarting the
+  selected jail may temporarily remove and restore bans, without Intruvia notifications for restored bans; backlog
+  acceptance criteria record these safeguards.
+- Python regression: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit
+  0, all 50 tests passed, including missing action after reload, action-query failure, targeted restart success/failure,
+  restart rollback and PAT-retention cases.
+- UI/package/quality:
+  `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0,
+  3/3 tests passed; `bash scripts/test-deployment-tarball.sh` — exit 0, archive and SHA-256 checks passed;
+  `git diff --check` — exit 0.
+- Build/toolchain: SDKMAN-selected OpenJDK 25.0.5 and Maven 3.10.0 verified; IDE incremental build succeeded with no
+  problems; IDE lint at error severity found no errors. Warning-level Python inspections reported warnings, chiefly
+  exception-constructor argument and naming/protected-member inspections.
+- Unrun: live/isolated Fail2ban smoke was unavailable because both `fail2ban-client` and the Fail2ban Python package are
+  absent. Maven compilation/tests were not run because implementation changes are Python and documentation. No host
+  configuration, release or image was changed.
 
 ### 2026-12-02 — task 029 default SSH setup follow-up completed
 
-- Junie: IN_PROGRESS → DONE after the user requested Enter-to-accept defaults, a simple SSH jail configuration and idempotent installation. Dependencies 018, 023 and 028 remain DONE; tasks 030 and 031 remain DONE. Counts: DONE 31 / 31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Changes: the bootstrap no longer queries for active jails or requires a jail selection. It creates a separate `/etc/fail2ban/jail.d/intruvia-sshd.local` configuration with `[sshd] enabled = true`, preserves a supported existing action and adds Intruvia; existing files in `jail.d` are listed with a warning that their load order may override the generated settings. Enter accepts the defaults, while `n` cancels. Identical managed files are reused, conflicting/modified files are not overwritten, and a previous PAT is restored on failure when rollback is safe. Updated the UI command, Fail2ban README, deployment guide, specification, backlog acceptance criteria and this ledger.
-- Python regression: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit 0, all 52 tests passed, including Enter/default and cancellation, existing-file warning, no active-jail query, repeated setup, PAT rotation/restoration, rollback and secret-handling cases.
-- UI and quality: `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0, 3/3 tests passed, including exact command/documentation matching and verified-TLS token flow. `git diff --check` — exit 0. IDE error-level lint on the changed Python installer and tests — no errors.
-- Toolchain: SDKMAN-selected `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0 using that JDK. Maven compilation/tests were not run because changes are Python, JavaScript and documentation.
-- Unrun/not changed: neither `fail2ban-client` nor the Fail2ban Python package is installed, so a live or isolated Fail2ban service smoke was unavailable. No host configuration, release or image was changed.
+- Junie: IN_PROGRESS → DONE after the user requested Enter-to-accept defaults, a simple SSH jail configuration and
+  idempotent installation. Dependencies 018, 023 and 028 remain DONE; tasks 030 and 031 remain DONE. Counts: DONE 31 /
+  31, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: the bootstrap no longer queries for active jails or requires a jail selection. It creates a separate
+  `/etc/fail2ban/jail.d/intruvia-sshd.local` configuration with `[sshd] enabled = true`, preserves a supported existing
+  action and adds Intruvia; existing files in `jail.d` are listed with a warning that their load order may override the
+  generated settings. Enter accepts the defaults, while `n` cancels. Identical managed files are reused,
+  conflicting/modified files are not overwritten, and a previous PAT is restored on failure when rollback is safe.
+  Updated the UI command, Fail2ban README, deployment guide, specification, backlog acceptance criteria and this ledger.
+- Python regression: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s integrations/fail2ban/tests -v` — exit
+  0, all 52 tests passed, including Enter/default and cancellation, existing-file warning, no active-jail query,
+  repeated setup, PAT rotation/restoration, rollback and secret-handling cases.
+- UI and quality:
+  `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/fail2ban-install.test.mjs` — exit 0,
+  3/3 tests passed, including exact command/documentation matching and verified-TLS token flow. `git diff --check` —
+  exit 0. IDE error-level lint on the changed Python installer and tests — no errors.
+- Toolchain: SDKMAN-selected `java -version` reported OpenJDK 25.0.5; `mvn -version` reported Maven 3.10.0 using that
+  JDK. Maven compilation/tests were not run because changes are Python, JavaScript and documentation.
+- Unrun/not changed: neither `fail2ban-client` nor the Fail2ban Python package is installed, so a live or isolated
+  Fail2ban service smoke was unavailable. No host configuration, release or image was changed.
 
 ### 2026-12-03 — machine producer setup guidance
 
-- Scope: machine creation, one-time token issuance and machine details now offer selectable Fail2ban/CrowdSec setup guidance. CrowdSec guidance shows the HTTP plugin and IP-scope profile settings plus a one-line HTTPS-only command that prompts privately for the PAT, creates the plugin file exclusively with mode `0600`, and refuses overwrite; it does not edit profiles or reload CrowdSec. Producer choice is UI-only, and task 038's alerting status and ledger counts remain unchanged.
-- Verification: all 18 web tests passed, including command syntax, private-prompt refusal, token validation, restrictive file creation, overwrite refusal and producer selection/rendering. JavaScript syntax checks and `git diff --check` passed.
-- IDE build: attempted but blocked by compilation errors in the separately modified, pre-existing `intruvia-app/src/test/java/li/intruvia/app/AlertingIT.java` (private `ViewerSessionIT` helper access, missing `assertFalse` import and a `long`/`Integer` assertion mismatch). That alerting work was not modified for this issue.
-- Not run: no live CrowdSec or Fail2ban service setup or delivery smoke was performed; no machine credentials or host configuration were changed.
+- Scope: machine creation, one-time token issuance and machine details now offer selectable Fail2ban/CrowdSec setup
+  guidance. CrowdSec guidance shows the HTTP plugin and IP-scope profile settings plus a one-line HTTPS-only command
+  that prompts privately for the PAT, creates the plugin file exclusively with mode `0600`, and refuses overwrite; it
+  does not edit profiles or reload CrowdSec. Producer choice is UI-only, and task 038's alerting status and ledger
+  counts remain unchanged.
+- Verification: all 18 web tests passed, including command syntax, private-prompt refusal, token validation, restrictive
+  file creation, overwrite refusal and producer selection/rendering. JavaScript syntax checks and `git diff --check`
+  passed.
+- IDE build: attempted but blocked by compilation errors in the separately modified, pre-existing
+  `intruvia-app/src/test/java/li/intruvia/app/AlertingIT.java` (private `ViewerSessionIT` helper access, missing
+  `assertFalse` import and a `long`/`Integer` assertion mismatch). That alerting work was not modified for this issue.
+- Not run: no live CrowdSec or Fail2ban service setup or delivery smoke was performed; no machine credentials or host
+  configuration were changed.
 
 ### 2026-12-03 — alerting request errors and visible feedback
 
-- Junie: task 038 IN_PROGRESS → DONE after browser-shaped alert saves, actionable validation and visible error handling were implemented and the web/build checks passed. Counts: DONE 38 / 38, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
-- Scope: the alert settings API now accepts native JSON booleans for its checkbox fields while preserving string compatibility elsewhere; malformed requests and common HTTP failures return actionable messages. Save, delete, test, sign-in, dashboard, event-load and administration failures use a shared accessible error dialog with safe text rendering, focus restoration and queued distinct errors; automatic viewer recovery remains non-interruptive.
-- Verification: Node 26.14.0 ran all 34 web tests successfully, including browser-shaped alert saves, failed test sends, dialog queueing, safe rendering and focus restoration. The full IDE project build succeeded with no problems; JavaScript syntax checks and `git diff --check` passed.
-- Not run: Maven is not installed, so `AdminRequestTest` and the PostgreSQL-backed `AlertingIT` changes were not executed. No live Gotify destination was used.
+- Junie: task 038 IN_PROGRESS → DONE after browser-shaped alert saves, actionable validation and visible error handling
+  were implemented and the web/build checks passed. Counts: DONE 38 / 38, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and
+  next task none.
+- Scope: the alert settings API now accepts native JSON booleans for its checkbox fields while preserving string
+  compatibility elsewhere; malformed requests and common HTTP failures return actionable messages. Save, delete, test,
+  sign-in, dashboard, event-load and administration failures use a shared accessible error dialog with safe text
+  rendering, focus restoration and queued distinct errors; automatic viewer recovery remains non-interruptive.
+- Verification: Node 26.14.0 ran all 34 web tests successfully, including browser-shaped alert saves, failed test sends,
+  dialog queueing, safe rendering and focus restoration. The full IDE project build succeeded with no problems;
+  JavaScript syntax checks and `git diff --check` passed.
+- Not run: Maven is not installed, so `AdminRequestTest` and the PostgreSQL-backed `AlertingIT` changes were not
+  executed. No live Gotify destination was used.

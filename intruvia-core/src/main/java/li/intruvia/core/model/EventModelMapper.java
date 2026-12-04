@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.model;
 
-import java.io.IOException;
-import java.util.Map;
-import java.util.UUID;
-
 import li.strolch.model.Resource;
 import li.strolch.model.StrolchRootElement;
 import li.strolch.model.xml.StrolchXmlHelper;
 
+import java.io.IOException;
+import java.util.Map;
+import java.util.UUID;
+
 import static li.intruvia.core.model.ModelConstants.*;
 
-/** Detached mapping only; persistence and locking belong to Strolch transactions. */
+/**
+ * Detached mapping only; persistence and locking belong to Strolch transactions.
+ */
 public final class EventModelMapper {
 	private final Map<String, StrolchRootElement> templates;
 
@@ -118,42 +120,44 @@ public final class EventModelMapper {
 		requireType(resource, TYPE_SECURITY_EVENT);
 		String sourceType = resource.getString(BAG_SOURCE, PARAM_TYPE);
 		SecurityEvent.Attributes attributes = switch (sourceType) {
-			case "fail2ban" -> new SecurityEvent.Attributes(new SecurityEvent.Fail2ban(
-					resource.getString(BAG_ATTRIBUTES_FAIL2BAN, PARAM_JAIL),
-					resource.hasParameter(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES) ?
-							resource.getInteger(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES) : null));
+			case "fail2ban" -> new SecurityEvent.Attributes(
+					new SecurityEvent.Fail2ban(resource.getString(BAG_ATTRIBUTES_FAIL2BAN, PARAM_JAIL),
+							resource.hasParameter(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES) ?
+									resource.getInteger(BAG_ATTRIBUTES_FAIL2BAN, PARAM_FAILURES) : null));
 			case "crowdsec" -> new SecurityEvent.Attributes(new SecurityEvent.CrowdSec(
 					resource.hasParameter(BAG_ATTRIBUTES_CROWDSEC, PARAM_ALERT_ID) ?
 							resource.getLong(BAG_ATTRIBUTES_CROWDSEC, PARAM_ALERT_ID) : null,
 					resource.getString(BAG_ATTRIBUTES_CROWDSEC, PARAM_SCENARIO)));
 			default -> throw new IllegalArgumentException("Unsupported event source type: " + sourceType);
 		};
-		return new SecurityEvent(
-				resource.getInteger(BAG_ENVELOPE, PARAM_SCHEMA_VERSION),
-				UUID.fromString(resource.getId()),
-				Long.toString(resource.getLong(BAG_ENVELOPE, PARAM_SEQUENCE)),
-				new SecurityEvent.Source(sourceType,
-						resource.getString(BAG_SOURCE, PARAM_INSTANCE_ID), UUID.fromString(resource.getString(BAG_SOURCE, PARAM_EVENT_ID))),
-				resource.getString(BAG_ENVELOPE, PARAM_CATEGORY),
-				resource.getString(BAG_ENVELOPE, PARAM_ACTION),
+		return new SecurityEvent(resource.getInteger(BAG_ENVELOPE, PARAM_SCHEMA_VERSION),
+				UUID.fromString(resource.getId()), Long.toString(resource.getLong(BAG_ENVELOPE, PARAM_SEQUENCE)),
+				new SecurityEvent.Source(sourceType, resource.getString(BAG_SOURCE, PARAM_INSTANCE_ID),
+						UUID.fromString(resource.getString(BAG_SOURCE, PARAM_EVENT_ID))),
+				resource.getString(BAG_ENVELOPE, PARAM_CATEGORY), resource.getString(BAG_ENVELOPE, PARAM_ACTION),
 				resource.getString(BAG_ENVELOPE, PARAM_OCCURRED_AT),
 				resource.getString(BAG_ENVELOPE, PARAM_RECEIVED_AT),
 				new SecurityEvent.Subject(resource.getString(BAG_SUBJECT, PARAM_IP)),
-				new SecurityEvent.Observer(resource.getString(BAG_OBSERVER, PARAM_ID)),
-				attributes,
-				new SecurityEvent.Geo(
-				GeoStatus.valueOf(resource.getString(BAG_GEO, PARAM_STATUS)),
-				resource.hasParameter(BAG_GEO, PARAM_COUNTRY_CODE) ? resource.getString(BAG_GEO, PARAM_COUNTRY_CODE) : null,
-				resource.hasParameter(BAG_GEO, PARAM_COUNTRY_NAME) ? resource.getString(BAG_GEO, PARAM_COUNTRY_NAME) : null,
-				resource.hasParameter(BAG_GEO, PARAM_REGION) ? resource.getString(BAG_GEO, PARAM_REGION) : null,
-				resource.hasParameter(BAG_GEO, PARAM_CITY) ? resource.getString(BAG_GEO, PARAM_CITY) : null,
-				resource.hasParameter(BAG_GEO, PARAM_LATITUDE) ? resource.getDouble(BAG_GEO, PARAM_LATITUDE) : null,
-				resource.hasParameter(BAG_GEO, PARAM_LONGITUDE) ? resource.getDouble(BAG_GEO, PARAM_LONGITUDE) : null,
-				resource.hasParameter(BAG_GEO, PARAM_ACCURACY_RADIUS_KM) ? resource.getDouble(BAG_GEO, PARAM_ACCURACY_RADIUS_KM) : null,
-				resource.hasParameter(BAG_GEO, PARAM_PROVIDER) ? resource.getString(BAG_GEO, PARAM_PROVIDER) : null,
-				resource.hasParameter(BAG_GEO, PARAM_DATABASE_EDITION) ? resource.getString(BAG_GEO, PARAM_DATABASE_EDITION) : null,
-				resource.hasParameter(BAG_GEO, PARAM_DATABASE_BUILD_AT) ? resource.getString(BAG_GEO, PARAM_DATABASE_BUILD_AT) : null,
-				resource.hasParameter(BAG_GEO, PARAM_LOOKED_UP_AT) ? resource.getString(BAG_GEO, PARAM_LOOKED_UP_AT) : null));
+				new SecurityEvent.Observer(resource.getString(BAG_OBSERVER, PARAM_ID)), attributes,
+				new SecurityEvent.Geo(GeoStatus.valueOf(resource.getString(BAG_GEO, PARAM_STATUS)),
+						resource.hasParameter(BAG_GEO, PARAM_COUNTRY_CODE) ?
+								resource.getString(BAG_GEO, PARAM_COUNTRY_CODE) : null,
+						resource.hasParameter(BAG_GEO, PARAM_COUNTRY_NAME) ?
+								resource.getString(BAG_GEO, PARAM_COUNTRY_NAME) : null,
+						resource.hasParameter(BAG_GEO, PARAM_REGION) ? resource.getString(BAG_GEO, PARAM_REGION) : null,
+						resource.hasParameter(BAG_GEO, PARAM_CITY) ? resource.getString(BAG_GEO, PARAM_CITY) : null,
+						resource.hasParameter(BAG_GEO, PARAM_LATITUDE) ? resource.getDouble(BAG_GEO, PARAM_LATITUDE) :
+								null,
+						resource.hasParameter(BAG_GEO, PARAM_LONGITUDE) ? resource.getDouble(BAG_GEO, PARAM_LONGITUDE) :
+								null, resource.hasParameter(BAG_GEO, PARAM_ACCURACY_RADIUS_KM) ?
+						resource.getDouble(BAG_GEO, PARAM_ACCURACY_RADIUS_KM) : null,
+						resource.hasParameter(BAG_GEO, PARAM_PROVIDER) ? resource.getString(BAG_GEO, PARAM_PROVIDER) :
+								null, resource.hasParameter(BAG_GEO, PARAM_DATABASE_EDITION) ?
+						resource.getString(BAG_GEO, PARAM_DATABASE_EDITION) : null,
+						resource.hasParameter(BAG_GEO, PARAM_DATABASE_BUILD_AT) ?
+								resource.getString(BAG_GEO, PARAM_DATABASE_BUILD_AT) : null,
+						resource.hasParameter(BAG_GEO, PARAM_LOOKED_UP_AT) ?
+								resource.getString(BAG_GEO, PARAM_LOOKED_UP_AT) : null));
 	}
 
 	public Resource toResource(IngestReceipt value) {
@@ -169,9 +173,7 @@ public final class EventModelMapper {
 
 	public IngestReceipt toReceipt(Resource resource) {
 		requireType(resource, TYPE_INGEST_RECEIPT);
-		return new IngestReceipt(
-				resource.getId(),
-				resource.getString(BAG_PARAMETERS, PARAM_INSTANCE_ID),
+		return new IngestReceipt(resource.getId(), resource.getString(BAG_PARAMETERS, PARAM_INSTANCE_ID),
 				UUID.fromString(resource.getString(BAG_PARAMETERS, PARAM_SOURCE_EVENT_ID)),
 				resource.getString(BAG_PARAMETERS, PARAM_PAYLOAD_DIGEST),
 				UUID.fromString(resource.getString(BAG_PARAMETERS, PARAM_EVENT_ID)),
@@ -188,8 +190,7 @@ public final class EventModelMapper {
 
 	public EventStreamState toStreamState(Resource resource) {
 		requireType(resource, TYPE_EVENT_STREAM_STATE);
-		return new EventStreamState(
-				Long.toString(resource.getLong(BAG_PARAMETERS, PARAM_LAST_COMMITTED_SEQUENCE)),
+		return new EventStreamState(Long.toString(resource.getLong(BAG_PARAMETERS, PARAM_LAST_COMMITTED_SEQUENCE)),
 				Long.toString(resource.getLong(BAG_PARAMETERS, PARAM_MIN_AFTER)));
 	}
 }

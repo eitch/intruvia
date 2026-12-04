@@ -2,5 +2,9 @@
 package li.intruvia.core.model;
 
 public enum GeoStatus {
-	FOUND, NOT_FOUND, NON_PUBLIC, UNAVAILABLE, ERROR
+	FOUND,
+	NOT_FOUND,
+	NON_PUBLIC,
+	UNAVAILABLE,
+	ERROR
 }

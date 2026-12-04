@@ -7,7 +7,9 @@ import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.PreMatching;
 
-/** Bounds unauthenticated request work before route matching or PAT verification. */
+/**
+ * Bounds unauthenticated request work before route matching or PAT verification.
+ */
 @PreMatching
 @Priority(Priorities.AUTHENTICATION - 100)
 public final class GlobalAdmissionFilter implements ContainerRequestFilter {

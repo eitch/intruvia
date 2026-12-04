@@ -16,12 +16,12 @@ domain model, component lifecycle, privilege checks, transactions, and the Postg
 
 The Maven modules separate these responsibilities:
 
-| Module | Responsibility |
-|---|---|
+| Module          | Responsibility                                                                                 |
+|-----------------|------------------------------------------------------------------------------------------------|
 | `intruvia-core` | Event model and mapping, ingestion and retention services, GeoIP enrichment, and stream state. |
-| `intruvia-rest` | HTTP resources, authentication, browser sessions, and WebSocket streaming. |
-| `intruvia-web` | Static Vanilla JavaScript, styles, map assets, and browser behavior. |
-| `intruvia-app` | Strolch/Jetty bootstrap, PostgreSQL runtime, and the packaged executable distribution. |
+| `intruvia-rest` | HTTP resources, authentication, browser sessions, and WebSocket streaming.                     |
+| `intruvia-web`  | Static Vanilla JavaScript, styles, map assets, and browser behavior.                           |
+| `intruvia-app`  | Strolch/Jetty bootstrap, PostgreSQL runtime, and the packaged executable distribution.         |
 
 ## Event flow
 

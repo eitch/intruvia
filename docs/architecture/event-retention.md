@@ -10,13 +10,13 @@ component from the packaged example. It depends on Intruvia (model initializatio
 and ServiceHandler. Add `event:retention` to the protected agent role as shown in
 `PrivilegeRoles.xml.example`; do not grant it to producers or viewers.
 
-| Property | Default | Accepted range |
-|---|---:|---:|
-| eventAgeSeconds | 2592000 (30 days) | 1–315360000 (3650 days) |
-| eventCapacity | 100000 | 1–1000000 |
-| receiptAgeSeconds | 2592000 (30 days) | 2592000–315360000 |
-| receiptCapacity | 1000000 | 1–10000000 |
-| sweepSeconds | 86400 (daily) | 1–86400 |
+| Property          |           Default |          Accepted range |
+|-------------------|------------------:|------------------------:|
+| eventAgeSeconds   | 2592000 (30 days) | 1–315360000 (3650 days) |
+| eventCapacity     |            100000 |               1–1000000 |
+| receiptAgeSeconds | 2592000 (30 days) |       2592000–315360000 |
+| receiptCapacity   |           1000000 |              1–10000000 |
+| sweepSeconds      |     86400 (daily) |                 1–86400 |
 
 Only these properties are accepted. Values are canonical positive decimal integers;
 empty values, leading zeros, unknown keys, invalid bounds and overflow fail component

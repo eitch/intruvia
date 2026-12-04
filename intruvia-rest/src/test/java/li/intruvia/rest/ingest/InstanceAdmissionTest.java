@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.rest.ingest;
 
-import java.util.Map;
-
 import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.core.ingest.EventAgePolicy;
 import org.junit.Test;
 
-import static org.junit.Assert.*;
+import java.util.Map;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 public class InstanceAdmissionTest {
 	@Test

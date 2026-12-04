@@ -6,7 +6,8 @@ import li.intruvia.rest.dto.ApiError;
 import li.intruvia.rest.ingest.IngestHttp;
 
 final class ViewerHttp {
-	private ViewerHttp() {}
+	private ViewerHttp() {
+	}
 
 	static ViewerException failure(int status) {
 		String message = switch (status) {
@@ -18,7 +19,8 @@ final class ViewerHttp {
 			case 413 -> "The request is too large. Reduce the submitted data and try again.";
 			case 415 -> "This request must use UTF-8 JSON.";
 			case 429 -> "Too many requests were made. Wait briefly, then try again.";
-			case 500, 503 -> "Intruvia is temporarily unable to complete this operation. Try again later or contact your administrator.";
+			case 500, 503 ->
+					"Intruvia is temporarily unable to complete this operation. Try again later or contact your administrator.";
 			default -> "Intruvia could not complete the request. Try again later.";
 		};
 		return failure(status, code(status), message);
@@ -44,7 +46,8 @@ final class ViewerHttp {
 	}
 
 	private static ViewerException failure(int status, String code, String message) {
-		Response response = IngestHttp.json(status, new ApiError(new ApiError.Error(code, message, li.intruvia.rest.ops.RequestIds.current())));
+		Response response = IngestHttp.json(status,
+				new ApiError(new ApiError.Error(code, message, li.intruvia.rest.ops.RequestIds.current())));
 		return new ViewerException(response);
 	}
 }

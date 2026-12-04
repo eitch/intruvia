@@ -16,18 +16,18 @@ Screenshots, fixture logs, and per-suite output go under `target/verification/br
 
 ## Suites
 
-| Selection | What it covers |
-|---|---|
-| `all` (default) | All standard viewer and administration browser regressions; excludes the long capacity workload. |
-| `viewer` | Login, viewer rendering, snapshot behavior, live highlights, and stream recovery. |
-| `admin` | Responsive administration tables/dialogs and user, machine, and token workflows. |
-| `viewer-ui` | Viewer layout, navigation, account menu, and mobile rendering. |
-| `snapshot` | Login/session behavior, bounded snapshots, map/list rendering, unmapped events, and safe text handling. |
-| `live` | WebSocket arrivals, highlights, duplicates, reduced motion, latency, and reconnect behavior. |
-| `recovery` | Replay across disconnects, cursor handling, snapshot recovery, pruning, and session expiry. |
-| `admin-tables` | User/machine tables, dialogs, cancellation safety, keyboard focus, and mobile layout. |
-| `admin-workflow` | User lifecycle, machine credentials, token rotation/revocation, installer download, and CSRF behavior. |
-| `capacity` | Explicit, resource-intensive load run: 100,000 retained events, two browsers/server identities, a default 3,000-event five-minute stream at 10 events/second, then a 100-event burst. |
+| Selection        | What it covers                                                                                                                                                                        |
+|------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `all` (default)  | All standard viewer and administration browser regressions; excludes the long capacity workload.                                                                                      |
+| `viewer`         | Login, viewer rendering, snapshot behavior, live highlights, and stream recovery.                                                                                                     |
+| `admin`          | Responsive administration tables/dialogs and user, machine, and token workflows.                                                                                                      |
+| `viewer-ui`      | Viewer layout, navigation, account menu, and mobile rendering.                                                                                                                        |
+| `snapshot`       | Login/session behavior, bounded snapshots, map/list rendering, unmapped events, and safe text handling.                                                                               |
+| `live`           | WebSocket arrivals, highlights, duplicates, reduced motion, latency, and reconnect behavior.                                                                                          |
+| `recovery`       | Replay across disconnects, cursor handling, snapshot recovery, pruning, and session expiry.                                                                                           |
+| `admin-tables`   | User/machine tables, dialogs, cancellation safety, keyboard focus, and mobile layout.                                                                                                 |
+| `admin-workflow` | User lifecycle, machine credentials, token rotation/revocation, installer download, and CSRF behavior.                                                                                |
+| `capacity`       | Explicit, resource-intensive load run: 100,000 retained events, two browsers/server identities, a default 3,000-event five-minute stream at 10 events/second, then a 100-event burst. |
 
 Select a group or individual suite, for example:
 

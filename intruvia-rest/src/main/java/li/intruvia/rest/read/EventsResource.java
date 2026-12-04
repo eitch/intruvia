@@ -1,26 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.rest.read;
 
-import java.util.Set;
-import java.util.function.Supplier;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
-import li.intruvia.core.read.*;
+import li.intruvia.core.read.EventMetricsService;
+import li.intruvia.core.read.EventReadArgument;
+import li.intruvia.core.read.EventReadService;
 import li.intruvia.rest.ingest.IngestHttp;
 import li.intruvia.rest.session.ViewerAuthenticationFilter.Identity;
 import li.intruvia.rest.session.ViewerRead;
 import li.strolch.service.api.ServiceHandler;
 import li.strolch.service.api.ServiceResultState;
 
+import java.util.Set;
+import java.util.function.Supplier;
+
 @Path("events")
 @ViewerRead
 public final class EventsResource {
 	private final Supplier<ServiceHandler> services;
-	public EventsResource(Supplier<ServiceHandler> services) { this.services = services; }
+
+	public EventsResource(Supplier<ServiceHandler> services) {
+		this.services = services;
+	}
 
 	@GET
 	@Path("snapshot")
@@ -34,8 +40,10 @@ public final class EventsResource {
 		if (!uri.getQueryParameters().isEmpty())
 			return IngestHttp.error(400, "invalid_request", "Event metrics do not accept query parameters");
 		var identity = (Identity) security.getUserPrincipal();
-		var result = this.services.get().doService(identity.certificate(), new EventMetricsService(),
-				new EventReadArgument(true, 0, null, 1000));
+		var result = this.services
+				.get()
+				.doService(identity.certificate(), new EventMetricsService(),
+						new EventReadArgument(true, 0, null, 1000));
 		if (result.getState() == ServiceResultState.ACCESS_DENIED)
 			return IngestHttp.error(403, "viewer_access_denied", "Event read permission required");
 		return switch (result.outcome()) {
@@ -65,8 +73,8 @@ public final class EventsResource {
 		EventReadArgument argument;
 		try {
 			var query = uri.getQueryParameters();
-			Set<String> allowed = snapshot ? Set.of("limit") : search ?
-					Set.of("ip", "machine", "after", "through", "limit") : Set.of("after", "through", "limit");
+			Set<String> allowed = snapshot ? Set.of("limit") :
+					search ? Set.of("ip", "machine", "after", "through", "limit") : Set.of("after", "through", "limit");
 			if (!allowed.containsAll(query.keySet()) || query.values().stream().anyMatch(values -> values.size() != 1))
 				throw new IllegalArgumentException();
 			String ip = search ? query.getFirst("ip") : null;
@@ -75,8 +83,10 @@ public final class EventsResource {
 				throw new IllegalArgumentException();
 			if (search && query.containsKey("after") != query.containsKey("through"))
 				throw new IllegalArgumentException();
-			int limit = query.containsKey("limit") ? Math.toIntExact(decimal(query.getFirst("limit"))) : snapshot ? 1000 : 500;
-			if (limit < 1 || limit > 1000) throw new IllegalArgumentException();
+			int limit = query.containsKey("limit") ? Math.toIntExact(decimal(query.getFirst("limit"))) :
+					snapshot ? 1000 : 500;
+			if (limit < 1 || limit > 1000)
+				throw new IllegalArgumentException();
 			long after = snapshot || search && !query.containsKey("after") ? 0 : decimal(query.getFirst("after"));
 			Long through = query.containsKey("through") ? decimal(query.getFirst("through")) : null;
 			argument = new EventReadArgument(snapshot, after, through, limit, ip, machineId);
@@ -90,15 +100,20 @@ public final class EventsResource {
 		return switch (result.outcome()) {
 			case OK -> IngestHttp.json(200, result.body());
 			case INVALID -> invalid();
-			case EXPIRED -> IngestHttp.error(410, "resync_required", search ?
-					"Search cursor expired; start a new search" : "Replay cursor expired; load a new snapshot");
+			case EXPIRED -> IngestHttp.error(410, "resync_required",
+					search ? "Search cursor expired; start a new search" :
+							"Replay cursor expired; load a new snapshot");
 			case UNAVAILABLE -> IngestHttp.error(503, "events_unavailable", "Event reads unavailable");
 		};
 	}
 
 	private static long decimal(String value) {
-		if (value == null || value.length() > 19 || !value.matches("0|[1-9][0-9]*")) throw new IllegalArgumentException();
+		if (value == null || value.length() > 19 || !value.matches("0|[1-9][0-9]*"))
+			throw new IllegalArgumentException();
 		return Long.parseLong(value);
 	}
-	private static Response invalid() { return IngestHttp.error(400, "invalid_request", "Invalid event limit or cursor"); }
+
+	private static Response invalid() {
+		return IngestHttp.error(400, "invalid_request", "Invalid event limit or cursor");
+	}
 }

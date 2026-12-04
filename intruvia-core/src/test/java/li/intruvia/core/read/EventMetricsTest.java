@@ -18,11 +18,14 @@ public class EventMetricsTest {
 
 	@Test
 	public void ranksByCountThenKeyAndCountsUniqueValues() {
-		var events = List.of(
-				event("1", "198.51.100.2", "alpha", "host-b", "ssh", "2026-03-15T10:00:00Z", found("US", "United States", "Boston")),
-				event("2", "198.51.100.1", "beta", "host-a", "web", "2026-03-15T11:00:00Z", found("GB", "United Kingdom", "London")),
-				event("3", "198.51.100.2", "alpha", "host-b", "ssh", "2026-03-15T12:00:00Z", found("US", "United States", "Boston")),
-				event("4", "198.51.100.1", "beta", "host-a", "web", "2026-03-15T12:10:00Z", found("GB", "United Kingdom", "London")));
+		var events = List.of(event("1", "198.51.100.2", "alpha", "host-b", "ssh", "2026-03-15T10:00:00Z",
+						found("US", "United States", "Boston")),
+				event("2", "198.51.100.1", "beta", "host-a", "web", "2026-03-15T11:00:00Z",
+						found("GB", "United Kingdom", "London")),
+				event("3", "198.51.100.2", "alpha", "host-b", "ssh", "2026-03-15T12:00:00Z",
+						found("US", "United States", "Boston")),
+				event("4", "198.51.100.1", "beta", "host-a", "web", "2026-03-15T12:10:00Z",
+						found("GB", "United Kingdom", "London")));
 
 		var result = EventMetrics.aggregate(events, NOW);
 
@@ -42,10 +45,12 @@ public class EventMetricsTest {
 
 	@Test
 	public void excludesMissingAndUnmappedGeoFromCountryAndCityRankings() {
-		var events = List.of(
-				event("1", "198.51.100.1", "ssh", "host-a", "ssh", "2026-03-15T10:00:00Z", found(null, "", "No country")),
-				event("2", "198.51.100.2", "ssh", "host-a", "ssh", "2026-03-15T11:00:00Z", geo(GeoStatus.NOT_FOUND, "US", "United States", "Hidden City", null, null)),
-				event("3", "198.51.100.3", "ssh", "host-a", "ssh", "2026-03-15T12:00:00Z", geo(GeoStatus.FOUND, null, null, null, null, null)));
+		var events = List.of(event("1", "198.51.100.1", "ssh", "host-a", "ssh", "2026-03-15T10:00:00Z",
+						found(null, "", "No country")),
+				event("2", "198.51.100.2", "ssh", "host-a", "ssh", "2026-03-15T11:00:00Z",
+						geo(GeoStatus.NOT_FOUND, "US", "United States", "Hidden City", null, null)),
+				event("3", "198.51.100.3", "ssh", "host-a", "ssh", "2026-03-15T12:00:00Z",
+						geo(GeoStatus.FOUND, null, null, null, null, null)));
 
 		var result = EventMetrics.aggregate(events, NOW);
 
@@ -60,12 +65,16 @@ public class EventMetricsTest {
 
 	@Test
 	public void countsInclusiveWindowsAndReturnsTwentyFourOrderedHourlyBuckets() {
-		var events = List.of(
-				event("1", "198.51.100.1", "ssh", "host-a", "ssh", "2026-03-08T12:34:56Z", geo(GeoStatus.NOT_FOUND, null, null, null, null, null)),
-				event("2", "198.51.100.2", "ssh", "host-a", "ssh", "2026-03-14T12:34:56Z", geo(GeoStatus.NOT_FOUND, null, null, null, null, null)),
-				event("3", "198.51.100.3", "ssh", "host-a", "ssh", "2026-03-15T11:10:00Z", geo(GeoStatus.NOT_FOUND, null, null, null, null, null)),
-				event("4", "198.51.100.4", "ssh", "host-a", "ssh", "2026-03-15T12:00:00Z", geo(GeoStatus.NOT_FOUND, null, null, null, null, null)),
-				event("5", "198.51.100.5", "ssh", "host-a", "ssh", "2026-03-15T13:00:00Z", geo(GeoStatus.NOT_FOUND, null, null, null, null, null)));
+		var events = List.of(event("1", "198.51.100.1", "ssh", "host-a", "ssh", "2026-03-08T12:34:56Z",
+						geo(GeoStatus.NOT_FOUND, null, null, null, null, null)),
+				event("2", "198.51.100.2", "ssh", "host-a", "ssh", "2026-03-14T12:34:56Z",
+						geo(GeoStatus.NOT_FOUND, null, null, null, null, null)),
+				event("3", "198.51.100.3", "ssh", "host-a", "ssh", "2026-03-15T11:10:00Z",
+						geo(GeoStatus.NOT_FOUND, null, null, null, null, null)),
+				event("4", "198.51.100.4", "ssh", "host-a", "ssh", "2026-03-15T12:00:00Z",
+						geo(GeoStatus.NOT_FOUND, null, null, null, null, null)),
+				event("5", "198.51.100.5", "ssh", "host-a", "ssh", "2026-03-15T13:00:00Z",
+						geo(GeoStatus.NOT_FOUND, null, null, null, null, null)));
 
 		var result = EventMetrics.aggregate(events, NOW);
 
@@ -110,15 +119,17 @@ public class EventMetricsTest {
 		assertEquals(Map.of("fail2ban", 1L, "crowdsec", 1L), result.sourceCounts());
 		assertEquals(1, result.jails());
 		assertEquals(3L, result.failures());
-		assertEquals(List.of("crowdsecurity/ssh-bf"), result.topScenarios().stream().map(EventMetrics.Ranking::key).toList());
+		assertEquals(List.of("crowdsecurity/ssh-bf"),
+				result.topScenarios().stream().map(EventMetrics.Ranking::key).toList());
 	}
 
 	private static SecurityEvent event(String sequence, String ip, String jail, String server, String sourceEventId,
 			String occurredAt, SecurityEvent.Geo geo) {
 		return new SecurityEvent(1, UUID.randomUUID(), sequence,
-				new SecurityEvent.Source("fail2ban", server, UUID.nameUUIDFromBytes(sourceEventId.getBytes())), "SECURITY", "BAN",
-				occurredAt, occurredAt, new SecurityEvent.Subject(ip), new SecurityEvent.Observer(server),
-				new SecurityEvent.Attributes(new SecurityEvent.Fail2ban(jail, 3)), geo);
+				new SecurityEvent.Source("fail2ban", server, UUID.nameUUIDFromBytes(sourceEventId.getBytes())),
+				"SECURITY", "BAN", occurredAt, occurredAt, new SecurityEvent.Subject(ip),
+				new SecurityEvent.Observer(server), new SecurityEvent.Attributes(new SecurityEvent.Fail2ban(jail, 3)),
+				geo);
 	}
 
 	private static SecurityEvent.Geo found(String countryCode, String countryName, String city) {
@@ -127,7 +138,7 @@ public class EventMetricsTest {
 
 	private static SecurityEvent.Geo geo(GeoStatus status, String countryCode, String countryName, String city,
 			Double latitude, Double longitude) {
-		return new SecurityEvent.Geo(status, countryCode, countryName, null, city, latitude, longitude, null, null, null,
-				null, null);
+		return new SecurityEvent.Geo(status, countryCode, countryName, null, city, latitude, longitude, null, null,
+				null, null, null);
 	}
 }

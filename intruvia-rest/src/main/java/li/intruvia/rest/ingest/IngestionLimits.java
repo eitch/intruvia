@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.rest.ingest;
 
+import li.intruvia.core.ingest.EventAgePolicy;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Properties;
 import java.util.Set;
-import li.intruvia.core.ingest.EventAgePolicy;
 
-/** External startup settings; finite bounds prevent accidental unbounded admission. */
+/**
+ * External startup settings; finite bounds prevent accidental unbounded admission.
+ */
 public record IngestionLimits(int bodyBytes, int eventsPerSecond, int burst, int globalPerSecond, int globalBurst,
-		int connections, int idleSeconds, EventAgePolicy agePolicy, int crowdsecBodyBytes, int crowdsecBatchEvents) {
+							  int connections, int idleSeconds, EventAgePolicy agePolicy, int crowdsecBodyBytes,
+                              int crowdsecBatchEvents) {
 	public IngestionLimits(int bodyBytes, int eventsPerSecond, int burst, int globalPerSecond, int globalBurst,
 			int connections, int idleSeconds, EventAgePolicy agePolicy) {
 		this(bodyBytes, eventsPerSecond, burst, globalPerSecond, globalBurst, connections, idleSeconds, agePolicy,
@@ -21,10 +25,13 @@ public record IngestionLimits(int bodyBytes, int eventsPerSecond, int burst, int
 	public static IngestionLimits load(Path file) throws IOException {
 		Properties values = new Properties();
 		if (Files.exists(file)) {
-			try (var reader = Files.newBufferedReader(file)) { values.load(reader); }
+			try (var reader = Files.newBufferedReader(file)) {
+				values.load(reader);
+			}
 		}
 		Set<String> keys = Set.of("bodyBytes", "eventsPerSecond", "burst", "globalPerSecond", "globalBurst",
-				"connections", "idleSeconds", "maximumAgeSeconds", "maximumFutureSeconds", "crowdsecBodyBytes", "crowdsecBatchEvents");
+				"connections", "idleSeconds", "maximumAgeSeconds", "maximumFutureSeconds", "crowdsecBodyBytes",
+				"crowdsecBatchEvents");
 		if (!keys.containsAll(values.stringPropertyNames()))
 			throw new IllegalArgumentException("Unknown ingestion limit setting");
 		return new IngestionLimits(value(values, "bodyBytes", 16384, 1048576),

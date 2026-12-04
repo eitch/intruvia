@@ -15,7 +15,8 @@ final class StartupFailure extends ConfigurationFailure {
 	}
 
 	synchronized boolean markLogged() {
-		if (this.logged) return false;
+		if (this.logged)
+			return false;
 		this.logged = true;
 		return true;
 	}
@@ -27,10 +28,12 @@ final class StartupFailure extends ConfigurationFailure {
 			if (current instanceof ConfigurationFailure && current.getMessage() != null)
 				message = current.getMessage();
 		}
-		return message != null ? message : "Startup failed during " + stage + "; see the protected application startup log";
+		return message != null ? message :
+				"Startup failed during " + stage + "; see the protected application startup log";
 	}
 
 	static Throwable nextCause(Throwable failure) {
-		return failure instanceof ConfigurationFailure configuration ? configuration.diagnosticCause() : failure.getCause();
+		return failure instanceof ConfigurationFailure configuration ? configuration.diagnosticCause() :
+				failure.getCause();
 	}
 }

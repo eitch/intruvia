@@ -1,20 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.app;
 
-import com.google.gson.*;
-import li.intruvia.core.ingest.*;
-import li.intruvia.core.model.*;
-import li.intruvia.core.persistence.*;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import li.intruvia.core.auth.MachineIdentities;
+import li.intruvia.core.ingest.*;
+import li.intruvia.core.model.EventStreamState;
+import li.intruvia.core.model.GeoStatus;
+import li.intruvia.core.model.SecurityEvent;
+import li.intruvia.core.persistence.EventRepository;
+import li.intruvia.core.persistence.EventStreamLock;
 import li.intruvia.rest.stream.EventStreamComponent;
 import li.strolch.service.api.ServiceHandler;
+import org.junit.Test;
+
 import java.net.URI;
 import java.net.http.*;
 import java.time.*;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
-import org.junit.Test;
+
 import static li.intruvia.core.model.ModelConstants.*;
 import static org.junit.Assert.*;
 
@@ -33,7 +42,8 @@ public class EventStreamIT {
 				var listener = new Listener();
 				var socket = connect(client, app, cookie, "0", listener);
 				assertHello(listener, "3", "0");
-				for (int i = 1; i <= 3; i++) assertEvent(listener, i);
+				for (int i = 1; i <= 3; i++)
+					assertEvent(listener, i);
 				seed(app, 4, 4, 0);
 				assertEvent(listener, 4); // periodic catch-up, no notification
 				var handler = app.agent().getPrivilegeHandler().getPrivilegeHandler();
@@ -72,11 +82,14 @@ public class EventStreamIT {
 	@Test(timeout = 60000)
 	public void originCookiePrivilegeAndPatBoundaryBeforeUpgrade() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient();
-				var app = new IntruviaApplication(database.runtime, 0)) {
+			 var app = new IntruviaApplication(database.runtime, 0)) {
 			app.start();
 			String cookie = login(client, app, "viewer");
-			var ordinary = HttpRequest.newBuilder(URI.create(base(app) + "/events/stream?after=0"))
-					.header("Cookie", cookie).header("Origin", ORIGIN).build();
+			var ordinary = HttpRequest
+					.newBuilder(URI.create(base(app) + "/events/stream?after=0"))
+					.header("Cookie", cookie)
+					.header("Origin", ORIGIN)
+					.build();
 			var ordinaryResponse = client.send(ordinary, HttpResponse.BodyHandlers.ofString());
 			assertEquals(400, ordinaryResponse.statusCode());
 			assertFalse(ordinaryResponse.body().contains("Exception"));
@@ -88,7 +101,8 @@ public class EventStreamIT {
 			var handler = app.agent().getPrivilegeHandler().getPrivilegeHandler();
 			var denied = handler.authenticate("denied", "viewer-test-password".toCharArray(), "intruvia-viewer",
 					li.strolch.privilege.model.Usage.ANY, false);
-			rejected(client, app, Map.of("Origin", ORIGIN, "Cookie", "IntruviaSession=" + denied.getAuthToken()), "0", 403);
+			rejected(client, app, Map.of("Origin", ORIGIN, "Cookie", "IntruviaSession=" + denied.getAuthToken()), "0",
+					403);
 			var owner = handler.authenticate("issuer", "viewer-test-password".toCharArray(), false);
 			String pat = handler.createPersonalAccessToken(owner, "socket-test", ZonedDateTime.now().minusMinutes(1),
 					ZonedDateTime.now().plusMinutes(5), Set.of(), Set.of("event:read"));
@@ -96,15 +110,21 @@ public class EventStreamIT {
 			for (String token : List.of(pat, patCertificate.getAuthToken())) {
 				rejected(client, app, Map.of("Origin", ORIGIN, "Authorization", "Bearer " + token), "0", 401);
 				rejected(client, app, Map.of("Origin", ORIGIN, "Cookie", "IntruviaSession=" + token), "0", 401);
-				rejected(client, app, Map.of("Origin", ORIGIN, "Cookie", cookie, "Authorization", "Bearer " + token), "0", 401);
+				rejected(client, app, Map.of("Origin", ORIGIN, "Cookie", cookie, "Authorization", "Bearer " + token),
+						"0", 401);
 			}
 			for (String after : List.of("", "-1", "01", "9223372036854775808", "0&after=0", "0&token=secret"))
 				rejected(client, app, Map.of("Origin", ORIGIN, "Cookie", cookie), after, 400);
 			var listener = new Listener();
 			var socket = connect(client, app, cookie, "0", listener);
 			assertHello(listener, "0", "0");
-			var logout = HttpRequest.newBuilder(URI.create(base(app) + "/session")).header("Origin", ORIGIN)
-					.header("Cookie", cookie).header("X-Intruvia-CSRF", "1").DELETE().build();
+			var logout = HttpRequest
+					.newBuilder(URI.create(base(app) + "/session"))
+					.header("Origin", ORIGIN)
+					.header("Cookie", cookie)
+					.header("X-Intruvia-CSRF", "1")
+					.DELETE()
+					.build();
 			assertEquals(204, client.send(logout, HttpResponse.BodyHandlers.ofString()).statusCode());
 			assertEquals(1008, (int) listener.closed.get(5, TimeUnit.SECONDS));
 			rejected(client, app, Map.of("Origin", ORIGIN, "Cookie", cookie), "0", 401);
@@ -116,12 +136,23 @@ public class EventStreamIT {
 	public void expiryClosesAndRejectsUpgrade() throws Exception {
 		var now = new AtomicReference<>(Instant.now());
 		Clock clock = new Clock() {
-			@Override public ZoneId getZone() { return ZoneOffset.UTC; }
-			@Override public Clock withZone(ZoneId zone) { return this; }
-			@Override public Instant instant() { return now.get(); }
+			@Override
+			public ZoneId getZone() {
+				return ZoneOffset.UTC;
+			}
+
+			@Override
+			public Clock withZone(ZoneId zone) {
+				return this;
+			}
+
+			@Override
+			public Instant instant() {
+				return now.get();
+			}
 		};
 		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient();
-				var app = new IntruviaApplication(database.runtime, 0, clock)) {
+			 var app = new IntruviaApplication(database.runtime, 0, clock)) {
 			app.start();
 			String cookie = login(client, app, "viewer");
 			var listener = new Listener();
@@ -137,7 +168,7 @@ public class EventStreamIT {
 	@Test(timeout = 60000)
 	public void retentionAndAheadCursorsExplicitlyResync() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient();
-				var app = new IntruviaApplication(database.runtime, 0)) {
+			 var app = new IntruviaApplication(database.runtime, 0)) {
 			app.start();
 			String cookie = login(client, app, "viewer");
 			seed(app, 1, 3, 0);
@@ -156,19 +187,25 @@ public class EventStreamIT {
 			assertEvent(listener, 3);
 			// Remove the unread range in the production lock; tailer must resync instead of skipping to 6.
 			app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
-				try (var tx = app.agent().openTx(ctx.getCertificate(), "AtomicPruningFixture", false).rollbackOnFailure()) {
+				try (var tx = app
+						.agent()
+						.openTx(ctx.getCertificate(), "AtomicPruningFixture", false)
+						.rollbackOnFailure()) {
 					EventStreamLock.acquire(tx);
 					var repository = new EventRepository();
 					tx.streamResources(TYPE_SECURITY_EVENT).toList().forEach(tx::remove);
 					repository.updateStreamState(tx, new EventStreamState("6", "5"));
 					var payload = new Fail2banEvent(UUID.randomUUID(), Instant.now(), "192.0.2.1", "sshd", null);
 					repository.addEvent(tx, payload.toEvent("server-a", UUID.randomUUID(), 6, Instant.now(),
-							new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null, null, null, null)));
+							new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null,
+									null, null, null)));
 					tx.commitOnClose();
 				}
 			});
 			JsonObject frame;
-			do { frame = listener.next(); } while (frame.get("type").getAsString().equals("event.created"));
+			do {
+				frame = listener.next();
+			} while (frame.get("type").getAsString().equals("event.created"));
 			assertEquals("resync_required", frame.get("type").getAsString());
 			socket.abort();
 		}
@@ -177,29 +214,41 @@ public class EventStreamIT {
 	@Test(timeout = 60000)
 	public void blockedTransportOverflowsWhileIngestionContinues() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient();
-				var app = new IntruviaApplication(database.runtime, 0)) {
+			 var app = new IntruviaApplication(database.runtime, 0)) {
 			app.start();
 			String cookie = login(client, app, "viewer");
 			var closed = new CompletableFuture<Integer>();
 			// Deterministic transport fault: accept sends but never complete them, independent of OS socket buffers.
-			var remote = (jakarta.websocket.RemoteEndpoint.Async) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-					new Class<?>[]{jakarta.websocket.RemoteEndpoint.Async.class}, (proxy, method, args) -> null);
-			var session = (jakarta.websocket.Session) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-					new Class<?>[]{jakarta.websocket.Session.class}, (proxy, method, args) -> {
-				if (method.getName().equals("getAsyncRemote")) return remote;
-				if (method.getName().equals("close")) closed.complete(((jakarta.websocket.CloseReason) args[0]).getCloseCode().getCode());
-				return null;
-			});
+			var remote = (jakarta.websocket.RemoteEndpoint.Async) java.lang.reflect.Proxy.newProxyInstance(
+					getClass().getClassLoader(), new Class<?>[]{jakarta.websocket.RemoteEndpoint.Async.class},
+					(proxy, method, args) -> null);
+			var session = (jakarta.websocket.Session) java.lang.reflect.Proxy.newProxyInstance(
+					getClass().getClassLoader(), new Class<?>[]{jakarta.websocket.Session.class},
+					(proxy, method, args) -> {
+						if (method.getName().equals("getAsyncRemote"))
+							return remote;
+						if (method.getName().equals("close"))
+							closed.complete(((jakarta.websocket.CloseReason) args[0]).getCloseCode().getCode());
+						return null;
+					});
 			seed(app, 1, 1001, 0);
 			var streams = app.agent().getContainer().getComponent(EventStreamComponent.class);
-			var connect = EventStreamComponent.class.getDeclaredMethod("connect", jakarta.websocket.Session.class, String.class, long.class);
+			var connect = EventStreamComponent.class.getDeclaredMethod("connect", jakarta.websocket.Session.class,
+					String.class, long.class);
 			connect.setAccessible(true);
 			connect.invoke(streams, session, cookie.substring(cookie.indexOf('=') + 1), 0L);
-			var owner = app.agent().getPrivilegeHandler().getPrivilegeHandler()
+			var owner = app
+					.agent()
+					.getPrivilegeHandler()
+					.getPrivilegeHandler()
 					.authenticate("denied", "viewer-test-password".toCharArray(), false);
-			var result = app.agent().getContainer().getComponent(ServiceHandler.class).doService(owner,
-					new IngestService(new MachineIdentities(Map.of("denied", "server-a"))),
-					new IngestArgument(new Fail2banEvent(UUID.randomUUID(), Instant.now(), "192.0.2.1", "sshd", 1)));
+			var result = app
+					.agent()
+					.getContainer()
+					.getComponent(ServiceHandler.class)
+					.doService(owner, new IngestService(new MachineIdentities(Map.of("denied", "server-a"))),
+							new IngestArgument(
+									new Fail2banEvent(UUID.randomUUID(), Instant.now(), "192.0.2.1", "sshd", 1)));
 			assertEquals(IngestResult.Outcome.CREATED, result.outcome());
 			assertEquals(1013, (int) closed.get(5, TimeUnit.SECONDS));
 			assertEquals(0, streams.connectionCount());
@@ -210,7 +259,7 @@ public class EventStreamIT {
 	@Test(timeout = 60000)
 	public void fullWidthSequencesAndShutdown() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient();
-				var app = new IntruviaApplication(database.runtime, 0)) {
+			 var app = new IntruviaApplication(database.runtime, 0)) {
 			app.start();
 			long start = 9007199254740992L;
 			seed(app, start + 1, start + 2, start);
@@ -223,7 +272,10 @@ public class EventStreamIT {
 			app.close();
 			assertEquals(1001, (int) listener.closed.get(5, TimeUnit.SECONDS));
 			assertEquals(0, streams.connectionCount());
-			assertFalse(Thread.getAllStackTraces().keySet().stream()
+			assertFalse(Thread
+					.getAllStackTraces()
+					.keySet()
+					.stream()
 					.anyMatch(thread -> thread.isAlive() && thread.getName().equals("intruvia-event-stream")));
 			socket.abort();
 		}
@@ -232,7 +284,8 @@ public class EventStreamIT {
 	@Test(timeout = 60000)
 	public void upgradesShareUnauthenticatedRestAdmissionLimit() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient()) {
-			java.nio.file.Files.writeString(database.runtime.resolve("config/ingestion.properties"), "globalPerSecond=1\nglobalBurst=1\n");
+			java.nio.file.Files.writeString(database.runtime.resolve("config/ingestion.properties"),
+					"globalPerSecond=1\nglobalBurst=1\n");
 			try (var app = new IntruviaApplication(database.runtime, 0)) {
 				app.start();
 				var request = HttpRequest.newBuilder(URI.create(base(app) + "/session")).build();
@@ -253,6 +306,7 @@ public class EventStreamIT {
 		assertEquals(head, frame.get("head").getAsString());
 		assertEquals(minimum, frame.get("minAfter").getAsString());
 	}
+
 	private static void assertEvent(Listener listener, long sequence) throws Exception {
 		var frame = listener.next();
 		assertEquals(1, frame.get("version").getAsInt());
@@ -261,79 +315,138 @@ public class EventStreamIT {
 		assertEquals(Long.toString(sequence), frame.get("sequence").getAsString());
 		var event = frame.getAsJsonObject("event");
 		assertEquals(frame.get("sequence"), event.get("sequence"));
-		assertEquals(Set.of("schemaVersion", "id", "sequence", "source", "category", "action", "occurredAt", "receivedAt",
-				"subject", "observer", "attributes", "geo"), event.keySet());
+		assertEquals(
+				Set.of("schemaVersion", "id", "sequence", "source", "category", "action", "occurredAt", "receivedAt",
+						"subject", "observer", "attributes", "geo"), event.keySet());
 	}
-	private static String base(IntruviaApplication app) { return "http://127.0.0.1:" + app.port() + "/api/v1"; }
-	private static WebSocket connect(HttpClient client, IntruviaApplication app, String cookie, String after, Listener listener) throws Exception {
-		return client.newWebSocketBuilder().header("Origin", ORIGIN).header("Cookie", cookie).connectTimeout(Duration.ofSeconds(5))
-				.buildAsync(URI.create(base(app).replace("http:", "ws:") + "/events/stream?after=" + after), listener).get(5, TimeUnit.SECONDS);
+
+	private static String base(IntruviaApplication app) {
+		return "http://127.0.0.1:" + app.port() + "/api/v1";
 	}
-	private static void rejected(HttpClient client, IntruviaApplication app, Map<String, String> headers, String after, int status) {
+
+	private static WebSocket connect(HttpClient client, IntruviaApplication app, String cookie, String after,
+			Listener listener) throws Exception {
+		return client
+				.newWebSocketBuilder()
+				.header("Origin", ORIGIN)
+				.header("Cookie", cookie)
+				.connectTimeout(Duration.ofSeconds(5))
+				.buildAsync(URI.create(base(app).replace("http:", "ws:") + "/events/stream?after=" + after), listener)
+				.get(5, TimeUnit.SECONDS);
+	}
+
+	private static void rejected(HttpClient client, IntruviaApplication app, Map<String, String> headers, String after,
+			int status) {
 		var builder = client.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(5));
 		headers.forEach(builder::header);
-		var error = assertThrows(ExecutionException.class, () -> builder.buildAsync(
-				URI.create(base(app).replace("http:", "ws:") + "/events/stream?after=" + after), new Listener()).get(5, TimeUnit.SECONDS));
+		var error = assertThrows(ExecutionException.class, () -> builder
+				.buildAsync(URI.create(base(app).replace("http:", "ws:") + "/events/stream?after=" + after),
+						new Listener())
+				.get(5, TimeUnit.SECONDS));
 		assertTrue(error.getCause().toString(), error.getCause() instanceof WebSocketHandshakeException);
 		assertEquals(status, ((WebSocketHandshakeException) error.getCause()).getResponse().statusCode());
 	}
+
 	private static String login(HttpClient client, IntruviaApplication app, String username) throws Exception {
-		var request = HttpRequest.newBuilder(URI.create(base(app) + "/session")).header("Origin", ORIGIN)
-				.header("X-Intruvia-CSRF", "1").header("Content-Type", "application/json")
-				.POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"" + username + "\",\"password\":\"viewer-test-password\"}")).build();
+		var request = HttpRequest
+				.newBuilder(URI.create(base(app) + "/session"))
+				.header("Origin", ORIGIN)
+				.header("X-Intruvia-CSRF", "1")
+				.header("Content-Type", "application/json")
+				.POST(HttpRequest.BodyPublishers.ofString(
+						"{\"username\":\"" + username + "\",\"password\":\"viewer-test-password\"}"))
+				.build();
 		var response = client.send(request, HttpResponse.BodyHandlers.ofString());
 		assertEquals(response.body(), 200, response.statusCode());
 		return response.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
 	}
+
 	private static JsonObject snapshot(HttpClient client, IntruviaApplication app, String cookie) throws Exception {
-		var request = HttpRequest.newBuilder(URI.create(base(app) + "/events/snapshot")).header("Cookie", cookie).build();
+		var request = HttpRequest
+				.newBuilder(URI.create(base(app) + "/events/snapshot"))
+				.header("Cookie", cookie)
+				.build();
 		var response = client.send(request, HttpResponse.BodyHandlers.ofString());
 		assertEquals(response.body(), 200, response.statusCode());
 		return JsonParser.parseString(response.body()).getAsJsonObject();
 	}
+
 	private static final class Listener implements WebSocket.Listener {
 		final BlockingQueue<JsonObject> frames = new LinkedBlockingQueue<>();
 		final CompletableFuture<Integer> closed = new CompletableFuture<>();
 		final StringBuilder fragments = new StringBuilder();
-		@Override public void onOpen(WebSocket socket) { socket.request(1); }
-		@Override public CompletionStage<?> onText(WebSocket socket, CharSequence text, boolean last) {
-			this.fragments.append(text);
-			if (last) { this.frames.add(JsonParser.parseString(this.fragments.toString()).getAsJsonObject()); this.fragments.setLength(0); }
-			socket.request(1); return null;
+
+		@Override
+		public void onOpen(WebSocket socket) {
+			socket.request(1);
 		}
-		@Override public CompletionStage<?> onClose(WebSocket socket, int code, String reason) { this.closed.complete(code); return null; }
-		@Override public void onError(WebSocket socket, Throwable error) { this.closed.completeExceptionally(error); }
+
+		@Override
+		public CompletionStage<?> onText(WebSocket socket, CharSequence text, boolean last) {
+			this.fragments.append(text);
+			if (last) {
+				this.frames.add(JsonParser.parseString(this.fragments.toString()).getAsJsonObject());
+				this.fragments.setLength(0);
+			}
+			socket.request(1);
+			return null;
+		}
+
+		@Override
+		public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+			this.closed.complete(code);
+			return null;
+		}
+
+		@Override
+		public void onError(WebSocket socket, Throwable error) {
+			this.closed.completeExceptionally(error);
+		}
+
 		JsonObject next() throws Exception {
 			var frame = this.frames.poll(5, TimeUnit.SECONDS);
-			assertNotNull("Expected stream frame", frame); return frame;
+			assertNotNull("Expected stream frame", frame);
+			return frame;
 		}
 	}
+
 	private static void seed(IntruviaApplication app, long first, long last, long minimum) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "ReadFixture", false).rollbackOnFailure()) {
 				EventStreamLock.acquire(tx);
 				var repository = new EventRepository();
-				for (long sequence = first;; sequence++) {
-					var payload = new Fail2banEvent(UUID.randomUUID(), Instant.now(), "2001:db8::1", "<script>plain</script>", null);
-					var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null, null, null, null);
-					repository.addEvent(tx, payload.toEvent("server-a", UUID.randomUUID(), sequence, Instant.now(), geo));
-					if (sequence == last) break;
+				for (long sequence = first; ; sequence++) {
+					var payload = new Fail2banEvent(UUID.randomUUID(), Instant.now(), "2001:db8::1",
+							"<script>plain</script>", null);
+					var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null,
+							null, null, null, null);
+					repository.addEvent(tx,
+							payload.toEvent("server-a", UUID.randomUUID(), sequence, Instant.now(), geo));
+					if (sequence == last)
+						break;
 				}
 				repository.updateStreamState(tx, new EventStreamState(Long.toString(last), Long.toString(minimum)));
 				tx.commitOnClose();
 			}
 		});
 	}
-	/** Test-only prefix deletion under the production lock; automatic retention is task 013. */
+
+	/**
+	 * Test-only prefix deletion under the production lock; automatic retention is task 013.
+	 */
 	private static void prune(IntruviaApplication app, long through) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "ReadPruningFixture", false).rollbackOnFailure()) {
 				EventStreamLock.acquire(tx);
 				var repository = new EventRepository();
 				var state = repository.streamState(tx);
-				tx.streamResources(TYPE_SECURITY_EVENT).filter(event -> event.getLong(BAG_ENVELOPE, PARAM_SEQUENCE) <= through)
-						.toList().forEach(tx::remove);
-				repository.updateStreamState(tx, new EventStreamState(state.lastCommittedSequence(), Long.toString(through)));
+				tx
+						.streamResources(TYPE_SECURITY_EVENT)
+						.filter(event -> event.getLong(BAG_ENVELOPE, PARAM_SEQUENCE) <= through)
+						.toList()
+						.forEach(tx::remove);
+				repository.updateStreamState(tx,
+						new EventStreamState(state.lastCommittedSequence(), Long.toString(through)));
 				tx.commitOnClose();
 			}
 		});

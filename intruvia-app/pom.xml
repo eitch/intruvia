@@ -43,18 +43,29 @@
     </dependencies>
     <build>
         <resources>
-            <resource><directory>src/main/resources</directory></resource>
             <resource>
-                <directory>../docs/deployment</directory><targetPath>li/intruvia/app</targetPath>
-                <includes><include>quiet-logback.xml</include></includes>
+                <directory>src/main/resources</directory>
             </resource>
             <resource>
-                <directory>..</directory><targetPath>META-INF</targetPath>
-                <includes><include>LICENSE</include></includes>
+                <directory>../docs/deployment</directory>
+                <targetPath>li/intruvia/app</targetPath>
+                <includes>
+                    <include>quiet-logback.xml</include>
+                </includes>
             </resource>
             <resource>
-                <directory>src/main/runtime</directory><targetPath>META-INF</targetPath>
-                <includes><include>LICENSE-Strolch</include></includes>
+                <directory>..</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>LICENSE</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/runtime</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>LICENSE-Strolch</include>
+                </includes>
             </resource>
         </resources>
         <plugins>
@@ -66,8 +77,14 @@
                     <execution>
                         <id>offline-privilege-tool</id>
                         <phase>generate-sources</phase>
-                        <goals><goal>add-source</goal></goals>
-                        <configuration><sources><source>${project.basedir}/../docs/deployment</source></sources></configuration>
+                        <goals>
+                            <goal>add-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>${project.basedir}/../docs/deployment</source>
+                            </sources>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>
@@ -94,19 +111,31 @@
                     <execution>
                         <id>deployment-guide</id>
                         <phase>prepare-package</phase>
-                        <goals><goal>copy-resources</goal></goals>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
                         <configuration>
                             <outputDirectory>${project.build.directory}/intruvia/docs</outputDirectory>
-                            <resources><resource>
-                                <directory>../docs</directory><filtering>false</filtering>
-                                <includes>
-                                    <include>**/*.md</include><include>deployment/**</include>
-                                    <include>verification/021-acceptance.txt</include>
-                                </includes>
-                            </resource><resource>
-                                <directory>..</directory><targetPath>..</targetPath><filtering>false</filtering>
-                                <includes><include>README.md</include><include>LICENSE</include></includes>
-                            </resource></resources>
+                            <resources>
+                                <resource>
+                                    <directory>../docs</directory>
+                                    <filtering>false</filtering>
+                                    <includes>
+                                        <include>**/*.md</include>
+                                        <include>deployment/**</include>
+                                        <include>verification/021-acceptance.txt</include>
+                                    </includes>
+                                </resource>
+                                <resource>
+                                    <directory>..</directory>
+                                    <targetPath>..</targetPath>
+                                    <filtering>false</filtering>
+                                    <includes>
+                                        <include>README.md</include>
+                                        <include>LICENSE</include>
+                                    </includes>
+                                </resource>
+                            </resources>
                         </configuration>
                     </execution>
                     <execution>

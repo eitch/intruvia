@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.rest.ingest;
 
+import li.intruvia.core.ingest.InvalidEventException;
+import org.junit.Test;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-
-import li.intruvia.core.ingest.InvalidEventException;
-import org.junit.Test;
 
 import static org.junit.Assert.*;
 
@@ -52,7 +52,8 @@ public class CrowdSecRequestParserTest {
 
 	@Test
 	public void stableIdsAndDigestsSurviveEquivalentAlertRepresentations() throws IOException {
-		String equivalent = ALERT.replace("203.0.113.42", "::ffff:cb00:712a")
+		String equivalent = ALERT
+				.replace("203.0.113.42", "::ffff:cb00:712a")
 				.replace("2026-10-04T12:00:00Z", "2026-10-04T14:00:00+02:00");
 		var original = parse(batch(ALERT)).getFirst();
 		var retry = parse(batch(equivalent)).getFirst();
@@ -75,11 +76,11 @@ public class CrowdSecRequestParserTest {
 		String oneAlert = batch(ALERT);
 		var bodyLimited = new CrowdSecRequestParser(oneAlert.length(), 2);
 		assertEquals(1, bodyLimited.parse(new ByteArrayInputStream(oneAlert.getBytes(StandardCharsets.UTF_8))).size());
-		assertTrue(assertThrows(InvalidEventException.class, () -> bodyLimited.parse(new ByteArrayInputStream(
-				(batch(ALERT) + " ").getBytes(StandardCharsets.UTF_8)))).isOversized());
+		assertTrue(assertThrows(InvalidEventException.class, () -> bodyLimited.parse(
+				new ByteArrayInputStream((batch(ALERT) + " ").getBytes(StandardCharsets.UTF_8)))).isOversized());
 		var countLimited = new CrowdSecRequestParser(4096, 1);
-		assertThrows(InvalidEventException.class, () -> countLimited.parse(new ByteArrayInputStream(
-				batch(ALERT, ALERT).getBytes(StandardCharsets.UTF_8))));
+		assertThrows(InvalidEventException.class, () -> countLimited.parse(
+				new ByteArrayInputStream(batch(ALERT, ALERT).getBytes(StandardCharsets.UTF_8))));
 		byte[] malformed = batch(ALERT).getBytes(StandardCharsets.UTF_8);
 		malformed[2] = (byte) 0xff;
 		assertThrows(InvalidEventException.class, () -> this.parser.parse(new ByteArrayInputStream(malformed)));

@@ -6,7 +6,9 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import li.strolch.exception.StrolchAccessDeniedException;
 
-/** Last HTTP boundary: never serialize framework exception messages, payloads or credentials. */
+/**
+ * Last HTTP boundary: never serialize framework exception messages, payloads or credentials.
+ */
 public final class IngestExceptionMapper implements ExceptionMapper<Exception> {
 	@Override
 	public Response toResponse(Exception exception) {

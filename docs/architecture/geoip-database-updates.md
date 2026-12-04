@@ -99,8 +99,8 @@ Stop/destroy serialize with replacement, cancel the polling executor and close t
 reader under the lookup lock. Shutdown may wait for a validation already in progress;
 large licensed datasets have not been performance-characterized.
 
-Budget memory for the old snapshot, candidate snapshot and temporary validation snapshot
-(roughly three database sizes during validation), plus decoding overhead. There is no
+Budget memory for the old snapshot, candidate snapshot and temporary validation snapshot (roughly three database sizes
+during validation), plus decoding overhead. There is no
 lookup cache to invalidate.
 
 ## Diagnostics

@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.persistence;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
 import li.intruvia.core.model.EventModelMapper;
 import li.intruvia.core.model.EventStreamState;
 import li.intruvia.core.model.IngestReceipt;
@@ -12,9 +8,15 @@ import li.intruvia.core.model.SecurityEvent;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.search.ResourceSearch;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
 import static li.intruvia.core.model.ModelConstants.*;
 
-/** Caller owns the transaction, authorization and commit. No mutable model objects escape reads. */
+/**
+ * Caller owns the transaction, authorization and commit. No mutable model objects escape reads.
+ */
 public final class EventRepository {
 	private final EventModelMapper mapper = new EventModelMapper();
 
@@ -30,13 +32,21 @@ public final class EventRepository {
 		return this.mapper.toStreamState(tx.getResourceBy(TYPE_EVENT_STREAM_STATE, STREAM_ID, true));
 	}
 
-	/** Internal fixture/search boundary; viewer windows use the locked EventReadService. */
+	/**
+	 * Internal fixture/search boundary; viewer windows use the locked EventReadService.
+	 */
 	public List<SecurityEvent> events(StrolchTransaction tx, int limit) {
 		if (limit < 1 || limit > 1000)
 			throw new IllegalArgumentException("Event limit must be between 1 and 1000");
-		return new ResourceSearch().types(TYPE_SECURITY_EVENT).search(tx)
-				.orderByParam(BAG_ENVELOPE, PARAM_SEQUENCE, false).toList().stream()
-				.limit(limit).map(this.mapper::toEvent).toList();
+		return new ResourceSearch()
+				.types(TYPE_SECURITY_EVENT)
+				.search(tx)
+				.orderByParam(BAG_ENVELOPE, PARAM_SEQUENCE, false)
+				.toList()
+				.stream()
+				.limit(limit)
+				.map(this.mapper::toEvent)
+				.toList();
 	}
 
 	public void addEvent(StrolchTransaction tx, SecurityEvent event) {

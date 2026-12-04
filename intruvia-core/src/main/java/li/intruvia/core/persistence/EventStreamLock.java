@@ -4,11 +4,17 @@ package li.intruvia.core.persistence;
 import li.strolch.model.Resource;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.utils.concurrent.ElementLockingException;
-import static li.intruvia.core.model.ModelConstants.*;
 
-/** Acquire before any stream state/event/receipt read; hold until transaction close. */
+import static li.intruvia.core.model.ModelConstants.STREAM_ID;
+import static li.intruvia.core.model.ModelConstants.TYPE_EVENT_STREAM_STATE;
+
+/**
+ * Acquire before any stream state/event/receipt read; hold until transaction close.
+ */
 public final class EventStreamLock {
-	private EventStreamLock() {}
+	private EventStreamLock() {
+	}
+
 	public static void acquire(StrolchTransaction tx) {
 		if (Thread.currentThread().isInterrupted())
 			throw new ElementLockingException("Stream operation interrupted");

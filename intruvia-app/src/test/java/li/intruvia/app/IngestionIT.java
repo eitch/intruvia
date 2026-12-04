@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.app;
 
-import java.nio.file.Files;
-import java.time.*;
-import java.util.*;
-import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
-
 import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.core.ingest.*;
-import li.intruvia.core.model.*;
+import li.intruvia.core.model.EventStreamState;
+import li.intruvia.core.model.GeoStatus;
+import li.intruvia.core.model.SecurityEvent;
 import li.intruvia.core.persistence.EventRepository;
 import li.strolch.model.Resource;
 import li.strolch.privilege.handler.DefaultEncryptionHandler;
@@ -18,13 +13,24 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.service.api.ServiceHandler;
 import org.junit.Test;
 
+import java.nio.file.Files;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+
 import static li.intruvia.core.ingest.IngestResult.Outcome.*;
 import static li.intruvia.core.model.ModelConstants.*;
 import static org.junit.Assert.*;
 
 public class IngestionIT {
 	private static final Instant NOW = Instant.parse("2026-10-05T12:00:00Z");
-	private static final MachineIdentities IDENTITIES = new MachineIdentities(Map.of("producer", "server-a", "second", "server-b"));
+	private static final MachineIdentities IDENTITIES = new MachineIdentities(
+			Map.of("producer", "server-a", "second", "server-b"));
 	private final EventRepository repository = new EventRepository();
 
 	@Test(timeout = 60000)
@@ -87,7 +93,10 @@ public class IngestionIT {
 				accepted = ingest(app, certificate, payload, NOW, null).accepted();
 				assertNotNull(accepted);
 				app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
-					try (var tx = app.agent().openTx(ctx.getCertificate(), "PruningFixture", false).rollbackOnFailure()) {
+					try (var tx = app
+							.agent()
+							.openTx(ctx.getCertificate(), "PruningFixture", false)
+							.rollbackOnFailure()) {
 						tx.lock(Resource.locatorFor(TYPE_EVENT_STREAM_STATE, STREAM_ID));
 						tx.remove(tx.getResourceBy(TYPE_SECURITY_EVENT, accepted.id().toString(), true));
 						this.repository.updateStreamState(tx, new EventStreamState("1", "1"));
@@ -103,13 +112,17 @@ public class IngestionIT {
 				assertEquals(accepted.id(), result.accepted().id());
 				assertEquals(accepted.sequence(), result.accepted().sequence());
 				assertNull(result.accepted().geoStatus());
-				assertEquals(INVALID, ingest(app, certificate, payload(), NOW.plus(Duration.ofDays(8)), failEnrichment()).outcome());
+				assertEquals(INVALID,
+						ingest(app, certificate, payload(), NOW.plus(Duration.ofDays(8)), failEnrichment()).outcome());
 				var changed = new Fail2banEvent(payload.eventId(), payload.occurredAt(), payload.ip(), "changed", null);
-				assertEquals(CONFLICT, ingest(app, certificate, changed, NOW.plus(Duration.ofDays(8)), failEnrichment()).outcome());
+				assertEquals(CONFLICT,
+						ingest(app, certificate, changed, NOW.plus(Duration.ofDays(8)), failEnrichment()).outcome());
 				assertCounts(app, 0, 1, "1");
 				app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 					try (var tx = app.agent().openTx(ctx.getCertificate(), "ReceiptExpiry", true)) {
-						var receipt = this.repository.receipt(tx, IngestCommand.receiptId("server-a", payload.eventId())).orElseThrow();
+						var receipt = this.repository
+								.receipt(tx, IngestCommand.receiptId("server-a", payload.eventId()))
+								.orElseThrow();
 						assertEquals(NOW.plus(Duration.ofDays(30)).toString(), receipt.expiresAt());
 						assertEquals("1", this.repository.streamState(tx).minAfter());
 					}
@@ -148,7 +161,7 @@ public class IngestionIT {
 	@Test(timeout = 60000)
 	public void enrichmentDoesNotHoldStreamLockAndCommitRechecksReceipt() throws Exception {
 		try (var database = database(); var app = new IntruviaApplication(database.runtime, 0);
-				var executor = Executors.newSingleThreadExecutor()) {
+			 var executor = Executors.newSingleThreadExecutor()) {
 			app.start();
 			Certificate certificate = certificate(app, "producer", "event:ingest");
 			Fail2banEvent payload = payload();
@@ -186,20 +199,28 @@ public class IngestionIT {
 			Fail2banEvent payload = payload();
 			Certificate producer = certificate(app, "producer", "event:ingest");
 			Certificate second = certificate(app, "second", "event:ingest");
-			assertEquals(Set.of("event:ingest"), app.agent().getPrivilegeHandler().validate(producer).getPrivileges().keySet());
+			assertEquals(Set.of("event:ingest"),
+					app.agent().getPrivilegeHandler().validate(producer).getPrivileges().keySet());
 			assertEquals(CREATED, ingest(app, producer, payload, NOW, null).outcome());
 			assertEquals(CREATED, ingest(app, second, payload, NOW, ip -> geo(GeoStatus.ERROR)).outcome());
-			assertFalse(ingest(app, certificate(app, "producer", "event:read"), payload(), NOW, failEnrichment()).isOk());
-			assertEquals(FORBIDDEN, ingest(app, certificate(app, "unmapped", "event:ingest"), payload(), NOW, failEnrichment()).outcome());
+			assertFalse(
+					ingest(app, certificate(app, "producer", "event:read"), payload(), NOW, failEnrichment()).isOk());
+			assertEquals(FORBIDDEN, ingest(app, certificate(app, "unmapped", "event:ingest"), payload(), NOW,
+					failEnrichment()).outcome());
 			IngestArgument wrongRealm = new IngestArgument(payload());
 			wrongRealm.realm = "defaultRealm";
-			assertEquals(INVALID, app.agent().getContainer().getComponent(ServiceHandler.class)
-					.doService(producer, new IngestService(IDENTITIES), wrongRealm).outcome());
+			assertEquals(INVALID, app
+					.agent()
+					.getContainer()
+					.getComponent(ServiceHandler.class)
+					.doService(producer, new IngestService(IDENTITIES), wrongRealm)
+					.outcome());
 			assertCounts(app, 2, 2, "2");
 			app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 				try (var tx = app.agent().openTx(ctx.getCertificate(), "IdentityFixture", true)) {
 					var events = this.repository.events(tx, 1000);
-					assertEquals(List.of("server-a", "server-b"), events.stream().map(event -> event.source().instanceId()).toList());
+					assertEquals(List.of("server-a", "server-b"),
+							events.stream().map(event -> event.source().instanceId()).toList());
 					assertEquals(NOW.toString(), events.getFirst().receivedAt());
 					assertEquals(GeoStatus.ERROR, events.getLast().geo().status());
 				}
@@ -221,15 +242,29 @@ public class IngestionIT {
 			}
 			var time = new java.util.concurrent.atomic.AtomicReference<>(NOW);
 			Clock clock = new Clock() {
-				@Override public ZoneId getZone() { return ZoneOffset.UTC; }
-				@Override public Clock withZone(ZoneId zone) { return this; }
-				@Override public Instant instant() { return time.get(); }
+				@Override
+				public ZoneId getZone() {
+					return ZoneOffset.UTC;
+				}
+
+				@Override
+				public Clock withZone(ZoneId zone) {
+					return this;
+				}
+
+				@Override
+				public Instant instant() {
+					return time.get();
+				}
 			};
 			var service = new IngestService(IDENTITIES, clock, EventAgePolicy.DEFAULT, ip -> {
 				time.set(NOW.plus(Duration.ofDays(8)));
 				return geo(GeoStatus.ERROR);
 			});
-			var result = app.agent().getContainer().getComponent(ServiceHandler.class)
+			var result = app
+					.agent()
+					.getContainer()
+					.getComponent(ServiceHandler.class)
 					.doService(certificate, service, new IngestArgument(payload()));
 			assertEquals(INVALID, result.outcome());
 			assertCounts(app, 0, 0, "0");
@@ -240,8 +275,13 @@ public class IngestionIT {
 
 	private static IngestResult ingest(IntruviaApplication app, Certificate certificate, Fail2banEvent payload,
 			Instant now, Function<String, SecurityEvent.Geo> enrichment) {
-		return app.agent().getContainer().getComponent(ServiceHandler.class).doService(certificate,
-				new IngestService(IDENTITIES, Clock.fixed(now, ZoneOffset.UTC), EventAgePolicy.DEFAULT, enrichment), new IngestArgument(payload));
+		return app
+				.agent()
+				.getContainer()
+				.getComponent(ServiceHandler.class)
+				.doService(certificate,
+						new IngestService(IDENTITIES, Clock.fixed(now, ZoneOffset.UTC), EventAgePolicy.DEFAULT,
+								enrichment), new IngestArgument(payload));
 	}
 
 	private void assertCounts(IntruviaApplication app, int events, int receipts, String sequence) throws Exception {
@@ -260,11 +300,14 @@ public class IngestionIT {
 	}
 
 	private static SecurityEvent.Geo geo(GeoStatus status) {
-		return new SecurityEvent.Geo(status, null, null, null, null, null, null, null, null, null, null, NOW.toString());
+		return new SecurityEvent.Geo(status, null, null, null, null, null, null, null, null, null, null,
+				NOW.toString());
 	}
 
 	private static Function<String, SecurityEvent.Geo> failEnrichment() {
-		return ip -> { throw new AssertionError("An accepted retry, conflict or invalid age must not enrich"); };
+		return ip -> {
+			throw new AssertionError("An accepted retry, conflict or invalid age must not enrich");
+		};
 	}
 
 	private static void await(CountDownLatch latch) {
@@ -287,7 +330,8 @@ public class IngestionIT {
 	static DatabaseFixture database() throws Exception {
 		var database = new DatabaseFixture();
 		var encryption = new DefaultEncryptionHandler();
-		encryption.initialize(Map.of("hashAlgorithm", "PBKDF2WithHmacSHA512", "hashIterations", "10000", "hashKeyLength", "256"));
+		encryption.initialize(
+				Map.of("hashAlgorithm", "PBKDF2WithHmacSHA512", "hashIterations", "10000", "hashKeyLength", "256"));
 		String password = encryption.hashPassword("test-password".toCharArray(), encryption.nextSalt()).toString();
 		var users = database.runtime.resolve("config/PrivilegeUsers.xml");
 		String xml = Files.readString(users);

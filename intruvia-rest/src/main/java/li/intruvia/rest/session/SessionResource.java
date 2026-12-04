@@ -4,7 +4,10 @@ package li.intruvia.rest.session;
 import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
-import jakarta.ws.rs.*;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.*;
 import li.intruvia.rest.ingest.IngestHttp;
 
@@ -21,15 +24,18 @@ import java.util.Set;
 public final class SessionResource {
 	private final ViewerSessions sessions;
 
-	public SessionResource(ViewerSessions sessions) { this.sessions = sessions; }
+	public SessionResource(ViewerSessions sessions) {
+		this.sessions = sessions;
+	}
 
 	@POST
 	public Response login(@Context HttpHeaders headers, InputStream body) {
 		this.sessions.checkRequest(headers, true);
 		MediaType media = headers.getMediaType();
-		if (media == null || !media.isCompatible(MediaType.APPLICATION_JSON_TYPE) ||
-				!media.getParameters().getOrDefault("charset", "UTF-8").equalsIgnoreCase("UTF-8") ||
-				headers.getHeaderString("Content-Encoding") != null)
+		if (media == null || !media.isCompatible(MediaType.APPLICATION_JSON_TYPE) || !media
+				.getParameters()
+				.getOrDefault("charset", "UTF-8")
+				.equalsIgnoreCase("UTF-8") || headers.getHeaderString("Content-Encoding") != null)
 			throw ViewerHttp.failure(415);
 		Map<String, String> fields = credentials(body);
 		// Rotate by invalidating an existing authenticated session; never reuse a caller-supplied ID.
@@ -43,8 +49,10 @@ public final class SessionResource {
 			}
 		}
 		var certificate = this.sessions.login(fields.get("username"), fields.get("password").toCharArray());
-		return Response.fromResponse(IngestHttp.json(200, Map.of("username", certificate.getUsername())))
-				.cookie(cookie(certificate.getAuthToken(), false)).build();
+		return Response
+				.fromResponse(IngestHttp.json(200, Map.of("username", certificate.getUsername())))
+				.cookie(cookie(certificate.getAuthToken(), false))
+				.build();
 	}
 
 	@GET
@@ -61,9 +69,14 @@ public final class SessionResource {
 	}
 
 	private NewCookie cookie(String value, boolean clear) {
-		return new NewCookie.Builder(ViewerSessions.COOKIE).value(value).path("/api/v1")
-				.httpOnly(true).secure(this.sessions.configuration().secure()).sameSite(NewCookie.SameSite.STRICT)
-				.maxAge(clear ? 0 : NewCookie.DEFAULT_MAX_AGE).build();
+		return new NewCookie.Builder(ViewerSessions.COOKIE)
+				.value(value)
+				.path("/api/v1")
+				.httpOnly(true)
+				.secure(this.sessions.configuration().secure())
+				.sameSite(NewCookie.SameSite.STRICT)
+				.maxAge(clear ? 0 : NewCookie.DEFAULT_MAX_AGE)
+				.build();
 	}
 
 	private static Map<String, String> credentials(InputStream body) {
@@ -78,14 +91,19 @@ public final class SessionResource {
 				reader.beginObject();
 				while (reader.hasNext()) {
 					String key = reader.nextName();
-					if (!Set.of("username", "password").contains(key) || fields.containsKey(key) || reader.peek() != JsonToken.STRING)
+					if (!Set.of("username", "password").contains(key)
+							|| fields.containsKey(key)
+							|| reader.peek() != JsonToken.STRING)
 						throw ViewerHttp.failure(400);
 					fields.put(key, reader.nextString());
 				}
 				reader.endObject();
-				if (reader.peek() != JsonToken.END_DOCUMENT || !fields.keySet().equals(Set.of("username", "password")) ||
-						fields.get("username").isBlank() || fields.get("username").length() > 128 ||
-						fields.get("password").isEmpty() || fields.get("password").length() > 1024)
+				if (reader.peek() != JsonToken.END_DOCUMENT
+						|| !fields.keySet().equals(Set.of("username", "password"))
+						|| fields.get("username").isBlank()
+						|| fields.get("username").length() > 128
+						|| fields.get("password").isEmpty()
+						|| fields.get("password").length() > 1024)
 					throw ViewerHttp.failure(400);
 				return fields;
 			}

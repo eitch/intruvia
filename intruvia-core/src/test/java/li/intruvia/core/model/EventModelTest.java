@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.model;
 
+import com.google.gson.JsonParser;
+import li.strolch.model.Resource;
+import li.strolch.model.xml.StrolchXmlHelper;
+import org.junit.Test;
+
 import java.io.ByteArrayInputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.time.Instant;
-
-import com.google.gson.JsonParser;
-import li.strolch.model.Resource;
-import li.strolch.model.xml.StrolchXmlHelper;
-import org.junit.Test;
 
 import static org.junit.Assert.*;
 
@@ -40,7 +40,12 @@ public class EventModelTest {
 		assertEquals(7, resource.getInteger("attributes.fail2ban", "failures"));
 		assertEquals(event, this.mapper.toEvent(xmlRoundTrip(resource)));
 		assertEquals(event, EventJson.read(EventJson.write(event), SecurityEvent.class));
-		assertTrue(JsonParser.parseString(EventJson.write(event)).getAsJsonObject().get("sequence").getAsJsonPrimitive().isString());
+		assertTrue(JsonParser
+				.parseString(EventJson.write(event))
+				.getAsJsonObject()
+				.get("sequence")
+				.getAsJsonPrimitive()
+				.isString());
 		assertEquals(Double.valueOf(0), event.geo().latitude());
 		assertEquals("2026-09-28T12:00:00.123456789Z", event.occurredAt());
 	}
@@ -87,9 +92,10 @@ public class EventModelTest {
 
 	@Test
 	public void crowdSecAttributesRoundTripWithoutFail2banFields() throws Exception {
-		var payload = li.intruvia.core.ingest.CrowdSecEvent.normalize(42L, "2026-10-04T12:00:00Z", "Ip",
-				"203.0.113.42", "crowdsecurity/ssh-bf");
-		var geo = new SecurityEvent.Geo(GeoStatus.NOT_FOUND, null, null, null, null, null, null, null, null, null, null, null);
+		var payload = li.intruvia.core.ingest.CrowdSecEvent.normalize(42L, "2026-10-04T12:00:00Z", "Ip", "203.0.113.42",
+				"crowdsecurity/ssh-bf");
+		var geo = new SecurityEvent.Geo(GeoStatus.NOT_FOUND, null, null, null, null, null, null, null, null, null, null,
+				null);
 		var event = payload.toEvent("crowdsec-prod", UUID.randomUUID(), 1, Instant.parse("2026-10-04T12:00:01Z"), geo);
 		var json = EventJson.write(event);
 		var resource = this.mapper.toResource(event);
@@ -128,7 +134,8 @@ public class EventModelTest {
 		assertThrows(IllegalArgumentException.class, () -> new EventStreamState("1", "2"));
 		assertThrows(IllegalArgumentException.class, () -> new SecurityEvent.Fail2ban("x".repeat(129), null));
 		assertThrows(IllegalArgumentException.class, () -> new SecurityEvent.Fail2ban("sshd", -1));
-		assertThrows(IllegalArgumentException.class, () -> new SecurityEvent.Geo(GeoStatus.FOUND, null, null, null,
-				null, 0.0, null, null, null, null, null, null));
+		assertThrows(IllegalArgumentException.class,
+				() -> new SecurityEvent.Geo(GeoStatus.FOUND, null, null, null, null, 0.0, null, null, null, null, null,
+						null));
 	}
 }

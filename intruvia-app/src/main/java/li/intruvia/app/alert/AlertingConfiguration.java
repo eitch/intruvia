@@ -18,8 +18,8 @@ import java.util.Set;
  */
 public record AlertingConfiguration(URI endpoint, String authenticationHeaderName, String authenticationHeaderValue,
 									boolean pushEnabled, String pushTitle, int pushPriority, boolean summaryEnabled,
-                                    String summaryTitle, int summaryPriority, int summaryIntervalHours,
-                                    int pollIntervalSeconds) {
+									String summaryTitle, int summaryPriority, int summaryIntervalHours,
+									int pollIntervalSeconds) {
 	private static final Set<String> PROPERTY_NAMES = Set.of("endpoint", "authentication.header.name",
 			"authentication.header.value", "push.enabled", "push.title", "push.priority", "summary.enabled",
 			"summary.title", "summary.priority", "summary.intervalHours", "pollIntervalSeconds");
@@ -88,8 +88,13 @@ public record AlertingConfiguration(URI endpoint, String authenticationHeaderNam
 
 	@Override
 	public String toString() {
-		return "AlertingConfiguration[enabled=" + enabled() + ", pushEnabled=" + this.pushEnabled +
-				", summaryEnabled=" + this.summaryEnabled + "]";
+		return "AlertingConfiguration[enabled="
+				+ enabled()
+				+ ", pushEnabled="
+				+ this.pushEnabled
+				+ ", summaryEnabled="
+				+ this.summaryEnabled
+				+ "]";
 	}
 
 	private static AlertingConfiguration disabled() {
@@ -156,7 +161,8 @@ public record AlertingConfiguration(URI endpoint, String authenticationHeaderNam
 		String message = switch (key) {
 			case "endpoint" -> "Enter a valid absolute HTTP(S) endpoint without user information or a URL fragment.";
 			case "authentication.header.name" -> "Use a valid, non-restricted authentication header name.";
-			case "authentication.header.value" -> "The authentication secret must be non-empty printable ASCII text no longer than 8192 characters.";
+			case "authentication.header.value" ->
+					"The authentication secret must be non-empty printable ASCII text no longer than 8192 characters.";
 			case "push.title" -> "The event title must contain 1–100 printable characters.";
 			case "push.priority" -> "Event priority must be a whole number from 0 to 10.";
 			case "summary.title" -> "The summary title must contain 1–100 printable characters.";

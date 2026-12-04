@@ -1,29 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.ingest;
 
-import java.time.Clock;
-import java.time.Instant;
-import li.intruvia.core.retention.RetentionCommand;
-import li.intruvia.core.retention.RetentionComponent;
-import java.util.Objects;
-import java.util.function.Function;
-
 import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.core.geo.GeoIpComponent;
 import li.intruvia.core.model.SecurityEvent;
 import li.intruvia.core.persistence.EventRepository;
-import li.strolch.exception.StrolchException;
 import li.intruvia.core.persistence.EventStreamLock;
 import li.intruvia.core.persistence.EventStreamNotifications;
+import li.intruvia.core.retention.RetentionCommand;
+import li.intruvia.core.retention.RetentionComponent;
+import li.strolch.exception.StrolchException;
+import li.strolch.persistence.api.StrolchPersistenceException;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.persistence.api.StrolchTransactionException;
-import li.strolch.persistence.api.StrolchPersistenceException;
 import li.strolch.service.api.AbstractService;
 import li.strolch.utils.concurrent.ElementLockingException;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.function.Function;
+
 import static li.intruvia.core.ingest.IngestResult.Outcome.*;
 
-/** One instance per invocation, executed through the framework ServiceHandler with the caller's certificate. */
+/**
+ * One instance per invocation, executed through the framework ServiceHandler with the caller's certificate.
+ */
 public final class IngestService extends AbstractService<IngestArgument, IngestResult> {
 	public static final String INGEST_PRIVILEGE = "event:ingest";
 	private final MachineIdentities identities;
@@ -36,7 +38,9 @@ public final class IngestService extends AbstractService<IngestArgument, IngestR
 		this(identities, Clock.systemUTC(), EventAgePolicy.DEFAULT, null);
 	}
 
-	/** Trusted application dependencies, never request values. Null enrichment selects the managed GeoIP component. */
+	/**
+	 * Trusted application dependencies, never request values. Null enrichment selects the managed GeoIP component.
+	 */
 	public IngestService(MachineIdentities identities, Clock clock, EventAgePolicy agePolicy,
 			Function<String, SecurityEvent.Geo> enrichment) {
 		this.identities = Objects.requireNonNull(identities);
@@ -45,10 +49,25 @@ public final class IngestService extends AbstractService<IngestArgument, IngestR
 		this.enrichment = enrichment;
 	}
 
-	@Override public String getPrivilegeName() { return INGEST_PRIVILEGE; }
-	@Override public String getPrivilegeValue() { return INGEST_PRIVILEGE; }
-	@Override public IngestArgument getArgumentInstance() { return new IngestArgument(); }
-	@Override protected IngestResult getResultInstance() { return new IngestResult(); }
+	@Override
+	public String getPrivilegeName() {
+		return INGEST_PRIVILEGE;
+	}
+
+	@Override
+	public String getPrivilegeValue() {
+		return INGEST_PRIVILEGE;
+	}
+
+	@Override
+	public IngestArgument getArgumentInstance() {
+		return new IngestArgument();
+	}
+
+	@Override
+	protected IngestResult getResultInstance() {
+		return new IngestResult();
+	}
 
 	@Override
 	protected IngestResult internalDoService(IngestArgument arg) {
@@ -66,8 +85,8 @@ public final class IngestService extends AbstractService<IngestArgument, IngestR
 					return duplicate;
 				this.agePolicy.validate(arg.event.occurredAt(), this.clock.instant());
 			}
-			SecurityEvent.Geo geo = this.enrichment == null ? getComponent(GeoIpComponent.class).enrich(arg.event.ip()) :
-					this.enrichment.apply(arg.event.ip());
+			SecurityEvent.Geo geo = this.enrichment == null ?
+					getComponent(GeoIpComponent.class).enrich(arg.event.ip()) : this.enrichment.apply(arg.event.ip());
 			IngestCommand command = null;
 			try (var tx = openUserTx().rollbackOnFailure()) {
 				EventStreamLock.acquire(tx);
@@ -76,7 +95,8 @@ public final class IngestService extends AbstractService<IngestArgument, IngestR
 					return duplicate;
 				var now = this.clock.instant();
 				this.agePolicy.validate(arg.event.occurredAt(), now);
-				var retention = new RetentionCommand(tx, getComponent(RetentionComponent.class).policy(), now, INGEST_PRIVILEGE, true);
+				var retention = new RetentionCommand(tx, getComponent(RetentionComponent.class).policy(), now,
+						INGEST_PRIVILEGE, true);
 				tx.addCommand(retention);
 				if (retention.hasReceiptCapacity()) {
 					command = new IngestCommand(tx, instance, arg.event, geo, now, retention.state(),
@@ -91,8 +111,8 @@ public final class IngestService extends AbstractService<IngestArgument, IngestR
 			return command == null ? new IngestResult(CAPACITY, null) : command.committedResult();
 		} catch (InvalidEventException e) {
 			return new IngestResult(INVALID, null);
-		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
-				ArithmeticException | ElementLockingException e) {
+		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException | ArithmeticException |
+		         ElementLockingException e) {
 			// Fixed failure contract; do not propagate persistence details into service logs or HTTP responses.
 			return new IngestResult(UNAVAILABLE, null);
 		}

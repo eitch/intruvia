@@ -36,29 +36,40 @@
 
 ## A shared view of security events
 
-| Live at a glance | Multiple servers | Local by design |
-| --- | --- | --- |
+| Live at a glance                                                      | Multiple servers                                              | Local by design                                                                                      |
+|-----------------------------------------------------------------------|---------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | See new ban notifications on a world map and in a recent-events list. | Bring reporting servers together in one authenticated viewer. | Store history in PostgreSQL and optionally enrich IPs with a locally supplied MaxMind City database. |
 
-Map assets are bundled, so the viewer needs no external tile service, browser API key, or frontend CDN. The responsive interface pairs a live map and timeline with a compact snapshot summary.
+Map assets are bundled, so the viewer needs no external tile service, browser API key, or frontend CDN. The responsive
+interface pairs a live map and timeline with a compact snapshot summary.
 
-Administration provides searchable tables and focused dialogs for viewer accounts, reporting machines, tokens, and edits. It distinguishes people who can view Intruvia from servers that report events; tables adapt into cards on small screens.
+Administration provides searchable tables and focused dialogs for viewer accounts, reporting machines, tokens, and
+edits. It distinguishes people who can view Intruvia from servers that report events; tables adapt into cards on small
+screens.
 
-The authenticated Dashboard summarizes retained events by source, IP, country, city, jail, scenario, server, GeoIP outcome, and hour. Use the header navigation to switch between the Dashboard and map.
+The authenticated Dashboard summarizes retained events by source, IP, country, city, jail, scenario, server, GeoIP
+outcome, and hour. Use the header navigation to switch between the Dashboard and map.
 
-**IP search** finds retained events for an exact IPv4 or IPv6 address, including events older than the map snapshot. Choose it in the header, or click an IP in the Dashboard's **Most active IPs** ranking or the map's recent-event list to open a prefilled search.
+**IP search** finds retained events for an exact IPv4 or IPv6 address, including events older than the map snapshot.
+Choose it in the header, or click an IP in the Dashboard's **Most active IPs** ranking or the map's recent-event list to
+open a prefilled search.
 
-Results show the IP, CrowdSec and Shodan links, and the first matching event's GeoIP observation, labeled as a reference. A paginated table shows each event's source details and occurred time without repeating GeoIP observations.
+Results show the IP, CrowdSec and Shodan links, and the first matching event's GeoIP observation, labeled as a
+reference. A paginated table shows each event's source details and occurred time without repeating GeoIP observations.
 
-**Machine search** finds retained events for an exact reporting machine instance ID. Choose it in the header, or click a machine ID in an event row, Dashboard server ranking, or machine administration to open a prefilled search.
+**Machine search** finds retained events for an exact reporting machine instance ID. Choose it in the header, or click a
+machine ID in an event row, Dashboard server ranking, or machine administration to open a prefilled search.
 
-Machine results show source IP, per-event location, event details, server identity, and occurred time. Both search tables omit received time; start a new search if retention removes events while paging.
+Machine results show source IP, per-event location, event details, server identity, and occurred time. Both search
+tables omit received time; start a new search if retention removes events while paging.
 
-IP search accepts literal addresses only, not hostnames, CIDR ranges, or general text queries. Machine search matches the reporting instance ID, not an account username.
+IP search accepts literal addresses only, not hostnames, CIDR ranges, or general text queries. Machine search matches
+the reporting instance ID, not an account username.
 
 ### Administration
 
-Manage viewer accounts, reporting machines and ingestion tokens, outbound alert endpoints, and local GeoIP database status from Administration. The GeoIP tab reports database availability, freshness, and lookup outcomes.
+Manage viewer accounts, reporting machines and ingestion tokens, outbound alert endpoints, and local GeoIP database
+status from Administration. The GeoIP tab reports database availability, freshness, and lookup outcomes.
 
 <table>
   <tr>
@@ -95,35 +106,53 @@ Manage viewer accounts, reporting machines and ingestion tokens, outbound alert 
 
 ## Optional outbound alerts
 
-Intruvia can send Gotify-compatible JSON notifications to an HTTP(S) endpoint. Configure per-event notifications, recurring summaries (hourly through every 30 days), or both in the **Alerts** tab; no file edit or restart is required.
+Intruvia can send Gotify-compatible JSON notifications to an HTTP(S) endpoint. Configure per-event notifications,
+recurring summaries (hourly through every 30 days), or both in the **Alerts** tab; no file edit or restart is required.
 
-Alerting is disabled by default, and event ingestion continues if a destination is unavailable. See the [deployment guide](docs/DEPLOYMENT.md#optional-http-alerting) for credentials, retry semantics, and delivery limits.
+Alerting is disabled by default, and event ingestion continues if a destination is unavailable. See
+the [deployment guide](docs/DEPLOYMENT.md#optional-http-alerting) for credentials, retry semantics, and delivery limits.
 
-Event notifications and map details include CrowdSec Threat Intelligence and Shodan links for valid IP addresses. Links make no background requests, but clicking one discloses the IP to that provider. Gotify event notifications use Markdown; other JSON consumers may display it literally.
+Event notifications and map details include CrowdSec Threat Intelligence and Shodan links for valid IP addresses. Links
+make no background requests, but clicking one discloses the IP to that provider. Gotify event notifications use
+Markdown; other JSON consumers may display it literally.
 
 ## Scope and limits
 
-- **Read-only by design.** Intruvia displays events; it does not issue ban or unban commands, manage firewall rules, or report current firewall state.
-- **Best-effort notifications.** Producer delivery can be interrupted by outages; CrowdSec delivery follows its notification plugin behavior, and the Fail2ban integration makes bounded retries without a persistent offline queue.
-- **Approximate locations.** GeoIP estimates a network location, not a person or precise address. Some IPs have no location, and the viewer works when GeoIP data is unavailable.
-- **Bounded history.** Events are retained for up to 30 days and 100,000 records, whichever limit is reached first; older history is removed as limits are reached.
+- **Read-only by design.** Intruvia displays events; it does not issue ban or unban commands, manage firewall rules, or
+  report current firewall state.
+- **Best-effort notifications.** Producer delivery can be interrupted by outages; CrowdSec delivery follows its
+  notification plugin behavior, and the Fail2ban integration makes bounded retries without a persistent offline queue.
+- **Approximate locations.** GeoIP estimates a network location, not a person or precise address. Some IPs have no
+  location, and the viewer works when GeoIP data is unavailable.
+- **Bounded history.** Events are retained for up to 30 days and 100,000 records, whichever limit is reached first;
+  older history is removed as limits are reached.
 
 ## Get started
 
 Follow the [deployment guide](docs/DEPLOYMENT.md) to download and start the release bundle with Compose.
-The deployment guide covers non-root application UID/GID settings and the backed-up ownership migration required to change identity after initialization.
+The deployment guide covers non-root application UID/GID settings and the backed-up ownership migration required to
+change identity after initialization.
 
-After the first administrator login, open the account menu and choose **Administration**. In the **Machines** tab, create a machine with a stable ID and issue its one-time `event:ingest` token; the ID defaults the username and instance ID, with optional overrides.
+After the first administrator login, open the account menu and choose **Administration**. In the **Machines** tab,
+create a machine with a stable ID and issue its one-time `event:ingest` token; the ID defaults the username and instance
+ID, with optional overrides.
 
-Tokens may last up to 3650 days; `0` uses the revocable practical expiry `9999-12-31 23:59:59 UTC`. Choose **Fail2ban** or **CrowdSec** in the producer setup and follow its instructions.
+Tokens may last up to 3650 days; `0` uses the revocable practical expiry `9999-12-31 23:59:59 UTC`. Choose **Fail2ban**
+or **CrowdSec** in the producer setup and follow its instructions.
 
-The one-line setup commands require HTTPS and prompt privately for the token. CrowdSec's command creates a root-only plugin file but does not edit profiles or reload CrowdSec.
+The one-line setup commands require HTTPS and prompt privately for the token. CrowdSec's command creates a root-only
+plugin file but does not edit profiles or reload CrowdSec.
 
-Machine details let you revisit setup instructions. Tokens cannot be retrieved after creation; use **Rotate token** to install a replacement, then revoke the old token. Manage viewer and administrator accounts separately on the **Users** tab.
+Machine details let you revisit setup instructions. Tokens cannot be retrieved after creation; use **Rotate token** to
+install a replacement, then revoke the old token. Manage viewer and administrator accounts separately on the **Users**
+tab.
 
-See the [Fail2ban integration guide](integrations/fail2ban/README.md) and [CrowdSec integration guide](integrations/crowdsec/README.md) for manual procedures. The **GeoIP** tab shows database availability, network count, build and load times, freshness, update failures, and lookup outcomes.
+See the [Fail2ban integration guide](integrations/fail2ban/README.md)
+and [CrowdSec integration guide](integrations/crowdsec/README.md) for manual procedures. The **GeoIP** tab shows
+database availability, network count, build and load times, freshness, update failures, and lookup outcomes.
 
-Administrators can also read the uncached `GET /api/v1/admin/geoip` status endpoint with their viewer session. Never replace the jail's existing firewall action or put a token in a command argument or URL.
+Administrators can also read the uncached `GET /api/v1/admin/geoip` status endpoint with their viewer session. Never
+replace the jail's existing firewall action or put a token in a command argument or URL.
 
 ## Project links
 

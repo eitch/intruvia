@@ -18,14 +18,7 @@ import li.strolch.privilege.model.UserState;
 import java.security.SecureRandom;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Supplier;
 
 @Path("admin")
@@ -81,8 +74,8 @@ public final class AdministrationResource {
 		try {
 			return IngestHttp.json(201, this.alertingSettings.create(alertingUpdate(headers, body, false)));
 		} catch (IllegalArgumentException e) {
-			return alertingFailure(400, "invalid_alert_settings", safeMessage(e,
-					"Check the endpoint, authentication settings, and numeric ranges."));
+			return alertingFailure(400, "invalid_alert_settings",
+					safeMessage(e, "Check the endpoint, authentication settings, and numeric ranges."));
 		} catch (java.io.IOException e) {
 			return alertingFailure(503, "alert_settings_unavailable",
 					"The notification could not be saved. Check that the Intruvia runtime configuration directory is writable and protected.");
@@ -99,8 +92,8 @@ public final class AdministrationResource {
 		try {
 			return IngestHttp.json(200, this.alertingSettings.update(id, alertingUpdate(headers, body, false)));
 		} catch (IllegalArgumentException e) {
-			return alertingFailure(400, "invalid_alert_settings", safeMessage(e,
-					"Check the endpoint, authentication settings, and numeric ranges."));
+			return alertingFailure(400, "invalid_alert_settings",
+					safeMessage(e, "Check the endpoint, authentication settings, and numeric ranges."));
 		} catch (java.io.IOException e) {
 			return alertingFailure(503, "alert_settings_unavailable",
 					"The notification could not be saved or applied. Check that the Intruvia runtime configuration directory is writable and protected; the previous settings were retained.");
@@ -118,8 +111,8 @@ public final class AdministrationResource {
 			this.alertingSettings.delete(id);
 			return IngestHttp.json(200, Map.of("deleted", true));
 		} catch (IllegalArgumentException e) {
-			return alertingFailure(404, "alert_endpoint_not_found", safeMessage(e,
-					"The notification endpoint no longer exists. Reload the page and retry."));
+			return alertingFailure(404, "alert_endpoint_not_found",
+					safeMessage(e, "The notification endpoint no longer exists. Reload the page and retry."));
 		} catch (java.io.IOException e) {
 			return alertingFailure(503, "alert_settings_unavailable",
 					"The notification could not be deleted. Check that the Intruvia runtime configuration directory is writable and protected.");
@@ -137,8 +130,8 @@ public final class AdministrationResource {
 			Map<String, String> fields = alertingFields(headers, body, true);
 			return IngestHttp.json(200, this.alertingSettings.test(fields.get("id"), alertingUpdate(fields)));
 		} catch (IllegalArgumentException e) {
-			return alertingFailure(400, "invalid_alert_settings", safeMessage(e,
-					"Check the endpoint, authentication settings, and numeric ranges."));
+			return alertingFailure(400, "invalid_alert_settings",
+					safeMessage(e, "Check the endpoint, authentication settings, and numeric ranges."));
 		} catch (java.io.IOException e) {
 			return alertingFailure(502, "alert_test_failed", safeMessage(e,
 					"No response was received. Check that the endpoint is reachable and its TLS certificate is valid."));
@@ -151,26 +144,29 @@ public final class AdministrationResource {
 	}
 
 	private static Map<String, String> alertingFields(HttpHeaders headers, java.io.InputStream body, boolean allowId) {
-		Set<String> allowed = allowId ? Set.of("id", "endpoint", "authenticationHeaderName", "authenticationHeaderValue",
-				"clearAuthentication", "pushEnabled", "pushTitle", "pushPriority", "summaryEnabled", "summaryTitle",
-				"summaryPriority", "summaryIntervalHours", "pollIntervalSeconds") : Set.of("endpoint", "authenticationHeaderName",
-				"authenticationHeaderValue", "clearAuthentication", "pushEnabled", "pushTitle", "pushPriority",
-				"summaryEnabled", "summaryTitle", "summaryPriority", "summaryIntervalHours", "pollIntervalSeconds");
+		Set<String> allowed = allowId ?
+				Set.of("id", "endpoint", "authenticationHeaderName", "authenticationHeaderValue", "clearAuthentication",
+						"pushEnabled", "pushTitle", "pushPriority", "summaryEnabled", "summaryTitle", "summaryPriority",
+						"summaryIntervalHours", "pollIntervalSeconds") :
+				Set.of("endpoint", "authenticationHeaderName", "authenticationHeaderValue", "clearAuthentication",
+						"pushEnabled", "pushTitle", "pushPriority", "summaryEnabled", "summaryTitle", "summaryPriority",
+						"summaryIntervalHours", "pollIntervalSeconds");
 		Map<String, String> fields = AdminRequest.read(headers, body, allowed,
 				Set.of("clearAuthentication", "pushEnabled", "summaryEnabled"));
-		AdminRequest.requireFields(fields, Set.of("endpoint", "authenticationHeaderName", "clearAuthentication", "pushEnabled",
-				"pushTitle", "pushPriority", "summaryEnabled", "summaryTitle", "summaryPriority",
-				"summaryIntervalHours", "pollIntervalSeconds"));
+		AdminRequest.requireFields(fields,
+				Set.of("endpoint", "authenticationHeaderName", "clearAuthentication", "pushEnabled", "pushTitle",
+						"pushPriority", "summaryEnabled", "summaryTitle", "summaryPriority", "summaryIntervalHours",
+						"pollIntervalSeconds"));
 		return fields;
 	}
 
 	private static AlertingSettingsService.Update alertingUpdate(Map<String, String> fields) {
 		return new AlertingSettingsService.Update(fields.get("endpoint"), settingBoolean(fields, "pushEnabled"),
-				fields.get("pushTitle"), settingInteger(fields, "pushPriority"), settingBoolean(fields, "summaryEnabled"),
-				fields.get("summaryTitle"), settingInteger(fields, "summaryPriority"),
-				settingInteger(fields, "summaryIntervalHours"), settingInteger(fields, "pollIntervalSeconds"),
-				fields.get("authenticationHeaderName"), fields.get("authenticationHeaderValue"),
-				settingBoolean(fields, "clearAuthentication"));
+				fields.get("pushTitle"), settingInteger(fields, "pushPriority"),
+				settingBoolean(fields, "summaryEnabled"), fields.get("summaryTitle"),
+				settingInteger(fields, "summaryPriority"), settingInteger(fields, "summaryIntervalHours"),
+				settingInteger(fields, "pollIntervalSeconds"), fields.get("authenticationHeaderName"),
+				fields.get("authenticationHeaderValue"), settingBoolean(fields, "clearAuthentication"));
 	}
 
 	private static Response alertingFailure(int status, String code, String message) {
@@ -395,8 +391,7 @@ public final class AdministrationResource {
 			this.identities.setMachine(username, instanceId, producer);
 			return IngestHttp.json(201,
 					Map.of("username", username, "instanceId", instanceId, "producer", producer == null ? "" : producer,
-							"tokenId", issued.id(), "token",
-							issued.value()));
+							"tokenId", issued.id(), "token", issued.value()));
 		} catch (ViewerException e) {
 			rollbackMachine(handler, certificate, username, tokenId, userCreated);
 			throw e;

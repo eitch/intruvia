@@ -4,9 +4,9 @@ package li.intruvia.app;
 import li.intruvia.core.geo.GeoIpComponent;
 import li.intruvia.core.model.GeoStatus;
 import li.strolch.agent.api.ComponentState;
-import org.junit.Test;
-import org.junit.Before;
 import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -42,7 +42,9 @@ public class ApplicationIT {
 		Path log = Path.of("target/application-smoke.log").toAbsolutePath();
 		ProcessBuilder builder = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin/java").toString(),
 				"-jar", applicationJar.toString(), this.database.runtime.toString(), "0")
-				.directory(distribution.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
+				.directory(distribution.toFile())
+				.redirectErrorStream(true)
+				.redirectOutput(log.toFile());
 		builder.environment().putAll(this.database.productionEnvironment());
 		builder.environment().put("INTRUVIA_BIND_ADDRESS", TEST_BIND_ADDRESS);
 		Process process = builder.start();
@@ -60,7 +62,11 @@ public class ApplicationIT {
 					var asset = get(client, port, path);
 					assertEquals(path, 200, asset.statusCode());
 					assertEquals("nosniff", asset.headers().firstValue("X-Content-Type-Options").orElseThrow());
-					assertTrue(asset.headers().firstValue("Content-Security-Policy").orElseThrow().contains("script-src 'self'"));
+					assertTrue(asset
+							.headers()
+							.firstValue("Content-Security-Policy")
+							.orElseThrow()
+							.contains("script-src 'self'"));
 					assertFalse(asset.headers().firstValue("Content-Type").orElseThrow().startsWith("text/html"));
 				}
 				for (String path : new String[]{"/js/../config/StrolchConfiguration.xml", "/data/NOTICE.txt",
@@ -120,7 +126,9 @@ public class ApplicationIT {
 	}
 
 	private static HttpResponse<String> get(HttpClient client, int port, String path) throws Exception {
-		return client.send(HttpRequest.newBuilder(URI.create("http://" + TEST_BIND_ADDRESS + ":" + port + path))
-				.timeout(Duration.ofSeconds(5)).build(), HttpResponse.BodyHandlers.ofString());
+		return client.send(HttpRequest
+				.newBuilder(URI.create("http://" + TEST_BIND_ADDRESS + ":" + port + path))
+				.timeout(Duration.ofSeconds(5))
+				.build(), HttpResponse.BodyHandlers.ofString());
 	}
 }

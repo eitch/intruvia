@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.app;
 
+import org.junit.Test;
+
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.sql.Connection;
@@ -8,8 +10,6 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Map;
 import java.util.UUID;
-
-import org.junit.Test;
 
 import static org.junit.Assert.*;
 
@@ -19,9 +19,11 @@ public class DeploymentDatabaseIT {
 	public void acceptsEmptyDatabaseAndRequiresARealResourcesTable() throws Exception {
 		try (var database = new ProbeDatabase()) {
 			DeploymentDatabase.requireEmpty(database.environment());
-			assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireInitialized(database.environment()));
+			assertThrows(ConfigurationFailure.class,
+					() -> DeploymentDatabase.requireInitialized(database.environment()));
 			database.execute("CREATE VIEW public.resources AS SELECT 1 AS id");
-			assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireInitialized(database.environment()));
+			assertThrows(ConfigurationFailure.class,
+					() -> DeploymentDatabase.requireInitialized(database.environment()));
 			database.execute("DROP VIEW public.resources");
 			database.execute("CREATE TABLE public.resources (id integer PRIMARY KEY)");
 			database.execute("INSERT INTO public.resources VALUES (42)");
@@ -34,8 +36,7 @@ public class DeploymentDatabaseIT {
 	@Test(timeout = 60000)
 	public void rejectsPublicObjectsAndNonSystemSchemasWithoutRemovingThem() throws Exception {
 		try (var database = new ProbeDatabase()) {
-			String[][] objects = {
-					{"CREATE SCHEMA other", "DROP SCHEMA other"},
+			String[][] objects = {{"CREATE SCHEMA other", "DROP SCHEMA other"},
 					{"CREATE SEQUENCE public.fixture_sequence", "DROP SEQUENCE public.fixture_sequence"},
 					{"CREATE FUNCTION public.fixture_function() RETURNS integer LANGUAGE sql AS 'SELECT 1'",
 							"DROP FUNCTION public.fixture_function()"},
@@ -45,12 +46,12 @@ public class DeploymentDatabaseIT {
 					{"CREATE EXTENSION hstore", "DROP EXTENSION hstore"},
 					{"CREATE PUBLICATION fixture_publication", "DROP PUBLICATION fixture_publication"},
 					{"ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO PUBLIC",
-							"ALTER DEFAULT PRIVILEGES REVOKE SELECT ON TABLES FROM PUBLIC"}
-			};
+							"ALTER DEFAULT PRIVILEGES REVOKE SELECT ON TABLES FROM PUBLIC"}};
 			for (String[] object : objects) {
 				DeploymentDatabase.requireEmpty(database.environment());
 				database.execute(object[0]);
-				assertThrows(object[0], ConfigurationFailure.class, () -> DeploymentDatabase.requireEmpty(database.environment()));
+				assertThrows(object[0], ConfigurationFailure.class,
+						() -> DeploymentDatabase.requireEmpty(database.environment()));
 				// DROP without IF EXISTS proves the probe did not remove the object.
 				database.execute(object[1]);
 			}
@@ -63,7 +64,8 @@ public class DeploymentDatabaseIT {
 		try (var database = new ProbeDatabase()) {
 			database.execute("DROP SCHEMA public");
 			assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireEmpty(database.environment()));
-			assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireInitialized(database.environment()));
+			assertThrows(ConfigurationFailure.class,
+					() -> DeploymentDatabase.requireInitialized(database.environment()));
 			assertEquals(0, database.integer("SELECT count(*) FROM pg_catalog.pg_namespace WHERE nspname = 'public'"));
 		}
 	}
@@ -71,12 +73,12 @@ public class DeploymentDatabaseIT {
 	@Test(timeout = 60000)
 	public void rejectsExistingSubscriptionWithoutReadingItsConnectionSecret() throws Exception {
 		try (var database = new ProbeDatabase()) {
-			database.adminDatabaseExecute("CREATE SUBSCRIPTION fixture_subscription " +
-					"CONNECTION 'host=127.0.0.1 port=1 dbname=unused user=unused' " +
-					"PUBLICATION fixture_publication WITH (connect=false)");
+			database.adminDatabaseExecute("CREATE SUBSCRIPTION fixture_subscription "
+					+ "CONNECTION 'host=127.0.0.1 port=1 dbname=unused user=unused' "
+					+ "PUBLICATION fixture_publication WITH (connect=false)");
 			try {
-				assertEquals(1, database.integer("SELECT count(subdbid) FROM pg_catalog.pg_subscription " +
-						"WHERE subdbid = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())"));
+				assertEquals(1, database.integer("SELECT count(subdbid) FROM pg_catalog.pg_subscription "
+						+ "WHERE subdbid = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())"));
 				assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireEmpty(database.environment()));
 			} finally {
 				database.adminDatabaseExecute("ALTER SUBSCRIPTION fixture_subscription SET (slot_name = NONE)");
@@ -93,9 +95,11 @@ public class DeploymentDatabaseIT {
 				database.execute("CREATE TABLE public.resources (id integer)");
 				DeploymentDatabase.requireInitialized(database.environment());
 				database.adminExecute("ALTER ROLE " + database.role + " " + privilege);
-				assertThrows(privilege, ConfigurationFailure.class, () -> DeploymentDatabase.requireInitialized(database.environment()));
+				assertThrows(privilege, ConfigurationFailure.class,
+						() -> DeploymentDatabase.requireInitialized(database.environment()));
 				database.execute("DROP TABLE public.resources");
-				assertThrows(privilege, ConfigurationFailure.class, () -> DeploymentDatabase.requireEmpty(database.environment()));
+				assertThrows(privilege, ConfigurationFailure.class,
+						() -> DeploymentDatabase.requireEmpty(database.environment()));
 				database.adminExecute("ALTER ROLE " + database.role + " NO" + privilege);
 			}
 			DeploymentDatabase.requireEmpty(database.environment());
@@ -108,7 +112,8 @@ public class DeploymentDatabaseIT {
 			database.adminExecute("ALTER DATABASE " + database.name + " OWNER TO " + database.ownerRole);
 			assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireEmpty(database.environment()));
 			database.execute("CREATE TABLE public.resources (id integer)");
-			assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireInitialized(database.environment()));
+			assertThrows(ConfigurationFailure.class,
+					() -> DeploymentDatabase.requireInitialized(database.environment()));
 		}
 	}
 
@@ -118,12 +123,12 @@ public class DeploymentDatabaseIT {
 			String canary = "secret_canary_" + UUID.randomUUID().toString().replace("-", "");
 			String url = database.url + "?ApplicationName=" + canary;
 			var invalid = Map.of("DB_URL", url, "DB_USERNAME", database.role, "DB_PASSWORD", canary);
-			String authenticationFailure = "PostgreSQL authentication failed; verify DB_USERNAME and DB_PASSWORD " +
-					"(INTRUVIA_DB_USERNAME and INTRUVIA_DB_PASSWORD in Compose) match the credentials stored in this database";
-			assertEquals(authenticationFailure,
-					assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireEmpty(invalid)).getMessage());
-			assertEquals(authenticationFailure,
-					assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireInitialized(invalid)).getMessage());
+			String authenticationFailure = "PostgreSQL authentication failed; verify DB_USERNAME and DB_PASSWORD "
+					+ "(INTRUVIA_DB_USERNAME and INTRUVIA_DB_PASSWORD in Compose) match the credentials stored in this database";
+			assertEquals(authenticationFailure, assertThrows(ConfigurationFailure.class,
+					() -> DeploymentDatabase.requireEmpty(invalid)).getMessage());
+			assertEquals(authenticationFailure, assertThrows(ConfigurationFailure.class,
+					() -> DeploymentDatabase.requireInitialized(invalid)).getMessage());
 			for (var failure : new ConfigurationFailure[]{
 					assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireEmpty(invalid)),
 					assertThrows(ConfigurationFailure.class, () -> DeploymentDatabase.requireInitialized(invalid)),
@@ -157,7 +162,8 @@ public class DeploymentDatabaseIT {
 
 		ProbeDatabase() throws SQLException {
 			if (!this.adminUrl.matches("jdbc:postgresql://[^/?]+/[^/?]+"))
-				throw new IllegalArgumentException("Test DB URL must be a simple PostgreSQL URL without query parameters");
+				throw new IllegalArgumentException(
+						"Test DB URL must be a simple PostgreSQL URL without query parameters");
 			this.url = this.adminUrl.substring(0, this.adminUrl.lastIndexOf('/') + 1) + this.name;
 			try {
 				adminExecute("CREATE ROLE " + this.role + " LOGIN PASSWORD '" + this.password + "'");
@@ -180,14 +186,14 @@ public class DeploymentDatabaseIT {
 
 		private void adminExecute(String sql) throws SQLException {
 			try (var connection = DriverManager.getConnection(this.adminUrl, this.adminUser, this.adminPassword);
-					var statement = connection.createStatement()) {
+				 var statement = connection.createStatement()) {
 				statement.execute(sql);
 			}
 		}
 
 		private void adminDatabaseExecute(String sql) throws SQLException {
 			try (var connection = DriverManager.getConnection(this.url, this.adminUser, this.adminPassword);
-					var statement = connection.createStatement()) {
+				 var statement = connection.createStatement()) {
 				statement.execute(sql);
 			}
 		}
@@ -203,7 +209,8 @@ public class DeploymentDatabaseIT {
 		}
 
 		int integer(String sql) throws SQLException {
-			try (var connection = connect(); var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
+			try (var connection = connect(); var statement = connection.createStatement();
+			     var rows = statement.executeQuery(sql)) {
 				assertTrue(rows.next());
 				return rows.getInt(1);
 			}

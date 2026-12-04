@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.geo;
 
+import com.maxmind.geoip2.DatabaseReader;
+import li.intruvia.core.model.GeoStatus;
+import li.intruvia.core.model.SecurityEvent.Geo;
+import li.strolch.agent.api.ComponentState;
+import li.strolch.runtime.configuration.ComponentConfiguration;
+import li.strolch.runtime.configuration.RuntimeConfiguration;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.file.Files;
@@ -11,16 +21,6 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import com.maxmind.geoip2.DatabaseReader;
-import li.intruvia.core.model.GeoStatus;
-import li.intruvia.core.model.SecurityEvent.Geo;
-import li.strolch.agent.api.ComponentState;
-import li.strolch.runtime.configuration.ComponentConfiguration;
-import li.strolch.runtime.configuration.RuntimeConfiguration;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
 
 import static org.junit.Assert.*;
 
@@ -59,8 +59,8 @@ public class GeoIpComponentTest {
 
 	@Test
 	public void preservesPartialRecordsAndNeverInventsCoordinates() throws Exception {
-		Path path = database(Map.of("8.8.8.8", Map.of("country", Map.of("iso_code", "CH")),
-				"9.9.9.9", Map.of("location", Map.of("latitude", 0.0)), "1.1.1.1", Map.of()));
+		Path path = database(Map.of("8.8.8.8", Map.of("country", Map.of("iso_code", "CH")), "9.9.9.9",
+				Map.of("location", Map.of("latitude", 0.0)), "1.1.1.1", Map.of()));
 		GeoIpComponent component = start(path);
 		try {
 			for (String ip : new String[]{"8.8.8.8", "9.9.9.9", "1.1.1.1"}) {
@@ -86,8 +86,10 @@ public class GeoIpComponentTest {
 	public void startupWithoutUsableDatabaseIsDegradedAndNonPublicStillWins() throws Exception {
 		Path corrupt = this.folder.newFile("corrupt.mmdb").toPath();
 		Files.writeString(corrupt, "not a database");
-		Path wrongEdition = SyntheticCityDatabase.write(this.folder.newFile("country.mmdb").toPath(), Map.of(), "GeoIP2-Country");
-		for (Path path : new Path[]{null, this.folder.getRoot().toPath().resolve("missing.mmdb"), corrupt, wrongEdition}) {
+		Path wrongEdition = SyntheticCityDatabase.write(this.folder.newFile("country.mmdb").toPath(), Map.of(),
+				"GeoIP2-Country");
+		for (Path path : new Path[]{null, this.folder.getRoot().toPath().resolve("missing.mmdb"), corrupt,
+				wrongEdition}) {
 			GeoIpComponent component = start(path);
 			try {
 				assertEquals(ComponentState.STARTED, component.getState());
@@ -105,9 +107,9 @@ public class GeoIpComponentTest {
 
 	@Test
 	public void corruptRecordsAndInvalidGeographyReturnErrorWithoutAborting() throws Exception {
-		Path path = database(Map.of("8.8.8.8", "wrong record type", "9.9.9.9", fullRecord(91.0, 0.0),
-				"1.1.1.1", fullRecord(Double.NaN, 1.0), "8.8.4.4", fullRecord(1.0, Double.POSITIVE_INFINITY),
-				"1.0.0.1", Map.of("location", Map.of("accuracy_radius", -1))));
+		Path path = database(Map.of("8.8.8.8", "wrong record type", "9.9.9.9", fullRecord(91.0, 0.0), "1.1.1.1",
+				fullRecord(Double.NaN, 1.0), "8.8.4.4", fullRecord(1.0, Double.POSITIVE_INFINITY), "1.0.0.1",
+				Map.of("location", Map.of("accuracy_radius", -1))));
 		GeoIpComponent component = start(path);
 		try {
 			for (String ip : new String[]{"8.8.8.8", "9.9.9.9", "1.1.1.1", "8.8.4.4", "1.0.0.1"}) {
@@ -127,9 +129,9 @@ public class GeoIpComponentTest {
 	@Test
 	public void nonPublicAddressesBypassEvenMatchingDatabaseRecords() throws Exception {
 		String[] values = {"127.0.0.1", "10.0.0.1", "100.64.0.1", "169.254.1.1", "172.16.0.1", "192.168.1.1",
-				"192.0.2.1", "198.51.100.1", "203.0.113.42", "224.0.0.1", "255.255.255.255", "0.0.0.0",
-				"::", "::1", "fc00::1", "fe80::1", "ff02::1", "2001:db8::1", "3fff::1", "64:ff9b::808:808",
-				"2002:808:808::1", "2001::1", "5f00::1", "100::1", "::ffff:192.168.1.1"};
+				"192.0.2.1", "198.51.100.1", "203.0.113.42", "224.0.0.1", "255.255.255.255", "0.0.0.0", "::", "::1",
+				"fc00::1", "fe80::1", "ff02::1", "2001:db8::1", "3fff::1", "64:ff9b::808:808", "2002:808:808::1",
+				"2001::1", "5f00::1", "100::1", "::ffff:192.168.1.1"};
 		Map<String, Object> records = new java.util.LinkedHashMap<>();
 		for (String ip : values)
 			records.put(ip, fullRecord(1.0, 1.0));
@@ -280,7 +282,8 @@ public class GeoIpComponentTest {
 			assertTrue(ready.await(5, java.util.concurrent.TimeUnit.SECONDS));
 			go.countDown();
 			for (int i = 0; i < 10; i++) {
-				SyntheticCityDatabase.write(staged(path), Map.of("8.8.8.8", fullRecord(i % 2 == 0 ? 3 : 1, i % 2 == 0 ? 4 : 2)));
+				SyntheticCityDatabase.write(staged(path),
+						Map.of("8.8.8.8", fullRecord(i % 2 == 0 ? 3 : 1, i % 2 == 0 ? 4 : 2)));
 				assertTrue(component.replaceStagedDatabase());
 			}
 			for (var future : futures)
@@ -352,8 +355,9 @@ public class GeoIpComponentTest {
 			assertEquals(Long.valueOf(1), status.lookups().get(GeoStatus.NOT_FOUND));
 			assertEquals(Long.valueOf(1), status.lookups().get(GeoStatus.NON_PUBLIC));
 
-			SyntheticCityDatabase.write(staged(path), Map.of("8.8.8.8", fullRecord(1, 2),
-					"9.9.9.9", fullRecord(3, 4), "2606:4700:4700::1111", fullRecord(5, 6)));
+			SyntheticCityDatabase.write(staged(path),
+					Map.of("8.8.8.8", fullRecord(1, 2), "9.9.9.9", fullRecord(3, 4), "2606:4700:4700::1111",
+							fullRecord(5, 6)));
 			assertTrue(component.replaceStagedDatabase());
 			status = component.status();
 			assertEquals(Long.valueOf(3), status.networkCount());
@@ -455,8 +459,8 @@ public class GeoIpComponentTest {
 			properties.put("databasePath", path.toString());
 		var directory = this.folder.getRoot();
 		var runtime = new RuntimeConfiguration("Intruvia", "test", Map.of(), directory, directory, directory, Set.of());
-		var configuration = new ComponentConfiguration(runtime, "GeoIp", properties,
-				GeoIpComponent.class.getName(), GeoIpComponent.class.getName(), Set.of());
+		var configuration = new ComponentConfiguration(runtime, "GeoIp", properties, GeoIpComponent.class.getName(),
+				GeoIpComponent.class.getName(), Set.of());
 		var component = new GeoIpComponent(null, "GeoIp", clock);
 		component.setup(configuration);
 		component.initialize(configuration);
@@ -477,9 +481,9 @@ public class GeoIpComponentTest {
 	}
 
 	private static Map<String, Object> fullRecord(double latitude, double longitude) {
-		return Map.of("country", Map.of("iso_code", "CH", "names", Map.of("en", "Synthetic country")),
-				"city", Map.of("names", Map.of("en", "Synthetic city")),
-				"subdivisions", java.util.List.of(Map.of("names", Map.of("en", "Synthetic region"))),
-				"location", Map.of("latitude", latitude, "longitude", longitude, "accuracy_radius", 12));
+		return Map.of("country", Map.of("iso_code", "CH", "names", Map.of("en", "Synthetic country")), "city",
+				Map.of("names", Map.of("en", "Synthetic city")), "subdivisions",
+				java.util.List.of(Map.of("names", Map.of("en", "Synthetic region"))), "location",
+				Map.of("latitude", latitude, "longitude", longitude, "accuracy_radius", 12));
 	}
 }

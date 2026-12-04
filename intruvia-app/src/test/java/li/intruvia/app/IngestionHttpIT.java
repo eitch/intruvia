@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.app;
 
-import java.io.ByteArrayInputStream;
-import java.net.URI;
-import java.net.http.*;
-import java.nio.file.Files;
-import java.nio.file.attribute.PosixFilePermissions;
-import java.time.Instant;
-import java.time.ZonedDateTime;
-import java.util.*;
-import java.util.concurrent.*;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import li.intruvia.core.ingest.CrowdSecEvent;
@@ -18,15 +9,32 @@ import li.intruvia.core.persistence.EventRepository;
 import li.intruvia.core.read.EventMetrics;
 import org.junit.Test;
 
-import static li.intruvia.core.model.ModelConstants.*;
+import java.io.ByteArrayInputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static li.intruvia.core.model.ModelConstants.TYPE_INGEST_RECEIPT;
+import static li.intruvia.core.model.ModelConstants.TYPE_SECURITY_EVENT;
 import static org.junit.Assert.*;
 
-/** Exercises the production route, real framework PAT/service authorization and actual PostgreSQL commits. */
+/**
+ * Exercises the production route, real framework PAT/service authorization and actual PostgreSQL commits.
+ */
 public class IngestionHttpIT {
 	@Test(timeout = 60000)
 	public void httpContractIdentityValidationAndDatabaseFailure() throws Exception {
 		try (var database = database(""); var app = new IntruviaApplication(database.runtime, 0);
-				var client = HttpClient.newHttpClient()) {
+			 var client = HttpClient.newHttpClient()) {
 			app.start();
 			String token = token(app, "producer", "event:ingest");
 			String second = token(app, "second", "event:ingest");
@@ -45,7 +53,8 @@ public class IngestionHttpIT {
 				check(send(client, app, token, invalid, "application/json", false), 400);
 			for (String media : new String[]{null, "text/plain", "application/json; charset=ISO-8859-1"})
 				check(send(client, app, token, payload, media, false), 415);
-			String boundary = payload + " ".repeat(16384 - payload.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
+			String boundary = payload + " ".repeat(
+					16384 - payload.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
 			var created = check(send(client, app, token, boundary, "application/json; charset=UTF-8", false), 201);
 			assertEquals(Set.of("id", "sequence", "duplicate", "geoStatus"), created.keySet());
 			assertEquals("NON_PUBLIC", created.get("geoStatus").getAsString());
@@ -67,7 +76,8 @@ public class IngestionHttpIT {
 			app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 				try (var tx = app.agent().openTx(ctx.getCertificate(), "HttpIdentity", true)) {
 					var events = new EventRepository().events(tx, 10);
-					assertEquals(List.of("server-a", "server-b"), events.stream().map(e -> e.source().instanceId()).toList());
+					assertEquals(List.of("server-a", "server-b"),
+							events.stream().map(e -> e.source().instanceId()).toList());
 					assertEquals(List.of("server-a", "server-b"), events.stream().map(e -> e.observer().id()).toList());
 				}
 			});
@@ -77,7 +87,9 @@ public class IngestionHttpIT {
 			check(send(client, app, token, failed, "application/json", false), 503);
 			assertState(app, 2, "2");
 			database.allowReceipt();
-			assertEquals("3", check(send(client, app, token, failed, "application/json", false), 201).get("sequence").getAsString());
+			assertEquals("3", check(send(client, app, token, failed, "application/json", false), 201)
+					.get("sequence")
+					.getAsString());
 			assertState(app, 3, "3");
 			// A revocation after successful/cached authentication takes effect at the real endpoint.
 			var handler = app.agent().getPrivilegeHandler().getPrivilegeHandler();
@@ -92,7 +104,8 @@ public class IngestionHttpIT {
 		try (var database = database(""); var client = HttpClient.newHttpClient()) {
 			String payload = payload(UUID.randomUUID(), Instant.now());
 			String id;
-			try (var app = new IntruviaApplication(database.runtime, 0); var executor = Executors.newFixedThreadPool(8)) {
+			try (var app = new IntruviaApplication(database.runtime, 0);
+			     var executor = Executors.newFixedThreadPool(8)) {
 				app.start();
 				String token = token(app, "producer", "event:ingest");
 				List<Future<HttpResponse<String>>> futures = new ArrayList<>();
@@ -103,7 +116,8 @@ public class IngestionHttpIT {
 				for (var future : futures) {
 					var response = future.get(15, TimeUnit.SECONDS);
 					assertTrue(response.statusCode() == 200 || response.statusCode() == 201);
-					if (response.statusCode() == 201) created++;
+					if (response.statusCode() == 201)
+						created++;
 					ids.add(check(response, response.statusCode()).get("id").getAsString());
 				}
 				assertEquals(1, created);
@@ -113,8 +127,9 @@ public class IngestionHttpIT {
 			}
 			try (var app = new IntruviaApplication(database.runtime, 0)) {
 				app.start();
-				assertEquals(id, check(send(client, app, token(app, "producer", "event:ingest"), payload,
-						"application/json", false), 200).get("id").getAsString());
+				assertEquals(id,
+						check(send(client, app, token(app, "producer", "event:ingest"), payload, "application/json",
+								false), 200).get("id").getAsString());
 				assertState(app, 1, "1");
 			}
 		}
@@ -123,7 +138,7 @@ public class IngestionHttpIT {
 	@Test(timeout = 60000)
 	public void crowdSecBatchesAreAuthenticatedIdempotentAndPersistedPerAlert() throws Exception {
 		try (var database = database(""); var app = new IntruviaApplication(database.runtime, 0);
-				var client = HttpClient.newHttpClient()) {
+			 var client = HttpClient.newHttpClient()) {
 			app.start();
 			String token = token(app, "producer", "event:ingest");
 			String first = crowdSecAlert(741, Instant.now(), "203.0.113.42", "Ip");
@@ -158,7 +173,8 @@ public class IngestionHttpIT {
 				database.allowReceipt();
 			}
 			assertState(app, 3, "3");
-			var recovered = check(sendCrowdSec(client, app, token, "[" + partialFirst + "," + partialSecond + "]"), 200);
+			var recovered = check(sendCrowdSec(client, app, token, "[" + partialFirst + "," + partialSecond + "]"),
+					200);
 			assertEquals(1, recovered.get("created").getAsInt());
 			assertEquals(1, recovered.get("duplicates").getAsInt());
 
@@ -183,8 +199,8 @@ public class IngestionHttpIT {
 
 	@Test(timeout = 60000)
 	public void perInstanceLimitsSurviveTokenRotationAndRefill() throws Exception {
-		try (var database = database("eventsPerSecond=1\nburst=1\n"); var app = new IntruviaApplication(database.runtime, 0);
-				var client = HttpClient.newHttpClient()) {
+		try (var database = database("eventsPerSecond=1\nburst=1\n");
+		     var app = new IntruviaApplication(database.runtime, 0); var client = HttpClient.newHttpClient()) {
 			app.start();
 			String token = token(app, "producer", "event:ingest");
 			String rotated = token(app, "producer", "event:ingest");
@@ -207,8 +223,8 @@ public class IngestionHttpIT {
 
 	@Test(timeout = 60000)
 	public void globalLimitsCoverUnauthenticatedRequests() throws Exception {
-		try (var database = database("globalPerSecond=1\nglobalBurst=1\n"); var app = new IntruviaApplication(database.runtime, 0);
-				var client = HttpClient.newHttpClient()) {
+		try (var database = database("globalPerSecond=1\nglobalBurst=1\n");
+		     var app = new IntruviaApplication(database.runtime, 0); var client = HttpClient.newHttpClient()) {
 			app.start();
 			check(send(client, app, null, "{", "application/json", false), 401);
 			check(send(client, app, null, "{", "application/json", false), 429);
@@ -242,25 +258,34 @@ public class IngestionHttpIT {
 
 	private static HttpResponse<String> send(HttpClient client, IntruviaApplication app, String token, String body,
 			String media, boolean chunked) throws Exception {
-		var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + app.port() + "/api/v1/fail2ban/events?instanceId=spoofed"))
+		var request = HttpRequest
+				.newBuilder(URI.create("http://127.0.0.1:" + app.port() + "/api/v1/fail2ban/events?instanceId=spoofed"))
 				.timeout(java.time.Duration.ofSeconds(15));
-		if (token != null) request.header("Authorization", "Bearer " + token);
-		if (media != null) request.header("Content-Type", media);
-		var publisher = chunked ? HttpRequest.BodyPublishers.ofInputStream(() ->
-				new ByteArrayInputStream(body.getBytes(java.nio.charset.StandardCharsets.UTF_8))) : HttpRequest.BodyPublishers.ofString(body);
+		if (token != null)
+			request.header("Authorization", "Bearer " + token);
+		if (media != null)
+			request.header("Content-Type", media);
+		var publisher = chunked ? HttpRequest.BodyPublishers.ofInputStream(
+				() -> new ByteArrayInputStream(body.getBytes(java.nio.charset.StandardCharsets.UTF_8))) :
+				HttpRequest.BodyPublishers.ofString(body);
 		var response = client.send(request.POST(publisher).build(), HttpResponse.BodyHandlers.ofString());
-		if (token != null) assertFalse("Credential reflected", response.body().contains(token));
+		if (token != null)
+			assertFalse("Credential reflected", response.body().contains(token));
 		return response;
 	}
 
-	private static HttpResponse<String> sendCrowdSec(HttpClient client, IntruviaApplication app, String token, String body)
-			throws Exception {
-		var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + app.port() + "/api/v1/crowdsec/events?instanceId=spoofed"))
+	private static HttpResponse<String> sendCrowdSec(HttpClient client, IntruviaApplication app, String token,
+			String body) throws Exception {
+		var request = HttpRequest
+				.newBuilder(URI.create("http://127.0.0.1:" + app.port() + "/api/v1/crowdsec/events?instanceId=spoofed"))
 				.timeout(java.time.Duration.ofSeconds(15));
-		if (token != null) request.header("Authorization", "Bearer " + token);
+		if (token != null)
+			request.header("Authorization", "Bearer " + token);
 		request.header("Content-Type", "application/json");
-		var response = client.send(request.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
-		if (token != null) assertFalse("Credential reflected", response.body().contains(token));
+		var response = client.send(request.POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+				HttpResponse.BodyHandlers.ofString());
+		if (token != null)
+			assertFalse("Credential reflected", response.body().contains(token));
 		return response;
 	}
 
@@ -284,11 +309,14 @@ public class IngestionHttpIT {
 			var error = json.getAsJsonObject("error");
 			assertEquals(Set.of("code", "message", "requestId"), error.keySet());
 			UUID.fromString(error.get("requestId").getAsString());
-			for (String forbidden : List.of("Exception", "jdbc:", "test-password", "sshd", "203.0.113", "ingest_failure"))
+			for (String forbidden : List.of("Exception", "jdbc:", "test-password", "sshd", "203.0.113",
+					"ingest_failure"))
 				assertFalse("Sensitive error detail", response.body().contains(forbidden));
 		}
-		if (status == 429) assertTrue(Integer.parseInt(response.headers().firstValue("Retry-After").orElseThrow()) >= 1);
-		if (status == 401) assertTrue(response.headers().firstValue("WWW-Authenticate").orElseThrow().startsWith("Bearer"));
+		if (status == 429)
+			assertTrue(Integer.parseInt(response.headers().firstValue("Retry-After").orElseThrow()) >= 1);
+		if (status == 401)
+			assertTrue(response.headers().firstValue("WWW-Authenticate").orElseThrow().startsWith("Bearer"));
 		return json;
 	}
 

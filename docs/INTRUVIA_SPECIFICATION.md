@@ -4,11 +4,15 @@ Version: 1.2 · Date: 2026-12-02 · State: implementation contract; progress tra
 
 ## 1. Purpose and MVP boundary
 
-Intruvia is a self-hosted, read-only security-event viewer. Fail2ban and CrowdSec instances on multiple servers report security events to authenticated APIs.
+Intruvia is a self-hosted, read-only security-event viewer. Fail2ban and CrowdSec instances on multiple servers report
+security events to authenticated APIs.
 
-Intruvia normalizes and persists each event, enriches its source IP using a local MaxMind database, and pushes it to authenticated browsers. A world map highlights each newly received, geolocated event immediately.
+Intruvia normalizes and persists each event, enriches its source IP using a local MaxMind database, and pushes it to
+authenticated browsers. A world map highlights each newly received, geolocated event immediately.
 
-The implementation uses Java, Strolch, JAX-RS, embedded Jetty, Maven, and a Vanilla JavaScript UI. Keep dependency versions and integration conventions aligned with the pinned project configuration; do not claim compatibility based on an unavailable sibling project.
+The implementation uses Java, Strolch, JAX-RS, embedded Jetty, Maven, and a Vanilla JavaScript UI. Keep dependency
+versions and integration conventions aligned with the pinned project configuration; do not claim compatibility based on
+an unavailable sibling project.
 
 ### Included
 
@@ -25,7 +29,12 @@ The implementation uses Java, Strolch, JAX-RS, embedded Jetty, Maven, and a Vani
 
 ### Explicitly deferred
 
-Global firewall or blocklist management; ban/unban commands; bidirectional control; unban ingestion and active-ban state; additional event sources beyond Fail2ban and CrowdSec; generic public ingestion API; agents beyond the small notification helper; correlation, advanced analytics, heatmaps, risk scoring, ASN enrichment, threat intelligence; email; event export; general/full-text search beyond exact IP and machine-identity lookups specified below; multi-tenancy; HA/clustering; message brokers; mobile apps; automatic historical re-enrichment. A received ban or alert is an observation, not proof of an attack or the current firewall state.
+Global firewall or blocklist management; ban/unban commands; bidirectional control; unban ingestion and active-ban
+state; additional event sources beyond Fail2ban and CrowdSec; generic public ingestion API; agents beyond the small
+notification helper; correlation, advanced analytics, heatmaps, risk scoring, ASN enrichment, threat intelligence;
+email; event export; general/full-text search beyond exact IP and machine-identity lookups specified below;
+multi-tenancy; HA/clustering; message brokers; mobile apps; automatic historical re-enrichment. A received ban or alert
+is an observation, not proof of an attack or the current firewall state.
 
 ## 2. Architecture and module boundaries
 
@@ -43,72 +52,90 @@ Jetty / JAX-RS → authentication → source adapter → Strolch ingestion servi
                             Vanilla JS map + recent events     Gotify / generic endpoint
 ```
 
-Use one application process and one Strolch realm. Run behind a TLS reverse proxy or configure Jetty TLS; bind to loopback by default for standalone use.
+Use one application process and one Strolch realm. Run behind a TLS reverse proxy or configure Jetty TLS; bind to
+loopback by default for standalone use.
 
-The Compose deployment explicitly binds on its trusted private network and publishes only the proxy, not Jetty or PostgreSQL. No external broker or separate frontend server.
+The Compose deployment explicitly binds on its trusted private network and publishes only the proxy, not Jetty or
+PostgreSQL. No external broker or separate frontend server.
 
-| Maven module | Responsibility |
-|---|---|
+| Maven module    | Responsibility                                                                                                                 |
+|-----------------|--------------------------------------------------------------------------------------------------------------------------------|
 | `intruvia-core` | Domain contracts, normalization, Strolch model/services/commands/searches, persistence, GeoIP component, ordered event reading |
-| `intruvia-rest` | JAX-RS resources, input/output DTOs, authentication integration, WebSocket endpoint; depends on core |
-| `intruvia-web` | Packaged HTML, CSS, ES modules and pinned local map-library assets; no framework or required Node build |
-| `intruvia-app` | Embedded Jetty bootstrap, Strolch configuration, runtime wiring and distribution; assembles other modules |
+| `intruvia-rest` | JAX-RS resources, input/output DTOs, authentication integration, WebSocket endpoint; depends on core                           |
+| `intruvia-web`  | Packaged HTML, CSS, ES modules and pinned local map-library assets; no framework or required Node build                        |
+| `intruvia-app`  | Embedded Jetty bootstrap, Strolch configuration, runtime wiring and distribution; assembles other modules                      |
 
-The root POM centralizes dependency management, compiler and test settings, and pins the supported Java, Strolch, JAX-RS, Jetty and WebSocket versions. Do not mix `javax` and `jakarta` APIs.
+The root POM centralizes dependency management, compiler and test settings, and pins the supported Java, Strolch,
+JAX-RS, Jetty and WebSocket versions. Do not mix `javax` and `jakarta` APIs.
 
 Prefer the user's existing Strolch bootstrap, session, privilege and packaging conventions. No Spring or parallel ORM.
 
-Strolch owns component lifecycle and persistence access. REST resources delegate to services; commands perform mutations inside transactions; searches provide reads.
+Strolch owns component lifecycle and persistence access. REST resources delegate to services; commands perform mutations
+inside transactions; searches provide reads.
 
-Map `SecurityEvent`, `EventStreamState`, and `IngestReceipt` to Strolch Resources with typed parameter bags. Keep serialization DTOs separate from mutable model elements. Use the supported Strolch PostgreSQL persistence implementation for production, with transaction rollback and restart recovery verified against the pinned release.
+Map `SecurityEvent`, `EventStreamState`, and `IngestReceipt` to Strolch Resources with typed parameter bags. Keep
+serialization DTOs separate from mutable model elements. Use the supported Strolch PostgreSQL persistence implementation
+for production, with transaction rollback and restart recovery verified against the pinned release.
 
-Do not store production events solely in memory or raw log files. This module/design mapping is an Intruvia design choice, not a claim about existing project code.
+Do not store production events solely in memory or raw log files. This module/design mapping is an Intruvia design
+choice, not a claim about existing project code.
 
 ## 3. Security-event model
 
-One immutable `SecurityEvent` describes one observation. Repeated bans of the same IP are distinct observations. No uniqueness rule on IP, jail, or time alone.
+One immutable `SecurityEvent` describes one observation. Repeated bans of the same IP are distinct observations. No
+uniqueness rule on IP, jail, or time alone.
 
-| Field | Type / requirement / meaning |
-|---|---|
-| `schemaVersion` | Integer, initially 1 |
-| `id` | Server-generated UUID |
-| `sequence` | Monotonically increasing committed 64-bit integer, exposed as decimal string to JavaScript |
-| `source.type` | Namespaced string; `fail2ban` or `crowdsec` |
-| `source.instanceId` | Stable configured server ID, resolved from authenticated credential |
-| `source.eventId` | Producer UUID, stable across all retries of the same notification |
-| `category` | MVP `network.security`; extensible vocabulary |
-| `action` | `ban` for Fail2ban; `alert` for CrowdSec |
-| `occurredAt` | Producer RFC 3339 time normalized to UTC |
-| `receivedAt` | Server UTC time at first successful ingestion |
-| `subject.ip` | Canonical literal IP address; IPv4-mapped IPv6 normalized consistently to IPv4 |
-| `observer.id` | Same configured server ID in MVP; observer means the host that performed the ban |
-| `attributes.fail2ban.jail` | Required string |
-| `attributes.fail2ban.failures` | Optional nonnegative integer |
-| `attributes.crowdsec.alertId` | Optional positive 64-bit CrowdSec alert ID |
-| `attributes.crowdsec.scenario` | Required CrowdSec scenario, at most 128 code points |
-| `geo.status` | `FOUND`, `NOT_FOUND`, `NON_PUBLIC`, `UNAVAILABLE`, or `ERROR` |
-| `geo.countryCode`, `countryName`, `region`, `city` | Optional strings |
-| `geo.latitude`, `longitude` | Both nullable; finite numbers in valid geographic ranges when present |
-| `geo.accuracyRadiusKm` | Optional nonnegative number |
-| `geo.provider`, `databaseEdition`, `databaseBuildAt`, `lookedUpAt` | Provenance; provider `maxmind` for attempted database lookups; nullable where unavailable |
+| Field                                                              | Type / requirement / meaning                                                               |
+|--------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| `schemaVersion`                                                    | Integer, initially 1                                                                       |
+| `id`                                                               | Server-generated UUID                                                                      |
+| `sequence`                                                         | Monotonically increasing committed 64-bit integer, exposed as decimal string to JavaScript |
+| `source.type`                                                      | Namespaced string; `fail2ban` or `crowdsec`                                                |
+| `source.instanceId`                                                | Stable configured server ID, resolved from authenticated credential                        |
+| `source.eventId`                                                   | Producer UUID, stable across all retries of the same notification                          |
+| `category`                                                         | MVP `network.security`; extensible vocabulary                                              |
+| `action`                                                           | `ban` for Fail2ban; `alert` for CrowdSec                                                   |
+| `occurredAt`                                                       | Producer RFC 3339 time normalized to UTC                                                   |
+| `receivedAt`                                                       | Server UTC time at first successful ingestion                                              |
+| `subject.ip`                                                       | Canonical literal IP address; IPv4-mapped IPv6 normalized consistently to IPv4             |
+| `observer.id`                                                      | Same configured server ID in MVP; observer means the host that performed the ban           |
+| `attributes.fail2ban.jail`                                         | Required string                                                                            |
+| `attributes.fail2ban.failures`                                     | Optional nonnegative integer                                                               |
+| `attributes.crowdsec.alertId`                                      | Optional positive 64-bit CrowdSec alert ID                                                 |
+| `attributes.crowdsec.scenario`                                     | Required CrowdSec scenario, at most 128 code points                                        |
+| `geo.status`                                                       | `FOUND`, `NOT_FOUND`, `NON_PUBLIC`, `UNAVAILABLE`, or `ERROR`                              |
+| `geo.countryCode`, `countryName`, `region`, `city`                 | Optional strings                                                                           |
+| `geo.latitude`, `longitude`                                        | Both nullable; finite numbers in valid geographic ranges when present                      |
+| `geo.accuracyRadiusKm`                                             | Optional nonnegative number                                                                |
+| `geo.provider`, `databaseEdition`, `databaseBuildAt`, `lookedUpAt` | Provenance; provider `maxmind` for attempted database lookups; nullable where unavailable  |
 
-Use typed bags for envelope/source/subject/observer/geo fields and a versioned, size-limited namespaced attributes representation, following the supported Strolch Resource model. The CrowdSec adapter accepts only IP-scoped alerts and retains the normalized IP, start time, scenario and optional alert ID; other producer metadata is discarded.
+Use typed bags for envelope/source/subject/observer/geo fields and a versioned, size-limited namespaced attributes
+representation, following the supported Strolch Resource model. The CrowdSec adapter accepts only IP-scoped alerts and
+retains the normalized IP, start time, scenario and optional alert ID; other producer metadata is discarded.
 
-Do not implement an extension plugin framework now. Unknown future schema versions fail clearly; missing optional fields are tolerated in the UI. Do not store raw matching log lines, passwords, or arbitrary inbound JSON.
+Do not implement an extension plugin framework now. Unknown future schema versions fail clearly; missing optional fields
+are tolerated in the UI. Do not store raw matching log lines, passwords, or arbitrary inbound JSON.
 
-`EventStreamState` persists the last committed sequence and the minimum replay cursor. `IngestReceipt` stores `(instanceId, source.eventId)`, canonical validated payload digest, event ID, sequence, and expiry. Never include enrichment or server timestamps in the payload digest.
+`EventStreamState` persists the last committed sequence and the minimum replay cursor. `IngestReceipt` stores
+`(instanceId, source.eventId)`, canonical validated payload digest, event ID, sequence, and expiry. Never include
+enrichment or server timestamps in the payload digest.
 
 ### Transaction and ordering invariants
 
-Serialize ingestion commits in this single-process MVP using the stream-state lock and supported Strolch transaction locking. Atomically allocate the next sequence, write event and receipt, and advance stream state. Persist nothing and emit nothing on failure.
+Serialize ingestion commits in this single-process MVP using the stream-state lock and supported Strolch transaction
+locking. Atomically allocate the next sequence, write event and receipt, and advance stream state. Persist nothing and
+emit nothing on failure.
 
-Enrichment occurs before acquiring the write lock. Recheck deduplication under lock. Concurrent identical retries yield one event; identical keys with changed normalized payload yield conflict.
+Enrichment occurs before acquiring the write lock. Recheck deduplication under lock. Concurrent identical retries yield
+one event; identical keys with changed normalized payload yield conflict.
 
 An original request that committed but lost its HTTP response can safely retry.
 
-The WebSocket dispatcher reads committed events in sequence order from storage. A post-commit wakeup accelerates delivery; a periodic catch-up check (250 ms default) handles a missed wakeup.
+The WebSocket dispatcher reads committed events in sequence order from storage. A post-commit wakeup accelerates
+delivery; a periodic catch-up check (250 ms default) handles a missed wakeup.
 
-A transaction callback alone is not the durable delivery mechanism. No distributed ordering or exactly-once network delivery is promised.
+A transaction callback alone is not the durable delivery mechanism. No distributed ordering or exactly-once network
+delivery is promised.
 
 ## 4. Fail2ban API
 
@@ -126,115 +153,198 @@ A transaction callback alone is not the durable delivery mechanism. No distribut
 }
 ```
 
-This documentation IP is deliberately non-public and must not become a real map location. No caller-supplied server identity or GeoIP data is accepted. Use Strolch Personal Access Tokens (PATs) for machine authentication.
+This documentation IP is deliberately non-public and must not become a real map location. No caller-supplied server
+identity or GeoIP data is accepted. Use Strolch Personal Access Tokens (PATs) for machine authentication.
 
-The administrator UI provisions one dedicated Strolch Producer user per reporting server and persists an explicit mapping from that user to exactly one stable instance ID. Resolve identity from the authenticated Strolch certificate and this mapping, never from request data, a token display name, or the token ID. Restrict each PAT to the ingestion privileges required by Strolch services and `event:ingest`; grant no viewer or administration privileges.
+The administrator UI provisions one dedicated Strolch Producer user per reporting server and persists an explicit
+mapping from that user to exactly one stable instance ID. Resolve identity from the authenticated Strolch certificate
+and this mapping, never from request data, a token display name, or the token ID. Restrict each PAT to the ingestion
+privileges required by Strolch services and `event:ingest`; grant no viewer or administration privileges.
 
-Rotation issues a replacement PAT for the same technical user and preserves the instance ID. Provisioning begins with a stable, human-readable machine ID that defaults both the Strolch username and instance ID; the token label defaults to its first 64 characters.
+Rotation issues a replacement PAT for the same technical user and preserves the instance ID. Provisioning begins with a
+stable, human-readable machine ID that defaults both the Strolch username and instance ID; the token label defaults to
+its first 64 characters.
 
-Administrators may override these independently. The instance ID must remain stable because it attributes events and participates in retry deduplication.
+Administrators may override these independently. The instance ID must remain stable because it attributes events and
+participates in retry deduplication.
 
-Validation: body at most 16 KiB; exactly supported version/action; eventId UUID; IP literal only (no DNS lookup, hostname, zone ID or CIDR); nonempty jail at most 128 characters without control characters; failures optional integer 0–2,147,483,647. Reject unknown input fields.
+Validation: body at most 16 KiB; exactly supported version/action; eventId UUID; IP literal only (no DNS lookup,
+hostname, zone ID or CIDR); nonempty jail at most 128 characters without control characters; failures optional integer
+0–2,147,483,647. Reject unknown input fields.
 
-Require a timezone-aware timestamp and reject values more than five minutes in the future or more than seven days old. Perform authentication before expensive work. Limits are configurable with documented defaults.
+Require a timezone-aware timestamp and reject values more than five minutes in the future or more than seven days old.
+Perform authentication before expensive work. Limits are configurable with documented defaults.
 
-New commit returns `201` with `{id, sequence, duplicate:false, geoStatus}`. Identical retry returns `200` with the original id and sequence and `duplicate:true`, without new enrichment or publication. Receipt deduplication is evaluated before timestamp-age rejection for a previously accepted event.
+New commit returns `201` with `{id, sequence, duplicate:false, geoStatus}`. Identical retry returns `200` with the
+original id and sequence and `duplicate:true`, without new enrichment or publication. Receipt deduplication is evaluated
+before timestamp-age rejection for a previously accepted event.
 
-Malformed JSON or values return `400`; missing or invalid credentials return `401`; insufficient privilege returns `403`; a changed payload for the same key returns `409`. An oversized body returns `413`; wrong media type returns `415`; configured capacity or rate limits return `429` with `Retry-After`; persistence unavailability returns `503`. All failures return `{error:{code,message,requestId}}`; omit tokens, stack traces and sensitive details.
+Malformed JSON or values return `400`; missing or invalid credentials return `401`; insufficient privilege returns
+`403`; a changed payload for the same key returns `409`. An oversized body returns `413`; wrong media type returns
+`415`; configured capacity or rate limits return `429` with `Retry-After`; persistence unavailability returns `503`. All
+failures return `{error:{code,message,requestId}}`; omit tokens, stack traces and sensitive details.
 
-Authenticate through Strolch's existing PAT/session infrastructure and authorize using its resulting certificate and privilege checks. Reuse framework token generation, hashed storage, validity periods, revocation and technical-user state checks. Do not maintain an Intruvia token-verifier registry, custom token cryptography, TSV credential file or parallel token lifecycle.
+Authenticate through Strolch's existing PAT/session infrastructure and authorize using its resulting certificate and
+privilege checks. Reuse framework token generation, hashed storage, validity periods, revocation and technical-user
+state checks. Do not maintain an Intruvia token-verifier registry, custom token cryptography, TSV credential file or
+parallel token lifecycle.
 
-Missing, malformed, invalid, expired, not-yet-valid or revoked PATs and disabled owners must fail authentication; authenticated callers lacking ingestion permission or a configured server identity must be denied. Viewer sessions must not authenticate ingestion requests. A thin Intruvia HTTP adapter may enforce PAT-only access, map identities and produce the specified errors, but must delegate credential verification to Strolch.
+Missing, malformed, invalid, expired, not-yet-valid or revoked PATs and disabled owners must fail authentication;
+authenticated callers lacking ingestion permission or a configured server identity must be denied. Viewer sessions must
+not authenticate ingestion requests. A thin Intruvia HTTP adapter may enforce PAT-only access, map identities and
+produce the specified errors, but must delegate credential verification to Strolch.
 
-Provision and rotate PATs through the authenticated administrator UI using supported Strolch management APIs/services. Expose administration only through separate cookie-session routes; require the explicit administrator privilege, exact Origin and CSRF checks, and reject machine credentials.
+Provision and rotate PATs through the authenticated administrator UI using supported Strolch management APIs/services.
+Expose administration only through separate cookie-session routes; require the explicit administrator privilege, exact
+Origin and CSRF checks, and reject machine credentials.
 
-Producer PATs contain only the required `event:ingest` privilege and are shown in plaintext only in the creation response; listings expose metadata only. Allow validity from 1 through 3650 days; `0` selects practical non-expiry using Strolch's required finite expiry of `9999-12-31 23:59:59 UTC`, not a null or mathematically infinite expiry.
+Producer PATs contain only the required `event:ingest` privilege and are shown in plaintext only in the creation
+response; listings expose metadata only. Allow validity from 1 through 3650 days; `0` selects practical non-expiry using
+Strolch's required finite expiry of `9999-12-31 23:59:59 UTC`, not a null or mathematically infinite expiry.
 
-Display this sentinel distinctly and warn that longer-lived tokens increase compromise exposure; all tokens remain revocable. Protect framework privilege storage and producer token files.
+Display this sentinel distinctly and warn that longer-lived tokens increase compromise exposure; all tokens remain
+revocable. Protect framework privilege storage and producer token files.
 
-Honor revocation and expiry even after a token has been cached, according to the verified framework lifecycle; do not require an Intruvia restart to reload a separate credential snapshot. Record any framework security or compatibility gap explicitly and resolve it through supported framework integration or an upstream fix, not a replacement verifier.
+Honor revocation and expiry even after a token has been cached, according to the verified framework lifecycle; do not
+require an Intruvia restart to reload a separate credential snapshot. Record any framework security or compatibility gap
+explicitly and resolve it through supported framework integration or an upstream fix, not a replacement verifier.
 
-Default per-instance token-bucket limit: 10 events/second, burst 100; tune during capacity verification. PAT secrets are framework-generated with at least 256 bits of randomness, never committed or logged. Rate limits and body bounds also apply to unauthenticated traffic via global connection/request limits.
+Default per-instance token-bucket limit: 10 events/second, burst 100; tune during capacity verification. PAT secrets are
+framework-generated with at least 256 bits of randomness, never committed or logged. Rate limits and body bounds also
+apply to unauthenticated traffic via global connection/request limits.
 
 ### Fail2ban integration
 
-Ship a small Python 3 standard-library helper and action template. Add the notification action alongside the host's existing ban action; preserve its firewall behavior. Only `actionban` notifies.
+Ship a small Python 3 standard-library helper and action template. Add the notification action alongside the host's
+existing ban action; preserve its firewall behavior. Only `actionban` notifies.
 
-Pass documented Fail2ban values as arguments without shell evaluation; encode JSON with a serializer. Keep the token in a root-readable file, never in action arguments, URLs or source control. Verify TLS certificates and set finite connect/read timeouts.
+Pass documented Fail2ban values as arguments without shell evaluation; encode JSON with a serializer. Keep the token in
+a root-readable file, never in action arguments, URLs or source control. Verify TLS certificates and set finite
+connect/read timeouts.
 
-Offer a copyable, token-free installation command alongside each newly issued machine token in the administrator UI. Keep the command short: it downloads a credential-free launcher to a private temporary file, requires HTTP 200 over verified HTTPS, then runs the launcher.
+Offer a copyable, token-free installation command alongside each newly issued machine token in the administrator UI.
+Keep the command short: it downloads a credential-free launcher to a private temporary file, requires HTTP 200 over
+verified HTTPS, then runs the launcher.
 
-The launcher reads the token from a hidden controlling-terminal prompt and uses it only to fetch the authenticated installer; do not put the token in command arguments, URLs, shell history or logs. Keep the installer endpoint machine-authenticated and expose only the credential-free launcher publicly.
+The launcher reads the token from a hidden controlling-terminal prompt and uses it only to fetch the authenticated
+installer; do not put the token in command arguments, URLs, shell history or logs. Keep the installer endpoint
+machine-authenticated and expose only the credential-free launcher publicly.
 
-For the default setup, the installer creates a separate `/etc/fail2ban/jail.d` configuration for `[sshd]`, enables the SSH jail, resolves its effective action using Fail2ban's configuration precedence, supports `%(action_)s` and `%(action_mwl)s`, and adds Intruvia after the preserved action. Present a readable summary of changes, existing `jail.d` files and load-order warnings, possible targeted-jail restart impact, and default-yes confirmation; pressing Enter continues, while `n` cancels.
+For the default setup, the installer creates a separate `/etc/fail2ban/jail.d` configuration for `[sshd]`, enables the
+SSH jail, resolves its effective action using Fail2ban's configuration precedence, supports `%(action_)s` and
+`%(action_mwl)s`, and adds Intruvia after the preserved action. Present a readable summary of changes, existing `jail.d`
+files and load-order warnings, possible targeted-jail restart impact, and default-yes confirmation; pressing Enter
+continues, while `n` cancels.
 
-Print success verification commands and sectioned, actionable, secret-safe failures. Leave unrelated settings and files untouched, reuse identical managed files on rerun, and refuse modified/conflicting managed targets and unsupported custom actions. Keep manual instructions for custom installations; never offer the download command over plain HTTP.
+Print success verification commands and sectioned, actionable, secret-safe failures. Leave unrelated settings and files
+untouched, reuse identical managed files on rerun, and refuse modified/conflicting managed targets and unsupported
+custom actions. Keep manual instructions for custom installations; never offer the download command over plain HTTP.
 
-Generate eventId and timestamp once per invocation; reuse the exact payload for every retry. Retry network failures, `429`, and `5xx` at most three total attempts with jitter and an overall 15-second deadline; respect Retry-After within that deadline.
+Generate eventId and timestamp once per invocation; reuse the exact payload for every retry. Retry network failures,
+`429`, and `5xx` at most three total attempts with jitter and an overall 15-second deadline; respect Retry-After within
+that deadline.
 
 Do not retry other `4xx`. Notification failure must not prevent the normal ban action. Log a concise local failure.
 
-A persistent offline queue and guaranteed delivery through long outages are deferred: events can be lost after bounded retries. Document this limitation prominently.
+A persistent offline queue and guaranteed delivery through long outages are deferred: events can be lost after bounded
+retries. Document this limitation prominently.
 
 ### CrowdSec HTTP-plugin integration
 
-`POST /api/v1/crowdsec/events` accepts a bounded JSON array of CrowdSec Alert objects with `Content-Type: application/json` and the same machine `event:ingest` PAT. Validate the entire batch before processing; accept only `source.scope: "Ip"`, and retain normalized IP, `start_at`, `scenario` and the optional numeric alert `id`.
+`POST /api/v1/crowdsec/events` accepts a bounded JSON array of CrowdSec Alert objects with
+`Content-Type: application/json` and the same machine `event:ingest` PAT. Validate the entire batch before processing;
+accept only `source.scope: "Ip"`, and retain normalized IP, `start_at`, `scenario` and the optional numeric alert `id`.
 
-Reject ranges, CIDRs and other source scopes; discard other alert metadata. Default limits are 256 KiB and 100 alerts per request. Commit alerts individually so a retry after a later commit failure deduplicates earlier committed alerts.
+Reject ranges, CIDRs and other source scopes; discard other alert metadata. Default limits are 256 KiB and 100 alerts
+per request. Commit alerts individually so a retry after a later commit failure deduplicates earlier committed alerts.
 
-Apply the same authenticated per-instance admission limit as Fail2ban. See [CrowdSec integration](../integrations/crowdsec/README.md) for plugin configuration and delivery limitations.
+Apply the same authenticated per-instance admission limit as Fail2ban.
+See [CrowdSec integration](../integrations/crowdsec/README.md) for plugin configuration and delivery limitations.
 
-A valid batch returns `200` with `{accepted, created, duplicates}` counts. An error after an earlier alert committed may leave that partial progress durable; retry the identical batch to recover safely.
+A valid batch returns `200` with `{accepted, created, duplicates}` counts. An error after an earlier alert committed may
+leave that partial progress durable; retry the identical batch to recover safely.
 
-Malformed or unsupported alerts return `400`; changed payload for a previously accepted alert ID returns `409`; body limit returns `413`; wrong media type returns `415`; rate/capacity rejection returns `429` with `Retry-After`; persistence failure returns `503`. Error bodies use the same safe format as the Fail2ban endpoint.
+Malformed or unsupported alerts return `400`; changed payload for a previously accepted alert ID returns `409`; body
+limit returns `413`; wrong media type returns `415`; rate/capacity rejection returns `429` with `Retry-After`;
+persistence failure returns `503`. Error bodies use the same safe format as the Fail2ban endpoint.
 
 ## 5. MaxMind enrichment
 
-Use local City MMDB files loaded through MaxMind's Java database reader. Provision/update downloads externally with `geoipupdate` and protected MaxMind credentials; there is no per-event external lookup or database download.
+Use local City MMDB files loaded through MaxMind's Java database reader. Provision/update downloads externally with
+`geoipupdate` and protected MaxMind credentials; there is no per-event external lookup or database download.
 
-City enrichment is sufficient for MVP; ASN requires a separate dataset and is deferred. See [Java API](https://maxmind.github.io/GeoIP2-java/) and [database updates](https://dev.maxmind.com/geoip/updating-databases/).
+City enrichment is sufficient for MVP; ASN requires a separate dataset and is deferred.
+See [Java API](https://maxmind.github.io/GeoIP2-java/)
+and [database updates](https://dev.maxmind.com/geoip/updating-databases/).
 
-Reuse a reader across lookups. Never overwrite an actively mapped database in place. Download to a staging path, validate it, atomically switch the configured file, then replace the reader while allowing existing lookups to finish.
+Reuse a reader across lookups. Never overwrite an actively mapped database in place. Download to a staging path,
+validate it, atomically switch the configured file, then replace the reader while allowing existing lookups to finish.
 
-A failed update retains the last working reader; startup with no usable database enters degraded mode and still accepts events as `UNAVAILABLE`. Corrupt/read failures yield `ERROR` and diagnostics, not failed ingestion. Classify non-global/private/reserved addresses using a documented tested IPv4/IPv6 policy; return `NON_PUBLIC` without lookup.
+A failed update retains the last working reader; startup with no usable database enters degraded mode and still accepts
+events as `UNAVAILABLE`. Corrupt/read failures yield `ERROR` and diagnostics, not failed ingestion. Classify
+non-global/private/reserved addresses using a documented tested IPv4/IPv6 policy; return `NON_PUBLIC` without lookup.
 
 Missing records yield `NOT_FOUND`. Partial records may be `FOUND` without coordinates and remain unmapped.
 
 Store the enrichment snapshot and database build metadata on each event. Missing coordinates remain null, never `(0,0)`.
 
-Do not exclude legitimate zero coordinates. GeoIP is an approximate IP-network location, not a person's physical location.
+Do not exclude legitimate zero coordinates. GeoIP is an approximate IP-network location, not a person's physical
+location.
 
-Display this explanation and dataset/map attribution. Deployments obtain their own licensed database; do not commit or redistribute MMDB files.
+Display this explanation and dataset/map attribution. Deployments obtain their own licensed database; do not commit or
+redistribute MMDB files.
 
-Track last successful load and database age; the default stale warning begins after 14 days. Updating the database does not rewrite event history.
+Track last successful load and database age; the default stale warning begins after 14 days. Updating the database does
+not rewrite event history.
 
 ## 6. Browser authentication and read API
 
-Use Strolch-backed viewer sessions and privileges. Machine PATs and viewer sessions share Strolch infrastructure but remain separated by credential usage, privileges and endpoint enforcement: machine PATs must not authenticate viewer REST routes or WebSocket connections.
+Use Strolch-backed viewer sessions and privileges. Machine PATs and viewer sessions share Strolch infrastructure but
+remain separated by credential usage, privileges and endpoint enforcement: machine PATs must not authenticate viewer
+REST routes or WebSocket connections.
 
-Implement same-origin session login/logout using the pinned project's session convention; expose it through `/api/v1/session` if no existing project route is available. Require `event:read` for history and WebSocket connections. Cookies must be HttpOnly, Secure in production, SameSite=Strict, and restricted by path.
+Implement same-origin session login/logout using the pinned project's session convention; expose it through
+`/api/v1/session` if no existing project route is available. Require `event:read` for history and WebSocket connections.
+Cookies must be HttpOnly, Secure in production, SameSite=Strict, and restricted by path.
 
-Use CSRF protection for session-changing requests and Origin checks. Do not put tokens in localStorage or WebSocket URLs.
+Use CSRF protection for session-changing requests and Origin checks. Do not put tokens in localStorage or WebSocket
+URLs.
 
-The authenticated browser administration UI allows administrators to create/update/delete viewer users, provision machine identities and manage scoped PATs; viewer-only accounts cannot access these operations. Session expiry/logout closes active sockets and returns the UI to login.
+The authenticated browser administration UI allows administrators to create/update/delete viewer users, provision
+machine identities and manage scoped PATs; viewer-only accounts cannot access these operations. Session expiry/logout
+closes active sockets and returns the UI to login.
 
-`GET /api/v1/events/snapshot?limit=1000` returns latest events ascending by sequence, `cursor` (last committed sequence at snapshot), `minAfter`, and `truncated`. Default/max limit is 1000; bounds and capture are consistent under the ingestion/retention lock. Each event uses the canonical DTO above.
+`GET /api/v1/events/snapshot?limit=1000` returns latest events ascending by sequence, `cursor` (last committed sequence
+at snapshot), `minAfter`, and `truncated`. Default/max limit is 1000; bounds and capture are consistent under the
+ingestion/retention lock. Each event uses the canonical DTO above.
 
-Snapshot cursor is a high-water mark even when older events were omitted. `minAfter` is the lowest accepted exclusive replay cursor; it is `0` before anything is removed. This endpoint is the initial map bootstrap, not a full-history download.
+Snapshot cursor is a high-water mark even when older events were omitted. `minAfter` is the lowest accepted exclusive
+replay cursor; it is `0` before anything is removed. This endpoint is the initial map bootstrap, not a full-history
+download.
 
-`GET /api/v1/events?after=<sequence>&limit=500` returns ascending `items`, `nextAfter`, `hasMore`, and fixed `through` high-water mark. Subsequent pages include `through` to finish the same catch-up window.
+`GET /api/v1/events?after=<sequence>&limit=500` returns ascending `items`, `nextAfter`, `hasMore`, and fixed `through`
+high-water mark. Subsequent pages include `through` to finish the same catch-up window.
 
-Default 500, max 1000. `after` is exclusive; no offsets. Beyond-current or malformed cursors return `400`; a cursor below `minAfter` returns `410 resync_required`.
+Default 500, max 1000. `after` is exclusive; no offsets. Beyond-current or malformed cursors return `400`; a cursor
+below `minAfter` returns `410 resync_required`.
 
-`GET /api/v1/events/search?ip=<literal>&limit=100` or `GET /api/v1/events/search?machine=<instance-id>&limit=100` is the only supported event search. Require exactly one filter: an IPv4/IPv6 literal, normalized with ingestion's literal-only rules and matched against the stored subject IP, or a machine instance ID validated by `MachineIdentities.validId` and matched against the stored source instance ID.
+`GET /api/v1/events/search?ip=<literal>&limit=100` or `GET /api/v1/events/search?machine=<instance-id>&limit=100` is the
+only supported event search. Require exactly one filter: an IPv4/IPv6 literal, normalized with ingestion's literal-only
+rules and matched against the stored subject IP, or a machine instance ID validated by `MachineIdentities.validId` and
+matched against the stored source instance ID.
 
-The initial request omits both cursor parameters and captures the retained-history floor and committed head under the stream lock. It returns ascending `items`, `nextAfter`, `hasMore`, and fixed `through`; subsequent pages must include both `after` and the original `through`.
+The initial request omits both cursor parameters and captures the retained-history floor and committed head under the
+stream lock. It returns ascending `items`, `nextAfter`, `hasMore`, and fixed `through`; subsequent pages must include
+both `after` and the original `through`.
 
-Default 500, max 1000. Malformed/duplicate/unknown parameters or invalid cursors return `400`; if pruning overtakes a later page cursor, return `410 resync_required` and require a new search. The endpoint does not resolve hostnames, accept CIDRs, or provide a general search/filter engine.
+Default 500, max 1000. Malformed/duplicate/unknown parameters or invalid cursors return `400`; if pruning overtakes a
+later page cursor, return `410 resync_required` and require a new search. The endpoint does not resolve hostnames,
+accept CIDRs, or provide a general search/filter engine.
 
 ## 7. WebSocket protocol and recovery
 
-Endpoint `/api/v1/events/stream?after=<sequence>`. Authenticate the session and validate exact allowed Origin before upgrade; require the same read privilege as REST.
+Endpoint `/api/v1/events/stream?after=<sequence>`. Authenticate the session and validate exact allowed Origin before
+upgrade; require the same read privilege as REST.
 
 The cursor is not a credential. Version every frame with `version:1`.
 
@@ -244,124 +354,208 @@ Server sends `hello` containing `head` and `minAfter`, then committed event fram
 {"version":1,"type":"event.created","sequence":"42","event":{"schemaVersion":1,"id":"<uuid>","sequence":"42"}}
 ```
 
-The example omits the remaining event fields for brevity; actual frames include the full canonical event DTO. Client messages do not implement application commands. The server also supports `resync_required` and non-sensitive `error` frames.
+The example omits the remaining event fields for brevity; actual frames include the full canonical event DTO. Client
+messages do not implement application commands. The server also supports `resync_required` and non-sensitive `error`
+frames.
 
-Use transport ping/pong and close dead connections; reconnect with jittered exponential delay from 1 to 30 seconds. The default per-connection outbound queue is 1000 frames, message cap is 64 KiB, and send timeout is 10 seconds. Disconnect a slow consumer instead of dropping individual events silently or blocking ingestion.
+Use transport ping/pong and close dead connections; reconnect with jittered exponential delay from 1 to 30 seconds. The
+default per-connection outbound queue is 1000 frames, message cap is 64 KiB, and send timeout is 10 seconds. Disconnect
+a slow consumer instead of dropping individual events silently or blocking ingestion.
 
-Bootstrap: load the snapshot, render it without new-event animation, retain its cursor, then open the stream after that cursor. The server replays retained events after the cursor and continues tailing the same ordered durable log; never subscribe only to future transient notifications.
+Bootstrap: load the snapshot, render it without new-event animation, retain its cursor, then open the stream after that
+cursor. The server replays retained events after the cursor and continues tailing the same ordered durable log; never
+subscribe only to future transient notifications.
 
-Capture/retention and replay reads coordinate so deleted ranges produce an explicit resync, not silent gaps. A reconnect resumes after the last fully applied sequence. Deduplicate by sequence/event ID.
+Capture/retention and replay reads coordinate so deleted ranges produce an explicit resync, not silent gaps. A reconnect
+resumes after the last fully applied sequence. Deduplicate by sequence/event ID.
 
-Duplicates do not highlight twice. Replayed events missing from the browser do highlight. Update the cursor only after applying each event to the browser model.
+Duplicates do not highlight twice. Replayed events missing from the browser do highlight. Update the cursor only after
+applying each event to the browser model.
 
-An expired cursor triggers a fresh snapshot and a visible “Some older live updates are no longer available” notice; do not imply gap-free history beyond retention. On restart, persisted sequences and events support recovery. When the browser is hidden or animations are throttled, retain data and show a new-events count on return; do not claim background rendering guarantees.
+An expired cursor triggers a fresh snapshot and a visible “Some older live updates are no longer available” notice; do
+not imply gap-free history beyond retention. On restart, persisted sequences and events support recovery. When the
+browser is hidden or animations are throttled, retain data and show a new-events count on return; do not claim
+background rendering guarantees.
 
 ## 8. World-map UI
 
-Use Vanilla JS ES modules and a pinned, locally packaged Leaflet build. Use a locally packaged, licensed simplified world-boundary GeoJSON layer as the default basemap, avoiding mandatory third-party tile traffic and secrets.
+Use Vanilla JS ES modules and a pinned, locally packaged Leaflet build. Use a locally packaged, licensed simplified
+world-boundary GeoJSON layer as the default basemap, avoiding mandatory third-party tile traffic and secrets.
 
 Retain provenance and attribution for the chosen boundary dataset. No map build service is required.
 
-Show a full-world map, recent-event list, logged-in state, live/reconnecting/offline indicator, and unmapped count for the bounded event window. Keep each event's GeoIP result and unmapped reason visible in its list entry and details; do not infer current GeoIP health from historical event results.
+Show a full-world map, recent-event list, logged-in state, live/reconnecting/offline indicator, and unmapped count for
+the bounded event window. Keep each event's GeoIP result and unmapped reason visible in its list entry and details; do
+not infer current GeoIP health from historical event results.
 
-Show current GeoIP health in the administrator diagnostics panel. Distinguish Fail2ban and CrowdSec events visually and with text labels/legend; each marker popup safely renders IP, server, source, jail or scenario, occurred/received time, location and accuracy when available.
+Show current GeoIP health in the administrator diagnostics panel. Distinguish Fail2ban and CrowdSec events visually and
+with text labels/legend; each marker popup safely renders IP, server, source, jail or scenario, occurred/received time,
+location and accuracy when available.
 
 Use text nodes rather than injecting event HTML. Provide keyboard-accessible list entries and readable contrast.
 
-Render the source IP in each recent-event entry as a keyboard-accessible action; activating it opens the authenticated exact-IP search and immediately searches retained history, rather than only the bounded map window. Keep events without an IP noninteractive and render event content as text.
+Render the source IP in each recent-event entry as a keyboard-accessible action; activating it opens the authenticated
+exact-IP search and immediately searches retained history, rather than only the bounded map window. Keep events without
+an IP noninteractive and render event content as text.
 
-Render each source key in the Dashboard's Most active IPs ranking as a keyboard-accessible action that opens the same exact-IP search and immediately searches retained history. Pass the original IP key, not its display label or a synthetic fallback; entries without an IP key remain noninteractive. Keep other rankings and their metrics unchanged.
+Render each source key in the Dashboard's Most active IPs ranking as a keyboard-accessible action that opens the same
+exact-IP search and immediately searches retained history. Pass the original IP key, not its display label or a
+synthetic fallback; entries without an IP key remain noninteractive. Keep other rankings and their metrics unchanged.
 
-Present exact-IP search results as a shared IP header and a semantic event table rather than repeating the stream layout. The header includes safe CrowdSec CTI/Shodan links and the first matching event's GeoIP observation explicitly labeled as a reference; it is not a universal or current location.
+Present exact-IP search results as a shared IP header and a semantic event table rather than repeating the stream
+layout. The header includes safe CrowdSec CTI/Shodan links and the first matching event's GeoIP observation explicitly
+labeled as a reference; it is not a universal or current location.
 
-Table rows show source, server, source-specific fields and occurred time; omit received time and do not repeat GeoIP observations in the table. Keep all event values as text, and preserve the search's bounded cursor paging, cancellation and retention-expiry behavior.
+Table rows show source, server, source-specific fields and occurred time; omit received time and do not repeat GeoIP
+observations in the table. Keep all event values as text, and preserve the search's bounded cursor paging, cancellation
+and retention-expiry behavior.
 
-Provide a separate authenticated retained-event search by exact reporting machine instance ID (`source.instanceId`), distinct from IP search and machine account usernames. The machine view supports manual entry and bounded fixed-head paging, and presents the matched machine context with a semantic table of source IP, each event's location, source-specific details, server identity and occurred time; omit received time.
+Provide a separate authenticated retained-event search by exact reporting machine instance ID (`source.instanceId`),
+distinct from IP search and machine account usernames. The machine view supports manual entry and bounded fixed-head
+paging, and presents the matched machine context with a semantic table of source IP, each event's location,
+source-specific details, server identity and occurred time; omit received time.
 
-Show `Location unavailable` when an event has no location fields. Machine IDs in the map event stream, Dashboard server ranking and machine administration are accessible actions that open and immediately run this search; missing IDs remain noninteractive.
+Show `Location unavailable` when an event has no location fields. Machine IDs in the map event stream, Dashboard server
+ranking and machine administration are accessible actions that open and immediately run this search; missing IDs remain
+noninteractive.
 
-Match historical event source IDs exactly and return the existing retention-expiry behavior if pruning overtakes a page cursor. Preserve IP search, map and live-stream behavior.
+Match historical event source IDs exactly and return the existing retention-expiry behavior if pruning overtakes a page
+cursor. Preserve IP search, map and live-stream behavior.
 
-The authenticated Dashboard summarizes retained events by source, ranks CrowdSec scenarios separately from Fail2ban jails, and shows the existing IP, geography, server, GeoIP-status and hourly-activity metrics. Source-specific counters remain distinct; CrowdSec alerts do not increment Fail2ban jail or failure metrics.
+The authenticated Dashboard summarizes retained events by source, ranks CrowdSec scenarios separately from Fail2ban
+jails, and shows the existing IP, geography, server, GeoIP-status and hourly-activity metrics. Source-specific counters
+remain distinct; CrowdSec alerts do not increment Fail2ban jail or failure metrics.
 
-On every newly applied geolocated event, immediately add its marker and start a conspicuous three-second pulse. Several events at identical coordinates retain independent identities and pulses; use staggered/concentric rings and a count at the shared location. Do not cluster away the new-event indication.
+On every newly applied geolocated event, immediately add its marker and start a conspicuous three-second pulse. Several
+events at identical coordinates retain independent identities and pulses; use staggered/concentric rings and a count at
+the shared location. Do not cluster away the new-event indication.
 
-Do not recenter the user's map on every event. Off-screen arrivals get an immediate list highlight and a “show on map” action. Under prefers-reduced-motion, use a three-second high-contrast static halo instead of animation.
+Do not recenter the user's map on every event. Off-screen arrivals get an immediate list highlight and a “show on map”
+action. Under prefers-reduced-motion, use a three-second high-contrast static halo instead of animation.
 
-Unmapped events enter the list immediately with a reason and increment the unmapped count; never manufacture a map point. Map counts describe the current visible window only.
+Unmapped events enter the list immediately with a reason and increment the unmapped count; never manufacture a map
+point. Map counts describe the current visible window only.
 
-Keep at most 1000 recent events/markers and evict the oldest by sequence. Snapshot and live paths use the same render model. Show an explicit rolling-window label.
+Keep at most 1000 recent events/markers and evict the oldest by sequence. Snapshot and live paths use the same render
+model. Show an explicit rolling-window label.
 
-At visible foreground baseline load, target receipt-to-highlight <=100 ms at p95 and commit-to-highlight <=1 second at p95; these are acceptance targets, not measured claims.
+At visible foreground baseline load, target receipt-to-highlight <=100 ms at p95 and commit-to-highlight <=1 second at
+p95; these are acceptance targets, not measured claims.
 
 ## 9. Storage, configuration and operations
 
-Default event retention is 30 days and a maximum of 100,000 events, whichever bound is reached first. A scheduled daily age sweep and admission-time capacity pruning remove only the oldest contiguous sequence prefix. Advance `minAfter` atomically with removal.
+Default event retention is 30 days and a maximum of 100,000 events, whichever bound is reached first. A scheduled daily
+age sweep and admission-time capacity pruning remove only the oldest contiguous sequence prefix. Advance `minAfter`
+atomically with removal.
 
-Receipts survive at least 30 days from ingestion, independently of event capacity pruning; a duplicate whose event was pruned still returns the original id/sequence. After receipt expiry, the old producer timestamp is outside the seven-day acceptance window and is rejected.
+Receipts survive at least 30 days from ingestion, independently of event capacity pruning; a duplicate whose event was
+pruned still returns the original id/sequence. After receipt expiry, the old producer timestamp is outside the seven-day
+acceptance window and is rejected.
 
-Bound receipt storage at 1,000,000 records. If full after expired-receipt cleanup, reject new ingestion with `429` rather than evicting unexpired receipts. Reassess defaults during capacity testing.
+Bound receipt storage at 1,000,000 records. If full after expired-receipt cleanup, reject new ingestion with `429`
+rather than evicting unexpired receipts. Reassess defaults during capacity testing.
 
-Configure DB connection, realm, bind/proxy/TLS settings, GeoIP path, time/size/rate/retention/queue limits, and initial environment through documented external configuration. Administrators manage viewer users, producer users, stable server-identity mappings and scoped PATs in the authenticated UI.
+Configure DB connection, realm, bind/proxy/TLS settings, GeoIP path, time/size/rate/retention/queue limits, and initial
+environment through documented external configuration. Administrators manage viewer users, producer users, stable
+server-identity mappings and scoped PATs in the authenticated UI.
 
-Accept valid HTTP or HTTPS public viewer origins; HTTPS is recommended for exposed deployments, while local testing need not have a certificate and TLS termination is the operator's responsibility.
+Accept valid HTTP or HTTPS public viewer origins; HTTPS is recommended for exposed deployments, while local testing need
+not have a certificate and TLS termination is the operator's responsibility.
 
-Reject unsafe/malformed settings at startup. Never bundle production credentials. Production schema/model changes have versioned Strolch migrations and a documented backup/restore procedure.
+Reject unsafe/malformed settings at startup. Never bundle production credentials. Production schema/model changes have
+versioned Strolch migrations and a documented backup/restore procedure.
 
-Support both the existing standalone Java distribution and a Compose bundle with a JAR-only application image, separately supplied runtime templates, PostgreSQL and a replaceable TLS proxy. First-start provisioning must initialize only an empty runtime and database, keep secrets protected, and fail closed on partial state; restarts and upgrades must preserve persistent state.
+Support both the existing standalone Java distribution and a Compose bundle with a JAR-only application image,
+separately supplied runtime templates, PostgreSQL and a replaceable TLS proxy. First-start provisioning must initialize
+only an empty runtime and database, keep secrets protected, and fail closed on partial state; restarts and upgrades must
+preserve persistent state.
 
-Environment changes do not rotate initialized database credentials or existing users. The initial HTTP or HTTPS public origin is persisted in runtime `config/viewer.properties`; changing the Compose origin later requires coordinated stopped-app updates to that file and `.env`, and any applicable DNS/proxy configuration. Protect runtime ownership and modes throughout.
+Environment changes do not rotate initialized database credentials or existing users. The initial HTTP or HTTPS public
+origin is persisted in runtime `config/viewer.properties`; changing the Compose origin later requires coordinated
+stopped-app updates to that file and `.env`, and any applicable DNS/proxy configuration. Protect runtime ownership and
+modes throughout.
 
-Persist actionable, secret-safe startup and provisioning diagnostics in the protected application log; do not rely on Docker stdout/stderr retention. Offline privilege operations and application use must serialize access to privilege files.
+Persist actionable, secret-safe startup and provisioning diagnostics in the protected application log; do not rely on
+Docker stdout/stderr retention. Offline privilege operations and application use must serialize access to privilege
+files.
 
 Back up and restore the whole database and matching runtime together. See the [deployment guide](DEPLOYMENT.md).
 
-Compose release bundles use only relative bind mounts for persistent state and include the empty protected local directories before extraction completes: `state/postgres`, `state/runtime`, `state/app-logs`, `state/caddy-data` and `state/caddy-config`. Bind mounts must not silently create missing host paths.
+Compose release bundles use only relative bind mounts for persistent state and include the empty protected local
+directories before extraction completes: `state/postgres`, `state/runtime`, `state/app-logs`, `state/caddy-data` and
+`state/caddy-config`. Bind mounts must not silently create missing host paths.
 
-The deployer may select non-zero numeric `INTRUVIA_UID` and `INTRUVIA_GID` values in `.env`; both default to `10001`. Immutable application files are root-owned and readable/traversable by arbitrary non-root IDs, while runtime state and sensitive files remain private. A root-only one-shot initializer sets ownership and mode only on application bind-mount directory roots; it never recursively changes existing files.
+The deployer may select non-zero numeric `INTRUVIA_UID` and `INTRUVIA_GID` values in `.env`; both default to `10001`.
+Immutable application files are root-owned and readable/traversable by arbitrary non-root IDs, while runtime state and
+sensitive files remain private. A root-only one-shot initializer sets ownership and mode only on application bind-mount
+directory roots; it never recursively changes existing files.
 
-Changing IDs for initialized state requires a deliberate, stopped, backed-up ownership migration. PostgreSQL and proxy identities are unchanged.
+Changing IDs for initialized state requires a deliberate, stopped, backed-up ownership migration. PostgreSQL and proxy
+identities are unchanged.
 
-Existing named-volume installations require an explicit stopped, backed-up, ownership-preserving migration; no release or Compose startup migrates them automatically. Standalone deployment remains unchanged.
+Existing named-volume installations require an explicit stopped, backed-up, ownership-preserving migration; no release
+or Compose startup migrates them automatically. Standalone deployment remains unchanged.
 
-Compose first start generates a high-entropy administrator password in memory, stores only its Strolch password hash, and prints the plaintext once to the attached startup console only after successful initialization. The first-start `docker compose run --rm --no-deps -T app` command exits successfully after displaying the password and releasing the runtime lock; the subsequent `docker compose up -d` starts all services.
+Compose first start generates a high-entropy administrator password in memory, stores only its Strolch password hash,
+and prints the plaintext once to the attached startup console only after successful initialization. The first-start
+`docker compose run --rm --no-deps -T app` command exits successfully after displaying the password and releasing the
+runtime lock; the subsequent `docker compose up -d` starts all services.
 
-An initialized app start serves normally without regenerating or redisplaying the password. The initial account has `Viewer`, `Admin` and `TokenOperator` roles; it does not add privileges to any pre-existing account. The password must not be written to a file, environment variable, process argument or persistent application log; configure the Docker application logging driver so it does not retain stdout/stderr.
+An initialized app start serves normally without regenerating or redisplaying the password. The initial account has
+`Viewer`, `Admin` and `TokenOperator` roles; it does not add privileges to any pre-existing account. The password must
+not be written to a file, environment variable, process argument or persistent application log; configure the Docker
+application logging driver so it does not retain stdout/stderr.
 
-Provide a stopped-application, runtime-lock-protected reset that atomically replaces only the initial account hash and displays the new password once; it must not modify other users or delete legacy password files. Document that the one-time output is not recoverable from logs and requires attached first start or the offline reset.
+Provide a stopped-application, runtime-lock-protected reset that atomically replaces only the initial account hash and
+displays the new password once; it must not modify other users or delete legacy password files. Document that the
+one-time output is not recoverable from logs and requires attached first start or the offline reset.
 
-`/health/live` exposes only process liveness; `/health/ready` reports readiness without sensitive data. DB failure makes readiness fail; unavailable GeoIP is degraded but ingestion-ready. Authenticated operator diagnostics show last successful GeoIP load, build age, ingest failures/duplicates, stream connections and queue disconnects.
+`/health/live` exposes only process liveness; `/health/ready` reports readiness without sensitive data. DB failure makes
+readiness fail; unavailable GeoIP is degraded but ingestion-ready. Authenticated operator diagnostics show last
+successful GeoIP load, build age, ingest failures/duplicates, stream connections and queue disconnects.
 
-Use structured request IDs and bounded logs, excluding tokens and raw payloads. IPs appear only in protected event data and explicitly enabled restricted diagnostics. Do not expose generic Strolch write/management endpoints to viewers.
+Use structured request IDs and bounded logs, excluding tokens and raw payloads. IPs appear only in protected event data
+and explicitly enabled restricted diagnostics. Do not expose generic Strolch write/management endpoints to viewers.
 
-Graceful shutdown stops accepting writes, completes or rolls back in-flight transactions, closes sockets and components, and closes GeoIP readers. PostgreSQL unavailable means no successful acknowledgement and no live event.
+Graceful shutdown stops accepting writes, completes or rolls back in-flight transactions, closes sockets and components,
+and closes GeoIP readers. PostgreSQL unavailable means no successful acknowledgement and no live event.
 
-Crash after commit before push is repaired by durable replay. Backup/restore preserves events, receipts and stream state together; restoring an older backup requires clients to resnapshot when their cursor exceeds head.
+Crash after commit before push is repaired by durable replay. Backup/restore preserves events, receipts and stream state
+together; restoring an older backup requires clients to resnapshot when their cursor exceeds head.
 
 ### Optional HTTP alerting
 
-Alerting is disabled by default and adds no database schema. Administrators configure per-event push, recurring summaries, or both in the existing administration UI; there is no manual backend configuration or restart.
+Alerting is disabled by default and adds no database schema. Administrators configure per-event push, recurring
+summaries, or both in the existing administration UI; there is no manual backend configuration or restart.
 
-A same-origin, CSRF-protected, administrator-only settings API returns non-secret settings and accepts validated updates. The credential is never returned; the UI explicitly supports keeping, replacing, or clearing it. Settings persist atomically in protected runtime storage and apply immediately.
+A same-origin, CSRF-protected, administrator-only settings API returns non-secret settings and accepts validated
+updates. The credential is never returned; the UI explicitly supports keeping, replacing, or clearing it. Settings
+persist atomically in protected runtime storage and apply immediately.
 
-The endpoint must be HTTP(S); the optional authentication header is validated against unsafe names/values. Gotify uses `POST /message` with `X-Gotify-Key` and JSON fields `title`, `message`, and numeric `priority`. Request connect timeout is three seconds, request timeout is five seconds, and redirects are disabled.
+The endpoint must be HTTP(S); the optional authentication header is validated against unsafe names/values. Gotify uses
+`POST /message` with `X-Gotify-Key` and JSON fields `title`, `message`, and numeric `priority`. Request connect timeout
+is three seconds, request timeout is five seconds, and redirects are disabled.
 
-Event messages include fixed CrowdSec Threat Intelligence and Shodan links for a valid normalized IP, and Gotify receives the `client::display` Markdown extra only for those messages. All event-derived Markdown text is escaped; summaries and test notifications remain plain messages. Generic JSON consumers may show Markdown literally.
+Event messages include fixed CrowdSec Threat Intelligence and Shodan links for a valid normalized IP, and Gotify
+receives the `client::display` Markdown extra only for those messages. All event-derived Markdown text is escaped;
+summaries and test notifications remain plain messages. Generic JSON consumers may show Markdown literally.
 
-The map and timeline event details expose the same links using safe external anchors. No lookup is requested automatically; clicking a link discloses the IP to CrowdSec or Shodan. The worker never logs destination URLs, credentials, response bodies, or event details.
+The map and timeline event details expose the same links using safe external anchors. No lookup is requested
+automatically; clicking a link discloses the IP to CrowdSec or Shodan. The worker never logs destination URLs,
+credentials, response bodies, or event details.
 
 The supported settings are:
 
-| Setting | Default | Bounds / meaning |
-|---|---|---|
-| `endpoint` | unset | Required when either alert mode is enabled; HTTP or HTTPS URL with host, no user-info or fragment |
-| `authentication.header.name` / `.value` | unset | Both omitted for no authentication, otherwise a safe HTTP header and ASCII value |
-| `push.enabled` | `false` | Independently sends one JSON message for each newly observed committed event |
-| `push.title` / `push.priority` | `Intruvia event` / `5` | Title up to 100 characters; priority 0–10 |
-| `summary.enabled` | `false` | Independently sends recurring event-count summaries |
-| `summary.title` / `summary.priority` | `Intruvia summary` / `5` | Title up to 100 characters; priority 0–10 |
-| `summary.intervalHours` | `24` | Rolling interval from activation/last successful summary; 1–720 hours |
-| `pollIntervalSeconds` | `5` | Worker poll period; 1–300 seconds |
+| Setting                                 | Default                  | Bounds / meaning                                                                                  |
+|-----------------------------------------|--------------------------|---------------------------------------------------------------------------------------------------|
+| `endpoint`                              | unset                    | Required when either alert mode is enabled; HTTP or HTTPS URL with host, no user-info or fragment |
+| `authentication.header.name` / `.value` | unset                    | Both omitted for no authentication, otherwise a safe HTTP header and ASCII value                  |
+| `push.enabled`                          | `false`                  | Independently sends one JSON message for each newly observed committed event                      |
+| `push.title` / `push.priority`          | `Intruvia event` / `5`   | Title up to 100 characters; priority 0–10                                                         |
+| `summary.enabled`                       | `false`                  | Independently sends recurring event-count summaries                                               |
+| `summary.title` / `summary.priority`    | `Intruvia summary` / `5` | Title up to 100 characters; priority 0–10                                                         |
+| `summary.intervalHours`                 | `24`                     | Rolling interval from activation/last successful summary; 1–720 hours                             |
+| `pollIntervalSeconds`                   | `5`                      | Worker poll period; 1–300 seconds                                                                 |
 
 The lifecycle-managed worker polls committed ordered event pages using the existing
 locked `EventReadService` path as a trusted internal reader; it needs no
@@ -371,11 +565,13 @@ replay. Subsequent pages contain only committed events, and the cursor plus summ
 checkpoint are atomically stored in owner-only `data/alerts.state`.
 
 Event sends are best effort: after an HTTP/network failure the cursor still advances, so that individual notification is
-not retried; ingestion never waits on or fails because of alert delivery. Failed summaries retain their count and retry on
+not retried; ingestion never waits on or fails because of alert delivery. Failed summaries retain their count and retry
+on
 later polls.
 
 A successful send followed by a crash before checkpoint persistence can produce a duplicate. Retention gaps and restored
-databases whose head is behind the saved cursor resynchronize to the current head with a warning; skipped events are lost,
+databases whose head is behind the saved cursor resynchronize to the current head with a warning; skipped events are
+lost,
 and no exactly-once or durable offline-delivery guarantee is made.
 
 Preserve the runtime state with the matching database backup. The full operator procedure is in the
@@ -383,22 +579,42 @@ Preserve the runtime state with the matching database backup. The full operator 
 
 ## 11. Verification and release gate
 
-Unit tests cover normalization, schema validation, timestamps, GeoIP partial/missing results, digest equivalence and authorization decisions. Use deterministic enrichment fixtures and licensed/test MMDB fixtures; tests never need live MaxMind credentials.
+Unit tests cover normalization, schema validation, timestamps, GeoIP partial/missing results, digest equivalence and
+authorization decisions. Use deterministic enrichment fixtures and licensed/test MMDB fixtures; tests never need live
+MaxMind credentials.
 
-Integration tests use actual Strolch persistence and embedded Jetty: concurrent duplicate requests, Fail2ban and CrowdSec ingestion, full-batch validation, partial-batch retry recovery, conflicting alert IDs, rollback, restart, retained receipts, strict read privileges, Origin rejection, session expiry, ordered replay, slow clients, and retention resync. A crash-window test commits without a dispatcher wakeup and proves catch-up delivery.
+Integration tests use actual Strolch persistence and embedded Jetty: concurrent duplicate requests, Fail2ban and
+CrowdSec ingestion, full-batch validation, partial-batch retry recovery, conflicting alert IDs, rollback, restart,
+retained receipts, strict read privileges, Origin rejection, session expiry, ordered replay, slow clients, and retention
+resync. A crash-window test commits without a dispatcher wakeup and proves catch-up delivery.
 
-Browser end-to-end test: two server credentials submit distinct public-IP fixture events; each produces exactly one persisted event and visible highlight without refresh; a repeated retry does not produce another pulse. Test overlapping points, IPv6, unmapped addresses, reconnect between snapshot and stream, reduced motion, and payload text that resembles HTML.
+Browser end-to-end test: two server credentials submit distinct public-IP fixture events; each produces exactly one
+persisted event and visible highlight without refresh; a repeated retry does not produce another pulse. Test overlapping
+points, IPv6, unmapped addresses, reconnect between snapshot and stream, reduced motion, and payload text that resembles
+HTML.
 
-Test foreground latency with 10 events/second sustained for five minutes, 100-event burst, two browsers and 100,000 retained events; record hardware, browser and measured p95. Backpressure must preserve durable events even if a browser needs to reconnect.
+Test foreground latency with 10 events/second sustained for five minutes, 100-event burst, two browsers and 100,000
+retained events; record hardware, browser and measured p95. Backpressure must preserve durable events even if a browser
+needs to reconnect.
 
-Release requires completion of the defined MVP scope, successful clean Maven verification, restart/backup/restore evidence, reproducible deployment, documented credentials/database provisioning, and explicit notification-delivery limitations. This specification does not claim implementation or tests already exist.
+Release requires completion of the defined MVP scope, successful clean Maven verification, restart/backup/restore
+evidence, reproducible deployment, documented credentials/database provisioning, and explicit notification-delivery
+limitations. This specification does not claim implementation or tests already exist.
 
 ## 12. Reference basis and unresolved implementation details
 
-The user has fixed the scope and stack. This document selects concrete MVP defaults for persistence, retention, transport and UI to remove ambiguity.
+The user has fixed the scope and stack. This document selects concrete MVP defaults for persistence, retention,
+transport and UI to remove ambiguity.
 
-Exact versions and integration APIs are selected in the Maven configuration; the Strolch parameter mapping follows the supported framework API. Neither decision broadens scope silently.
+Exact versions and integration APIs are selected in the Maven configuration; the Strolch parameter mapping follows the
+supported framework API. Neither decision broadens scope silently.
 
-Strolch's [architecture](https://strolch.li/documentation/architecture/) separates REST, services/commands, searches and components. Its [transaction documentation](https://strolch.li/documentation/transactions/) describes transaction outcomes and explicit locking, and [realm documentation](https://strolch.li/documentation/realms/) describes PostgreSQL persistence configuration.
+Strolch's [architecture](https://strolch.li/documentation/architecture/) separates REST, services/commands, searches and
+components. Its [transaction documentation](https://strolch.li/documentation/transactions/) describes transaction
+outcomes and explicit locking, and [realm documentation](https://strolch.li/documentation/realms/) describes PostgreSQL
+persistence configuration.
 
-Consult the pinned release when implementing those mechanisms. Jetty's [WebSocket server documentation](https://jetty.org/docs/jetty/12/programming-guide/server/websocket.html) provides the integration reference if a compatible Jetty 12 line is selected. These references were checked on 2026-09-28; they do not select dependency versions for the project.
+Consult the pinned release when implementing those mechanisms.
+Jetty's [WebSocket server documentation](https://jetty.org/docs/jetty/12/programming-guide/server/websocket.html)
+provides the integration reference if a compatible Jetty 12 line is selected. These references were checked on
+2026-09-28; they do not select dependency versions for the project.

@@ -25,7 +25,9 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.*;
 
-/** Isolated dependency probe; never loads production credentials or installs a replacement verifier. */
+/**
+ * Isolated dependency probe; never loads production credentials or installs a replacement verifier.
+ */
 public class PatRevocationTest {
 	private ScheduledExecutorService scheduler;
 	private Path runtime;
@@ -37,7 +39,8 @@ public class PatRevocationTest {
 		this.runtime = Files.createTempDirectory(Path.of("target"), "pat-revocation-");
 		this.scheduler = Executors.newScheduledThreadPool(1);
 		var encryption = new DefaultEncryptionHandler();
-		encryption.initialize(Map.of("hashAlgorithm", "PBKDF2WithHmacSHA512", "hashIterations", "10000", "hashKeyLength", "256"));
+		encryption.initialize(
+				Map.of("hashAlgorithm", "PBKDF2WithHmacSHA512", "hashIterations", "10000", "hashKeyLength", "256"));
 		String password = encryption.hashPassword("probe-password".toCharArray(), encryption.nextSalt()).toString();
 		Files.writeString(this.runtime.resolve("PrivilegeUsers.xml"), """
 				<Users><User userId="1" username="producer" password="%s">
@@ -66,8 +69,8 @@ public class PatRevocationTest {
 				<Policy name="DefaultPrivilege" class="li.strolch.privilege.policy.DefaultPrivilege"/>
 				</Policies></Privilege>
 				""".formatted(encryption.nextToken(), encryption.nextToken()));
-		this.handler = new PrivilegeInitializer(false, this.scheduler)
-				.initializeFromXml(this.runtime.resolve("PrivilegeConfig.xml").toFile());
+		this.handler = new PrivilegeInitializer(false, this.scheduler).initializeFromXml(
+				this.runtime.resolve("PrivilegeConfig.xml").toFile());
 		this.owner = this.handler.authenticate("producer", "probe-password".toCharArray(), false);
 	}
 
@@ -111,7 +114,8 @@ public class PatRevocationTest {
 					return null;
 				}
 			});
-			assertTrue("Authentication did not reach persistence lookup", persistence.loaded.await(10, TimeUnit.SECONDS));
+			assertTrue("Authentication did not reach persistence lookup",
+					persistence.loaded.await(10, TimeUnit.SECONDS));
 			CountDownLatch revoking = new CountDownLatch(1);
 			var revocation = worker.submit(() -> {
 				revoking.countDown();
@@ -137,7 +141,9 @@ public class PatRevocationTest {
 				ZonedDateTime.now().plusHours(1), Set.of(), Set.of("event:ingest"));
 	}
 
-	/** Only controls scheduling after a real XML-store read; cryptography and lifecycle stay in Strolch. */
+	/**
+	 * Only controls scheduling after a real XML-store read; cryptography and lifecycle stay in Strolch.
+	 */
 	public static class PausingPersistenceHandler extends XmlPersistenceHandler {
 		static PausingPersistenceHandler instance;
 		final CountDownLatch loaded = new CountDownLatch(1);

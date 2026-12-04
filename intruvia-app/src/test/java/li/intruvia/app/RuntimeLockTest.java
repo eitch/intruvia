@@ -12,7 +12,8 @@ import java.nio.file.attribute.PosixFilePermissions;
 import static org.junit.Assert.*;
 
 public class RuntimeLockTest {
-	@Rule public TemporaryFolder temporary = new TemporaryFolder();
+	@Rule
+	public TemporaryFolder temporary = new TemporaryFolder();
 
 	@Test
 	public void holdsExclusiveLockUntilClosed() throws Exception {
@@ -20,7 +21,8 @@ public class RuntimeLockTest {
 		Files.setPosixFilePermissions(runtime, RuntimeLock.DIRECTORY_PERMISSIONS);
 		try (var ignored = RuntimeLock.acquire(runtime)) {
 			assertThrows(ConfigurationFailure.class, () -> RuntimeLock.acquire(runtime));
-			assertEquals(RuntimeLock.FILE_PERMISSIONS, Files.getPosixFilePermissions(runtime.resolve(RuntimeLock.FILE)));
+			assertEquals(RuntimeLock.FILE_PERMISSIONS,
+					Files.getPosixFilePermissions(runtime.resolve(RuntimeLock.FILE)));
 		}
 		try (var ignored = RuntimeLock.acquire(runtime)) {
 			assertTrue(Files.isRegularFile(runtime.resolve(RuntimeLock.FILE)));

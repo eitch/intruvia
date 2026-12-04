@@ -16,118 +16,146 @@
   -->
 
 <Roles>
-	<Role name="agent">
-		<Privilege name="event:retention" policy="DefaultPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-		<Privilege name="PrivilegeAction" policy="DefaultPrivilege"><Allow>GetCertificates</Allow></Privilege>
-		<Privilege name="li.strolch.search.StrolchSearch" policy="DefaultPrivilege">
-			<Allow>li.strolch.search.ResourceSearch</Allow>
-		</Privilege>
-		<Privilege name="li.strolch.privilege.handler.SystemAction" policy="DefaultPrivilege">
-			<Allow>li.strolch.runtime.privilege.StrolchSystemAction</Allow>
-			<Allow>li.strolch.runtime.privilege.StrolchSystemActionWithResult</Allow>
-		</Privilege>
+    <Role name="agent">
+        <Privilege name="event:retention" policy="DefaultPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="PrivilegeAction" policy="DefaultPrivilege">
+            <Allow>GetCertificates</Allow>
+        </Privilege>
+        <Privilege name="li.strolch.search.StrolchSearch" policy="DefaultPrivilege">
+            <Allow>li.strolch.search.ResourceSearch</Allow>
+        </Privilege>
+        <Privilege name="li.strolch.privilege.handler.SystemAction" policy="DefaultPrivilege">
+            <Allow>li.strolch.runtime.privilege.StrolchSystemAction</Allow>
+            <Allow>li.strolch.runtime.privilege.StrolchSystemActionWithResult</Allow>
+        </Privilege>
 
-		<Privilege name="GetResource" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="GetOrder" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="GetActivity" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="AddResource" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="AddOrder" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="AddActivity" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="UpdateResource" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="UpdateOrder" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="UpdateActivity" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="RemoveResource" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="RemoveOrder" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="RemoveActivity" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-	</Role>
+        <Privilege name="GetResource" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="GetOrder" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="GetActivity" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="AddResource" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="AddOrder" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="AddActivity" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="UpdateResource" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="UpdateOrder" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="UpdateActivity" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="RemoveResource" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="RemoveOrder" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="RemoveActivity" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+    </Role>
 
-	<Role name="AppUser">
-		<Privilege name="li.strolch.service.api.Service" policy="DefaultPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="li.strolch.search.StrolchSearch" policy="DefaultPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
+    <Role name="AppUser">
+        <Privilege name="li.strolch.service.api.Service" policy="DefaultPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="li.strolch.search.StrolchSearch" policy="DefaultPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
 
-		<Privilege name="GetResource" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="GetOrder" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="GetActivity" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="AddResource" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="AddOrder" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="AddActivity" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="UpdateResource" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="UpdateOrder" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="UpdateActivity" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="RemoveResource" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="RemoveOrder" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-		<Privilege name="RemoveActivity" policy="ModelPrivilege">
-			<AllAllowed>true</AllAllowed>
-		</Privilege>
-	</Role>
-	<Role name="Viewer">
-		<Privilege name="event:read" policy="DefaultPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-	</Role>
-	<Role name="Admin">
-		<Privilege name="intruvia:admin" policy="DefaultPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-		<Privilege name="PrivilegeGetUser" policy="UserAccessPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-		<Privilege name="PrivilegeAddUser" policy="UserAccessPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-		<Privilege name="PrivilegeModifyUser" policy="UserAccessPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-		<Privilege name="PrivilegeRemoveUser" policy="UserAccessPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-		<Privilege name="PrivilegeSetUserState" policy="UserAccessPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-		<Privilege name="PrivilegeSetUserPassword" policy="UserAccessPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-	</Role>
-	<Role name="TokenOperator">
-		<Privilege name="PrivilegePersonalAccessToken" policy="DefaultPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-		<Privilege name="PrivilegePersonalAccessTokenUser" policy="UserAccessPrivilege"><AllAllowed>true</AllAllowed></Privilege>
-		<Privilege name="PrivilegeAction" policy="DefaultPrivilege"><Allow>Persist</Allow></Privilege>
-	</Role>
-	<Role name="Producer">
-		<Privilege name="event:ingest" policy="DefaultPrivilege"><Allow>event:ingest</Allow></Privilege>
-	</Role>
+        <Privilege name="GetResource" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="GetOrder" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="GetActivity" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="AddResource" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="AddOrder" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="AddActivity" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="UpdateResource" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="UpdateOrder" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="UpdateActivity" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="RemoveResource" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="RemoveOrder" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="RemoveActivity" policy="ModelPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+    </Role>
+    <Role name="Viewer">
+        <Privilege name="event:read" policy="DefaultPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+    </Role>
+    <Role name="Admin">
+        <Privilege name="intruvia:admin" policy="DefaultPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="PrivilegeGetUser" policy="UserAccessPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="PrivilegeAddUser" policy="UserAccessPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="PrivilegeModifyUser" policy="UserAccessPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="PrivilegeRemoveUser" policy="UserAccessPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="PrivilegeSetUserState" policy="UserAccessPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="PrivilegeSetUserPassword" policy="UserAccessPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+    </Role>
+    <Role name="TokenOperator">
+        <Privilege name="PrivilegePersonalAccessToken" policy="DefaultPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="PrivilegePersonalAccessTokenUser" policy="UserAccessPrivilege">
+            <AllAllowed>true</AllAllowed>
+        </Privilege>
+        <Privilege name="PrivilegeAction" policy="DefaultPrivilege">
+            <Allow>Persist</Allow>
+        </Privilege>
+    </Role>
+    <Role name="Producer">
+        <Privilege name="event:ingest" policy="DefaultPrivilege">
+            <Allow>event:ingest</Allow>
+        </Privilege>
+    </Role>
 </Roles>

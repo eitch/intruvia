@@ -45,8 +45,7 @@ public class AlertingWorkerTest {
 			assertEquals(2, worker.state().cursor());
 			assertEquals(0, worker.state().summaryCount());
 			assertTrue(http.messages.isEmpty());
-			assertEquals(AlertFiles.FILE_PERMISSIONS,
-					Files.getPosixFilePermissions(directory.resolve("alerts.state")));
+			assertEquals(AlertFiles.FILE_PERMISSIONS, Files.getPosixFilePermissions(directory.resolve("alerts.state")));
 
 			reader.add(event(3));
 			time.set(start.plusSeconds(3600));
@@ -111,8 +110,8 @@ public class AlertingWorkerTest {
 			assertTrue(ipv4.get("message").getAsString().contains("\\*\\*sshd\\*\\*"));
 			assertTrue(ipv4.get("message").getAsString().contains("https://app.crowdsec.net/cti/198.51.100.8"));
 			assertTrue(ipv4.get("message").getAsString().contains("https://shodan.io/host/198.51.100.8"));
-			assertEquals("text/markdown", ipv4.getAsJsonObject("extras").getAsJsonObject("client::display")
-					.get("contentType").getAsString());
+			assertEquals("text/markdown",
+					ipv4.getAsJsonObject("extras").getAsJsonObject("client::display").get("contentType").getAsString());
 			JsonObject ipv6 = http.messages.get(1);
 			assertTrue(ipv6.get("message").getAsString().contains("\\*\\*scenario\\*\\*"));
 			assertTrue(ipv6.get("message").getAsString().contains("\\[spoof\\]\\(https\\:\\/\\/evil\\.example\\)"));
@@ -155,8 +154,8 @@ public class AlertingWorkerTest {
 			reader.add(event(2));
 			reader.add(event(3));
 			reader.add(event(4));
-			var worker = worker(configuration(http.endpoint(), true, true), store, reader,
-					http, Clock.fixed(start.plusSeconds(3600), ZoneOffset.UTC));
+			var worker = worker(configuration(http.endpoint(), true, true), store, reader, http,
+					Clock.fixed(start.plusSeconds(3600), ZoneOffset.UTC));
 			worker.pollOnce();
 			assertEquals(4, worker.state().cursor());
 			assertEquals(0, worker.state().summaryCount());
@@ -193,8 +192,8 @@ public class AlertingWorkerTest {
 		try (var http = new HttpFixture(200)) {
 			var store = new AlertStateStore(directory.resolve("alerts.state"));
 			store.save(new AlertState(9, Instant.parse("2026-01-01T00:00:00Z"), 2));
-			var worker = worker(configuration(http.endpoint(), true, true), store,
-					new FakeReader(4, 0), http, Clock.fixed(Instant.parse("2026-01-02T00:00:00Z"), ZoneOffset.UTC));
+			var worker = worker(configuration(http.endpoint(), true, true), store, new FakeReader(4, 0), http,
+					Clock.fixed(Instant.parse("2026-01-02T00:00:00Z"), ZoneOffset.UTC));
 			worker.pollOnce();
 			assertEquals(4, worker.state().cursor());
 			assertEquals(0, worker.state().summaryCount());
@@ -212,8 +211,8 @@ public class AlertingWorkerTest {
 			Files.writeString(stateFile, "corrupted-state\n");
 			Files.setPosixFilePermissions(stateFile, AlertFiles.FILE_PERMISSIONS);
 			var store = new AlertStateStore(stateFile);
-			var worker = worker(configuration(http.endpoint(), true, true), store,
-					new FakeReader(4, 0), http, Clock.fixed(Instant.parse("2026-01-02T00:00:00Z"), ZoneOffset.UTC));
+			var worker = worker(configuration(http.endpoint(), true, true), store, new FakeReader(4, 0), http,
+					Clock.fixed(Instant.parse("2026-01-02T00:00:00Z"), ZoneOffset.UTC));
 			worker.pollOnce();
 			assertEquals(4, worker.state().cursor());
 			assertEquals(0, worker.state().summaryCount());
@@ -232,8 +231,8 @@ public class AlertingWorkerTest {
 	}
 
 	private static AlertingConfiguration configuration(URI endpoint, boolean push, boolean summary) {
-		return new AlertingConfiguration(endpoint, "X-Gotify-Key", "test-application-token", push,
-				"Intruvia event", 8, summary, "Intruvia summary", 4, 1, 1);
+		return new AlertingConfiguration(endpoint, "X-Gotify-Key", "test-application-token", push, "Intruvia event", 8,
+				summary, "Intruvia summary", 4, 1, 1);
 	}
 
 	private static SecurityEvent event(long sequence) {
@@ -250,17 +249,28 @@ public class AlertingWorkerTest {
 				new SecurityEvent.Attributes(new SecurityEvent.CrowdSec(12L, details)) :
 				new SecurityEvent.Attributes(new SecurityEvent.Fail2ban(details, 2));
 		return new SecurityEvent(1, UUID.randomUUID(), Long.toString(sequence),
-				new SecurityEvent.Source(sourceType, "server-a", UUID.randomUUID()), "authentication", action, timestamp,
-				timestamp, new SecurityEvent.Subject(ip), new SecurityEvent.Observer("intruvia"),
-				attributes,
-				new SecurityEvent.Geo(GeoStatus.NOT_FOUND, null, null, null, null, null, null, null, null, null, null, null));
+				new SecurityEvent.Source(sourceType, "server-a", UUID.randomUUID()), "authentication", action,
+				timestamp, timestamp, new SecurityEvent.Subject(ip), new SecurityEvent.Observer("intruvia"), attributes,
+				new SecurityEvent.Geo(GeoStatus.NOT_FOUND, null, null, null, null, null, null, null, null, null, null,
+						null));
 	}
 
 	private static Clock clock(AtomicReference<Instant> time) {
 		return new Clock() {
-			@Override public ZoneId getZone() { return ZoneOffset.UTC; }
-			@Override public Clock withZone(ZoneId zone) { return this; }
-			@Override public Instant instant() { return time.get(); }
+			@Override
+			public ZoneId getZone() {
+				return ZoneOffset.UTC;
+			}
+
+			@Override
+			public Clock withZone(ZoneId zone) {
+				return this;
+			}
+
+			@Override
+			public Instant instant() {
+				return time.get();
+			}
 		};
 	}
 
@@ -272,7 +282,8 @@ public class AlertingWorkerTest {
 
 	private static void deleteTree(Path directory) throws Exception {
 		try (var paths = Files.walk(directory)) {
-			for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+			for (Path path : paths.sorted(Comparator.reverseOrder()).toList())
+				Files.deleteIfExists(path);
 		}
 	}
 
@@ -293,15 +304,20 @@ public class AlertingWorkerTest {
 
 		private EventReadResult read(boolean snapshot, long after, Long through) {
 			if (snapshot)
-				return new EventReadResult(OK, new EventReadResult.Snapshot(List.of(), Long.toString(this.head),
-						Long.toString(this.minimum), false));
-			if (after < this.minimum) return new EventReadResult(EXPIRED, null);
+				return new EventReadResult(OK,
+						new EventReadResult.Snapshot(List.of(), Long.toString(this.head), Long.toString(this.minimum),
+								false));
+			if (after < this.minimum)
+				return new EventReadResult(EXPIRED, null);
 			if (after > this.head || through != null && through > this.head)
 				return new EventReadResult(INVALID, null);
 			long high = through == null ? this.head : through;
-			List<SecurityEvent> matches = this.events.stream()
-					.filter(event -> Long.parseLong(event.sequence()) > after && Long.parseLong(event.sequence()) <= high)
-					.sorted(Comparator.comparingLong(event -> Long.parseLong(event.sequence()))).toList();
+			List<SecurityEvent> matches = this.events
+					.stream()
+					.filter(event -> Long.parseLong(event.sequence()) > after
+							&& Long.parseLong(event.sequence()) <= high)
+					.sorted(Comparator.comparingLong(event -> Long.parseLong(event.sequence())))
+					.toList();
 			boolean more = matches.size() > 1000;
 			List<SecurityEvent> items = more ? matches.subList(0, 1000) : matches;
 			String next = items.isEmpty() ? Long.toString(after) : items.getLast().sequence();
@@ -317,7 +333,8 @@ public class AlertingWorkerTest {
 
 		private HttpFixture(int defaultStatus, int... statuses) throws Exception {
 			this.defaultStatus = defaultStatus;
-			for (int status : statuses) this.statuses.add(status);
+			for (int status : statuses)
+				this.statuses.add(status);
 			this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 			this.server.createContext("/message", exchange -> {
 				String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);

@@ -2,317 +2,585 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <html lang="en">
 <head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Intruvia · Security observations</title>
-	<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
-	<link rel="icon" href="./favicon.svg" type="image/svg+xml">
-	<link rel="apple-touch-icon" href="./apple-touch-icon.png">
-	<meta name="theme-color" content="#08121d">
-	<link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
-	<link rel="stylesheet" href="./viewer.css">
-	<script defer src="./vendor/leaflet/leaflet.js"></script>
-	<script type="module" src="./js/app.js"></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Intruvia · Security observations</title>
+    <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <meta name="theme-color" content="#08121d">
+    <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
+    <link rel="stylesheet" href="./viewer.css">
+    <script defer src="./vendor/leaflet/leaflet.js"></script>
+    <script type="module" src="./js/app.js"></script>
 </head>
 <body>
-	<header class="site-header">
-		<a id="brand-home" class="brand-lockup" href="#map" aria-label="Intruvia map home">
+<header class="site-header">
+    <a id="brand-home" class="brand-lockup" href="#map" aria-label="Intruvia map home">
 			<span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" focusable="false">
-				<path d="M20 3 34 8v10c0 9-5.8 15.2-14 19C11.8 33.2 6 27 6 18V8l14-5Z" fill="none" stroke="currentColor" stroke-width="2.5"/>
-				<path d="m13.5 20 4.2 4.2L27 15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+				<path d="M20 3 34 8v10c0 9-5.8 15.2-14 19C11.8 33.2 6 27 6 18V8l14-5Z" fill="none" stroke="currentColor"
+                      stroke-width="2.5"/>
+				<path d="m13.5 20 4.2 4.2L27 15" fill="none" stroke="currentColor" stroke-linecap="round"
+                      stroke-linejoin="round" stroke-width="2.5"/>
 			</svg></span>
-			<span class="brand-copy"><h1>Intruvia</h1><span>Security observations across your servers</span></span>
-		</a>
-		<div id="account" class="account-menu" hidden>
-			<nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
-				<button id="nav-map" class="button-ghost" type="button" aria-current="page">Map</button>
-				<button id="nav-dashboard" class="button-ghost" type="button">Dashboard</button>
-				<button id="nav-ip-search" class="button-ghost" type="button">IP search</button>
-				<button id="nav-machine-search" class="button-ghost" type="button">Machine search</button>
-			</nav>
-			<details id="account-actions" class="account-disclosure">
-				<summary id="account-trigger" class="account-trigger" aria-controls="account-dropdown">
+        <span class="brand-copy"><h1>Intruvia</h1><span>Security observations across your servers</span></span>
+    </a>
+    <div id="account" class="account-menu" hidden>
+        <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
+            <button id="nav-map" class="button-ghost" type="button" aria-current="page">Map</button>
+            <button id="nav-dashboard" class="button-ghost" type="button">Dashboard</button>
+            <button id="nav-ip-search" class="button-ghost" type="button">IP search</button>
+            <button id="nav-machine-search" class="button-ghost" type="button">Machine search</button>
+        </nav>
+        <details id="account-actions" class="account-disclosure">
+            <summary id="account-trigger" class="account-trigger" aria-controls="account-dropdown">
 					<span class="account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">
-						<path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
+						<path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" fill="none"
+                              stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
 					</svg></span>
-					<span class="account-identity"><span id="username" class="account-username"></span><span class="account-caption">Signed in</span></span>
-					<svg class="account-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>
-				</summary>
-				<div id="account-dropdown" class="account-dropdown">
-					<p class="account-dropdown-label">Account</p>
-					<button id="manage" class="account-action" type="button" hidden>Administration</button>
-					<button id="logout" class="account-action" type="button">Log out</button>
-				</div>
-			</details>
-		</div>
-	</header>
-	<main class="page-shell">
-		<p id="status" class="connection-status" role="status" aria-live="polite">Checking viewer session…</p>
-		<section id="login" class="login-card" hidden aria-labelledby="login-title">
-			<div class="login-intro">
-				<p class="eyebrow">SECURE EVENT CONSOLE</p>
-				<h2 id="login-title">Sign in to view events</h2>
-				<p>See important security activity across your reporting servers in one clear, live view.</p>
-				<div class="login-signal" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-				<p class="login-caption">Private by design · Hosted on your infrastructure</p>
-			</div>
-			<form class="login-form"><label>Username<input name="username" autocomplete="username" required maxlength="128"></label>
-				<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-				<button class="button-primary" type="submit">Sign in</button></form>
-		</section>
-		<section id="viewer" hidden aria-label="Event snapshot">
-			<div class="toolbar page-heading"><div><p class="eyebrow">LIVE SECURITY OVERVIEW</p><h2>Recent observations</h2></div>
-				<button id="refresh" class="button-ghost" type="button">Refresh snapshot</button></div>
-			<p id="recovery-notice" class="notice notice-warning" role="status"></p>
-			<p id="away-notice" class="notice notice-info" role="status"></p>
-			<section class="stats-grid" aria-label="Snapshot summary">
-				<div class="stat-card"><span class="stat-label">Events</span><strong id="stat-events" class="stat-value">0</strong><span class="stat-detail">in this snapshot</span></div>
-				<div class="stat-card"><span class="stat-label">Mapped</span><strong id="stat-mapped" class="stat-value">0</strong><span class="stat-detail">with GeoIP coordinates</span></div>
-				<div class="stat-card"><span class="stat-label">Unique IPs</span><strong id="stat-ips" class="stat-value">0</strong><span class="stat-detail">distinct source addresses</span></div>
-				<div class="stat-card"><span class="stat-label">Servers</span><strong id="stat-servers" class="stat-value">0</strong><span class="stat-detail">reporting identities</span></div>
-			</section>
-			<p id="window" class="notice notice-muted"></p>
-			<div class="workspace">
-				<section class="map-card" aria-label="World event map">
-					<div id="map" tabindex="0" aria-label="Interactive world map"></div>
-					<ul class="map-legend" aria-label="Map event sources">
-						<li><span class="map-source-swatch source-fail2ban" aria-hidden="true"></span>Fail2ban</li>
-						<li><span class="map-source-swatch source-crowdsec" aria-hidden="true"></span>CrowdSec</li>
-					</ul>
-					<p class="caption">GeoIP estimates network location, not a person's physical location. Boundaries do not imply endorsement.</p>
-					<p class="caption">Map: Natural Earth 1:110m, public domain · Map library: <a href="https://leafletjs.com/">Leaflet 1.9.4</a>
-						(BSD-2-Clause) · Geolocation, when available: MaxMind.</p>
-				</section>
-				<section class="recent panel-card" aria-labelledby="recent-title"><div class="panel-heading"><div>
-					<p class="eyebrow">LATEST ACTIVITY</p><h3 id="recent-title">Recent events</h3></div></div>
-					<p id="empty" class="empty-state" hidden>No events in this snapshot.</p><ol id="events"></ol></section>
-			</div>
-		</section>
-		<section id="ip-search" class="ip-search-page" hidden aria-labelledby="ip-search-title">
-			<div class="page-heading"><div><p class="eyebrow">RETAINED SECURITY EVENTS</p><h2 id="ip-search-title">Search by IP address</h2>
-				<p class="ip-search-intro">Find exact IPv4 or IPv6 matches in currently retained event history.</p></div></div>
-			<form id="ip-search-form" class="ip-search-form panel-card">
-				<label for="ip-search-address">IPv4 or IPv6 address<input id="ip-search-address" name="ip" type="search" inputmode="url"
-					autocomplete="off" spellcheck="false" maxlength="45" required></label>
-				<button id="ip-search-submit" class="button-primary" type="submit">Search events</button>
-			</form>
-			<p id="ip-search-status" class="notice notice-info" role="status" aria-live="polite">Enter an IP address to search retained events.</p>
-			<section id="ip-search-overview" class="ip-search-overview panel-card" hidden aria-labelledby="ip-search-overview-address">
-				<div class="ip-search-overview-heading"><p class="eyebrow">SEARCHED IP ADDRESS</p>
-					<h3 id="ip-search-overview-address" class="ip-search-address"></h3></div>
-				<div class="ip-search-overview-observation">
-					<p class="caption">Reference GeoIP observation from the first matching event. Event observations may differ or change over time.</p>
-					<dl id="ip-search-overview-geo" class="ip-search-overview-geo"></dl>
-					<ul id="ip-search-overview-links" class="ip-search-overview-links" aria-label="Threat intelligence links" hidden></ul>
-				</div>
-			</section>
-			<p id="ip-search-empty" class="empty-state" hidden>No retained events found.</p>
-			<div class="table-scroll ip-search-table-scroll">
-				<table id="ip-search-results" class="ip-search-table" hidden aria-labelledby="ip-search-overview-address">
-					<caption class="visually-hidden">Event-specific details for the searched IP address</caption>
-					<thead><tr><th scope="col">Source</th><th scope="col">Server</th><th scope="col">Event details</th>
-						<th scope="col">Occurred</th></tr></thead>
-					<tbody id="ip-search-results-body"></tbody>
-				</table>
-			</div>
-			<button id="ip-search-more" class="button-ghost" type="button" hidden>Load more events</button>
-		</section>
-		<section id="machine-search" class="ip-search-page machine-search-page" hidden aria-labelledby="machine-search-title">
-			<div class="page-heading"><div><p class="eyebrow">RETAINED SECURITY EVENTS</p><h2 id="machine-search-title">Search by machine</h2>
-				<p class="ip-search-intro">Find events reported by an exact machine instance ID in currently retained event history.</p></div></div>
-			<form id="machine-search-form" class="ip-search-form panel-card">
-				<label for="machine-search-instance-id">Machine instance ID<input id="machine-search-instance-id" name="machine" type="search"
-					autocomplete="off" spellcheck="false" maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,127}" required></label>
-				<button id="machine-search-submit" class="button-primary" type="submit">Search events</button>
-			</form>
-			<p id="machine-search-status" class="notice notice-info" role="status" aria-live="polite">Enter a machine instance ID to search retained events.</p>
-			<section id="machine-search-overview" class="ip-search-overview panel-card" hidden aria-labelledby="machine-search-overview-instance-id">
-				<div class="ip-search-overview-heading"><p class="eyebrow">SEARCHED MACHINE</p>
-					<h3 id="machine-search-overview-instance-id" class="ip-search-address"></h3></div>
-				<p class="caption">Results match this reporting identity in historical events. Machine account changes do not alter retained event identities.</p>
-			</section>
-			<p id="machine-search-empty" class="empty-state" hidden>No retained events found.</p>
-			<div class="table-scroll ip-search-table-scroll">
-				<table id="machine-search-results" class="ip-search-table" hidden aria-labelledby="machine-search-overview-instance-id">
-					<caption class="visually-hidden">Events reported by the searched machine</caption>
-					<thead><tr><th scope="col">Source</th><th scope="col">Source IP</th><th scope="col">Location</th>
-						<th scope="col">Event details</th><th scope="col">Occurred</th></tr></thead>
-					<tbody id="machine-search-results-body"></tbody>
-				</table>
-			</div>
-			<button id="machine-search-more" class="button-ghost" type="button" hidden>Load more events</button>
-		</section>
-		<section id="dashboard" class="dashboard-page" hidden aria-labelledby="dashboard-title">
-			<div class="toolbar page-heading"><div><p class="eyebrow">SECURITY METRICS</p><h2 id="dashboard-title">Dashboard</h2>
-				<p class="dashboard-intro">Activity across all retained security events.</p></div>
-				<button id="dashboard-refresh" class="button-ghost" type="button">Refresh metrics</button></div>
-			<p id="dashboard-status" class="notice notice-info" role="status" aria-live="polite">Metrics have not been loaded yet.</p>
-			<section class="stats-grid dashboard-stats" aria-label="Retained event totals">
-				<div class="stat-card"><span class="stat-label">Events</span><strong id="metric-events" class="stat-value">0</strong><span class="stat-detail">retained events</span></div>
-				<div class="stat-card"><span class="stat-label">Unique IPs</span><strong id="metric-ips" class="stat-value">0</strong><span class="stat-detail">source addresses</span></div>
-				<div class="stat-card"><span class="stat-label">Countries</span><strong id="metric-countries" class="stat-value">0</strong><span class="stat-detail">with GeoIP results</span></div>
-				<div class="stat-card"><span class="stat-label">Cities</span><strong id="metric-cities" class="stat-value">0</strong><span class="stat-detail">with GeoIP results</span></div>
-				<div class="stat-card"><span class="stat-label">Servers</span><strong id="metric-servers" class="stat-value">0</strong><span class="stat-detail">reporting identities</span></div>
-				<div class="stat-card"><span class="stat-label">Fail2ban events</span><strong id="metric-source-fail2ban" class="stat-value">0</strong><span class="stat-detail">retained by source</span></div>
-				<div class="stat-card"><span class="stat-label">CrowdSec alerts</span><strong id="metric-source-crowdsec" class="stat-value">0</strong><span class="stat-detail">retained by source</span></div>
-				<div class="stat-card"><span class="stat-label">Jails</span><strong id="metric-jails" class="stat-value">0</strong><span class="stat-detail">reporting sources</span></div>
-				<div class="stat-card"><span class="stat-label">Mapped</span><strong id="metric-mapped" class="stat-value">0</strong><span class="stat-detail">with coordinates</span></div>
-				<div class="stat-card"><span class="stat-label">Failures</span><strong id="metric-failures" class="stat-value">0</strong><span class="stat-detail">reported by Fail2ban</span></div>
-				<div class="stat-card"><span class="stat-label">Last 24 hours</span><strong id="metric-last24h" class="stat-value">0</strong><span class="stat-detail">events</span></div>
-				<div class="stat-card"><span class="stat-label">Last 7 days</span><strong id="metric-last7d" class="stat-value">0</strong><span class="stat-detail">events</span></div>
-			</section>
-			<p id="dashboard-range" class="notice notice-muted"></p>
-			<section class="panel-card dashboard-activity" aria-labelledby="activity-title">
-				<div class="panel-heading"><div><p class="eyebrow">WHEN IT HAPPENED</p><h3 id="activity-title">Hourly activity</h3></div>
-					<p class="caption">The last 24 UTC hours</p></div>
-				<div id="dashboard-chart" class="activity-chart"></div>
-				<ul id="dashboard-hour-labels" class="visually-hidden"></ul>
-			</section>
-			<div class="dashboard-rankings">
-				<section class="panel-card ranking-panel" aria-labelledby="top-ips-title"><p class="eyebrow">SOURCES</p><h3 id="top-ips-title">Most active IPs</h3>
-					<p id="empty-top-ips" class="empty-state" hidden>No IP activity yet.</p><ol id="top-ips" class="ranking-list"></ol></section>
-				<section class="panel-card ranking-panel" aria-labelledby="top-countries-title"><p class="eyebrow">GEOGRAPHY</p><h3 id="top-countries-title">Countries</h3>
-					<p id="empty-top-countries" class="empty-state" hidden>No country data available.</p><ol id="top-countries" class="ranking-list"></ol></section>
-				<section class="panel-card ranking-panel" aria-labelledby="top-cities-title"><p class="eyebrow">GEOGRAPHY</p><h3 id="top-cities-title">Cities</h3>
-					<p id="empty-top-cities" class="empty-state" hidden>No city data available.</p><ol id="top-cities" class="ranking-list"></ol></section>
-				<section class="panel-card ranking-panel" aria-labelledby="top-jails-title"><p class="eyebrow">FAIL2BAN</p><h3 id="top-jails-title">Jails</h3>
-					<p id="empty-top-jails" class="empty-state" hidden>No jail activity yet.</p><ol id="top-jails" class="ranking-list"></ol></section>
-				<section class="panel-card ranking-panel" aria-labelledby="top-scenarios-title"><p class="eyebrow">CROWDSEC</p><h3 id="top-scenarios-title">Scenarios</h3>
-					<p id="empty-top-scenarios" class="empty-state" hidden>No CrowdSec alerts yet.</p><ol id="top-scenarios" class="ranking-list"></ol></section>
-				<section class="panel-card ranking-panel" aria-labelledby="top-servers-title"><p class="eyebrow">REPORTING</p><h3 id="top-servers-title">Servers</h3>
-					<p id="empty-top-servers" class="empty-state" hidden>No server activity yet.</p><ol id="top-servers" class="ranking-list"></ol></section>
-				<section class="panel-card ranking-panel" aria-labelledby="geo-status-title"><p class="eyebrow">GEOGRAPHY</p><h3 id="geo-status-title">GeoIP outcomes</h3>
-					<ul id="geo-statuses" class="geo-status-list"></ul></section>
-			</div>
-		</section>
-		<section id="admin" class="admin-page" hidden aria-labelledby="admin-title">
-			<div class="toolbar page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h2 id="admin-title">Administration</h2>
-				<p class="admin-intro">Manage viewer access, reporting machines, alert delivery, and GeoIP database status.</p></div>
-				<button id="back-to-events" class="button-ghost" type="button">Back to events</button></div>
-			<p id="admin-status" class="notice notice-info" role="status" aria-live="polite"></p>
-			<div class="admin-tabs" role="tablist" aria-label="Administration">
-				<button id="users-tab" type="button" role="tab" aria-selected="true" aria-controls="users-panel">Users</button>
-				<button id="machines-tab" type="button" role="tab" aria-selected="false" aria-controls="machines-panel" tabindex="-1">Machines</button>
-				<button id="alerts-tab" type="button" role="tab" aria-selected="false" aria-controls="alerts-panel" tabindex="-1">Alerts</button>
-				<button id="geoip-tab" type="button" role="tab" aria-selected="false" aria-controls="geoip-panel" tabindex="-1">GeoIP</button>
-			</div>
-			<section id="users-panel" class="admin-card" role="tabpanel" aria-labelledby="users-tab" tabindex="0">
-				<div class="admin-panel-heading"><div><p class="eyebrow">VIEWER ACCESS</p><h3 id="users-title">Users <span id="users-count" class="count-chip">0</span></h3>
-					<p class="caption">Viewer and administrator accounts with access to Intruvia.</p></div>
-					<button id="create-user" class="button-primary" type="button">Create user</button></div>
-				<div class="table-scroll"><table class="admin-table"><thead><tr><th scope="col">Name</th><th scope="col">Username</th>
-					<th scope="col">Account type</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-					<tbody id="admin-users"></tbody></table></div>
-				<dialog id="create-user-dialog" class="admin-dialog" aria-labelledby="create-user-title">
-					<div class="dialog-heading"><div><p class="eyebrow">NEW VIEWER ACCESS</p><h2 id="create-user-title">Create user</h2></div>
-						<button class="button-ghost dialog-close" type="button" data-close-dialog aria-label="Close create user dialog">Close</button></div>
-					<p class="caption">Create an account and choose whether it can also administer access.</p>
-					<p class="dialog-status" data-dialog-status role="status" aria-live="polite"></p>
-					<form id="create-user-form" class="dialog-form"><label>Username<input name="username" required minlength="3" maxlength="128" autocomplete="off"></label>
-						<label>First name<input name="firstName" required maxlength="128"></label>
-						<label>Last name<input name="lastName" required maxlength="128"></label>
-						<label>Account type<select name="kind"><option value="viewer">Viewer</option><option value="administrator">Administrator</option></select></label>
-						<label>Initial password<input name="password" type="password" autocomplete="new-password" required maxlength="1024"></label>
-						<div class="dialog-actions"><button class="button-ghost" type="button" data-close-dialog>Cancel</button>
-							<button class="button-primary" type="submit">Create account</button></div></form>
-				</dialog>
-			</section>
-			<section id="machines-panel" class="admin-card" role="tabpanel" aria-labelledby="machines-tab" tabindex="0" hidden>
-				<div class="admin-panel-heading"><div><p class="eyebrow">INGESTION SOURCES</p><h3 id="machines-title">Machines <span id="machines-count" class="count-chip">0</span></h3>
-					<p class="caption">Reporting hosts, their stable identities and ingestion tokens.</p></div>
-					<button id="create-machine" class="button-primary" type="button">Add machine</button></div>
-				<section id="issued-secret" class="issued-secret" hidden aria-labelledby="secret-title">
-					<h4 id="secret-title">New ingestion token</h4><p>Copy this token now. It cannot be shown again.</p>
-					<textarea id="issued-token" readonly rows="3" aria-label="New token, shown once"></textarea>
-					<button id="copy-token" class="button-ghost" type="button">Copy token</button> <button id="dismiss-token" class="button-ghost" type="button">Done</button>
-					<div id="issued-setup"></div>
-				</section>
-				<div class="table-scroll"><table class="admin-table"><thead><tr><th scope="col">Machine</th><th scope="col">Instance ID</th>
-					<th scope="col">Producer</th><th scope="col">Status</th><th scope="col">Tokens</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-					<tbody id="admin-machines"></tbody></table></div>
-				<dialog id="create-machine-dialog" class="admin-dialog" aria-labelledby="create-machine-title">
-					<div class="dialog-heading"><div><p class="eyebrow">NEW INGESTION SOURCE</p><h2 id="create-machine-title">Add machine</h2></div>
-						<button class="button-ghost dialog-close" type="button" data-close-dialog aria-label="Close add machine dialog">Close</button></div>
-					<p class="caption">Provision a stable reporting identity and issue its first ingestion token.</p>
-					<p class="dialog-status" data-dialog-status role="status" aria-live="polite"></p>
-					<form id="create-machine-form" class="dialog-form"><label>Machine ID<input name="machineId" required minlength="3" maxlength="128"
-							pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,127}" autocomplete="off"></label>
-						<p class="caption">This stable ID defaults the machine username and instance ID; the token name defaults to its first 64 characters.</p>
-						<label>Ingestion producer<select name="producer"><option value="fail2ban" selected>Fail2ban</option>
-							<option value="crowdsec">CrowdSec</option></select></label>
-						<details><summary>Advanced overrides</summary>
-							<label>Machine username override (optional)<input name="username" minlength="3" maxlength="128"
-								pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,127}" autocomplete="off"></label>
-							<label>Instance ID override (optional)<input name="instanceId" maxlength="128"
-								pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,127}" autocomplete="off"></label>
-							<label>Token name override (optional)<input name="tokenName" maxlength="64"></label>
-						</details>
-						<label>Token validity (days; 0 = practical non-expiry)<input name="validDays" type="number" min="0" max="3650" value="365" required></label>
-						<p class="caption">Practical non-expiry uses a finite framework limit of 9999-12-31 UTC. Long-lived tokens remain revocable.</p>
-						<div class="dialog-actions"><button class="button-ghost" type="button" data-close-dialog>Cancel</button>
-							<button class="button-primary" type="submit">Add machine</button></div></form>
-				</dialog>
-			</section>
-			<section id="alerts-panel" class="admin-card" role="tabpanel" aria-labelledby="alerts-tab" tabindex="0" hidden>
-				<div class="admin-panel-heading"><div><p class="eyebrow">HTTP NOTIFICATIONS</p><h3>Alert delivery</h3>
-					<p class="caption">Configure Gotify or another JSON HTTP endpoint. Changes apply immediately; no server restart or backend file editing is required.</p></div>
-					<button id="add-alerting-endpoint" class="button-primary" type="button">Add endpoint</button></div>
-				<p id="alerting-status" class="notice notice-info" role="status" aria-live="polite">Loading alert settings…</p>
-				<div class="table-scroll"><table class="admin-table"><thead><tr><th scope="col">Endpoint</th><th scope="col">Delivery</th>
-					<th scope="col">Authentication</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-					<tbody id="alerting-endpoints"></tbody></table></div>
-				<form id="alerting-form" class="dialog-form" hidden>
-					<h4 id="alerting-form-title">Add notification endpoint</h4>
-					<input name="id" type="hidden">
-					<label>HTTP(S) endpoint<input name="endpoint" type="url" maxlength="4096" placeholder="https://gotify.example.org/message" autocomplete="url"></label>
-					<p class="caption">For Gotify, use its /message endpoint and the X-Gotify-Key authentication header.</p>
-					<label>Authentication header name<input name="authenticationHeaderName" maxlength="128" placeholder="X-Gotify-Key" autocomplete="off"></label>
-					<label>Authentication secret<input name="authenticationHeaderValue" type="password" maxlength="8192" autocomplete="new-password" placeholder="Leave blank to keep the stored secret"></label>
-					<p id="alerting-auth-state" class="caption">The saved secret is never returned to the browser. Enter a value to replace it, or select clear to remove it.</p>
-					<label class="alerting-clear-auth"><input name="clearAuthentication" type="checkbox"> Clear stored authentication</label>
-					<fieldset class="alerting-modes"><legend>Delivery modes</legend>
-						<label><input name="pushEnabled" type="checkbox"> Send one notification for each newly observed event</label>
-						<label><input name="summaryEnabled" type="checkbox"> Send recurring event-count summaries</label>
-					</fieldset>
-					<label>Event notification title<input name="pushTitle" required maxlength="100"></label>
-					<label>Event notification priority (0–10)<input name="pushPriority" type="number" min="0" max="10" required></label>
-					<label>Summary title<input name="summaryTitle" required maxlength="100"></label>
-					<label>Summary priority (0–10)<input name="summaryPriority" type="number" min="0" max="10" required></label>
-					<label>Summary interval (hours; 1–720)<input name="summaryIntervalHours" type="number" min="1" max="720" required></label>
-					<label>Polling interval (seconds; 1–300)<input name="pollIntervalSeconds" type="number" min="1" max="300" required></label>
-					<div class="dialog-actions"><button id="alerting-test" class="button-ghost" type="button">Test notification</button>
-						<button id="alerting-cancel" class="button-ghost" type="button">Cancel</button>
-						<button class="button-primary" type="submit">Save endpoint</button></div>
-				</form>
-			</section>
-			<section id="geoip-panel" class="admin-card" role="tabpanel" aria-labelledby="geoip-tab" tabindex="0" hidden>
-				<div class="admin-panel-heading"><div><p class="eyebrow">DATABASE STATUS</p><h3>GeoIP database</h3>
-					<p class="caption">Local database availability, freshness and lookup outcomes. Network locations are approximate.</p></div>
-					<button id="geoip-refresh" class="button-ghost" type="button">Refresh status</button></div>
-				<p id="geoip-message" class="notice notice-info" role="status" aria-live="polite">Select this tab to load status.</p>
-				<div class="stats-grid" aria-label="GeoIP summary">
-					<div class="stat-card"><span class="stat-label">Database</span><strong id="geoip-state" class="stat-value">Unknown</strong><span class="stat-detail">Current availability</span></div>
-					<div class="stat-card"><span class="stat-label">Known networks</span><strong id="geoip-network-count" class="stat-value">Unknown</strong><span class="stat-detail">IPv4 and IPv6 records</span></div>
-					<div class="stat-card"><span class="stat-label">Database age</span><strong id="geoip-age" class="stat-value">Unknown</strong><span class="stat-detail">Time since database build</span></div>
-					<div class="stat-card"><span class="stat-label">Last loaded</span><strong id="geoip-loaded-at" class="stat-value">Unknown</strong><span class="stat-detail">Most recent successful load</span></div>
-				</div>
-				<dl class="geoip-details">
-					<div><dt>Edition</dt><dd id="geoip-edition">Unknown</dd></div>
-					<div><dt>Description</dt><dd id="geoip-description">Unknown</dd></div>
-					<div><dt>IP version</dt><dd id="geoip-ip-version">Unknown</dd></div>
-					<div><dt>Languages</dt><dd id="geoip-languages">Unknown</dd></div>
-					<div><dt>Tree nodes</dt><dd id="geoip-node-count">Unknown</dd></div>
-					<div><dt>Database build</dt><dd id="geoip-built-at">Unknown</dd></div>
-					<div><dt>Stale threshold</dt><dd id="geoip-stale-after">Unknown</dd></div>
-					<div><dt>Update interval</dt><dd id="geoip-update-interval">Unknown</dd></div>
-					<div><dt>Update status</dt><dd id="geoip-update-state">Unknown</dd></div>
-					<div><dt>Last update failure</dt><dd id="geoip-last-update-failure">Unknown</dd></div>
-				</dl>
-				<h4>Lookup outcomes</h4>
-				<ul id="geoip-lookups" class="geoip-lookups"></ul>
-			</section>
-			<dialog id="admin-detail-dialog" class="admin-dialog admin-detail-dialog" aria-labelledby="admin-detail-title"></dialog>
-		</section>
-	</main>
+                <span class="account-identity"><span id="username" class="account-username"></span><span
+                        class="account-caption">Signed in</span></span>
+                <svg class="account-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-linecap="round"
+                          stroke-linejoin="round" stroke-width="1.8"/>
+                </svg>
+            </summary>
+            <div id="account-dropdown" class="account-dropdown">
+                <p class="account-dropdown-label">Account</p>
+                <button id="manage" class="account-action" type="button" hidden>Administration</button>
+                <button id="logout" class="account-action" type="button">Log out</button>
+            </div>
+        </details>
+    </div>
+</header>
+<main class="page-shell">
+    <p id="status" class="connection-status" role="status" aria-live="polite">Checking viewer session…</p>
+    <section id="login" class="login-card" hidden aria-labelledby="login-title">
+        <div class="login-intro">
+            <p class="eyebrow">SECURE EVENT CONSOLE</p>
+            <h2 id="login-title">Sign in to view events</h2>
+            <p>See important security activity across your reporting servers in one clear, live view.</p>
+            <div class="login-signal" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span></div>
+            <p class="login-caption">Private by design · Hosted on your infrastructure</p>
+        </div>
+        <form class="login-form"><label>Username<input name="username" autocomplete="username" required maxlength="128"></label>
+            <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+            <button class="button-primary" type="submit">Sign in</button>
+        </form>
+    </section>
+    <section id="viewer" hidden aria-label="Event snapshot">
+        <div class="toolbar page-heading">
+            <div><p class="eyebrow">LIVE SECURITY OVERVIEW</p>
+                <h2>Recent observations</h2></div>
+            <button id="refresh" class="button-ghost" type="button">Refresh snapshot</button>
+        </div>
+        <p id="recovery-notice" class="notice notice-warning" role="status"></p>
+        <p id="away-notice" class="notice notice-info" role="status"></p>
+        <section class="stats-grid" aria-label="Snapshot summary">
+            <div class="stat-card"><span class="stat-label">Events</span><strong id="stat-events"
+                                                                                 class="stat-value">0</strong><span
+                    class="stat-detail">in this snapshot</span></div>
+            <div class="stat-card"><span class="stat-label">Mapped</span><strong id="stat-mapped"
+                                                                                 class="stat-value">0</strong><span
+                    class="stat-detail">with GeoIP coordinates</span></div>
+            <div class="stat-card"><span class="stat-label">Unique IPs</span><strong id="stat-ips"
+                                                                                     class="stat-value">0</strong><span
+                    class="stat-detail">distinct source addresses</span></div>
+            <div class="stat-card"><span class="stat-label">Servers</span><strong id="stat-servers"
+                                                                                  class="stat-value">0</strong><span
+                    class="stat-detail">reporting identities</span></div>
+        </section>
+        <p id="window" class="notice notice-muted"></p>
+        <div class="workspace">
+            <section class="map-card" aria-label="World event map">
+                <div id="map" tabindex="0" aria-label="Interactive world map"></div>
+                <ul class="map-legend" aria-label="Map event sources">
+                    <li><span class="map-source-swatch source-fail2ban" aria-hidden="true"></span>Fail2ban</li>
+                    <li><span class="map-source-swatch source-crowdsec" aria-hidden="true"></span>CrowdSec</li>
+                </ul>
+                <p class="caption">GeoIP estimates network location, not a person's physical location. Boundaries do not
+                    imply endorsement.</p>
+                <p class="caption">Map: Natural Earth 1:110m, public domain · Map library: <a
+                        href="https://leafletjs.com/">Leaflet 1.9.4</a>
+                    (BSD-2-Clause) · Geolocation, when available: MaxMind.</p>
+            </section>
+            <section class="recent panel-card" aria-labelledby="recent-title">
+                <div class="panel-heading">
+                    <div>
+                        <p class="eyebrow">LATEST ACTIVITY</p>
+                        <h3 id="recent-title">Recent events</h3></div>
+                </div>
+                <p id="empty" class="empty-state" hidden>No events in this snapshot.</p>
+                <ol id="events"></ol>
+            </section>
+        </div>
+    </section>
+    <section id="ip-search" class="ip-search-page" hidden aria-labelledby="ip-search-title">
+        <div class="page-heading">
+            <div><p class="eyebrow">RETAINED SECURITY EVENTS</p>
+                <h2 id="ip-search-title">Search by IP address</h2>
+                <p class="ip-search-intro">Find exact IPv4 or IPv6 matches in currently retained event history.</p>
+            </div>
+        </div>
+        <form id="ip-search-form" class="ip-search-form panel-card">
+            <label for="ip-search-address">IPv4 or IPv6 address<input id="ip-search-address" name="ip" type="search"
+                                                                      inputmode="url"
+                                                                      autocomplete="off" spellcheck="false"
+                                                                      maxlength="45" required></label>
+            <button id="ip-search-submit" class="button-primary" type="submit">Search events</button>
+        </form>
+        <p id="ip-search-status" class="notice notice-info" role="status" aria-live="polite">Enter an IP address to
+            search retained events.</p>
+        <section id="ip-search-overview" class="ip-search-overview panel-card" hidden
+                 aria-labelledby="ip-search-overview-address">
+            <div class="ip-search-overview-heading"><p class="eyebrow">SEARCHED IP ADDRESS</p>
+                <h3 id="ip-search-overview-address" class="ip-search-address"></h3></div>
+            <div class="ip-search-overview-observation">
+                <p class="caption">Reference GeoIP observation from the first matching event. Event observations may
+                    differ or change over time.</p>
+                <dl id="ip-search-overview-geo" class="ip-search-overview-geo"></dl>
+                <ul id="ip-search-overview-links" class="ip-search-overview-links"
+                    aria-label="Threat intelligence links" hidden></ul>
+            </div>
+        </section>
+        <p id="ip-search-empty" class="empty-state" hidden>No retained events found.</p>
+        <div class="table-scroll ip-search-table-scroll">
+            <table id="ip-search-results" class="ip-search-table" hidden aria-labelledby="ip-search-overview-address">
+                <caption class="visually-hidden">Event-specific details for the searched IP address</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Source</th>
+                    <th scope="col">Server</th>
+                    <th scope="col">Event details</th>
+                    <th scope="col">Occurred</th>
+                </tr>
+                </thead>
+                <tbody id="ip-search-results-body"></tbody>
+            </table>
+        </div>
+        <button id="ip-search-more" class="button-ghost" type="button" hidden>Load more events</button>
+    </section>
+    <section id="machine-search" class="ip-search-page machine-search-page" hidden
+             aria-labelledby="machine-search-title">
+        <div class="page-heading">
+            <div><p class="eyebrow">RETAINED SECURITY EVENTS</p>
+                <h2 id="machine-search-title">Search by machine</h2>
+                <p class="ip-search-intro">Find events reported by an exact machine instance ID in currently retained
+                    event history.</p></div>
+        </div>
+        <form id="machine-search-form" class="ip-search-form panel-card">
+            <label for="machine-search-instance-id">Machine instance ID<input id="machine-search-instance-id"
+                                                                              name="machine" type="search"
+                                                                              autocomplete="off" spellcheck="false"
+                                                                              maxlength="128"
+                                                                              pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,127}"
+                                                                              required></label>
+            <button id="machine-search-submit" class="button-primary" type="submit">Search events</button>
+        </form>
+        <p id="machine-search-status" class="notice notice-info" role="status" aria-live="polite">Enter a machine
+            instance ID to search retained events.</p>
+        <section id="machine-search-overview" class="ip-search-overview panel-card" hidden
+                 aria-labelledby="machine-search-overview-instance-id">
+            <div class="ip-search-overview-heading"><p class="eyebrow">SEARCHED MACHINE</p>
+                <h3 id="machine-search-overview-instance-id" class="ip-search-address"></h3></div>
+            <p class="caption">Results match this reporting identity in historical events. Machine account changes do
+                not alter retained event identities.</p>
+        </section>
+        <p id="machine-search-empty" class="empty-state" hidden>No retained events found.</p>
+        <div class="table-scroll ip-search-table-scroll">
+            <table id="machine-search-results" class="ip-search-table" hidden
+                   aria-labelledby="machine-search-overview-instance-id">
+                <caption class="visually-hidden">Events reported by the searched machine</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Source</th>
+                    <th scope="col">Source IP</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Event details</th>
+                    <th scope="col">Occurred</th>
+                </tr>
+                </thead>
+                <tbody id="machine-search-results-body"></tbody>
+            </table>
+        </div>
+        <button id="machine-search-more" class="button-ghost" type="button" hidden>Load more events</button>
+    </section>
+    <section id="dashboard" class="dashboard-page" hidden aria-labelledby="dashboard-title">
+        <div class="toolbar page-heading">
+            <div><p class="eyebrow">SECURITY METRICS</p>
+                <h2 id="dashboard-title">Dashboard</h2>
+                <p class="dashboard-intro">Activity across all retained security events.</p></div>
+            <button id="dashboard-refresh" class="button-ghost" type="button">Refresh metrics</button>
+        </div>
+        <p id="dashboard-status" class="notice notice-info" role="status" aria-live="polite">Metrics have not been
+            loaded yet.</p>
+        <section class="stats-grid dashboard-stats" aria-label="Retained event totals">
+            <div class="stat-card"><span class="stat-label">Events</span><strong id="metric-events"
+                                                                                 class="stat-value">0</strong><span
+                    class="stat-detail">retained events</span></div>
+            <div class="stat-card"><span class="stat-label">Unique IPs</span><strong id="metric-ips" class="stat-value">0</strong><span
+                    class="stat-detail">source addresses</span></div>
+            <div class="stat-card"><span class="stat-label">Countries</span><strong id="metric-countries"
+                                                                                    class="stat-value">0</strong><span
+                    class="stat-detail">with GeoIP results</span></div>
+            <div class="stat-card"><span class="stat-label">Cities</span><strong id="metric-cities"
+                                                                                 class="stat-value">0</strong><span
+                    class="stat-detail">with GeoIP results</span></div>
+            <div class="stat-card"><span class="stat-label">Servers</span><strong id="metric-servers"
+                                                                                  class="stat-value">0</strong><span
+                    class="stat-detail">reporting identities</span></div>
+            <div class="stat-card"><span class="stat-label">Fail2ban events</span><strong id="metric-source-fail2ban"
+                                                                                          class="stat-value">0</strong><span
+                    class="stat-detail">retained by source</span></div>
+            <div class="stat-card"><span class="stat-label">CrowdSec alerts</span><strong id="metric-source-crowdsec"
+                                                                                          class="stat-value">0</strong><span
+                    class="stat-detail">retained by source</span></div>
+            <div class="stat-card"><span class="stat-label">Jails</span><strong id="metric-jails"
+                                                                                class="stat-value">0</strong><span
+                    class="stat-detail">reporting sources</span></div>
+            <div class="stat-card"><span class="stat-label">Mapped</span><strong id="metric-mapped"
+                                                                                 class="stat-value">0</strong><span
+                    class="stat-detail">with coordinates</span></div>
+            <div class="stat-card"><span class="stat-label">Failures</span><strong id="metric-failures"
+                                                                                   class="stat-value">0</strong><span
+                    class="stat-detail">reported by Fail2ban</span></div>
+            <div class="stat-card"><span class="stat-label">Last 24 hours</span><strong id="metric-last24h"
+                                                                                        class="stat-value">0</strong><span
+                    class="stat-detail">events</span></div>
+            <div class="stat-card"><span class="stat-label">Last 7 days</span><strong id="metric-last7d"
+                                                                                      class="stat-value">0</strong><span
+                    class="stat-detail">events</span></div>
+        </section>
+        <p id="dashboard-range" class="notice notice-muted"></p>
+        <section class="panel-card dashboard-activity" aria-labelledby="activity-title">
+            <div class="panel-heading">
+                <div><p class="eyebrow">WHEN IT HAPPENED</p>
+                    <h3 id="activity-title">Hourly activity</h3></div>
+                <p class="caption">The last 24 UTC hours</p></div>
+            <div id="dashboard-chart" class="activity-chart"></div>
+            <ul id="dashboard-hour-labels" class="visually-hidden"></ul>
+        </section>
+        <div class="dashboard-rankings">
+            <section class="panel-card ranking-panel" aria-labelledby="top-ips-title"><p class="eyebrow">SOURCES</p>
+                <h3 id="top-ips-title">Most active IPs</h3>
+                <p id="empty-top-ips" class="empty-state" hidden>No IP activity yet.</p>
+                <ol id="top-ips" class="ranking-list"></ol>
+            </section>
+            <section class="panel-card ranking-panel" aria-labelledby="top-countries-title"><p class="eyebrow">
+                GEOGRAPHY</p>
+                <h3 id="top-countries-title">Countries</h3>
+                <p id="empty-top-countries" class="empty-state" hidden>No country data available.</p>
+                <ol id="top-countries" class="ranking-list"></ol>
+            </section>
+            <section class="panel-card ranking-panel" aria-labelledby="top-cities-title"><p class="eyebrow">
+                GEOGRAPHY</p>
+                <h3 id="top-cities-title">Cities</h3>
+                <p id="empty-top-cities" class="empty-state" hidden>No city data available.</p>
+                <ol id="top-cities" class="ranking-list"></ol>
+            </section>
+            <section class="panel-card ranking-panel" aria-labelledby="top-jails-title"><p class="eyebrow">FAIL2BAN</p>
+                <h3 id="top-jails-title">Jails</h3>
+                <p id="empty-top-jails" class="empty-state" hidden>No jail activity yet.</p>
+                <ol id="top-jails" class="ranking-list"></ol>
+            </section>
+            <section class="panel-card ranking-panel" aria-labelledby="top-scenarios-title"><p class="eyebrow">
+                CROWDSEC</p>
+                <h3 id="top-scenarios-title">Scenarios</h3>
+                <p id="empty-top-scenarios" class="empty-state" hidden>No CrowdSec alerts yet.</p>
+                <ol id="top-scenarios" class="ranking-list"></ol>
+            </section>
+            <section class="panel-card ranking-panel" aria-labelledby="top-servers-title"><p class="eyebrow">
+                REPORTING</p>
+                <h3 id="top-servers-title">Servers</h3>
+                <p id="empty-top-servers" class="empty-state" hidden>No server activity yet.</p>
+                <ol id="top-servers" class="ranking-list"></ol>
+            </section>
+            <section class="panel-card ranking-panel" aria-labelledby="geo-status-title"><p class="eyebrow">
+                GEOGRAPHY</p>
+                <h3 id="geo-status-title">GeoIP outcomes</h3>
+                <ul id="geo-statuses" class="geo-status-list"></ul>
+            </section>
+        </div>
+    </section>
+    <section id="admin" class="admin-page" hidden aria-labelledby="admin-title">
+        <div class="toolbar page-heading">
+            <div><p class="eyebrow">ADMINISTRATION</p>
+                <h2 id="admin-title">Administration</h2>
+                <p class="admin-intro">Manage viewer access, reporting machines, alert delivery, and GeoIP database
+                    status.</p></div>
+            <button id="back-to-events" class="button-ghost" type="button">Back to events</button>
+        </div>
+        <p id="admin-status" class="notice notice-info" role="status" aria-live="polite"></p>
+        <div class="admin-tabs" role="tablist" aria-label="Administration">
+            <button id="users-tab" type="button" role="tab" aria-selected="true" aria-controls="users-panel">Users
+            </button>
+            <button id="machines-tab" type="button" role="tab" aria-selected="false" aria-controls="machines-panel"
+                    tabindex="-1">Machines
+            </button>
+            <button id="alerts-tab" type="button" role="tab" aria-selected="false" aria-controls="alerts-panel"
+                    tabindex="-1">Alerts
+            </button>
+            <button id="geoip-tab" type="button" role="tab" aria-selected="false" aria-controls="geoip-panel"
+                    tabindex="-1">GeoIP
+            </button>
+        </div>
+        <section id="users-panel" class="admin-card" role="tabpanel" aria-labelledby="users-tab" tabindex="0">
+            <div class="admin-panel-heading">
+                <div><p class="eyebrow">VIEWER ACCESS</p>
+                    <h3 id="users-title">Users <span id="users-count" class="count-chip">0</span></h3>
+                    <p class="caption">Viewer and administrator accounts with access to Intruvia.</p></div>
+                <button id="create-user" class="button-primary" type="button">Create user</button>
+            </div>
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Username</th>
+                        <th scope="col">Account type</th>
+                        <th scope="col">Status</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody id="admin-users"></tbody>
+                </table>
+            </div>
+            <dialog id="create-user-dialog" class="admin-dialog" aria-labelledby="create-user-title">
+                <div class="dialog-heading">
+                    <div><p class="eyebrow">NEW VIEWER ACCESS</p>
+                        <h2 id="create-user-title">Create user</h2></div>
+                    <button class="button-ghost dialog-close" type="button" data-close-dialog
+                            aria-label="Close create user dialog">Close
+                    </button>
+                </div>
+                <p class="caption">Create an account and choose whether it can also administer access.</p>
+                <p class="dialog-status" data-dialog-status role="status" aria-live="polite"></p>
+                <form id="create-user-form" class="dialog-form"><label>Username<input name="username" required
+                                                                                      minlength="3" maxlength="128"
+                                                                                      autocomplete="off"></label>
+                    <label>First name<input name="firstName" required maxlength="128"></label>
+                    <label>Last name<input name="lastName" required maxlength="128"></label>
+                    <label>Account type<select name="kind">
+                        <option value="viewer">Viewer</option>
+                        <option value="administrator">Administrator</option>
+                    </select></label>
+                    <label>Initial password<input name="password" type="password" autocomplete="new-password" required
+                                                  maxlength="1024"></label>
+                    <div class="dialog-actions">
+                        <button class="button-ghost" type="button" data-close-dialog>Cancel</button>
+                        <button class="button-primary" type="submit">Create account</button>
+                    </div>
+                </form>
+            </dialog>
+        </section>
+        <section id="machines-panel" class="admin-card" role="tabpanel" aria-labelledby="machines-tab" tabindex="0"
+                 hidden>
+            <div class="admin-panel-heading">
+                <div><p class="eyebrow">INGESTION SOURCES</p>
+                    <h3 id="machines-title">Machines <span id="machines-count" class="count-chip">0</span></h3>
+                    <p class="caption">Reporting hosts, their stable identities and ingestion tokens.</p></div>
+                <button id="create-machine" class="button-primary" type="button">Add machine</button>
+            </div>
+            <section id="issued-secret" class="issued-secret" hidden aria-labelledby="secret-title">
+                <h4 id="secret-title">New ingestion token</h4>
+                <p>Copy this token now. It cannot be shown again.</p>
+                <textarea id="issued-token" readonly rows="3" aria-label="New token, shown once"></textarea>
+                <button id="copy-token" class="button-ghost" type="button">Copy token</button>
+                <button id="dismiss-token" class="button-ghost" type="button">Done</button>
+                <div id="issued-setup"></div>
+            </section>
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Machine</th>
+                        <th scope="col">Instance ID</th>
+                        <th scope="col">Producer</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Tokens</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody id="admin-machines"></tbody>
+                </table>
+            </div>
+            <dialog id="create-machine-dialog" class="admin-dialog" aria-labelledby="create-machine-title">
+                <div class="dialog-heading">
+                    <div><p class="eyebrow">NEW INGESTION SOURCE</p>
+                        <h2 id="create-machine-title">Add machine</h2></div>
+                    <button class="button-ghost dialog-close" type="button" data-close-dialog
+                            aria-label="Close add machine dialog">Close
+                    </button>
+                </div>
+                <p class="caption">Provision a stable reporting identity and issue its first ingestion token.</p>
+                <p class="dialog-status" data-dialog-status role="status" aria-live="polite"></p>
+                <form id="create-machine-form" class="dialog-form"><label>Machine ID<input name="machineId" required
+                                                                                           minlength="3" maxlength="128"
+                                                                                           pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,127}"
+                                                                                           autocomplete="off"></label>
+                    <p class="caption">This stable ID defaults the machine username and instance ID; the token name
+                        defaults to its first 64 characters.</p>
+                    <label>Ingestion producer<select name="producer">
+                        <option value="fail2ban" selected>Fail2ban</option>
+                        <option value="crowdsec">CrowdSec</option>
+                    </select></label>
+                    <details>
+                        <summary>Advanced overrides</summary>
+                        <label>Machine username override (optional)<input name="username" minlength="3" maxlength="128"
+                                                                          pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,127}"
+                                                                          autocomplete="off"></label>
+                        <label>Instance ID override (optional)<input name="instanceId" maxlength="128"
+                                                                     pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,127}"
+                                                                     autocomplete="off"></label>
+                        <label>Token name override (optional)<input name="tokenName" maxlength="64"></label>
+                    </details>
+                    <label>Token validity (days; 0 = practical non-expiry)<input name="validDays" type="number" min="0"
+                                                                                 max="3650" value="365"
+                                                                                 required></label>
+                    <p class="caption">Practical non-expiry uses a finite framework limit of 9999-12-31 UTC. Long-lived
+                        tokens remain revocable.</p>
+                    <div class="dialog-actions">
+                        <button class="button-ghost" type="button" data-close-dialog>Cancel</button>
+                        <button class="button-primary" type="submit">Add machine</button>
+                    </div>
+                </form>
+            </dialog>
+        </section>
+        <section id="alerts-panel" class="admin-card" role="tabpanel" aria-labelledby="alerts-tab" tabindex="0" hidden>
+            <div class="admin-panel-heading">
+                <div><p class="eyebrow">HTTP NOTIFICATIONS</p>
+                    <h3>Alert delivery</h3>
+                    <p class="caption">Configure Gotify or another JSON HTTP endpoint. Changes apply immediately; no
+                        server restart or backend file editing is required.</p></div>
+                <button id="add-alerting-endpoint" class="button-primary" type="button">Add endpoint</button>
+            </div>
+            <p id="alerting-status" class="notice notice-info" role="status" aria-live="polite">Loading alert
+                settings…</p>
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Endpoint</th>
+                        <th scope="col">Delivery</th>
+                        <th scope="col">Authentication</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody id="alerting-endpoints"></tbody>
+                </table>
+            </div>
+            <form id="alerting-form" class="dialog-form" hidden>
+                <h4 id="alerting-form-title">Add notification endpoint</h4>
+                <input name="id" type="hidden">
+                <label>HTTP(S) endpoint<input name="endpoint" type="url" maxlength="4096"
+                                              placeholder="https://gotify.example.org/message"
+                                              autocomplete="url"></label>
+                <p class="caption">For Gotify, use its /message endpoint and the X-Gotify-Key authentication header.</p>
+                <label>Authentication header name<input name="authenticationHeaderName" maxlength="128"
+                                                        placeholder="X-Gotify-Key" autocomplete="off"></label>
+                <label>Authentication secret<input name="authenticationHeaderValue" type="password" maxlength="8192"
+                                                   autocomplete="new-password"
+                                                   placeholder="Leave blank to keep the stored secret"></label>
+                <p id="alerting-auth-state" class="caption">The saved secret is never returned to the browser. Enter a
+                    value to replace it, or select clear to remove it.</p>
+                <label class="alerting-clear-auth"><input name="clearAuthentication" type="checkbox"> Clear stored
+                    authentication</label>
+                <fieldset class="alerting-modes">
+                    <legend>Delivery modes</legend>
+                    <label><input name="pushEnabled" type="checkbox"> Send one notification for each newly observed
+                        event</label>
+                    <label><input name="summaryEnabled" type="checkbox"> Send recurring event-count summaries</label>
+                </fieldset>
+                <label>Event notification title<input name="pushTitle" required maxlength="100"></label>
+                <label>Event notification priority (0–10)<input name="pushPriority" type="number" min="0" max="10"
+                                                                required></label>
+                <label>Summary title<input name="summaryTitle" required maxlength="100"></label>
+                <label>Summary priority (0–10)<input name="summaryPriority" type="number" min="0" max="10"
+                                                     required></label>
+                <label>Summary interval (hours; 1–720)<input name="summaryIntervalHours" type="number" min="1" max="720"
+                                                             required></label>
+                <label>Polling interval (seconds; 1–300)<input name="pollIntervalSeconds" type="number" min="1"
+                                                               max="300" required></label>
+                <div class="dialog-actions">
+                    <button id="alerting-test" class="button-ghost" type="button">Test notification</button>
+                    <button id="alerting-cancel" class="button-ghost" type="button">Cancel</button>
+                    <button class="button-primary" type="submit">Save endpoint</button>
+                </div>
+            </form>
+        </section>
+        <section id="geoip-panel" class="admin-card" role="tabpanel" aria-labelledby="geoip-tab" tabindex="0" hidden>
+            <div class="admin-panel-heading">
+                <div><p class="eyebrow">DATABASE STATUS</p>
+                    <h3>GeoIP database</h3>
+                    <p class="caption">Local database availability, freshness and lookup outcomes. Network locations are
+                        approximate.</p></div>
+                <button id="geoip-refresh" class="button-ghost" type="button">Refresh status</button>
+            </div>
+            <p id="geoip-message" class="notice notice-info" role="status" aria-live="polite">Select this tab to load
+                status.</p>
+            <div class="stats-grid" aria-label="GeoIP summary">
+                <div class="stat-card"><span class="stat-label">Database</span><strong id="geoip-state"
+                                                                                       class="stat-value">Unknown</strong><span
+                        class="stat-detail">Current availability</span></div>
+                <div class="stat-card"><span class="stat-label">Known networks</span><strong id="geoip-network-count"
+                                                                                             class="stat-value">Unknown</strong><span
+                        class="stat-detail">IPv4 and IPv6 records</span></div>
+                <div class="stat-card"><span class="stat-label">Database age</span><strong id="geoip-age"
+                                                                                           class="stat-value">Unknown</strong><span
+                        class="stat-detail">Time since database build</span></div>
+                <div class="stat-card"><span class="stat-label">Last loaded</span><strong id="geoip-loaded-at"
+                                                                                          class="stat-value">Unknown</strong><span
+                        class="stat-detail">Most recent successful load</span></div>
+            </div>
+            <dl class="geoip-details">
+                <div>
+                    <dt>Edition</dt>
+                    <dd id="geoip-edition">Unknown</dd>
+                </div>
+                <div>
+                    <dt>Description</dt>
+                    <dd id="geoip-description">Unknown</dd>
+                </div>
+                <div>
+                    <dt>IP version</dt>
+                    <dd id="geoip-ip-version">Unknown</dd>
+                </div>
+                <div>
+                    <dt>Languages</dt>
+                    <dd id="geoip-languages">Unknown</dd>
+                </div>
+                <div>
+                    <dt>Tree nodes</dt>
+                    <dd id="geoip-node-count">Unknown</dd>
+                </div>
+                <div>
+                    <dt>Database build</dt>
+                    <dd id="geoip-built-at">Unknown</dd>
+                </div>
+                <div>
+                    <dt>Stale threshold</dt>
+                    <dd id="geoip-stale-after">Unknown</dd>
+                </div>
+                <div>
+                    <dt>Update interval</dt>
+                    <dd id="geoip-update-interval">Unknown</dd>
+                </div>
+                <div>
+                    <dt>Update status</dt>
+                    <dd id="geoip-update-state">Unknown</dd>
+                </div>
+                <div>
+                    <dt>Last update failure</dt>
+                    <dd id="geoip-last-update-failure">Unknown</dd>
+                </div>
+            </dl>
+            <h4>Lookup outcomes</h4>
+            <ul id="geoip-lookups" class="geoip-lookups"></ul>
+        </section>
+        <dialog id="admin-detail-dialog" class="admin-dialog admin-detail-dialog"
+                aria-labelledby="admin-detail-title"></dialog>
+    </section>
+</main>
 </body>
 </html>

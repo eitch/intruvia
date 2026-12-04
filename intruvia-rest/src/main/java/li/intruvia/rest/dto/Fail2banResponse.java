@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.rest.dto;
 
-import java.util.UUID;
 import li.intruvia.core.model.ContractValues;
 import li.intruvia.core.model.GeoStatus;
+
 import java.util.Objects;
+import java.util.UUID;
 
 public record Fail2banResponse(UUID id, String sequence, boolean duplicate, GeoStatus geoStatus) {
 	public Fail2banResponse {

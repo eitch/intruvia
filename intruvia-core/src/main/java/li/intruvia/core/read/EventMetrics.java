@@ -7,20 +7,17 @@ import li.intruvia.core.model.SecurityEvent;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.EnumMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
-/** Immutable metrics calculated from one retained event snapshot. */
-public record EventMetrics(long events, long uniqueIps, long countries, long cities, long servers, long jails, long mapped,
-		long failures, Map<String, Long> sourceCounts, String firstOccurredAt, String lastOccurredAt, long last24h, long last7d,
-		Map<String, Long> geoStatuses, List<Ranking> topIps, List<Ranking> topCountries, List<Ranking> topCities,
-		List<Ranking> topJails, List<Ranking> topScenarios, List<Ranking> topServers, List<HourBucket> hourlyActivity) {
+/**
+ * Immutable metrics calculated from one retained event snapshot.
+ */
+public record EventMetrics(long events, long uniqueIps, long countries, long cities, long servers, long jails,
+                           long mapped, long failures, Map<String, Long> sourceCounts, String firstOccurredAt,
+                           String lastOccurredAt, long last24h, long last7d, Map<String, Long> geoStatuses,
+                           List<Ranking> topIps, List<Ranking> topCountries, List<Ranking> topCities,
+						   List<Ranking> topJails, List<Ranking> topScenarios, List<Ranking> topServers,
+                           List<HourBucket> hourlyActivity) {
 
 	public EventMetrics {
 		geoStatuses = Collections.unmodifiableMap(new LinkedHashMap<>(geoStatuses));
@@ -34,9 +31,11 @@ public record EventMetrics(long events, long uniqueIps, long countries, long cit
 		hourlyActivity = List.copyOf(hourlyActivity);
 	}
 
-	public record Ranking(String key, String label, long count, String country, String lastSeenAt) {}
+	public record Ranking(String key, String label, long count, String country, String lastSeenAt) {
+	}
 
-	public record HourBucket(String hour, long count) {}
+	public record HourBucket(String hour, long count) {
+	}
 
 	public static EventMetrics aggregate(Iterable<SecurityEvent> events, Instant now) {
 		Objects.requireNonNull(events);
@@ -80,13 +79,15 @@ public record EventMetrics(long events, long uniqueIps, long countries, long cit
 		private void add(SecurityEvent event) {
 			this.events++;
 			var occurredAt = Instant.parse(event.occurredAt());
-			if (this.first == null || occurredAt.isBefore(this.first) ||
-					occurredAt.equals(this.first) && event.occurredAt().compareTo(this.firstValue) < 0) {
+			if (this.first == null
+					|| occurredAt.isBefore(this.first)
+					|| occurredAt.equals(this.first) && event.occurredAt().compareTo(this.firstValue) < 0) {
 				this.first = occurredAt;
 				this.firstValue = event.occurredAt();
 			}
-			if (this.last == null || occurredAt.isAfter(this.last) ||
-					occurredAt.equals(this.last) && event.occurredAt().compareTo(this.lastValue) > 0) {
+			if (this.last == null
+					|| occurredAt.isAfter(this.last)
+					|| occurredAt.equals(this.last) && event.occurredAt().compareTo(this.lastValue) > 0) {
 				this.last = occurredAt;
 				this.lastValue = event.occurredAt();
 			}
@@ -106,18 +107,18 @@ public record EventMetrics(long events, long uniqueIps, long countries, long cit
 			var geo = event.geo();
 			var country = geo.status() == GeoStatus.FOUND ? firstValue(geo.countryName(), geo.countryCode()) : null;
 			add(this.ips, ip, ip, ip, country, occurredAt, event.occurredAt());
-			add(this.servers, event.source().instanceId(), event.source().instanceId(), event.source().instanceId(), null,
-					occurredAt, event.occurredAt());
-		this.sourceCounts.merge(event.source().type(), 1L, Long::sum);
-		if (event.attributes().fail2ban() != null) {
-			var jail = event.attributes().fail2ban().jail();
-			add(this.jails, jail, jail, jail, null, occurredAt, event.occurredAt());
-			if (event.attributes().fail2ban().failures() != null)
-				this.failures += event.attributes().fail2ban().failures();
-		} else {
-			var scenario = event.attributes().crowdsec().scenario();
-			add(this.scenarios, scenario, scenario, scenario, null, occurredAt, event.occurredAt());
-		}
+			add(this.servers, event.source().instanceId(), event.source().instanceId(), event.source().instanceId(),
+					null, occurredAt, event.occurredAt());
+			this.sourceCounts.merge(event.source().type(), 1L, Long::sum);
+			if (event.attributes().fail2ban() != null) {
+				var jail = event.attributes().fail2ban().jail();
+				add(this.jails, jail, jail, jail, null, occurredAt, event.occurredAt());
+				if (event.attributes().fail2ban().failures() != null)
+					this.failures += event.attributes().fail2ban().failures();
+			} else {
+				var scenario = event.attributes().crowdsec().scenario();
+				add(this.scenarios, scenario, scenario, scenario, null, occurredAt, event.occurredAt());
+			}
 
 			this.geoStatuses.merge(geo.status(), 1L, Long::sum);
 			if (geo.latitude() != null && geo.longitude() != null)
@@ -131,7 +132,8 @@ public record EventMetrics(long events, long uniqueIps, long countries, long cit
 			if (geo.city() != null && !geo.city().isBlank()) {
 				var cityCountry = firstValue(geo.countryName(), geo.countryCode());
 				var groupKey = new CityIdentity(geo.city(), countryKey);
-				var rankKey = cityCountry == null ? geo.city() : geo.city() + " · " + cityCountry + " [" + countryKey + "]";
+				var rankKey = cityCountry == null ? geo.city() :
+						geo.city() + " · " + cityCountry + " [" + countryKey + "]";
 				var counter = this.cities.computeIfAbsent(groupKey, ignored -> new Counter(rankKey, geo.city()));
 				counter.add(geo.city(), cityCountry, occurredAt, event.occurredAt());
 			}
@@ -141,34 +143,42 @@ public record EventMetrics(long events, long uniqueIps, long countries, long cit
 			var statuses = new LinkedHashMap<String, Long>();
 			for (var status : GeoStatus.values())
 				statuses.put(status.name(), this.geoStatuses.get(status));
-			return new EventMetrics(this.events, this.ips.size(), this.countries.size(), this.cities.size(), this.servers.size(),
-					this.jails.size(), this.mapped, this.failures, this.sourceCounts, this.firstValue, this.lastValue, this.last24h,
-					this.last7d, statuses, ranking(this.ips), ranking(this.countries), ranking(this.cities), ranking(this.jails),
-					ranking(this.scenarios), ranking(this.servers), hourlyActivity());
+			return new EventMetrics(this.events, this.ips.size(), this.countries.size(), this.cities.size(),
+					this.servers.size(), this.jails.size(), this.mapped, this.failures, this.sourceCounts,
+					this.firstValue, this.lastValue, this.last24h, this.last7d, statuses, ranking(this.ips),
+					ranking(this.countries), ranking(this.cities), ranking(this.jails), ranking(this.scenarios),
+					ranking(this.servers), hourlyActivity());
 		}
 
 		private List<HourBucket> hourlyActivity() {
 			var buckets = new ArrayList<HourBucket>(this.hourlyCounts.length);
 			for (int hour = 0; hour < this.hourlyCounts.length; hour++)
-				buckets.add(new HourBucket(this.firstHour.plus(hour, ChronoUnit.HOURS).toString(), this.hourlyCounts[hour]));
+				buckets.add(new HourBucket(this.firstHour.plus(hour, ChronoUnit.HOURS).toString(),
+						this.hourlyCounts[hour]));
 			return buckets;
 		}
 
-		private static void add(Map<String, Counter> counters, String groupKey, String key, String label, String country,
-				Instant occurredAt, String occurredAtValue) {
+		private static void add(Map<String, Counter> counters, String groupKey, String key, String label,
+				String country, Instant occurredAt, String occurredAtValue) {
 			var counter = counters.computeIfAbsent(groupKey, ignored -> new Counter(key, label));
 			counter.add(label, country, occurredAt, occurredAtValue);
 		}
 
 		private static List<Ranking> ranking(Map<?, Counter> counters) {
-			return counters.values().stream()
-					.sorted(Comparator.comparingLong((Counter counter) -> counter.count).reversed().thenComparing(counter -> counter.key))
+			return counters
+					.values()
+					.stream()
+					.sorted(Comparator
+							.comparingLong((Counter counter) -> counter.count)
+							.reversed()
+							.thenComparing(counter -> counter.key))
 					.limit(RANKING_LIMIT)
 					.map(Counter::ranking)
 					.toList();
 		}
 
-		private record CityIdentity(String city, String country) {}
+		private record CityIdentity(String city, String country) {
+		}
 	}
 
 	private static final class Counter {
@@ -186,8 +196,9 @@ public record EventMetrics(long events, long uniqueIps, long countries, long cit
 
 		private void add(String label, String country, Instant occurredAt, String occurredAtValue) {
 			this.count++;
-			if (this.lastSeen == null || occurredAt.isAfter(this.lastSeen) || occurredAt.equals(this.lastSeen) &&
-					occurredAtValue.compareTo(this.lastSeenAt) > 0) {
+			if (this.lastSeen == null
+					|| occurredAt.isAfter(this.lastSeen)
+					|| occurredAt.equals(this.lastSeen) && occurredAtValue.compareTo(this.lastSeenAt) > 0) {
 				this.lastSeen = occurredAt;
 				this.lastSeenAt = occurredAtValue;
 				this.label = label;

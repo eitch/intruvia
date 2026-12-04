@@ -4,7 +4,8 @@ package li.intruvia.core.model;
 import java.time.Instant;
 
 public final class ContractValues {
-	private ContractValues() {}
+	private ContractValues() {
+	}
 
 	public static String sequence(String value) {
 		if (value == null || !value.matches("0|[1-9][0-9]*") || Long.parseLong(value) < 0)

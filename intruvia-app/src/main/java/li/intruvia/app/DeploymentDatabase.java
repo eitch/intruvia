@@ -7,8 +7,8 @@ import java.util.Map;
 
 final class DeploymentDatabase {
 	private static final String AUTHENTICATION_FAILURE =
-			"PostgreSQL authentication failed; verify DB_USERNAME and DB_PASSWORD (INTRUVIA_DB_USERNAME and " +
-					"INTRUVIA_DB_PASSWORD in Compose) match the credentials stored in this database";
+			"PostgreSQL authentication failed; verify DB_USERNAME and DB_PASSWORD (INTRUVIA_DB_USERNAME and "
+					+ "INTRUVIA_DB_PASSWORD in Compose) match the credentials stored in this database";
 
 	private static final String ROLE_CHECK = """
 			SELECT NOT r.rolsuper AND NOT r.rolcreatedb AND NOT r.rolcreaterole
@@ -71,15 +71,16 @@ final class DeploymentDatabase {
 	}
 
 	private static void check(Map<String, String> environment, String stateCheck, String stateFailure) {
-		if (environment == null || missing(environment, "DB_URL") || missing(environment, "DB_USERNAME") ||
-				missing(environment, "DB_PASSWORD") || !environment.get("DB_URL").startsWith("jdbc:postgresql://"))
+		if (environment == null || missing(environment, "DB_URL") || missing(environment, "DB_USERNAME") || missing(
+				environment, "DB_PASSWORD") || !environment.get("DB_URL").startsWith("jdbc:postgresql://"))
 			throw new ConfigurationFailure("Missing or invalid PostgreSQL connection settings");
 
 		int result;
 		// One statement uses one catalog snapshot for the role and database checks.
 		String sql = "SELECT COALESCE((" + ROLE_CHECK + "), false), (" + stateCheck + ")";
 		try (var connection = DriverManager.getConnection(environment.get("DB_URL"), environment.get("DB_USERNAME"),
-				environment.get("DB_PASSWORD")); var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
+				environment.get("DB_PASSWORD")); var statement = connection.createStatement();
+		     var rows = statement.executeQuery(sql)) {
 			if (!rows.next())
 				result = 0;
 			else if (!rows.getBoolean(1))
@@ -98,7 +99,8 @@ final class DeploymentDatabase {
 		if (result == 0)
 			throw new ConfigurationFailure("Unable to verify PostgreSQL database safety");
 		if (result == 1)
-			throw new ConfigurationFailure("PostgreSQL user must directly own the database and have no administrative role privileges");
+			throw new ConfigurationFailure(
+					"PostgreSQL user must directly own the database and have no administrative role privileges");
 		if (result == 2)
 			throw new ConfigurationFailure(stateFailure);
 	}
@@ -106,7 +108,8 @@ final class DeploymentDatabase {
 	private static boolean isAuthenticationFailure(SQLException exception) {
 		for (SQLException current = exception; current != null; current = current.getNextException()) {
 			String state = current.getSQLState();
-			if ("28000".equals(state) || "28P01".equals(state)) return true;
+			if ("28000".equals(state) || "28P01".equals(state))
+				return true;
 		}
 		return false;
 	}

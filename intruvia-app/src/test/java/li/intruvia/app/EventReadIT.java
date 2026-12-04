@@ -3,18 +3,26 @@ package li.intruvia.app;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import li.intruvia.core.auth.MachineIdentities;
+import li.intruvia.core.ingest.*;
+import li.intruvia.core.model.EventStreamState;
+import li.intruvia.core.model.GeoStatus;
+import li.intruvia.core.model.SecurityEvent;
+import li.intruvia.core.persistence.EventRepository;
+import li.intruvia.core.persistence.EventStreamLock;
+import li.intruvia.core.read.EventReadArgument;
+import li.intruvia.core.read.EventReadResult;
+import li.intruvia.core.read.EventReadService;
+import li.strolch.service.api.ServiceHandler;
+import org.junit.Test;
+
 import java.net.URI;
-import java.net.http.*;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
-import li.intruvia.core.auth.MachineIdentities;
-import li.intruvia.core.ingest.*;
-import li.intruvia.core.model.*;
-import li.intruvia.core.persistence.*;
-import li.intruvia.core.read.*;
-import li.strolch.service.api.ServiceHandler;
-import org.junit.Test;
 
 import static li.intruvia.core.model.ModelConstants.*;
 import static org.junit.Assert.*;
@@ -25,7 +33,7 @@ public class EventReadIT {
 	@Test(timeout = 60000)
 	public void boundedSnapshotsPaginationAndCursorValidation() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var app = new IntruviaApplication(database.runtime, 0);
-				var client = HttpClient.newHttpClient()) {
+			 var client = HttpClient.newHttpClient()) {
 			app.start();
 			String cookie = login(client, app, "viewer");
 			JsonObject empty = get(client, app, cookie, "/events/snapshot", 200);
@@ -61,7 +69,8 @@ public class EventReadIT {
 			assertEquals(0, end.getAsJsonArray("items").size());
 			assertSequences(get(client, app, cookie, "/events?after=1005", 200), 1006, 1010);
 			assertSequences(get(client, app, cookie, "/events?after=0&limit=1000", 200), 1, 1000);
-			for (String value : List.of("", "-1", "01", "+1", "1.0", "abc", "9223372036854775808", "999999999999999999999")) {
+			for (String value : List.of("", "-1", "01", "+1", "1.0", "abc", "9223372036854775808",
+					"999999999999999999999")) {
 				get(client, app, cookie, "/events?after=" + value, 400);
 				get(client, app, cookie, "/events?after=0&through=" + value, 400);
 			}
@@ -75,7 +84,9 @@ public class EventReadIT {
 				get(client, app, cookie, path, 400);
 			prune(app, 500);
 			assertEquals("resync_required", get(client, app, cookie, "/events?after=499", 410)
-					.getAsJsonObject("error").get("code").getAsString());
+					.getAsJsonObject("error")
+					.get("code")
+					.getAsString());
 			get(client, app, cookie, "/events?after=0&through=1005", 410);
 			assertSequences(get(client, app, cookie, "/events?after=500&limit=1", 200), 501, 501);
 			JsonObject retained = get(client, app, cookie, "/events/snapshot", 200);
@@ -95,7 +106,7 @@ public class EventReadIT {
 	@Test(timeout = 60000)
 	public void exactIpSearchUsesRetainedHistoryStableHeadAndRetentionExpiry() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var app = new IntruviaApplication(database.runtime, 0);
-				var client = HttpClient.newHttpClient()) {
+			 var client = HttpClient.newHttpClient()) {
 			app.start();
 			seedIpSearch(app);
 			String cookie = login(client, app, "viewer");
@@ -104,24 +115,27 @@ public class EventReadIT {
 			assertString(snapshot.getAsJsonArray("items").get(0).getAsJsonObject(), "sequence", "6");
 			assertString(snapshot.getAsJsonArray("items").get(999).getAsJsonObject(), "sequence", "1005");
 
-			JsonObject first = get(client, app, cookie,
-					"/events/search?ip=2001%3A0db8%3A0%3A0%3A0%3A0%3A0%3A1&limit=1", 200);
+			JsonObject first = get(client, app, cookie, "/events/search?ip=2001%3A0db8%3A0%3A0%3A0%3A0%3A0%3A1&limit=1",
+					200);
 			assertSequences(first, 2, 2);
 			assertString(first, "through", "1005");
 			assertTrue(first.get("hasMore").getAsBoolean());
 
 			seed(app, 1006, 1006, 0);
-			JsonObject second = get(client, app, cookie, "/events/search?ip=2001%3Adb8%3A%3A1&after=2&through=1005&limit=1", 200);
+			JsonObject second = get(client, app, cookie,
+					"/events/search?ip=2001%3Adb8%3A%3A1&after=2&through=1005&limit=1", 200);
 			assertSequences(second, 600, 600);
 			assertTrue(second.get("hasMore").getAsBoolean());
-			JsonObject third = get(client, app, cookie, "/events/search?ip=2001%3Adb8%3A%3A1&after=600&through=1005&limit=1", 200);
+			JsonObject third = get(client, app, cookie,
+					"/events/search?ip=2001%3Adb8%3A%3A1&after=600&through=1005&limit=1", 200);
 			assertSequences(third, 1004, 1004);
 			assertString(third, "through", "1005");
 			assertFalse(third.get("hasMore").getAsBoolean());
 
 			JsonObject ipv4 = get(client, app, cookie, "/events/search?ip=198.51.100.1", 200);
 			assertString(ipv4.getAsJsonArray("items").get(0).getAsJsonObject(), "sequence", "1");
-			assertString(ipv4.getAsJsonArray("items").get(0).getAsJsonObject().getAsJsonObject("subject"), "ip", "198.51.100.1");
+			assertString(ipv4.getAsJsonArray("items").get(0).getAsJsonObject().getAsJsonObject("subject"), "ip",
+					"198.51.100.1");
 			JsonObject exact = get(client, app, cookie, "/events/search?ip=2001%3Adb8%3A%3A10", 200);
 			assertEquals(1, exact.getAsJsonArray("items").size());
 			assertString(exact.getAsJsonArray("items").get(0).getAsJsonObject(), "sequence", "3");
@@ -132,18 +146,24 @@ public class EventReadIT {
 			for (String path : List.of("/events/search", "/events/search?ip=", "/events/search?ip=localhost",
 					"/events/search?ip=198.51.100.1%2F24", "/events/search?ip=198.51.100.1&ip=198.51.100.1",
 					"/events/search?ip=198.51.100.1&offset=1", "/events/search?ip=198.51.100.1&after=0",
-					"/events/search?ip=198.51.100.1&through=1005", "/events/search?ip=198.51.100.1&after=01&through=1005",
+					"/events/search?ip=198.51.100.1&through=1005",
+					"/events/search?ip=198.51.100.1&after=01&through=1005",
 					"/events/search?ip=198.51.100.1&after=0&through=1005&limit=1001"))
 				get(client, app, cookie, path, 400);
 
-			var unauthenticated = HttpRequest.newBuilder(uri(app, "/events/search?ip=198.51.100.1"))
-					.timeout(Duration.ofSeconds(10)).GET().build();
+			var unauthenticated = HttpRequest
+					.newBuilder(uri(app, "/events/search?ip=198.51.100.1"))
+					.timeout(Duration.ofSeconds(10))
+					.GET()
+					.build();
 			assertEquals(401, client.send(unauthenticated, HttpResponse.BodyHandlers.ofString()).statusCode());
 
 			prune(app, 601);
-			assertEquals("resync_required", get(client, app, cookie,
-					"/events/search?ip=2001%3Adb8%3A%3A1&after=600&through=1005", 410)
-					.getAsJsonObject("error").get("code").getAsString());
+			assertEquals("resync_required",
+					get(client, app, cookie, "/events/search?ip=2001%3Adb8%3A%3A1&after=600&through=1005", 410)
+							.getAsJsonObject("error")
+							.get("code")
+							.getAsString());
 			JsonObject afterPruning = get(client, app, cookie, "/events/search?ip=203.0.113.1", 200);
 			assertString(afterPruning, "nextAfter", "601");
 			assertString(afterPruning, "through", "1006");
@@ -159,7 +179,7 @@ public class EventReadIT {
 	@Test(timeout = 60000)
 	public void exactMachineSearchUsesBothSourcesStableHeadAndRetentionExpiry() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var app = new IntruviaApplication(database.runtime, 0);
-				var client = HttpClient.newHttpClient()) {
+			 var client = HttpClient.newHttpClient()) {
 			app.start();
 			seedMachineSearch(app);
 			String cookie = login(client, app, "viewer");
@@ -168,21 +188,36 @@ public class EventReadIT {
 			assertMachineSequences(first, 2, 2);
 			assertString(first, "through", "1005");
 			assertTrue(first.get("hasMore").getAsBoolean());
-			assertEquals("fail2ban", first.getAsJsonArray("items").get(0).getAsJsonObject()
-					.getAsJsonObject("source").get("type").getAsString());
+			assertEquals("fail2ban", first
+					.getAsJsonArray("items")
+					.get(0)
+					.getAsJsonObject()
+					.getAsJsonObject("source")
+					.get("type")
+					.getAsString());
 
 			seedMachineEvent(app, 1006, "edge-primary");
 			JsonObject second = get(client, app, cookie,
 					"/events/search?machine=edge-primary&after=2&through=1005&limit=1", 200);
 			assertMachineSequences(second, 600, 600);
-			assertEquals("crowdsec", second.getAsJsonArray("items").get(0).getAsJsonObject()
-					.getAsJsonObject("source").get("type").getAsString());
+			assertEquals("crowdsec", second
+					.getAsJsonArray("items")
+					.get(0)
+					.getAsJsonObject()
+					.getAsJsonObject("source")
+					.get("type")
+					.getAsString());
 			assertTrue(second.get("hasMore").getAsBoolean());
 			JsonObject third = get(client, app, cookie,
 					"/events/search?machine=edge-primary&after=600&through=1005&limit=1", 200);
 			assertMachineSequences(third, 1004, 1004);
-			assertEquals("fail2ban", third.getAsJsonArray("items").get(0).getAsJsonObject()
-					.getAsJsonObject("source").get("type").getAsString());
+			assertEquals("fail2ban", third
+					.getAsJsonArray("items")
+					.get(0)
+					.getAsJsonObject()
+					.getAsJsonObject("source")
+					.get("type")
+					.getAsString());
 			assertFalse(third.get("hasMore").getAsBoolean());
 
 			JsonObject exact = get(client, app, cookie, "/events/search?machine=edge-primary-extra", 200);
@@ -194,26 +229,35 @@ public class EventReadIT {
 
 			for (String path : List.of("/events/search?machine=", "/events/search?machine=bad%20id",
 					"/events/search?machine=edge%2Fprimary", "/events/search?machine=edge-primary&machine=edge-primary",
-					"/events/search?machine=edge-primary&ip=198.51.100.1", "/events/search?machine=edge-primary&offset=1",
-					"/events/search?machine=edge-primary&after=0", "/events/search?machine=edge-primary&through=1005",
+					"/events/search?machine=edge-primary&ip=198.51.100.1",
+					"/events/search?machine=edge-primary&offset=1", "/events/search?machine=edge-primary&after=0",
+					"/events/search?machine=edge-primary&through=1005",
 					"/events/search?machine=edge-primary&after=01&through=1005",
 					"/events/search?machine=edge-primary&after=0&through=1005&limit=1001"))
 				get(client, app, cookie, path, 400);
 
-			var unauthenticated = HttpRequest.newBuilder(uri(app, "/events/search?machine=edge-primary"))
-					.timeout(Duration.ofSeconds(10)).GET().build();
+			var unauthenticated = HttpRequest
+					.newBuilder(uri(app, "/events/search?machine=edge-primary"))
+					.timeout(Duration.ofSeconds(10))
+					.GET()
+					.build();
 			assertEquals(401, client.send(unauthenticated, HttpResponse.BodyHandlers.ofString()).statusCode());
-			var certificate = app.agent().getPrivilegeHandler().getPrivilegeHandler()
+			var certificate = app
+					.agent()
+					.getPrivilegeHandler()
+					.getPrivilegeHandler()
 					.authenticate("viewer", "viewer-test-password".toCharArray(), false);
-			assertEquals(EventReadResult.Outcome.INVALID, readResult(app, certificate,
-					new EventReadArgument(false, 0, null, 100, null, "bad id")).outcome());
+			assertEquals(EventReadResult.Outcome.INVALID,
+					readResult(app, certificate, new EventReadArgument(false, 0, null, 100, null, "bad id")).outcome());
 			assertEquals(EventReadResult.Outcome.INVALID, readResult(app, certificate,
 					new EventReadArgument(false, 0, null, 100, "198.51.100.1", "edge-primary")).outcome());
 
 			prune(app, 601);
-			assertEquals("resync_required", get(client, app, cookie,
-					"/events/search?machine=edge-primary&after=600&through=1005", 410)
-					.getAsJsonObject("error").get("code").getAsString());
+			assertEquals("resync_required",
+					get(client, app, cookie, "/events/search?machine=edge-primary&after=600&through=1005", 410)
+							.getAsJsonObject("error")
+							.get("code")
+							.getAsString());
 			JsonObject freshSearch = get(client, app, cookie, "/events/search?machine=edge-primary", 200);
 			assertEquals(2, freshSearch.getAsJsonArray("items").size());
 			assertString(freshSearch.getAsJsonArray("items").get(0).getAsJsonObject(), "sequence", "1004");
@@ -238,7 +282,8 @@ public class EventReadIT {
 			try (var app = new IntruviaApplication(database.runtime, 0); var client = HttpClient.newHttpClient()) {
 				app.start();
 				String cookie = login(client, app, "viewer");
-				assertSequences(get(client, app, cookie, "/events?after=" + start + "&limit=2", 200), start + 1, start + 2);
+				assertSequences(get(client, app, cookie, "/events?after=" + start + "&limit=2", 200), start + 1,
+						start + 2);
 				assertSequences(get(client, app, cookie, "/events?after=" + (start + 2), 200), start + 3, start + 3);
 				prune(app, start + 3);
 				seed(app, Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE - 1);
@@ -254,7 +299,7 @@ public class EventReadIT {
 	@Test(timeout = 60000)
 	public void realConcurrentIngestionProducesConsistentSnapshotsAndStablePages() throws Exception {
 		try (var database = IngestionIT.database(); var app = new IntruviaApplication(database.runtime, 0);
-				var executor = Executors.newFixedThreadPool(2)) {
+			 var executor = Executors.newFixedThreadPool(2)) {
 			app.start();
 			var handler = app.agent().getPrivilegeHandler().getPrivilegeHandler();
 			var owner = handler.authenticate("producer", "test-password".toCharArray(), false);
@@ -268,12 +313,18 @@ public class EventReadIT {
 			CyclicBarrier racing = new CyclicBarrier(2);
 			var writer = executor.submit(() -> {
 				for (int i = 1; i <= 80; i++) {
-					if (i > 40) await(racing);
+					if (i > 40)
+						await(racing);
 					var payload = new Fail2banEvent(UUID.randomUUID(), Instant.now(), "2001:db8::1", "sshd", null);
-					var result = services.doService(certificate, new IngestService(identities), new IngestArgument(payload));
+					var result = services.doService(certificate, new IngestService(identities),
+							new IngestArgument(payload));
 					assertEquals(IngestResult.Outcome.CREATED, result.outcome());
-					if (i == 40) { captured.countDown(); await(finish); }
-					if (i > 40) await(racing);
+					if (i == 40) {
+						captured.countDown();
+						await(finish);
+					}
+					if (i > 40)
+						await(racing);
 				}
 			});
 			try {
@@ -285,11 +336,14 @@ public class EventReadIT {
 				EventReadResult.Page page = first;
 				do {
 					seen.addAll(page.items().stream().map(SecurityEvent::sequence).toList());
-					if (!page.hasMore()) break;
-					page = (EventReadResult.Page) read(services, certificate, false, Long.parseLong(page.nextAfter()), 40L, 7).body();
+					if (!page.hasMore())
+						break;
+					page = (EventReadResult.Page) read(services, certificate, false, Long.parseLong(page.nextAfter()),
+							40L, 7).body();
 				} while (true);
 				assertEquals(40, seen.size());
-				for (int i = 0; i < 40; i++) assertEquals(Integer.toString(i + 1), seen.get(i));
+				for (int i = 0; i < 40; i++)
+					assertEquals(Integer.toString(i + 1), seen.get(i));
 				for (int i = 0; i < 40; i++) {
 					await(racing);
 					var snapshot = (EventReadResult.Snapshot) read(services, certificate, true, 0, null, 11).body();
@@ -297,7 +351,8 @@ public class EventReadIT {
 					assertTrue(head == 40 + i || head == 41 + i);
 					assertEquals(11, snapshot.items().size());
 					assertTrue(snapshot.truncated());
-					for (int j = 0; j < 11; j++) assertEquals(Long.toString(head - 10 + j), snapshot.items().get(j).sequence());
+					for (int j = 0; j < 11; j++)
+						assertEquals(Long.toString(head - 10 + j), snapshot.items().get(j).sequence());
 					await(racing);
 				}
 				writer.get(20, TimeUnit.SECONDS);
@@ -305,14 +360,16 @@ public class EventReadIT {
 				assertEquals(40, tail.items().size());
 				assertEquals("80", tail.through());
 				assertFalse(tail.hasMore());
-			} finally { finish.countDown(); }
+			} finally {
+				finish.countDown();
+			}
 		}
 	}
 
 	@Test(timeout = 60000)
 	public void readRoutesRequireViewerCookiesAndReadPolicy() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var app = new IntruviaApplication(database.runtime, 0);
-				var client = HttpClient.newHttpClient()) {
+			 var client = HttpClient.newHttpClient()) {
 			app.start();
 			String cookie = login(client, app, "viewer");
 			seedMetrics(app);
@@ -333,10 +390,19 @@ public class EventReadIT {
 				get(client, app, "IntruviaSession=" + denied.getAuthToken(), path, 403);
 				get(client, app, "IntruviaSession=" + policy.getAuthToken(), path, 403);
 				get(client, app, cookie, path, 200);
-				var request = HttpRequest.newBuilder(uri(app, path)).header("Cookie", cookie)
-						.header("Authorization", "Bearer " + pat).GET().build();
+				var request = HttpRequest
+						.newBuilder(uri(app, path))
+						.header("Cookie", cookie)
+						.header("Authorization", "Bearer " + pat)
+						.GET()
+						.build();
 				assertEquals(401, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
-				request = HttpRequest.newBuilder(uri(app, path)).header("Cookie", cookie).header("Origin", "https://evil.example").GET().build();
+				request = HttpRequest
+						.newBuilder(uri(app, path))
+						.header("Cookie", cookie)
+						.header("Origin", "https://evil.example")
+						.GET()
+						.build();
 				assertEquals(403, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
 			}
 			var metrics = get(client, app, cookie, "/events/metrics", 200);
@@ -356,17 +422,26 @@ public class EventReadIT {
 			assertEquals(2, metrics.getAsJsonArray("topIps").get(0).getAsJsonObject().get("count").getAsInt());
 			get(client, app, cookie, "/events/metrics?limit=1", 400);
 			var certificate = handler.authenticate("viewer", "viewer-test-password".toCharArray(), false);
-			assertEquals(EventReadResult.Outcome.INVALID, readResult(app, certificate, new EventReadArgument(false, -1, null, 1)).outcome());
+			assertEquals(EventReadResult.Outcome.INVALID,
+					readResult(app, certificate, new EventReadArgument(false, -1, null, 1)).outcome());
 			var realm = new EventReadArgument(true, 0, null, 1);
 			realm.realm = "defaultRealm";
 			assertEquals(EventReadResult.Outcome.INVALID, readResult(app, certificate, realm).outcome());
 			assertFalse(readResult(app, denied, new EventReadArgument(true, 0, null, 1)).isOk());
 			Thread.currentThread().interrupt();
-			try { assertEquals(EventReadResult.Outcome.UNAVAILABLE, readResult(app, certificate,
-					new EventReadArgument(true, 0, null, 1)).outcome()); }
-			finally { Thread.interrupted(); }
-			var logout = HttpRequest.newBuilder(uri(app, "/session")).header("Cookie", cookie).header("Origin", ORIGIN)
-					.header("X-Intruvia-CSRF", "1").DELETE().build();
+			try {
+				assertEquals(EventReadResult.Outcome.UNAVAILABLE,
+						readResult(app, certificate, new EventReadArgument(true, 0, null, 1)).outcome());
+			} finally {
+				Thread.interrupted();
+			}
+			var logout = HttpRequest
+					.newBuilder(uri(app, "/session"))
+					.header("Cookie", cookie)
+					.header("Origin", ORIGIN)
+					.header("X-Intruvia-CSRF", "1")
+					.DELETE()
+					.build();
 			assertEquals(204, client.send(logout, HttpResponse.BodyHandlers.ofString()).statusCode());
 			get(client, app, cookie, "/events/snapshot", 401);
 			get(client, app, cookie, "/events?after=0", 401);
@@ -377,12 +452,24 @@ public class EventReadIT {
 	public void waitingReadsObserveAtomicPrefixRemovalAndExpiry() throws Exception {
 		var time = new java.util.concurrent.atomic.AtomicReference<>(Instant.now());
 		Clock clock = new Clock() {
-			@Override public ZoneId getZone() { return ZoneOffset.UTC; }
-			@Override public Clock withZone(ZoneId zone) { return this; }
-			@Override public Instant instant() { return time.get(); }
+			@Override
+			public ZoneId getZone() {
+				return ZoneOffset.UTC;
+			}
+
+			@Override
+			public Clock withZone(ZoneId zone) {
+				return this;
+			}
+
+			@Override
+			public Instant instant() {
+				return time.get();
+			}
 		};
-		try (var database = ViewerSessionIT.database(ORIGIN); var app = new IntruviaApplication(database.runtime, 0, clock);
-				var client = HttpClient.newHttpClient(); var executor = Executors.newFixedThreadPool(3)) {
+		try (var database = ViewerSessionIT.database(ORIGIN);
+		     var app = new IntruviaApplication(database.runtime, 0, clock); var client = HttpClient.newHttpClient();
+		     var executor = Executors.newFixedThreadPool(3)) {
 			app.start();
 			seed(app, 1, 3, 0);
 			String cookie = login(client, app, "viewer");
@@ -392,10 +479,16 @@ public class EventReadIT {
 			CountDownLatch release = new CountDownLatch(1);
 			var removal = executor.submit(() -> {
 				app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
-					try (var tx = app.agent().openTx(ctx.getCertificate(), "AtomicReadFixture", false).rollbackOnFailure()) {
+					try (var tx = app
+							.agent()
+							.openTx(ctx.getCertificate(), "AtomicReadFixture", false)
+							.rollbackOnFailure()) {
 						EventStreamLock.acquire(tx);
-						tx.streamResources(TYPE_SECURITY_EVENT).filter(event -> event.getLong(BAG_ENVELOPE, PARAM_SEQUENCE) <= 2)
-								.toList().forEach(tx::remove);
+						tx
+								.streamResources(TYPE_SECURITY_EVENT)
+								.filter(event -> event.getLong(BAG_ENVELOPE, PARAM_SEQUENCE) <= 2)
+								.toList()
+								.forEach(tx::remove);
 						new EventRepository().updateStreamState(tx, new EventStreamState("3", "2"));
 						locked.countDown();
 						await(release);
@@ -425,7 +518,9 @@ public class EventReadIT {
 				assertEquals("2", value.minAfter());
 				assertEquals(List.of("3"), value.items().stream().map(SecurityEvent::sequence).toList());
 				assertEquals(EventReadResult.Outcome.EXPIRED, page.get(10, TimeUnit.SECONDS).outcome());
-			} finally { release.countDown(); }
+			} finally {
+				release.countDown();
+			}
 			var token = cookie.substring(cookie.indexOf('=') + 1);
 			var session = handler.validate(token);
 			time.set(session.getCertificate().getLoginTime().toInstant().plusSeconds(1800));
@@ -434,16 +529,23 @@ public class EventReadIT {
 		}
 	}
 
-	private static EventReadResult readResult(IntruviaApplication app, li.strolch.privilege.model.Certificate certificate,
-			EventReadArgument argument) {
-		return app.agent().getContainer().getComponent(ServiceHandler.class).doService(certificate, new EventReadService(), argument);
+	private static EventReadResult readResult(IntruviaApplication app,
+			li.strolch.privilege.model.Certificate certificate, EventReadArgument argument) {
+		return app
+				.agent()
+				.getContainer()
+				.getComponent(ServiceHandler.class)
+				.doService(certificate, new EventReadService(), argument);
 	}
+
 	private static EventReadResult read(ServiceHandler services, li.strolch.privilege.model.Certificate certificate,
 			boolean snapshot, long after, Long through, int limit) {
-		var result = services.doService(certificate, new EventReadService(), new EventReadArgument(snapshot, after, through, limit));
+		var result = services.doService(certificate, new EventReadService(),
+				new EventReadArgument(snapshot, after, through, limit));
 		assertEquals(result.getMessage(), EventReadResult.Outcome.OK, result.outcome());
 		return result;
 	}
+
 	private static void seedMetrics(IntruviaApplication app) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "MetricsFixture", false).rollbackOnFailure()) {
@@ -454,12 +556,15 @@ public class EventReadIT {
 						null, null, null, null, null);
 				var missing = new SecurityEvent.Geo(GeoStatus.NOT_FOUND, null, null, null, null, null, null, null, null,
 						null, null, null);
-				repository.addEvent(tx, new Fail2banEvent(UUID.randomUUID(), now.minusSeconds(120), "198.51.100.10", "sshd", 2)
-						.toEvent("server-a", UUID.randomUUID(), 1, now, found));
-				repository.addEvent(tx, new Fail2banEvent(UUID.randomUUID(), now.minusSeconds(60), "198.51.100.10", "sshd", 3)
-						.toEvent("server-a", UUID.randomUUID(), 2, now, found));
-				repository.addEvent(tx, new Fail2banEvent(UUID.randomUUID(), now.minusSeconds(20), "198.51.100.11", "web", 1)
-						.toEvent("server-b", UUID.randomUUID(), 3, now, missing));
+				repository.addEvent(tx,
+						new Fail2banEvent(UUID.randomUUID(), now.minusSeconds(120), "198.51.100.10", "sshd", 2).toEvent(
+								"server-a", UUID.randomUUID(), 1, now, found));
+				repository.addEvent(tx,
+						new Fail2banEvent(UUID.randomUUID(), now.minusSeconds(60), "198.51.100.10", "sshd", 3).toEvent(
+								"server-a", UUID.randomUUID(), 2, now, found));
+				repository.addEvent(tx,
+						new Fail2banEvent(UUID.randomUUID(), now.minusSeconds(20), "198.51.100.11", "web", 1).toEvent(
+								"server-b", UUID.randomUUID(), 3, now, missing));
 				repository.updateStreamState(tx, new EventStreamState("3", "0"));
 				tx.commitOnClose();
 			}
@@ -471,23 +576,29 @@ public class EventReadIT {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "ReadFixture", false).rollbackOnFailure()) {
 				EventStreamLock.acquire(tx);
 				var repository = new EventRepository();
-				for (long sequence = first;; sequence++) {
-					var payload = new Fail2banEvent(UUID.randomUUID(), Instant.now(), "2001:db8::1", "<script>plain</script>", null);
-					var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null, null, null, null);
-					repository.addEvent(tx, payload.toEvent("server-a", UUID.randomUUID(), sequence, Instant.now(), geo));
-					if (sequence == last) break;
+				for (long sequence = first; ; sequence++) {
+					var payload = new Fail2banEvent(UUID.randomUUID(), Instant.now(), "2001:db8::1",
+							"<script>plain</script>", null);
+					var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null,
+							null, null, null, null);
+					repository.addEvent(tx,
+							payload.toEvent("server-a", UUID.randomUUID(), sequence, Instant.now(), geo));
+					if (sequence == last)
+						break;
 				}
 				repository.updateStreamState(tx, new EventStreamState(Long.toString(last), Long.toString(minimum)));
 				tx.commitOnClose();
 			}
 		});
 	}
+
 	private static void seedIpSearch(IntruviaApplication app) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "IpSearchFixture", false).rollbackOnFailure()) {
 				EventStreamLock.acquire(tx);
 				var repository = new EventRepository();
-				var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null, null, null, null);
+				var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null,
+						null, null, null);
 				for (long sequence = 1; sequence <= 1005; sequence++) {
 					String ip = switch ((int) sequence) {
 						case 1 -> "198.51.100.1";
@@ -496,19 +607,22 @@ public class EventReadIT {
 						default -> "192.0.2.1";
 					};
 					var payload = new Fail2banEvent(UUID.randomUUID(), Instant.now(), ip, "<script>plain</script>", 1);
-					repository.addEvent(tx, payload.toEvent("server-a", UUID.randomUUID(), sequence, Instant.now(), geo));
+					repository.addEvent(tx,
+							payload.toEvent("server-a", UUID.randomUUID(), sequence, Instant.now(), geo));
 				}
 				repository.updateStreamState(tx, new EventStreamState("1005", "0"));
 				tx.commitOnClose();
 			}
 		});
 	}
+
 	private static void seedMachineSearch(IntruviaApplication app) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "MachineSearchFixture", false).rollbackOnFailure()) {
 				EventStreamLock.acquire(tx);
 				var repository = new EventRepository();
-				var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null, null, null, null);
+				var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null,
+						null, null, null);
 				for (long sequence = 1; sequence <= 1005; sequence++) {
 					Instant now = Instant.now();
 					String machine = switch ((int) sequence) {
@@ -526,14 +640,19 @@ public class EventReadIT {
 			}
 		});
 	}
+
 	private static void seedMachineEvent(IntruviaApplication app, long sequence, String instanceId) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
-			try (var tx = app.agent().openTx(ctx.getCertificate(), "MachineSearchLaterEvent", false).rollbackOnFailure()) {
+			try (var tx = app
+					.agent()
+					.openTx(ctx.getCertificate(), "MachineSearchLaterEvent", false)
+					.rollbackOnFailure()) {
 				EventStreamLock.acquire(tx);
 				var repository = new EventRepository();
 				var state = repository.streamState(tx);
 				var now = Instant.now();
-				var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null, null, null, null);
+				var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null,
+						null, null, null);
 				var payload = new CrowdSecEvent(sequence, now, "198.51.100.1", "crowdsecurity/test");
 				repository.addEvent(tx, payload.toEvent(instanceId, UUID.randomUUID(), sequence, now, geo));
 				repository.updateStreamState(tx, new EventStreamState(Long.toString(sequence), state.minAfter()));
@@ -541,42 +660,74 @@ public class EventReadIT {
 			}
 		});
 	}
-	/** Test-only prefix deletion under the production lock; automatic retention is task 013. */
+
+	/**
+	 * Test-only prefix deletion under the production lock; automatic retention is task 013.
+	 */
 	private static void prune(IntruviaApplication app, long through) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "ReadPruningFixture", false).rollbackOnFailure()) {
 				EventStreamLock.acquire(tx);
 				var repository = new EventRepository();
 				var state = repository.streamState(tx);
-				tx.streamResources(TYPE_SECURITY_EVENT).filter(event -> event.getLong(BAG_ENVELOPE, PARAM_SEQUENCE) <= through)
-						.toList().forEach(tx::remove);
-				repository.updateStreamState(tx, new EventStreamState(state.lastCommittedSequence(), Long.toString(through)));
+				tx
+						.streamResources(TYPE_SECURITY_EVENT)
+						.filter(event -> event.getLong(BAG_ENVELOPE, PARAM_SEQUENCE) <= through)
+						.toList()
+						.forEach(tx::remove);
+				repository.updateStreamState(tx,
+						new EventStreamState(state.lastCommittedSequence(), Long.toString(through)));
 				tx.commitOnClose();
 			}
 		});
 	}
+
 	private static void await(CyclicBarrier barrier) {
-		try { barrier.await(10, TimeUnit.SECONDS); }
-		catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new AssertionError(e); }
-		catch (BrokenBarrierException | TimeoutException e) { throw new AssertionError(e); }
+		try {
+			barrier.await(10, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new AssertionError(e);
+		} catch (BrokenBarrierException | TimeoutException e) {
+			throw new AssertionError(e);
+		}
 	}
+
 	private static void await(CountDownLatch latch) {
-		try { assertTrue(latch.await(20, TimeUnit.SECONDS)); }
-		catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new AssertionError(e); }
+		try {
+			assertTrue(latch.await(20, TimeUnit.SECONDS));
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new AssertionError(e);
+		}
 	}
+
 	private static URI uri(IntruviaApplication app, String path) {
 		return URI.create("http://127.0.0.1:" + app.port() + "/api/v1" + path);
 	}
+
 	private static String login(HttpClient client, IntruviaApplication app, String username) throws Exception {
-		var request = HttpRequest.newBuilder(uri(app, "/session")).header("Origin", ORIGIN).header("X-Intruvia-CSRF", "1")
-				.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(
-						"{\"username\":\"" + username + "\",\"password\":\"viewer-test-password\"}")).build();
+		var request = HttpRequest
+				.newBuilder(uri(app, "/session"))
+				.header("Origin", ORIGIN)
+				.header("X-Intruvia-CSRF", "1")
+				.header("Content-Type", "application/json")
+				.POST(HttpRequest.BodyPublishers.ofString(
+						"{\"username\":\"" + username + "\",\"password\":\"viewer-test-password\"}"))
+				.build();
 		var response = client.send(request, HttpResponse.BodyHandlers.ofString());
 		assertEquals(response.body(), 200, response.statusCode());
 		return response.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
 	}
-	private static JsonObject get(HttpClient client, IntruviaApplication app, String cookie, String path, int status) throws Exception {
-		var request = HttpRequest.newBuilder(uri(app, path)).header("Cookie", cookie).timeout(Duration.ofSeconds(10)).GET().build();
+
+	private static JsonObject get(HttpClient client, IntruviaApplication app, String cookie, String path, int status)
+			throws Exception {
+		var request = HttpRequest
+				.newBuilder(uri(app, path))
+				.header("Cookie", cookie)
+				.timeout(Duration.ofSeconds(10))
+				.GET()
+				.build();
 		var response = client.send(request, HttpResponse.BodyHandlers.ofString());
 		assertEquals(response.body(), status, response.statusCode());
 		assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
@@ -589,24 +740,28 @@ public class EventReadIT {
 		}
 		return json;
 	}
+
 	private static void assertString(JsonObject json, String key, String expected) {
 		assertTrue(json.getAsJsonPrimitive(key).isString());
 		assertEquals(expected, json.get(key).getAsString());
 	}
+
 	private static void assertSequences(JsonObject json, long first, long last) {
 		var items = json.getAsJsonArray("items");
 		assertEquals(last - first + 1, items.size());
 		for (int i = 0; i < items.size(); i++) {
 			var event = items.get(i).getAsJsonObject();
 			assertString(event, "sequence", Long.toString(first + i));
-			assertEquals(Set.of("schemaVersion", "id", "sequence", "source", "category", "action", "occurredAt", "receivedAt",
-					"subject", "observer", "attributes", "geo"), event.keySet());
+			assertEquals(Set.of("schemaVersion", "id", "sequence", "source", "category", "action", "occurredAt",
+					"receivedAt", "subject", "observer", "attributes", "geo"), event.keySet());
 			assertEquals(1, event.get("schemaVersion").getAsInt());
 			assertEquals("2001:db8::1", event.getAsJsonObject("subject").get("ip").getAsString());
 			assertTrue(event.getAsJsonObject("geo").get("latitude").isJsonNull());
-			assertEquals("<script>plain</script>", event.getAsJsonObject("attributes").getAsJsonObject("fail2ban").get("jail").getAsString());
+			assertEquals("<script>plain</script>",
+					event.getAsJsonObject("attributes").getAsJsonObject("fail2ban").get("jail").getAsString());
 		}
 	}
+
 	private static void assertMachineSequences(JsonObject json, long first, long last) {
 		var items = json.getAsJsonArray("items");
 		assertEquals(last - first + 1, items.size());

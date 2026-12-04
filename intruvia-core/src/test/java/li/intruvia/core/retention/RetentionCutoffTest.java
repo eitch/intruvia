@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.retention;
 
+import org.junit.Test;
+
 import java.time.Instant;
 import java.util.List;
-import org.junit.Test;
+
 import static org.junit.Assert.assertEquals;
 
 public class RetentionCutoffTest {

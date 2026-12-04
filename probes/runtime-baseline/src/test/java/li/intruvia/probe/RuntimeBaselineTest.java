@@ -57,7 +57,9 @@ public class RuntimeBaselineTest {
 		ServletContextHandler context = new ServletContextHandler();
 		context.setContextPath("/");
 		server.setHandler(context);
-		ResourceConfig resources = new ResourceConfig().property("jersey.config.server.wadl.disableWadl", true).register(ProbeResource.class);
+		ResourceConfig resources = new ResourceConfig()
+				.property("jersey.config.server.wadl.disableWadl", true)
+				.register(ProbeResource.class);
 		context.addServlet(new ServletHolder(new ServletContainer(resources)), "/rest/*");
 		JakartaWebSocketServletContainerInitializer.configure(context,
 				(servletContext, container) -> container.addEndpoint(ProbeSocket.class));
@@ -70,13 +72,16 @@ public class RuntimeBaselineTest {
 			logger.info("PROBE Strolch STARTED; Jetty STARTED on loopback ephemeral port");
 			try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
 				URI rest = URI.create("http://127.0.0.1:" + connector.getLocalPort() + "/rest/probe");
-				HttpResponse<String> response = client.send(HttpRequest.newBuilder(rest).timeout(Duration.ofSeconds(5)).build(),
+				HttpResponse<String> response = client.send(
+						HttpRequest.newBuilder(rest).timeout(Duration.ofSeconds(5)).build(),
 						HttpResponse.BodyHandlers.ofString());
 				assertEquals(200, response.statusCode());
 				assertEquals("jakarta-rest-ok", response.body());
 				logger.info("PROBE JAX-RS HTTP 200 and expected body");
 				SocketListener listener = new SocketListener();
-				WebSocket socket = client.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(5))
+				WebSocket socket = client
+						.newWebSocketBuilder()
+						.connectTimeout(Duration.ofSeconds(5))
 						.buildAsync(URI.create("ws://127.0.0.1:" + connector.getLocalPort() + "/socket"), listener)
 						.get(5, TimeUnit.SECONDS);
 				try {
@@ -114,7 +119,8 @@ public class RuntimeBaselineTest {
 			assertTrue(api.getName().startsWith("jakarta."));
 			logger.info("PROBE API {} from {}", api.getName(), api.getProtectionDomain().getCodeSource().getLocation());
 		}
-		for (String legacy : new String[]{"javax.ws.rs.core.Application", "javax.servlet.Servlet", "javax.websocket.Session"}) {
+		for (String legacy : new String[]{"javax.ws.rs.core.Application", "javax.servlet.Servlet",
+				"javax.websocket.Session"}) {
 			assertThrows(ClassNotFoundException.class, () -> Class.forName(legacy));
 		}
 		assertTrue(new org.postgresql.Driver().acceptsURL("jdbc:postgresql://localhost/probe"));

@@ -10,7 +10,8 @@ ledger](./INTRUVIA_BACKLOG_STATUS.md) track requirements and progress.
 ## Deployment
 
 Follow the [deployment and recovery guide](./DEPLOYMENT.md) for Compose or standalone deployment, credentials, backups,
-and recovery. The [release procedure](./RELEASE.md) describes how to prepare an image, administrator bundle, Git tag, and
+and recovery. The [release procedure](./RELEASE.md) describes how to prepare an image, administrator bundle, Git tag,
+and
 GitHub release.
 
 The separate [GitHub source-release procedure](./GITHUB_RELEASE.md) remains available for a source-only release and
@@ -47,8 +48,8 @@ See [runner details](./TASK_RUNNER.md) and the official
 
 ## License
 
-Intruvia is licensed under the GNU Affero General Public License, version 3.0
-(SPDX: `AGPL-3.0-only`). See [LICENSE](../LICENSE) for the full terms.
+Intruvia is licensed under the GNU Affero General Public License, version 3.0 (SPDX: `AGPL-3.0-only`).
+See [LICENSE](../LICENSE) for the full terms.
 Third-party components retain their respective licenses.
 
 ## Verified runtime baseline
@@ -100,8 +101,10 @@ the same release coordinate, use a fresh local repository for provenance checks,
 example `scripts/verify-postgresql.sh -Dmaven.repo.local=/path/to/empty/repository`;
 a version string alone does not guarantee that cached bytes came from the release repo.
 
-`mvn verify` requires a disposable PostgreSQL service. `scripts/verify-postgresql.sh` starts a loopback Docker PostgreSQL
-container, runs `mvn -B clean verify`, and removes the container on exit. Each test provisions and drops a unique database.
+`mvn verify` requires a disposable PostgreSQL service. `scripts/verify-postgresql.sh` starts a loopback Docker
+PostgreSQL
+container, runs `mvn -B clean verify`, and removes the container on exit. Each test provisions and drops a unique
+database.
 
 Docker and Java 25 must already be installed. The default image is `postgres:18-bookworm`; set
 `INTRUVIA_TEST_POSTGRES_IMAGE` to a local image or immutable digest when needed. Alternatively, supply
@@ -122,7 +125,8 @@ See the [v1 API schema](./api/v1.schema.json) and [complete synthetic fixture](.
 Sequences are decimal strings on the wire; absent coordinates remain null. The fixture uses a documentation IPv6 address
 with invented geography solely for serialization tests; real ingestion classifies that address as NON_PUBLIC.
 
-The ingestion HTTP endpoint is available below. Run `scripts/verify-postgresql.sh` with Java 25 to verify JSON and Strolch
+The ingestion HTTP endpoint is available below. Run `scripts/verify-postgresql.sh` with Java 25 to verify JSON and
+Strolch
 XML round trips, including IPv6, partial locations and 64-bit sequence precision.
 
 ## Machine ingestion credentials
@@ -136,7 +140,8 @@ The authenticated Strolch username maps to a stable server identity; callers can
 Revocation, expiry and disabled-user state are checked for cached PATs, without an Intruvia restart. No public
 token-administration endpoint is exposed.
 
-See the [administrator guide](./DEPLOYMENT.md#manage-viewer-users-machines-and-tokens) for provisioning and rotation, and
+See the [administrator guide](./DEPLOYMENT.md#manage-viewer-users-machines-and-tokens) for provisioning and rotation,
+and
 the [architecture guide](./ARCHITECTURE.md#event-flow) for the high-level authentication and ingestion flow.
 
 The pinned Strolch release includes the upstream PAT persistence fixes. Use the
@@ -163,7 +168,8 @@ mvn -B -pl intruvia-rest -am clean test
 
 ## Local GeoIP enrichment
 
-GeoIP enrichment uses a lifecycle-managed reader for a locally supplied MaxMind City database. Missing or unreadable data
+GeoIP enrichment uses a lifecycle-managed reader for a locally supplied MaxMind City database. Missing or unreadable
+data
 leaves GeoIP degraded (`UNAVAILABLE`) while the application starts; private/reserved addresses yield `NON_PUBLIC`, and
 missing records and lookup failures have distinct statuses.
 
@@ -173,9 +179,11 @@ not a person's physical location.
 See the [administrator guide](./DEPLOYMENT.md#geoip-fail2ban-and-retention) for provisioning and updates, and the
 [architecture guide](./ARCHITECTURE.md#event-flow) for where enrichment occurs in ingestion.
 
-Administrators can inspect the live component snapshot in **Administration → GeoIP** or request `GET /api/v1/admin/geoip`
+Administrators can inspect the live component snapshot in **Administration → GeoIP** or request
+`GET /api/v1/admin/geoip`
 with an administrator viewer session. The response is uncached and includes edition/description, IP and node metadata,
-known network count, build/load timestamps, age and stale threshold, update interval/failure state/time, and lookup counts
+known network count, build/load timestamps, age and stale threshold, update interval/failure state/time, and lookup
+counts
 by `GeoStatus`.
 
 It does not expose database paths or exception details; the existing operator-only `/api/v1/diagnostics` contract is
@@ -186,7 +194,8 @@ The browser requests status independently when the GeoIP tab is selected and can
 
 ## Atomic ingestion service
 
-Validated Fail2ban events are processed by a Strolch service. Application code invokes a fresh `IngestService` through the
+Validated Fail2ban events are processed by a Strolch service. Application code invokes a fresh `IngestService` through
+the
 registered `ServiceHandler`, using the producer's framework certificate and the protected identity mapping.
 
 It requires `event:ingest`; identity comes from the certificate username. GeoIP runs before the write transaction, and
@@ -246,7 +255,8 @@ The same-origin client logs in with `POST /api/v1/session`, JSON `{username,pass
 and `X-Intruvia-CSRF: 1`; the browser sends Origin. `GET /api/v1/session` checks the cookie session.
 
 `DELETE /api/v1/session` logs out with the same CSRF header and Origin. Both login and session checks return only
-`{username}`. Sessions expire after at most 30 minutes by default, and logout invalidates the shared REST/future WebSocket
+`{username}`. Sessions expire after at most 30 minutes by default, and logout invalidates the shared REST/future
+WebSocket
 validator immediately.
 
 Authorization headers and machine PATs cannot authenticate viewer routes.
@@ -288,16 +298,17 @@ containing totals, top IP/country/city/jail/server rankings, GeoIP outcome count
 The route requires the same viewer cookie and `event:read` privilege as the event snapshot. Invalid parameters return
 `400`; unavailable reads return `503`.
 
-
 ## Bounded event retention
 
 Events are retained for 30 days from ingestion, with a maximum of 100,000 events. A daily sweep removes expired events;
 new ingestion also prunes the oldest prefix when needed.
 
-Snapshot `minAfter` advances atomically with removal. History below that cursor returns `410 resync_required`; load a fresh
+Snapshot `minAfter` advances atomically with removal. History below that cursor returns `410 resync_required`; load a
+fresh
 snapshot.
 
-Receipts remain independently for at least 30 days, so an identical retry can still return the original ID/sequence after
+Receipts remain independently for at least 30 days, so an identical retry can still return the original ID/sequence
+after
 its event is pruned. Receipt storage is capped at 1,000,000 records.
 
 When no slot remains after expiry cleanup, new ingestion returns `429` with `error.code=receipt_capacity` and
@@ -310,10 +321,10 @@ Receipt lifetime cannot be less than 30 days. See the [administrator guide](./DE
 for runtime setup, and [retention settings and cleanup behavior](./architecture/event-retention.md).
 Run the full PostgreSQL suite with Java 25 and `scripts/verify-postgresql.sh`.
 
-
 ## Ordered live event stream
 
-After loading the viewer snapshot, connect a same-origin browser WebSocket to `/api/v1/events/stream?after=<snapshot.cursor>`
+After loading the viewer snapshot, connect a same-origin browser WebSocket to
+`/api/v1/events/stream?after=<snapshot.cursor>`
 using its viewer session cookie. Use WSS through the TLS reverse proxy.
 
 The server requires the exact configured viewer Origin and `event:read`; machine PATs and Authorization headers are
@@ -342,13 +353,15 @@ Live browser highlighting and automatic recovery are available below.
 Open `/` on the configured viewer origin and sign in with a provisioned Viewer account. The map and keyboard-accessible
 recent list show a rolling window of at most 1000 events.
 
-Use **Refresh snapshot** to update it, **Event details** for full metadata, and **Show on map** for mapped events. Logout
+Use **Refresh snapshot** to update it, **Event details** for full metadata, and **Show on map** for mapped events.
+Logout
 clears the displayed events.
 
 Existing sessions are restored after reload; expired sessions return to login on the next read. Counts describe the
 visible window, not all-time activity.
 
-Initial snapshots have no live pulses. After loading a snapshot, the page connects its authenticated live stream. Each new
+Initial snapshots have no live pulses. After loading a snapshot, the page connects its authenticated live stream. Each
+new
 mapped event gets an independent three-second pulse; shared locations show a count and concentric/staggered rings.
 
 With reduced motion, the indication is a static high-contrast halo. New list rows highlight for three seconds, including
@@ -387,7 +400,8 @@ callbacks notify; unban/start/stop do not. See the
 **Delivery is best effort: events can be lost after three attempts within 15 seconds during outages. There is no
 persistent offline queue.** Failed notification does not fail the normal ban action.
 
-TLS certificates are verified, and retries reuse the same event UUID/timestamp and JSON bytes. Tokens stay in the private
+TLS certificates are verified, and retries reuse the same event UUID/timestamp and JSON bytes. Tokens stay in the
+private
 file.
 
 ## Runtime health and operator diagnostics
@@ -437,7 +451,10 @@ The notification helper does not promise delivery through a long producer outage
 
 ### Historical capacity verification
 
-The optional [capacity suite](./verification/README.md#suites) runs through `bash docs/verification/run-browser-regressions.sh capacity`. It exercises two server identities and browser contexts against disposable PostgreSQL, with 100,000 retained events, a five-minute 10 events/second workload, and a concurrent 100-event burst.
+The optional [capacity suite](./verification/README.md#suites) runs through
+`bash docs/verification/run-browser-regressions.sh capacity`. It exercises two server identities and browser contexts
+against disposable PostgreSQL, with 100,000 retained events, a five-minute 10 events/second workload, and a concurrent
+100-event burst.
 
 The suite is resource-intensive and is not included in the default browser run. In the recorded run, all 3,100 events
 committed and appeared; combined-workload p95 was 951/961 ms and receipt-to-frame p95 was 29 ms.
@@ -448,6 +465,7 @@ The test used environment-mode pool defaults of 10 connections, 30,000 ms acquis
 XML-credential runtimes use their XML pool settings; the template's 3,000 ms acquisition budget rejected requests during
 an earlier concurrent burst.
 
-See the [administrator guide](./DEPLOYMENT.md) and [runtime operations reference](./architecture/runtime-configuration.md)
+See the [administrator guide](./DEPLOYMENT.md)
+and [runtime operations reference](./architecture/runtime-configuration.md)
 for current configuration. Detailed generated reports and screenshots were removed after production verification; the
 status ledger retains the historical findings and limitations.

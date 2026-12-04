@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.ingest;
 
+import li.intruvia.core.model.SecurityEvent;
+
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -12,9 +14,9 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.UUID;
 
-import li.intruvia.core.model.SecurityEvent;
-
-/** A normalized IP-scoped CrowdSec alert; arbitrary alert metadata is deliberately discarded. */
+/**
+ * A normalized IP-scoped CrowdSec alert; arbitrary alert metadata is deliberately discarded.
+ */
 public record CrowdSecEvent(Long alertId, Instant occurredAt, String ip, String scenario) implements IngestEvent {
 	public CrowdSecEvent {
 		Objects.requireNonNull(occurredAt);
@@ -24,9 +26,12 @@ public record CrowdSecEvent(Long alertId, Instant occurredAt, String ip, String 
 	}
 
 	public static CrowdSecEvent normalize(Long alertId, String startAt, String scope, String ip, String scenario) {
-		if (alertId != null && alertId <= 0 || !"Ip".equals(scope) || startAt == null || !startAt.matches(
-				"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})") ||
-				!validScenario(scenario))
+		if (alertId != null && alertId <= 0
+				|| !"Ip".equals(scope)
+				|| startAt == null
+				|| !startAt.matches(
+				"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})")
+				|| !validScenario(scenario))
 			throw new InvalidEventException(false);
 		try {
 			return new CrowdSecEvent(alertId, OffsetDateTime.parse(startAt).toInstant(), ip, scenario);
@@ -37,15 +42,20 @@ public record CrowdSecEvent(Long alertId, Instant occurredAt, String ip, String 
 
 	@Override
 	public UUID eventId() {
-		return this.alertId == null ? uuid("intruvia.crowdsec.fallback.v1", this.occurredAt.toString(), this.ip, this.scenario) :
-			uuid("intruvia.crowdsec.alert.v1", this.alertId.toString());
+		return this.alertId == null ?
+				uuid("intruvia.crowdsec.fallback.v1", this.occurredAt.toString(), this.ip, this.scenario) :
+				uuid("intruvia.crowdsec.alert.v1", this.alertId.toString());
 	}
 
-	/** SHA-256 over versioned, length-prefixed normalized fields. */
+	/**
+	 * SHA-256 over versioned, length-prefixed normalized fields.
+	 */
 	@Override
 	public String payloadDigest() {
-		return HexFormat.of().formatHex(digest("intruvia.crowdsec.v1", this.alertId == null ? null : this.alertId.toString(),
-				this.occurredAt.toString(), "alert", this.ip, this.scenario));
+		return HexFormat
+				.of()
+				.formatHex(digest("intruvia.crowdsec.v1", this.alertId == null ? null : this.alertId.toString(),
+						this.occurredAt.toString(), "alert", this.ip, this.scenario));
 	}
 
 	@Override
@@ -60,8 +70,10 @@ public record CrowdSecEvent(Long alertId, Instant occurredAt, String ip, String 
 	}
 
 	private static boolean validScenario(String value) {
-		return value != null && !value.isBlank() && value.codePointCount(0, value.length()) <= 128 &&
-				value.codePoints().noneMatch(character -> Character.isISOControl(character) || character >= 0xd800 && character <= 0xdfff);
+		return value != null && !value.isBlank() && value.codePointCount(0, value.length()) <= 128 && value
+				.codePoints()
+				.noneMatch(
+						character -> Character.isISOControl(character) || character >= 0xd800 && character <= 0xdfff);
 	}
 
 	private static UUID uuid(String... fields) {

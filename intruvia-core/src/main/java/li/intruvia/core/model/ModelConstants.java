@@ -2,7 +2,9 @@
 package li.intruvia.core.model;
 
 public final class ModelConstants {
-	private ModelConstants() {}
+	private ModelConstants() {
+	}
+
 	public static final String STREAM_ID = "event-stream";
 	public static final String TYPE_SECURITY_EVENT = "SecurityEvent";
 	public static final String TYPE_INGEST_RECEIPT = "IngestReceipt";

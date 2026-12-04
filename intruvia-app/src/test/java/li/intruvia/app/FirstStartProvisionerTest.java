@@ -17,7 +17,8 @@ import static org.junit.Assert.*;
 
 public class FirstStartProvisionerTest {
 	private static final String CANARY = "legacy-viewer-test-canary";
-	@Rule public TemporaryFolder temporary = new TemporaryFolder();
+	@Rule
+	public TemporaryFolder temporary = new TemporaryFolder();
 
 	@Test
 	public void acceptsExactHttpAndHttpsOrigins() {
@@ -25,8 +26,9 @@ public class FirstStartProvisionerTest {
 		FirstStartProvisioner.validateOrigin("https://localhost:8443");
 		FirstStartProvisioner.validateOrigin("http://localhost:8080");
 		FirstStartProvisioner.validateOrigin("http://intruvia.example.org:8080");
-		for (String origin : new String[]{null, "", "ftp://localhost", "https://example.org/", "https://example.org?x=1",
-				"https://user@example.org", "https://example.org:0", "https://*.example.org"})
+		for (String origin : new String[]{null, "", "ftp://localhost", "https://example.org/",
+				"https://example.org?x=1", "https://user@example.org", "https://example.org:0",
+				"https://*.example.org"})
 			assertThrows(ConfigurationFailure.class, () -> FirstStartProvisioner.validateOrigin(origin));
 	}
 
@@ -58,15 +60,17 @@ public class FirstStartProvisionerTest {
 		Path password = password(secrets);
 		Path invalidOrigin = directory("invalid-origin");
 		try (var lock = RuntimeLock.acquire(invalidOrigin)) {
-			var failure = assertThrows(StartupFailure.class, () -> FirstStartProvisioner.ensureInitialized(lock, invalidOrigin,
-					Path.of("unused-templates"), "http://" + CANARY + "@intruvia.example.org", Map.of(), Path.of("unused.jar")));
+			var failure = assertThrows(StartupFailure.class,
+					() -> FirstStartProvisioner.ensureInitialized(lock, invalidOrigin, Path.of("unused-templates"),
+							"http://" + CANARY + "@intruvia.example.org", Map.of(), Path.of("unused.jar")));
 			assertEquals("public origin validation", failure.stage());
 			assertTrue(failure.getMessage(), failure.getMessage().contains("INTRUVIA_PUBLIC_ORIGIN"));
 			assertFalse(failure.getMessage().contains(CANARY));
 		}
 		assertFalse(Files.exists(invalidOrigin.resolve(FirstStartProvisioner.INITIALIZING)));
 		assertEquals(CANARY, Files.readString(password));
-		var invalid = assertThrows(ConfigurationFailure.class, () -> FirstStartProvisioner.validateOrigin("https://example.org/path"));
+		var invalid = assertThrows(ConfigurationFailure.class,
+				() -> FirstStartProvisioner.validateOrigin("https://example.org/path"));
 		assertTrue(invalid.getMessage().contains("HTTP or HTTPS"));
 		char[] generated = FirstStartProvisioner.generateInitialPassword();
 		try {
@@ -84,7 +88,8 @@ public class FirstStartProvisionerTest {
 		System.setProperty("intruvia.log.dir", logs.toString());
 		try {
 			var failure = new StartupFailure("database empty-state verification",
-					new ConfigurationFailure("Unable to verify PostgreSQL database safety", new IllegalStateException(CANARY)));
+					new ConfigurationFailure("Unable to verify PostgreSQL database safety",
+							new IllegalStateException(CANARY)));
 			var trace = new StringWriter();
 			failure.printStackTrace(new PrintWriter(trace));
 			assertNull(failure.getCause());
@@ -100,8 +105,10 @@ public class FirstStartProvisionerTest {
 			assertEquals(1, contents.split(" ERROR stage=", -1).length - 1);
 			assertEquals(RuntimeLock.FILE_PERMISSIONS, Files.getPosixFilePermissions(log));
 		} finally {
-			if (previous == null) System.clearProperty("intruvia.log.dir");
-			else System.setProperty("intruvia.log.dir", previous);
+			if (previous == null)
+				System.clearProperty("intruvia.log.dir");
+			else
+				System.setProperty("intruvia.log.dir", previous);
 		}
 	}
 
@@ -109,7 +116,8 @@ public class FirstStartProvisionerTest {
 	public void startupFailureRetainsSpecificSafeNestedDiagnostic() {
 		var nested = new ConfigurationFailure("Schema bootstrap process exited before readiness with status 1",
 				new IllegalStateException(CANARY));
-		var failure = new StartupFailure("PostgreSQL schema bootstrap", new ConfigurationFailure("Schema bootstrap failed", nested));
+		var failure = new StartupFailure("PostgreSQL schema bootstrap",
+				new ConfigurationFailure("Schema bootstrap failed", nested));
 		assertTrue(failure.getMessage().contains("exited before readiness"));
 		assertFalse(failure.getMessage().contains(CANARY));
 	}
@@ -119,7 +127,8 @@ public class FirstStartProvisionerTest {
 		String original = "<Users><User userId=\"viewer\" username=\"viewer\" password=\"old-hash\">"
 				+ "<Roles><Role>Viewer</Role></Roles></User><User userId=\"operator\" username=\"operator\" "
 				+ "password=\"keep-hash\"><Name>System &amp; Operations</Name></User></Users>";
-		byte[] replacement = FirstStartProvisioner.replaceViewerPassword(original.getBytes(StandardCharsets.UTF_8), "new&hash");
+		byte[] replacement = FirstStartProvisioner.replaceViewerPassword(original.getBytes(StandardCharsets.UTF_8),
+				"new&hash");
 		String serialized = new String(replacement, StandardCharsets.UTF_8);
 		assertTrue(serialized.contains("password=\"new&amp;hash\""));
 		var users = ProvisioningFiles.xml(replacement).getElementsByTagName("User");
@@ -133,10 +142,12 @@ public class FirstStartProvisionerTest {
 		Path templates = temporary.newFolder("templates").toPath();
 		Path config = Files.createDirectory(templates.resolve("config"));
 		for (String value : new String[]{null, "false"}) {
-			String persistenceParameter = value == null ? "" : "<Parameter name=\"persistSessions\" value=\"" + value + "\"/>";
+			String persistenceParameter = value == null ? "" :
+					"<Parameter name=\"persistSessions\" value=\"" + value + "\"/>";
 			Files.writeString(config.resolve("PrivilegeConfig.xml.example"),
 					"<Privilege><Container><Parameters><Parameter name=\"secretKey\" value=\"CHANGE-ME\"/>"
-							+ "<Parameter name=\"secretSalt\" value=\"CHANGE-ME\"/>" + persistenceParameter
+							+ "<Parameter name=\"secretSalt\" value=\"CHANGE-ME\"/>"
+							+ persistenceParameter
 							+ "</Parameters></Container></Privilege>");
 			var provisioned = ProvisioningFiles.xml(FirstStartProvisioner.privilegeConfig(templates));
 			var parameters = provisioned.getElementsByTagName("Parameter");
@@ -154,28 +165,34 @@ public class FirstStartProvisionerTest {
 
 	@Test
 	public void rejectsMissingAmbiguousOrMalformedViewerRecords() {
-		byte[] missing = "<Users><User userId=\"operator\" username=\"operator\" password=\"hash\"/></Users>"
-				.getBytes(StandardCharsets.UTF_8);
-		byte[] ambiguous = ("<Users><User userId=\"viewer\" username=\"viewer\" password=\"a\"/>"
-				+ "<User userId=\"viewer\" username=\"viewer\" password=\"b\"/></Users>")
-				.getBytes(StandardCharsets.UTF_8);
-		byte[] malformed = "<Users><User userId=\"viewer\" username=\"other\" password=\"a\"/></Users>"
-				.getBytes(StandardCharsets.UTF_8);
-		assertThrows(ConfigurationFailure.class, () -> FirstStartProvisioner.replaceViewerPassword(missing, "new-hash"));
-		assertThrows(ConfigurationFailure.class, () -> FirstStartProvisioner.replaceViewerPassword(ambiguous, "new-hash"));
-		assertThrows(ConfigurationFailure.class, () -> FirstStartProvisioner.replaceViewerPassword(malformed, "new-hash"));
+		byte[] missing = "<Users><User userId=\"operator\" username=\"operator\" password=\"hash\"/></Users>".getBytes(
+				StandardCharsets.UTF_8);
+		byte[] ambiguous = (
+				"<Users><User userId=\"viewer\" username=\"viewer\" password=\"a\"/>"
+						+ "<User userId=\"viewer\" username=\"viewer\" password=\"b\"/></Users>").getBytes(
+				StandardCharsets.UTF_8);
+		byte[] malformed = "<Users><User userId=\"viewer\" username=\"other\" password=\"a\"/></Users>".getBytes(
+				StandardCharsets.UTF_8);
+		assertThrows(ConfigurationFailure.class,
+				() -> FirstStartProvisioner.replaceViewerPassword(missing, "new-hash"));
+		assertThrows(ConfigurationFailure.class,
+				() -> FirstStartProvisioner.replaceViewerPassword(ambiguous, "new-hash"));
+		assertThrows(ConfigurationFailure.class,
+				() -> FirstStartProvisioner.replaceViewerPassword(malformed, "new-hash"));
 	}
 
 	@Test
 	public void refusesExternalXmlEntities() {
-		byte[] xml = "<!DOCTYPE x [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]><x>&xxe;</x>".getBytes(StandardCharsets.UTF_8);
+		byte[] xml = "<!DOCTYPE x [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]><x>&xxe;</x>".getBytes(
+				StandardCharsets.UTF_8);
 		assertThrows(Exception.class, () -> ProvisioningFiles.xml(xml));
 	}
 
 	private void rejected(Path runtime, String origin) throws Exception {
 		try (var lock = RuntimeLock.acquire(runtime)) {
-			var failure = assertThrows(ConfigurationFailure.class, () -> FirstStartProvisioner.ensureInitialized(lock, runtime,
-					Path.of("unused-templates"), origin, Map.of(), Path.of("unused.jar")));
+			var failure = assertThrows(ConfigurationFailure.class,
+					() -> FirstStartProvisioner.ensureInitialized(lock, runtime, Path.of("unused-templates"), origin,
+							Map.of(), Path.of("unused.jar")));
 			assertFalse(failure.getMessage().contains(CANARY));
 		}
 	}

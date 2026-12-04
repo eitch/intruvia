@@ -14,7 +14,9 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
-/** Runs schema creation in a separate application process; the caller owns staging and recovery. */
+/**
+ * Runs schema creation in a separate application process; the caller owns staging and recovery.
+ */
 final class SchemaBootstrapRunner {
 
 	private static final long START_TIMEOUT_SECONDS = 120;
@@ -22,7 +24,8 @@ final class SchemaBootstrapRunner {
 	private static final String STOPPED = "Intruvia stopped: Jetty STOPPED; Strolch DESTROYED";
 	private static final Pattern STARTED = Pattern.compile("Intruvia started on 127\\.0\\.0\\.1:(\\d{1,5}) ");
 
-	private SchemaBootstrapRunner() {}
+	private SchemaBootstrapRunner() {
+	}
 
 	static void run(Path bootstrapRuntime, Path applicationJar, Map<String, String> environment) {
 		ProcessOwner owner = new ProcessOwner();
@@ -33,19 +36,24 @@ final class SchemaBootstrapRunner {
 			RuntimeLock.requireDirectory(bootstrapRuntime);
 			Path log = Files.createTempFile(bootstrapRuntime, "schema-bootstrap-", ".log",
 					PosixFilePermissions.asFileAttribute(RuntimeLock.FILE_PERMISSIONS));
-			if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+			if (Thread.currentThread().isInterrupted())
+				throw new InterruptedException();
 			var command = new java.util.ArrayList<String>();
 			command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
 			String logDirectory = System.getProperty("intruvia.log.dir");
-			if (logDirectory != null) command.add("-Dintruvia.log.dir=" + logDirectory);
+			if (logDirectory != null)
+				command.add("-Dintruvia.log.dir=" + logDirectory);
 			command.addAll(java.util.List.of("-jar", applicationJar.toAbsolutePath().toString(),
 					bootstrapRuntime.toAbsolutePath().toString(), "0"));
 			ProcessBuilder builder = new ProcessBuilder(command)
-					.directory(bootstrapRuntime.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
+					.directory(bootstrapRuntime.toFile())
+					.redirectErrorStream(true)
+					.redirectOutput(log.toFile());
 			builder.environment().clear();
 			if (environment != null) {
 				for (String key : new String[]{"DB_URL", "DB_USERNAME", "DB_PASSWORD"})
-					if (environment.containsKey(key)) builder.environment().put(key, environment.get(key));
+					if (environment.containsKey(key))
+						builder.environment().put(key, environment.get(key));
 			}
 			copyPoolSetting(environment, builder.environment(), "DB_POOL_maximumPoolSize", 1, 256);
 			copyPoolSetting(environment, builder.environment(), "DB_POOL_connectionTimeout", 250, 30000);
@@ -57,20 +65,25 @@ final class SchemaBootstrapRunner {
 			try (RandomAccessFile output = new RandomAccessFile(log.toFile(), "r")) {
 				int port = awaitPort(process, output);
 				awaitReady(process, port);
-				if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+				if (Thread.currentThread().isInterrupted())
+					throw new InterruptedException();
 				owner.requestStop();
 				if (!process.waitFor(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS))
 					throw failure("Schema bootstrap process did not stop within 120 seconds");
 				if (process.exitValue() != 143)
 					throw failure("Schema bootstrap process stopped with unexpected status " + process.exitValue());
-				if (!containsStopped(output)) throw failure("Schema bootstrap process did not confirm a clean shutdown");
-				if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+				if (!containsStopped(output))
+					throw failure("Schema bootstrap process did not confirm a clean shutdown");
+				if (Thread.currentThread().isInterrupted())
+					throw new InterruptedException();
 			}
 		} catch (InterruptedException e) {
 			interrupted = true;
-			throw new ConfigurationFailure("Schema bootstrap failed; preserve the protected runtime and follow recovery instructions", e);
+			throw new ConfigurationFailure(
+					"Schema bootstrap failed; preserve the protected runtime and follow recovery instructions", e);
 		} catch (IOException | RuntimeException e) {
-			throw new ConfigurationFailure("Schema bootstrap failed; preserve the protected runtime and follow recovery instructions", e);
+			throw new ConfigurationFailure(
+					"Schema bootstrap failed; preserve the protected runtime and follow recovery instructions", e);
 		} finally {
 			interrupted |= owner.terminate(interrupted);
 			if (hookRegistered) {
@@ -80,12 +93,15 @@ final class SchemaBootstrapRunner {
 					// The registered hook owns termination while the parent is shutting down.
 				}
 			}
-			if (interrupted) Thread.currentThread().interrupt();
+			if (interrupted)
+				Thread.currentThread().interrupt();
 		}
 	}
 
-	private static void copyPoolSetting(Map<String, String> source, Map<String, String> target, String key, int min, int max) {
-		if (source == null || !source.containsKey(key)) return;
+	private static void copyPoolSetting(Map<String, String> source, Map<String, String> target, String key, int min,
+			int max) {
+		if (source == null || !source.containsKey(key))
+			return;
 		String value = source.get(key);
 		try {
 			int number = Integer.parseInt(value);
@@ -104,16 +120,20 @@ final class SchemaBootstrapRunner {
 		while (System.nanoTime() < deadline) {
 			String line;
 			while ((line = readLine(output)) != null) {
-				if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-				if (System.nanoTime() >= deadline) throw failure("Schema bootstrap did not become ready within 120 seconds");
+				if (Thread.currentThread().isInterrupted())
+					throw new InterruptedException();
+				if (System.nanoTime() >= deadline)
+					throw failure("Schema bootstrap did not become ready within 120 seconds");
 				var matcher = STARTED.matcher(line);
 				if (matcher.find()) {
 					int port = Integer.parseInt(matcher.group(1));
-					if (port > 0 && port <= 65535) return port;
+					if (port > 0 && port <= 65535)
+						return port;
 					throw failure("Schema bootstrap reported an invalid server port");
 				}
 			}
-			if (!process.isAlive()) throw failure("Schema bootstrap process exited before readiness with status " + process.exitValue());
+			if (!process.isAlive())
+				throw failure("Schema bootstrap process exited before readiness with status " + process.exitValue());
 			Thread.sleep(100);
 		}
 		throw failure("Schema bootstrap did not become ready within 120 seconds");
@@ -124,16 +144,20 @@ final class SchemaBootstrapRunner {
 		while (System.nanoTime() < deadline && process.isAlive()) {
 			HttpURLConnection connection = null;
 			try {
-				connection = (HttpURLConnection) URI.create("http://127.0.0.1:" + port + "/health/ready")
-						.toURL().openConnection(Proxy.NO_PROXY);
+				connection = (HttpURLConnection) URI
+						.create("http://127.0.0.1:" + port + "/health/ready")
+						.toURL()
+						.openConnection(Proxy.NO_PROXY);
 				connection.setConnectTimeout(1000);
 				connection.setReadTimeout(1000);
 				connection.setInstanceFollowRedirects(false);
-				if (connection.getResponseCode() == 200 && process.isAlive()) return;
+				if (connection.getResponseCode() == 200 && process.isAlive())
+					return;
 			} catch (IOException ignored) {
 				// Startup and transient readiness failures are retried until the deadline.
 			} finally {
-				if (connection != null) connection.disconnect();
+				if (connection != null)
+					connection.disconnect();
 			}
 			Thread.sleep(100);
 		}
@@ -143,7 +167,8 @@ final class SchemaBootstrapRunner {
 	private static boolean containsStopped(RandomAccessFile output) throws IOException {
 		String line;
 		while ((line = readLine(output)) != null)
-			if (line.contains(STOPPED)) return true;
+			if (line.contains(STOPPED))
+				return true;
 		return false;
 	}
 
@@ -153,16 +178,19 @@ final class SchemaBootstrapRunner {
 		int length = 0;
 		int value;
 		while ((value = output.read()) != -1) {
-			if (value == '\n') return new String(bytes, 0, length, StandardCharsets.UTF_8);
+			if (value == '\n')
+				return new String(bytes, 0, length, StandardCharsets.UTF_8);
 			bytes[length++] = (byte) value;
-			if (length == bytes.length) return new String(bytes, StandardCharsets.UTF_8);
+			if (length == bytes.length)
+				return new String(bytes, StandardCharsets.UTF_8);
 		}
 		output.seek(start);
 		return null;
 	}
 
 	private static ConfigurationFailure failure() {
-		return new ConfigurationFailure("Schema bootstrap failed; preserve the protected runtime and follow recovery instructions");
+		return new ConfigurationFailure(
+				"Schema bootstrap failed; preserve the protected runtime and follow recovery instructions");
 	}
 
 	private static ConfigurationFailure failure(String detail) {
@@ -175,7 +203,8 @@ final class SchemaBootstrapRunner {
 		private boolean stopRequested;
 
 		synchronized Process start(ProcessBuilder builder) throws IOException {
-			if (this.shuttingDown) throw failure();
+			if (this.shuttingDown)
+				throw failure();
 			this.process = builder.start();
 			return this.process;
 		}
@@ -192,13 +221,17 @@ final class SchemaBootstrapRunner {
 				this.shuttingDown = true;
 			}
 			boolean interrupted = terminate(false);
-			if (interrupted) Thread.currentThread().interrupt();
+			if (interrupted)
+				Thread.currentThread().interrupt();
 		}
 
 		boolean terminate(boolean alreadyInterrupted) {
 			Process child;
-			synchronized (this) { child = this.process; }
-			if (child == null || !child.isAlive()) return false;
+			synchronized (this) {
+				child = this.process;
+			}
+			if (child == null || !child.isAlive())
+				return false;
 			boolean interrupted = Thread.interrupted() || alreadyInterrupted;
 			requestStop();
 			try {
@@ -217,7 +250,11 @@ final class SchemaBootstrapRunner {
 		private boolean awaitExit(Process child) {
 			boolean interrupted = false;
 			while (child.isAlive()) {
-				try { child.waitFor(); } catch (InterruptedException e) { interrupted = true; }
+				try {
+					child.waitFor();
+				} catch (InterruptedException e) {
+					interrupted = true;
+				}
 			}
 			return interrupted;
 		}

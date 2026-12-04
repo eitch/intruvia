@@ -5,8 +5,8 @@ persistent offline queue.** Notification failure leaves the existing ban action 
 
 Notifications may delay the jail's next action by up to 16 seconds; this integration is synchronous.
 
-Requires Unix/Linux, Python 3 standard library and Fail2ban's Python-action API
-(verified with Fail2ban 1.1.0). No pip packages are required. `intruvia.py` is the
+Requires Unix/Linux, Python 3 standard library and Fail2ban's Python-action API (verified with Fail2ban 1.1.0). No pip
+packages are required. `intruvia.py` is the
 additive action template; its `ban()` callback is the Python equivalent of `actionban`.
 
 It does not use a shell or substitute `<matches>` or other values into a shell command.
@@ -38,7 +38,8 @@ The launcher reports token, HTTPS, and installer-download failures before setup.
 Review the listed `jail.d` files because their load order may override generated SSH settings; no unrelated file is
 replaced. Press Enter to accept the defaults or type `n` to cancel.
 
-If reload omits Intruvia, only `sshd` may be restarted; this can temporarily remove and restore bans, and restored bans do
+If reload omits Intruvia, only `sshd` may be restarted; this can temporarily remove and restore bans, and restored bans
+do
 not send Intruvia notifications. After setup, use the printed commands to verify the `sshd` action list and jail status.
 
 The installer reads jail configuration in Fail2ban's precedence order and supports the standard `%(action_)s` and
@@ -54,14 +55,16 @@ generated action, so review the listed files and use the manual procedure if ano
 Intruvia.
 
 The installer validates and reloads Fail2ban, then verifies that `sshd` reports the Intruvia action. It recognizes both
-one-action-per-line output and comma-separated lists such as Fail2ban 1.0.x returns, matching complete action names only.
+one-action-per-line output and comma-separated lists such as Fail2ban 1.0.x returns, matching complete action names
+only.
 If reload succeeds but the action is absent, it restarts only `sshd` and verifies again; it does not restart the whole
 Fail2ban service.
 
 A jail restart may temporarily remove and restore existing bans, and restored bans do not send Intruvia notifications.
 Identical managed files are reused on rerun; modified or conflicting Intruvia target files are never overwritten.
 
-The protected PAT can be reused or rotated. It is restored after a failed setup when rollback is confirmed; it is retained
+The protected PAT can be reused or rotated. It is restored after a failed setup when rollback is confirmed; it is
+retained
 if the live configuration or rollback state is uncertain. Errors identify the failed setup stage without printing tokens
 or untrusted command output.
 
@@ -69,7 +72,8 @@ The token is stored in a root-only file, not in the command, arguments, URL or j
 service account or private CA also requires the manual procedure below.
 
 Confirm that both actions are active with `sudo fail2ban-client get sshd actions`. Test
-only in a disposable jail; do not ban a real administrator. See the [deployment guide](../../docs/DEPLOYMENT.md#connect-a-fail2ban-host)
+only in a disposable jail; do not ban a real administrator. See
+the [deployment guide](../../docs/DEPLOYMENT.md#connect-a-fail2ban-host)
 for the surrounding deployment setup.
 
 ## Manual/custom configuration
@@ -88,7 +92,8 @@ sudo install -o root -g root -m 0644 intruvia.py /etc/fail2ban/action.d/intruvia
 ```
 
 Use a protected provisioning channel to create `/etc/fail2ban/intruvia.pat`, owned by root with mode `0600` (or `0400`).
-Its only line must be the issued `tokenId:tokenValue`, without the `Bearer ` prefix; an optional final newline is accepted.
+Its only line must be the issued `tokenId:tokenValue`, without the `Bearer ` prefix; an optional final newline is
+accepted.
 
 Never paste the token into a command argument, URL, jail configuration, log or source control. File size is capped at
 4096 bytes. Symlinks, nonregular files, group/other access and a different owner are rejected.
@@ -159,7 +164,8 @@ Backoff is jittered (0.25–0.75 seconds then 0.5–1.5 seconds). A valid `Retry
 wait; if it exceeds the remaining budget, the helper stops instead of retrying early.
 
 Connections and reads time out after at most four seconds each. A Unix real-time alarm caps the whole invocation at 15
-seconds after argument parsing, including PAT loading, TLS setup, DNS and trickled headers. The action kills/reaps a helper
+seconds after argument parsing, including PAT loading, TLS setup, DNS and trickled headers. The action kills/reaps a
+helper
 still running after 16 seconds.
 
 Failures do not raise from the action. A fresh ban invocation has a fresh ID; resubmitting it manually is a distinct

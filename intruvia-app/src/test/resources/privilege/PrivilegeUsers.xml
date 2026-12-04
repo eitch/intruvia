@@ -16,10 +16,10 @@
   -->
 
 <Users>
-	<User userId="1" username="agent">
-		<State>SYSTEM</State>
-		<Roles>
-			<Role>agent</Role>
-		</Roles>
-	</User>
+    <User userId="1" username="agent">
+        <State>SYSTEM</State>
+        <Roles>
+            <Role>agent</Role>
+        </Roles>
+    </User>
 </Users>

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.read;
 
+import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.core.ingest.InvalidEventException;
 import li.intruvia.core.ingest.IpLiteral;
-import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.core.persistence.EventRepository;
 import li.intruvia.core.persistence.EventStreamLock;
 import li.strolch.exception.StrolchException;
@@ -46,17 +46,19 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 		try (var tx = openUserTx(true)) {
 			return readInTransaction(tx, arg);
 		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
-		         ElementLockingException e) {
+				 ElementLockingException e) {
 			return new EventReadResult(UNAVAILABLE, null);
 		}
 	}
 
-	/** Trusted in-process reader for application workers; callers own the read-only transaction. */
+	/**
+	 * Trusted in-process reader for application workers; callers own the read-only transaction.
+	 */
 	public EventReadResult readTrusted(StrolchTransaction tx, EventReadArgument arg) {
 		try {
 			return readInTransaction(tx, arg, true);
 		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
-		         ElementLockingException e) {
+				 ElementLockingException e) {
 			return new EventReadResult(UNAVAILABLE, null);
 		}
 	}
@@ -85,7 +87,11 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 				|| arg.limit > 1000
 				|| arg.after < 0
 				|| arg.through != null && arg.through < arg.after
-				|| arg.snapshot && (arg.after != 0 || arg.through != null || searchIp != null || searchMachineId != null))
+				|| arg.snapshot && (
+				arg.after != 0
+						|| arg.through != null
+						|| searchIp != null
+						|| searchMachineId != null))
 			return new EventReadResult(INVALID, null);
 
 		EventStreamLock.acquire(tx);

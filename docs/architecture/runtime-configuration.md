@@ -18,16 +18,16 @@ one-CACHED-PostgreSQL-realm contract and nonempty DB URL, username, and password
 Only PostgreSQL JDBC URLs are accepted. Startup errors at the executable boundary omit
 underlying exception causes, which may contain connection values.
 
-| Configuration | Default and permitted bounds |
-|---|---|
-| DB | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` when db.useEnv=true; otherwise corresponding protected db.* XML properties; required |
-| Binding | 127.0.0.1; port argument default 8080, 0–65535 (0 is ephemeral) |
-| Proxy/TLS | external TLS/WSS proxy; exact viewer.properties origin, HTTPS except explicit loopback development |
-| Machine/viewer identities | protected machine-identities.conf and Strolch users/roles; existing PAT provisioning; absent mapping/origin disables access |
-| SessionHandler | session.ttl.minutes/session.maxKeepAlive.minutes: 30 each, 1–1440 |
-| GeoIp | databasePath empty; optional absolute City MMDB path; staleAfterSeconds 1209600, 1–315360000; updateIntervalSeconds 60, 1–86400 |
-| EventStream | queueFrames 1000, 1–1000; messageBytes 65536, 1024–65536; sendSeconds 10, 1–30; pollMillis 250, 10–1000 |
-| Ingestion/retention | finite settings documented in the [developer reference](../DEVELOPMENT.md) and [retention guide](event-retention.md) |
+| Configuration             | Default and permitted bounds                                                                                                    |
+|---------------------------|---------------------------------------------------------------------------------------------------------------------------------|
+| DB                        | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` when db.useEnv=true; otherwise corresponding protected db.* XML properties; required     |
+| Binding                   | 127.0.0.1; port argument default 8080, 0–65535 (0 is ephemeral)                                                                 |
+| Proxy/TLS                 | external TLS/WSS proxy; exact viewer.properties origin, HTTPS except explicit loopback development                              |
+| Machine/viewer identities | protected machine-identities.conf and Strolch users/roles; existing PAT provisioning; absent mapping/origin disables access     |
+| SessionHandler            | session.ttl.minutes/session.maxKeepAlive.minutes: 30 each, 1–1440                                                               |
+| GeoIp                     | databasePath empty; optional absolute City MMDB path; staleAfterSeconds 1209600, 1–315360000; updateIntervalSeconds 60, 1–86400 |
+| EventStream               | queueFrames 1000, 1–1000; messageBytes 65536, 1024–65536; sendSeconds 10, 1–30; pollMillis 250, 10–1000                         |
+| Ingestion/retention       | finite settings documented in the [developer reference](../DEVELOPMENT.md) and [retention guide](event-retention.md)            |
 
 Unknown stream and GeoIP properties fail startup. Lowering `messageBytes` can disconnect
 clients whose canonical events exceed that bound; durable replay/snapshot remains the

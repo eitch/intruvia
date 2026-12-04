@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core.ingest;
 
-import java.time.Instant;
-import java.time.Duration;
-import java.util.Objects;
-import java.util.UUID;
-
 import li.intruvia.core.model.EventStreamState;
 import li.intruvia.core.model.IngestReceipt;
 import li.intruvia.core.model.SecurityEvent;
@@ -14,9 +9,17 @@ import li.strolch.model.Resource;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.service.api.Command;
 
-import static li.intruvia.core.model.ModelConstants.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
 
-/** Register after the locked receipt/age check; caller owns commit and must retain the stream lock. */
+import static li.intruvia.core.model.ModelConstants.STREAM_ID;
+import static li.intruvia.core.model.ModelConstants.TYPE_EVENT_STREAM_STATE;
+
+/**
+ * Register after the locked receipt/age check; caller owns commit and must retain the stream lock.
+ */
 public final class IngestCommand extends Command {
 	private final SecurityEvent event;
 	private final IngestReceipt receipt;
@@ -37,7 +40,9 @@ public final class IngestCommand extends Command {
 		this.state = new EventStreamState(this.event.sequence(), previous.minAfter());
 	}
 
-	/** Delimiter is excluded by the protected identity mapping's syntax; UUID text is canonical. */
+	/**
+	 * Delimiter is excluded by the protected identity mapping's syntax; UUID text is canonical.
+	 */
 	public static String receiptId(String instance, UUID eventId) {
 		if (instance == null || !instance.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,127}"))
 			throw new IllegalArgumentException("Invalid instance identity");

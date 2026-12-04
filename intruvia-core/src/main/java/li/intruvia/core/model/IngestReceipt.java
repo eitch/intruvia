@@ -4,8 +4,8 @@ package li.intruvia.core.model;
 import java.util.Objects;
 import java.util.UUID;
 
-public record IngestReceipt(String id, String instanceId, UUID sourceEventId, String payloadDigest,
-		UUID eventId, String sequence, String expiresAt) {
+public record IngestReceipt(String id, String instanceId, UUID sourceEventId, String payloadDigest, UUID eventId,
+                            String sequence, String expiresAt) {
 	public IngestReceipt {
 		Objects.requireNonNull(id);
 		Objects.requireNonNull(instanceId);

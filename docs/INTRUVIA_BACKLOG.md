@@ -2,26 +2,39 @@
 
 Version: 1.1 · Date: 2026-09-29
 
-Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
+Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution
+ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
 
 ## Agent execution rules
 
-1. Read the specification and status before changing code. Work on **one numbered task at a time**. Follow ascending task order by default; never start with unmet dependencies.
-2. Set that row to `IN_PROGRESS` before editing. Keep changes cohesive and within the task's stated scope. Do not implement deferred features.
-3. Run the acceptance checks for that task. Record exact commands/results and a commit or artifact reference in the status ledger. Planning alone does not complete an implementation task.
-4. Mark `DONE` only after all acceptance criteria pass. If blocked, set `BLOCKED`, record the concrete cause and next required action, and stop dependent work. Do not invent unavailable Strolch APIs or claim unrun tests passed.
-5. Update specification and backlog together if evidence requires a design change. Keep task numbers stable; append new tasks rather than renumbering. Any scope expansion requires an explicit user decision.
-6. If a task proves too large, add separately numbered follow-ups with explicit dependencies and leave the parent incomplete until its acceptance criteria are satisfied. Do not quietly turn it into a broad refactor.
+1. Read the specification and status before changing code. Work on **one numbered task at a time**. Follow ascending
+   task order by default; never start with unmet dependencies.
+2. Set that row to `IN_PROGRESS` before editing. Keep changes cohesive and within the task's stated scope. Do not
+   implement deferred features.
+3. Run the acceptance checks for that task. Record exact commands/results and a commit or artifact reference in the
+   status ledger. Planning alone does not complete an implementation task.
+4. Mark `DONE` only after all acceptance criteria pass. If blocked, set `BLOCKED`, record the concrete cause and next
+   required action, and stop dependent work. Do not invent unavailable Strolch APIs or claim unrun tests passed.
+5. Update specification and backlog together if evidence requires a design change. Keep task numbers stable; append new
+   tasks rather than renumbering. Any scope expansion requires an explicit user decision.
+6. If a task proves too large, add separately numbered follow-ups with explicit dependencies and leave the parent
+   incomplete until its acceptance criteria are satisfied. Do not quietly turn it into a broad refactor.
 
-The foundational product and stack decisions are already captured in the specification. Every item below produces or verifies implementation work, so all start as TODO. Dependencies are minimum prerequisites, not an instruction to run tasks in parallel.
+The foundational product and stack decisions are already captured in the specification. Every item below produces or
+verifies implementation work, so all start as TODO. Dependencies are minimum prerequisites, not an instruction to run
+tasks in parallel.
 
 ## 001 — Verify and pin the Strolch runtime baseline
 
 **Dependencies:** None
 
-**Scope:** Inspect an available sibling Strolch project or upstream sample and select compatible Java LTS, Strolch, JAX-RS provider, Jetty, WebSocket and PostgreSQL driver versions. Record bootstrap, session, privilege and persistence conventions.
+**Scope:** Inspect an available sibling Strolch project or upstream sample and select compatible Java LTS, Strolch,
+JAX-RS provider, Jetty, WebSocket and PostgreSQL driver versions. Record bootstrap, session, privilege and persistence
+conventions.
 
-**Acceptance criteria:** Record exact versions and source references in a short architecture decision; compile and start a minimal Strolch/Jetty compatibility probe; prove the selected API namespace is consistent. If sibling code is unavailable, record that limitation and use a verified upstream baseline.
+**Acceptance criteria:** Record exact versions and source references in a short architecture decision; compile and start
+a minimal Strolch/Jetty compatibility probe; prove the selected API namespace is consistent. If sibling code is
+unavailable, record that limitation and use a verified upstream baseline.
 
 **Completion evidence:** Version decision and probe output.
 
@@ -29,9 +42,11 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 001
 
-**Scope:** Create the root POM and core/rest/web/app modules from specification section 2, packaging a minimal static page and health route.
+**Scope:** Create the root POM and core/rest/web/app modules from specification section 2, packaging a minimal static
+page and health route.
 
-**Acceptance criteria:** Clean Maven verify succeeds; assembled application starts embedded Jetty and Strolch, serves the local page, then shuts down cleanly; module dependencies have no cycles and contain no frontend framework.
+**Acceptance criteria:** Clean Maven verify succeeds; assembled application starts embedded Jetty and Strolch, serves
+the local page, then shuts down cleanly; module dependencies have no cycles and contain no frontend framework.
 
 **Completion evidence:** Build command, result and startup smoke evidence.
 
@@ -39,9 +54,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 002
 
-**Scope:** Implement the canonical envelope, Fail2ban request/response DTOs, GeoIP status vocabulary, and typed Strolch model templates for event, receipt and stream state.
+**Scope:** Implement the canonical envelope, Fail2ban request/response DTOs, GeoIP status vocabulary, and typed Strolch
+model templates for event, receipt and stream state.
 
-**Acceptance criteria:** All section 3 fields have documented storage types/nullability; sequence serializes as a decimal string; round-trip tests cover IPv6, null coordinates, optional fields and namespaced attributes; publish a v1 API schema and complete event fixture.
+**Acceptance criteria:** All section 3 fields have documented storage types/nullability; sequence serializes as a
+decimal string; round-trip tests cover IPv6, null coordinates, optional fields and namespaced attributes; publish a v1
+API schema and complete event fixture.
 
 **Completion evidence:** Model mapping, schemas and round-trip test results.
 
@@ -49,9 +67,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 003
 
-**Scope:** Wire the selected PostgreSQL persistence, model initialization/migration and repository/search boundary. Keep access behind Strolch transactions.
+**Scope:** Wire the selected PostgreSQL persistence, model initialization/migration and repository/search boundary. Keep
+access behind Strolch transactions.
 
-**Acceptance criteria:** Real-database integration test writes and reads a model fixture across restart; failed transaction leaves no partial state; production configuration cannot accidentally use a transient store; tests isolate their data.
+**Acceptance criteria:** Real-database integration test writes and reads a model fixture across restart; failed
+transaction leaves no partial state; production configuration cannot accidentally use a transient store; tests isolate
+their data.
 
 **Completion evidence:** Migration and restart/rollback results.
 
@@ -59,19 +80,38 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 002
 
-**Scope:** Reopened by the 2026-09-29 design revision. Replace the custom `MachineCredentials` verifier store and authentication wiring with Strolch's PAT infrastructure. Inspect the actual resolved framework APIs and existing PAT tests; use one technical user per reporting server, a protected stable instance-ID mapping and narrowly scoped ingestion privileges. Delegate verification and token lifecycle to Strolch; adapt only HTTP errors, PAT-only endpoint enforcement and application identity mapping. Remove obsolete TSV loading/provisioning and custom verification code/tests, update the architecture decision and README, and preserve historical verification evidence as superseded. Do not implement the ingestion endpoint (010) or viewer sessions (011) in this task.
+**Scope:** Reopened by the 2026-09-29 design revision. Replace the custom `MachineCredentials` verifier store and
+authentication wiring with Strolch's PAT infrastructure. Inspect the actual resolved framework APIs and existing PAT
+tests; use one technical user per reporting server, a protected stable instance-ID mapping and narrowly scoped ingestion
+privileges. Delegate verification and token lifecycle to Strolch; adapt only HTTP errors, PAT-only endpoint enforcement
+and application identity mapping. Remove obsolete TSV loading/provisioning and custom verification code/tests, update
+the architecture decision and README, and preserve historical verification evidence as superseded. Do not implement the
+ingestion endpoint (010) or viewer sessions (011) in this task.
 
-**Acceptance criteria:** Real Strolch-issued PATs authenticate through the framework and yield its certificate. Missing/malformed/invalid/expired/not-yet-valid/revoked PATs and disabled owners yield 401; valid PATs without ingestion privilege or a server mapping yield 403. Duplicate Authorization headers and viewer-session credentials cannot bypass the PAT-only boundary. Two technical users resolve distinct configured identities; caller data cannot spoof identity. Overlapping rotation PATs for one technical user preserve identity; revocation and expiry reject a previously cached PAT without an Intruvia credential-file reload/restart. Certificates have only intended ingestion privileges and no viewer/admin access; actual viewer-route isolation is verified in 011/014. No custom verifier store or token cryptography remains and no secret is logged or returned. Review framework verification/security behavior against the resolved version and record/resolve any gap rather than silently weakening requirements or adding a parallel verifier.
+**Acceptance criteria:** Real Strolch-issued PATs authenticate through the framework and yield its certificate.
+Missing/malformed/invalid/expired/not-yet-valid/revoked PATs and disabled owners yield 401; valid PATs without ingestion
+privilege or a server mapping yield 403. Duplicate Authorization headers and viewer-session credentials cannot bypass
+the PAT-only boundary. Two technical users resolve distinct configured identities; caller data cannot spoof identity.
+Overlapping rotation PATs for one technical user preserve identity; revocation and expiry reject a previously cached PAT
+without an Intruvia credential-file reload/restart. Certificates have only intended ingestion privileges and no
+viewer/admin access; actual viewer-route isolation is verified in 011/014. No custom verifier store or token
+cryptography remains and no secret is logged or returned. Review framework verification/security behavior against the
+resolved version and record/resolve any gap rather than silently weakening requirements or adding a parallel verifier.
 
-**Completion evidence:** Framework API/version references, real-PAT HTTP/privilege/lifecycle tests, provisioning/rotation instructions and fresh full regression results. Earlier custom-token results do not satisfy this revised task.
+**Completion evidence:** Framework API/version references, real-PAT HTTP/privilege/lifecycle tests,
+provisioning/rotation instructions and fresh full regression results. Earlier custom-token results do not satisfy this
+revised task.
 
 ## 006 — Implement Fail2ban validation and normalization
 
 **Dependencies:** 003
 
-**Scope:** Validate request shape and limits and map it into the generic event envelope without trusting caller identity. Separate timestamp-age policy so accepted retries can be checked first.
+**Scope:** Validate request shape and limits and map it into the generic event envelope without trusting caller
+identity. Separate timestamp-age policy so accepted retries can be checked first.
 
-**Acceptance criteria:** Section 4 valid/invalid boundary cases pass, including unknown fields, oversized input, IPv4/IPv6 canonicalization, no hostname resolution, timezones and jail bounds; semantic-equivalent payloads have the same digest; changed payload has a different digest.
+**Acceptance criteria:** Section 4 valid/invalid boundary cases pass, including unknown fields, oversized input,
+IPv4/IPv6 canonicalization, no hostname resolution, timezones and jail bounds; semantic-equivalent payloads have the
+same digest; changed payload has a different digest.
 
 **Completion evidence:** Validation table and unit results.
 
@@ -79,9 +119,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 003
 
-**Scope:** Create a lifecycle-managed MaxMind reader component with deterministic enrichment result mapping and provenance.
+**Scope:** Create a lifecycle-managed MaxMind reader component with deterministic enrichment result mapping and
+provenance.
 
-**Acceptance criteria:** Fixture tests cover IPv4/IPv6, non-public addresses, missing records, partial records, legitimate zero coordinates, missing/corrupt DB; enrichment failure returns a status instead of aborting ingestion; reader is reused and closed.
+**Acceptance criteria:** Fixture tests cover IPv4/IPv6, non-public addresses, missing records, partial records,
+legitimate zero coordinates, missing/corrupt DB; enrichment failure returns a status instead of aborting ingestion;
+reader is reused and closed.
 
 **Completion evidence:** Enrichment tests with fixture provenance.
 
@@ -89,9 +132,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 007
 
-**Scope:** Support staged MMDB replacement and reader swapping; add external geoipupdate configuration examples without credentials.
+**Scope:** Support staged MMDB replacement and reader swapping; add external geoipupdate configuration examples without
+credentials.
 
-**Acceptance criteria:** Concurrent lookup during replacement is safe; invalid replacement retains the working reader; build/load time and stale state are available to diagnostics; restart without a database remains degraded but usable; no MMDB or license key is committed.
+**Acceptance criteria:** Concurrent lookup during replacement is safe; invalid replacement retains the working reader;
+build/load time and stale state are available to diagnostics; restart without a database remains degraded but usable; no
+MMDB or license key is committed.
 
 **Completion evidence:** Replacement/failure tests and update instructions.
 
@@ -99,9 +145,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 004, 006, 007
 
-**Scope:** Create the Strolch ingestion service and command using a serialized stream-state transaction, receipt digest check and monotonic committed sequence.
+**Scope:** Create the Strolch ingestion service and command using a serialized stream-state transaction, receipt digest
+check and monotonic committed sequence.
 
-**Acceptance criteria:** Concurrent identical submissions produce one event and receipt; conflicts produce no writes; rollback does not advance committed state; old accepted retries bypass age rejection; retained receipts still resolve pruned events; enrichment occurs outside the write lock.
+**Acceptance criteria:** Concurrent identical submissions produce one event and receipt; conflicts produce no writes;
+rollback does not advance committed state; old accepted retries bypass age rejection; retained receipts still resolve
+pruned events; enrichment occurs outside the write lock.
 
 **Completion evidence:** Concurrency, rollback and retry integration results.
 
@@ -111,7 +160,10 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Scope:** Wire POST /api/v1/fail2ban/events, body/media limits, rate limits and consistent error/response DTOs.
 
-**Acceptance criteria:** HTTP tests demonstrate 201/200/400/401/403/409/413/415/429/503 as specified; a DB failure is never acknowledged as success; Retry-After is present for limits; identity is derived from the Strolch PAT certificate and configured technical-user mapping, the service uses that certificate for authorization, and errors contain no secrets.
+**Acceptance criteria:** HTTP tests demonstrate 201/200/400/401/403/409/413/415/429/503 as specified; a DB failure is
+never acknowledged as success; Retry-After is present for limits; identity is derived from the Strolch PAT certificate
+and configured technical-user mapping, the service uses that certificate for authorization, and errors contain no
+secrets.
 
 **Completion evidence:** HTTP contract test results.
 
@@ -119,9 +171,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 002, 005
 
-**Scope:** Integrate Strolch viewer authentication, cookie sessions, login/logout, CSRF protection and event:read authorization using the verified project convention.
+**Scope:** Integrate Strolch viewer authentication, cookie sessions, login/logout, CSRF protection and event:read
+authorization using the verified project convention.
 
-**Acceptance criteria:** Session cookie flags and same-origin rules are verified; machine PATs cannot authenticate viewer routes even via Bearer headers; unauthorized users cannot view events; logout/expiry invalidates the shared session validation used by future sockets; no credential is stored in browser localStorage.
+**Acceptance criteria:** Session cookie flags and same-origin rules are verified; machine PATs cannot authenticate
+viewer routes even via Bearer headers; unauthorized users cannot view events; logout/expiry invalidates the shared
+session validation used by future sockets; no credential is stored in browser localStorage.
 
 **Completion evidence:** Session, CSRF and authorization test results.
 
@@ -129,9 +184,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 004, 009, 011
 
-**Scope:** Add snapshot and paginated read endpoints with canonical event DTOs, stable high-water marks and sequence cursors.
+**Scope:** Add snapshot and paginated read endpoints with canonical event DTOs, stable high-water marks and sequence
+cursors.
 
-**Acceptance criteria:** Snapshot is consistent during concurrent ingestion; page traversal has no duplicates or skipped retained events; limit bounds, malformed/ahead cursors and expired cursors return specified results; browser-safe string sequences are preserved.
+**Acceptance criteria:** Snapshot is consistent during concurrent ingestion; page traversal has no duplicates or skipped
+retained events; limit bounds, malformed/ahead cursors and expired cursors return specified results; browser-safe string
+sequences are preserved.
 
 **Completion evidence:** Concurrent snapshot and pagination results.
 
@@ -139,9 +197,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 009, 012
 
-**Scope:** Add age/capacity pruning of a contiguous event prefix, atomic minAfter advancement, independent receipt expiry and receipt-capacity rejection.
+**Scope:** Add age/capacity pruning of a contiguous event prefix, atomic minAfter advancement, independent receipt
+expiry and receipt-capacity rejection.
 
-**Acceptance criteria:** Time-controlled tests prove age and count bounds, replay 410 behavior, duplicate resolution after event pruning, unexpired receipt preservation, and 429 when receipt capacity is full; concurrent reads/pruning never silently skip deleted ranges.
+**Acceptance criteria:** Time-controlled tests prove age and count bounds, replay 410 behavior, duplicate resolution
+after event pruning, unexpired receipt preservation, and 429 when receipt capacity is full; concurrent reads/pruning
+never silently skip deleted ranges.
 
 **Completion evidence:** Retention and concurrency test results.
 
@@ -149,9 +210,13 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 010, 011, 012, 013
 
-**Scope:** Add authenticated Origin-checked stream endpoint, durable replay/tailing, commit wakeup plus catch-up polling, bounded outbound queues and session invalidation.
+**Scope:** Add authenticated Origin-checked stream endpoint, durable replay/tailing, commit wakeup plus catch-up
+polling, bounded outbound queues and session invalidation.
 
-**Acceptance criteria:** Protocol tests prove ascending replay then live delivery across the snapshot connection gap; commit without wakeup still delivers; expired cursors request resync; slow-client overflow disconnects without blocking ingestion; invalid Origin and expired sessions are rejected/closed; machine PATs cannot authenticate a WebSocket connection; no client command changes server state.
+**Acceptance criteria:** Protocol tests prove ascending replay then live delivery across the snapshot connection gap;
+commit without wakeup still delivers; expired cursors request resync; slow-client overflow disconnects without blocking
+ingestion; invalid Origin and expired sessions are rejected/closed; machine PATs cannot authenticate a WebSocket
+connection; no client command changes server state.
 
 **Completion evidence:** Protocol, crash-window and backpressure results.
 
@@ -159,9 +224,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 011, 012
 
-**Scope:** Package pinned Leaflet and a licensed local world-boundary dataset; build login, world map, recent list, rolling-window labels, safe popups and unmapped states in Vanilla JS.
+**Scope:** Package pinned Leaflet and a licensed local world-boundary dataset; build login, world map, recent list,
+rolling-window labels, safe popups and unmapped states in Vanilla JS.
 
-**Acceptance criteria:** Initial authenticated snapshot renders at most 1000 events without live pulses; partial/unmapped data is readable; malicious-looking text stays inert; dataset/library attribution is visible and documented; page works without external tile requests.
+**Acceptance criteria:** Initial authenticated snapshot renders at most 1000 events without live pulses;
+partial/unmapped data is readable; malicious-looking text stays inert; dataset/library attribution is visible and
+documented; page works without external tile requests.
 
 **Completion evidence:** Browser screenshots and snapshot/security smoke results.
 
@@ -169,9 +237,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 014, 015
 
-**Scope:** Apply event.created frames to the shared model and display three-second marker/list highlights, overlap handling, off-screen action and reduced-motion behavior.
+**Scope:** Apply event.created frames to the shared model and display three-second marker/list highlights, overlap
+handling, off-screen action and reduced-motion behavior.
 
-**Acceptance criteria:** Each unique geolocated event starts its own visible indication on arrival; repeated frames do not repulse; overlapping points retain event identities; unmapped events highlight in the list; eviction enforces 1000-event bound; foreground receipt-to-highlight p95 is measured against 100 ms.
+**Acceptance criteria:** Each unique geolocated event starts its own visible indication on arrival; repeated frames do
+not repulse; overlapping points retain event identities; unmapped events highlight in the list; eviction enforces
+1000-event bound; foreground receipt-to-highlight p95 is measured against 100 ms.
 
 **Completion evidence:** Browser tests/video or screenshots and latency measurements.
 
@@ -179,9 +250,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 016
 
-**Scope:** Persist cursor in page memory only after applying events; add heartbeat/disconnection handling, bounded jittered reconnect, replay deduplication and expired-cursor snapshot recovery.
+**Scope:** Persist cursor in page memory only after applying events; add heartbeat/disconnection handling, bounded
+jittered reconnect, replay deduplication and expired-cursor snapshot recovery.
 
-**Acceptance criteria:** Browser tests inject disconnects before/after commit and between snapshot and stream without losing retained events; duplicates never animate twice; expired/ahead cursor forces visible resnapshot; logout stops reconnect; hidden-tab behavior and new-event count match section 7.
+**Acceptance criteria:** Browser tests inject disconnects before/after commit and between snapshot and stream without
+losing retained events; duplicates never animate twice; expired/ahead cursor forces visible resnapshot; logout stops
+reconnect; hidden-tab behavior and new-event count match section 7.
 
 **Completion evidence:** Reconnect and session-expiry end-to-end results.
 
@@ -189,9 +263,13 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 010
 
-**Scope:** Create the additive action template and Python helper with protected Strolch PAT-file loading and Bearer tokenId:tokenValue transmission, stable UUID/timestamp per invocation, JSON encoding, verified HTTPS and bounded retries.
+**Scope:** Create the additive action template and Python helper with protected Strolch PAT-file loading and Bearer
+tokenId:tokenValue transmission, stable UUID/timestamp per invocation, JSON encoding, verified HTTPS and bounded
+retries.
 
-**Acceptance criteria:** Mock-server tests prove same payload across retries, 429/5xx/network retry policy, no retry for other 4xx, overall deadline and safe argument encoding; action installation preserves existing ban action and only actionban notifies; long-outage loss limitation is explicit.
+**Acceptance criteria:** Mock-server tests prove same payload across retries, 429/5xx/network retry policy, no retry for
+other 4xx, overall deadline and safe argument encoding; action installation preserves existing ban action and only
+actionban notifies; long-outage loss limitation is explicit.
 
 **Completion evidence:** Helper tests and isolated Fail2ban action smoke evidence.
 
@@ -199,9 +277,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 008, 010, 013, 014
 
-**Scope:** Add validated configuration defaults, safe health endpoints, protected diagnostic counters, request IDs and graceful shutdown behavior.
+**Scope:** Add validated configuration defaults, safe health endpoints, protected diagnostic counters, request IDs and
+graceful shutdown behavior.
 
-**Acceptance criteria:** Missing required settings fail clearly; GeoIP degraded mode remains ready; unavailable DB fails readiness; secrets/raw payloads never enter logs; shutdown commits or rolls back writes and closes sockets/readers; queues/logs stay bounded.
+**Acceptance criteria:** Missing required settings fail clearly; GeoIP degraded mode remains ready; unavailable DB fails
+readiness; secrets/raw payloads never enter logs; shutdown commits or rolls back writes and closes sockets/readers;
+queues/logs stay bounded.
 
 **Completion evidence:** Configuration, health and shutdown tests.
 
@@ -209,9 +290,13 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 017, 018, 019
 
-**Scope:** Run the full integration/browser suite against real Strolch persistence and the release runtime; measure the stated baseline workload.
+**Scope:** Run the full integration/browser suite against real Strolch persistence and the release runtime; measure the
+stated baseline workload.
 
-**Acceptance criteria:** Two server identities produce persisted events and immediate map highlights; retry/restart/crash/GeoIP failure/IPv6/unmapped/overlap/reduced-motion scenarios pass; run 10 events/s for five minutes plus 100-event burst with two browsers and 100,000 retained events; record p95 end-to-end <=1 s, hardware and any failures. Fix defects within their owning task before marking DONE.
+**Acceptance criteria:** Two server identities produce persisted events and immediate map highlights;
+retry/restart/crash/GeoIP failure/IPv6/unmapped/overlap/reduced-motion scenarios pass; run 10 events/s for five minutes
+plus 100-event burst with two browsers and 100,000 retained events; record p95 end-to-end <=1 s, hardware and any
+failures. Fix defects within their owning task before marking DONE.
 
 **Completion evidence:** Reproducible validation report with measurements and limitations.
 
@@ -219,9 +304,13 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 018, 019
 
-**Scope:** Write installation, TLS proxy/WSS, PostgreSQL, viewer and technical-user provisioning, scoped Strolch PAT issuance/expiry/rotation/revocation and stable instance-ID mappings, GeoIP updates, Fail2ban setup, retention, backup/restore and troubleshooting instructions.
+**Scope:** Write installation, TLS proxy/WSS, PostgreSQL, viewer and technical-user provisioning, scoped Strolch PAT
+issuance/expiry/rotation/revocation and stable instance-ID mappings, GeoIP updates, Fail2ban setup, retention,
+backup/restore and troubleshooting instructions.
 
-**Acceptance criteria:** A clean-environment rehearsal follows the guide without hidden steps; secrets are placeholders; backup/restore preserves events/receipts/stream state; older-backup cursor recovery works; data-loss limits and deferred features are stated.
+**Acceptance criteria:** A clean-environment rehearsal follows the guide without hidden steps; secrets are placeholders;
+backup/restore preserves events/receipts/stream state; older-backup cursor recovery works; data-loss limits and deferred
+features are stated.
 
 **Completion evidence:** Deployment and restore rehearsal records.
 
@@ -229,9 +318,12 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 020, 021
 
-**Scope:** Audit implementation against every specification section, dependency pins, documented defaults and backlog evidence; package the reproducible distribution.
+**Scope:** Audit implementation against every specification section, dependency pins, documented defaults and backlog
+evidence; package the reproducible distribution.
 
-**Acceptance criteria:** Clean Maven verify and documented browser suite pass on release revision; no unresolved MVP defects or silently added broader features; tasks 001–021 are DONE with evidence; release notes identify operational limits and exact artifact/version.
+**Acceptance criteria:** Clean Maven verify and documented browser suite pass on release revision; no unresolved MVP
+defects or silently added broader features; tasks 001–021 are DONE with evidence; release notes identify operational
+limits and exact artifact/version.
 
 **Completion evidence:** Release revision, artifact checksums and final acceptance checklist.
 
@@ -239,81 +331,238 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 022
 
-**Scope:** Add a published-image Docker Compose deployment bundle and sanitized versioned runtime tarball for administrators. Support first-start runtime and schema provisioning from protected templates without replacing existing state; isolate the private app/database networks; retain a replaceable HTTPS/WSS proxy; and document lifecycle, credentials, offline PAT operations, upgrades and coordinated recovery. Preserve the Java distribution and standalone deployment path. Provide a no-argument build-and-push workflow for the changeable `repo.strolch.li/intruvia` image constant, deriving the image and bundle version from the root Maven POM; registry login remains a prerequisite.
+**Scope:** Add a published-image Docker Compose deployment bundle and sanitized versioned runtime tarball for
+administrators. Support first-start runtime and schema provisioning from protected templates without replacing existing
+state; isolate the private app/database networks; retain a replaceable HTTPS/WSS proxy; and document lifecycle,
+credentials, offline PAT operations, upgrades and coordinated recovery. Preserve the Java distribution and standalone
+deployment path. Provide a no-argument build-and-push workflow for the changeable `repo.strolch.li/intruvia` image
+constant, deriving the image and bundle version from the root Maven POM; registry login remains a prerequisite.
 
-**Acceptance criteria:** Jetty uses a validated `INTRUVIA_BIND_ADDRESS` with loopback default; a Java 25 unprivileged image copies only the prebuilt application and dependency JARs, with offline privilege tooling packaged in the application JAR. The bundle supplies allowlisted runtime templates separately. A fresh runtime and verified-empty database initialize exactly once with independent privilege secrets and an enabled Viewer using an owner-only password file; interrupted, unsafe, partial or existing state fails closed without leaking secrets or replacing data. Compose uses PostgreSQL 18 with persistent storage, readiness-gated startup, separate database administrator/application credentials and no published app/database ports. The bundle preserves TLS/WSS through a minimal replaceable proxy, protects persistent runtime/log/proxy state, and survives restart and image upgrade without replacing existing state. No-argument release scripts derive the version from the root POM and use the single changeable `repo.strolch.li/intruvia` constant; image building/pushing runs `mvn clean package -DskipTests` by default, while `--with-tests` opts into the PostgreSQL-backed Maven verification, and prior registry login is required. Skipping tests is not release acceptance: full `scripts/verify-postgresql.sh` and required acceptance checks must pass before handoff. The tarball excludes deployed data/secrets, preserves executable modes and licenses, and emits a checksum; explicit references remain available for isolated tests. The admin guide covers setup, proxy/origin, DB credential rotation limits, stopped-app PAT management, optional post-install tasks, upgrades and matching DB/runtime backup/restore. JUnit and `scripts/verify-postgresql.sh` pass; image contents, archive, Compose configuration, clean local-image startup, fresh/restart/failure-injection, HTTPS/WSS, viewer login, port isolation, PAT and restore checks are recorded, with unavailable publication/public-CA checks stated as blockers or unrun.
+**Acceptance criteria:** Jetty uses a validated `INTRUVIA_BIND_ADDRESS` with loopback default; a Java 25 unprivileged
+image copies only the prebuilt application and dependency JARs, with offline privilege tooling packaged in the
+application JAR. The bundle supplies allowlisted runtime templates separately. A fresh runtime and verified-empty
+database initialize exactly once with independent privilege secrets and an enabled Viewer using an owner-only password
+file; interrupted, unsafe, partial or existing state fails closed without leaking secrets or replacing data. Compose
+uses PostgreSQL 18 with persistent storage, readiness-gated startup, separate database administrator/application
+credentials and no published app/database ports. The bundle preserves TLS/WSS through a minimal replaceable proxy,
+protects persistent runtime/log/proxy state, and survives restart and image upgrade without replacing existing state.
+No-argument release scripts derive the version from the root POM and use the single changeable
+`repo.strolch.li/intruvia` constant; image building/pushing runs `mvn clean package -DskipTests` by default, while
+`--with-tests` opts into the PostgreSQL-backed Maven verification, and prior registry login is required. Skipping tests
+is not release acceptance: full `scripts/verify-postgresql.sh` and required acceptance checks must pass before handoff.
+The tarball excludes deployed data/secrets, preserves executable modes and licenses, and emits a checksum; explicit
+references remain available for isolated tests. The admin guide covers setup, proxy/origin, DB credential rotation
+limits, stopped-app PAT management, optional post-install tasks, upgrades and matching DB/runtime backup/restore. JUnit
+and `scripts/verify-postgresql.sh` pass; image contents, archive, Compose configuration, clean local-image startup,
+fresh/restart/failure-injection, HTTPS/WSS, viewer login, port isolation, PAT and restore checks are recorded, with
+unavailable publication/public-CA checks stated as blockers or unrun.
 
-**Completion evidence:** Exact test/build/rehearsal commands and outputs, image identity, sanitized archive/checksum audit, and explicit release blockers or unrun checks in the status ledger.
+**Completion evidence:** Exact test/build/rehearsal commands and outputs, image identity, sanitized archive/checksum
+audit, and explicit release blockers or unrun checks in the status ledger.
 
-**Arbitrary application UID/GID follow-up:** Allow the Compose deployer to select the application container's numeric UID and GID through the reviewed `.env` template, retaining `10001:10001` as the default. Keep PostgreSQL and proxy identities unchanged. The application image must allow arbitrary non-root users to read and traverse immutable application files while runtime state and sensitive files remain private. A root-only, one-shot preparation service may set ownership for fresh application bind-mount roots using validated numeric UID/GID values; invalid values must fail clearly and must not be interpreted through shell expansion. Changing `.env` must never recursively rewrite existing runtime ownership: document a stopped, backed-up, explicit ownership migration and leave existing data untouched automatically. Preserve standalone deployment. Extend archive-template validation, image checks, and Compose fresh-start/restart/offline-operation checks to cover default and custom identities, invalid values, and private state.
+**Arbitrary application UID/GID follow-up:** Allow the Compose deployer to select the application container's numeric
+UID and GID through the reviewed `.env` template, retaining `10001:10001` as the default. Keep PostgreSQL and proxy
+identities unchanged. The application image must allow arbitrary non-root users to read and traverse immutable
+application files while runtime state and sensitive files remain private. A root-only, one-shot preparation service may
+set ownership for fresh application bind-mount roots using validated numeric UID/GID values; invalid values must fail
+clearly and must not be interpreted through shell expansion. Changing `.env` must never recursively rewrite existing
+runtime ownership: document a stopped, backed-up, explicit ownership migration and leave existing data untouched
+automatically. Preserve standalone deployment. Extend archive-template validation, image checks, and Compose
+fresh-start/restart/offline-operation checks to cover default and custom identities, invalid values, and private state.
 
-**Completion evidence:** Exact script syntax/tarball regression results, Java/Maven toolchain and build results, resolved Compose/invalid-value checks, default/custom identity image and startup/restart/offline-operation results, ownership/mode evidence, documentation checks, and explicit unavailable or unrun checks in the status ledger.
+**Completion evidence:** Exact script syntax/tarball regression results, Java/Maven toolchain and build results,
+resolved Compose/invalid-value checks, default/custom identity image and startup/restart/offline-operation results,
+ownership/mode evidence, documentation checks, and explicit unavailable or unrun checks in the status ledger.
 
 ## 024 — Automate GitHub source releases and announcements
 
 **Dependencies:** 022
 
-**Scope:** Add an explicitly approved release script that updates all five reactor POM versions to the selected release version, verifies the release revision, commits and creates an annotated tag, pushes the branch and tag, creates the GitHub release, advances and pushes the next SNAPSHOT version, and publishes a Mastodon announcement. Document prerequisites, credentials, verified gates, separation from task 023 deployment publication, and recovery from partial external failures.
+**Scope:** Add an explicitly approved release script that updates all five reactor POM versions to the selected release
+version, verifies the release revision, commits and creates an annotated tag, pushes the branch and tag, creates the
+GitHub release, advances and pushes the next SNAPSHOT version, and publishes a Mastodon announcement. Document
+prerequisites, credentials, verified gates, separation from task 023 deployment publication, and recovery from partial
+external failures.
 
-**Acceptance criteria:** For the separate source-only workflow, the script requires explicit release and next-SNAPSHOT versions, reviewed GitHub release notes and Mastodon text; validates the configured branch/remote, clean synchronized worktree and absent tag before editing; and requires explicit release-gate approval before remote publication. It verifies all five POM versions and rebuilds the release distribution with `mvn clean package -DskipTests` by default; `--with-tests` opts into the existing PostgreSQL-backed verification against the release version before creating an annotated tag and non-forced pushes. Skipping tests does not itself constitute release acceptance: required product and operational release gates must still pass before handoff. It uses authenticated GitHub tooling and a Mastodon token that is never placed in command arguments; stops on the first failure without retrying, rolling back or duplicating a public action; reports completed actions and manual recovery steps; supports an empty release commit when the release version equals the current version. Isolated tests cover successful order, both build modes, invalid arguments and failure gates without real GitHub/Mastodon publication. Documentation states that task 023's Docker image/bundle checks are separate and unresolved blockers are not release approval.
+**Acceptance criteria:** For the separate source-only workflow, the script requires explicit release and next-SNAPSHOT
+versions, reviewed GitHub release notes and Mastodon text; validates the configured branch/remote, clean synchronized
+worktree and absent tag before editing; and requires explicit release-gate approval before remote publication. It
+verifies all five POM versions and rebuilds the release distribution with `mvn clean package -DskipTests` by default;
+`--with-tests` opts into the existing PostgreSQL-backed verification against the release version before creating an
+annotated tag and non-forced pushes. Skipping tests does not itself constitute release acceptance: required product and
+operational release gates must still pass before handoff. It uses authenticated GitHub tooling and a Mastodon token that
+is never placed in command arguments; stops on the first failure without retrying, rolling back or duplicating a public
+action; reports completed actions and manual recovery steps; supports an empty release commit when the release version
+equals the current version. Isolated tests cover successful order, both build modes, invalid arguments and failure gates
+without real GitHub/Mastodon publication. Documentation states that task 023's Docker image/bundle checks are separate
+and unresolved blockers are not release approval.
 
-**Unified release follow-up:** For `patch`, a current `MAJOR.MINOR.PATCH-SNAPSHOT` releases as the same numeric version; a plain version increments its patch. `major` and `minor` retain their component increments and lower-component resets. After release, the workflow prepares the following patch `-SNAPSHOT`, so consecutive patch releases advance one version at a time. Before changing POMs, it displays the build mode, version, Git branch/tag pushes, image tags, GitHub assets and next-SNAPSHOT transition, then asks once for release-gate approval using `[Y/n]` (Enter accepts). `no`, invalid input and EOF stop without changing POMs or Git refs. Isolated tests cover snapshot/plain/major/minor versions, consecutive patches, Enter/yes approval, cancellation and preflight failures without external publication.
+**Unified release follow-up:** For `patch`, a current `MAJOR.MINOR.PATCH-SNAPSHOT` releases as the same numeric version;
+a plain version increments its patch. `major` and `minor` retain their component increments and lower-component resets.
+After release, the workflow prepares the following patch `-SNAPSHOT`, so consecutive patch releases advance one version
+at a time. Before changing POMs, it displays the build mode, version, Git branch/tag pushes, image tags, GitHub assets
+and next-SNAPSHOT transition, then asks once for release-gate approval using `[Y/n]` (Enter accepts). `no`, invalid
+input and EOF stop without changing POMs or Git refs. Isolated tests cover snapshot/plain/major/minor versions,
+consecutive patches, Enter/yes approval, cancellation and preflight failures without external publication.
 
-**Unified release Mastodon follow-up:** The combined release workflow requires an HTTPS Mastodon origin, access token and reviewed UTF-8 announcement file from environment variables, validates and captures the message before displaying it in the existing approval plan, then posts that exact message once as the final action after the next-SNAPSHOT push. The token must reach `curl` through standard input configuration, never its arguments; invalid settings stop before release changes. Keep the existing single approval gate. If posting fails, report prior completed actions and direct the operator to inspect the account before any manual retry, since the server may already have accepted the post. Isolated release tests cover approval-plan visibility and exact text, publication order, invalid inputs, cancellation and post failures without real Mastodon publication.
+**Unified release Mastodon follow-up:** The combined release workflow requires an HTTPS Mastodon origin, access token
+and reviewed UTF-8 announcement file from environment variables, validates and captures the message before displaying it
+in the existing approval plan, then posts that exact message once as the final action after the next-SNAPSHOT push. The
+token must reach `curl` through standard input configuration, never its arguments; invalid settings stop before release
+changes. Keep the existing single approval gate. If posting fails, report prior completed actions and direct the
+operator to inspect the account before any manual retry, since the server may already have accepted the post. Isolated
+release tests cover approval-plan visibility and exact text, publication order, invalid inputs, cancellation and post
+failures without real Mastodon publication.
 
-**Completion evidence:** Exact isolated test, syntax, whitespace and Maven verification commands/results; reviewed release instructions and explicitly listed unrun external publication checks.
+**Completion evidence:** Exact isolated test, syntax, whitespace and Maven verification commands/results; reviewed
+release instructions and explicitly listed unrun external publication checks.
 
 ## 025 — Generate and recover initial account passwords without plaintext files
 
 **Dependencies:** 023
 
-**Scope:** Replace the Compose first-start viewer password file with a high-entropy administrator password generated in process memory, hashed through Strolch's configured encryption handler without writing plaintext to disk or passing it in process arguments. Display it once on the attached console only after initialization succeeds. Add a packaged offline reset command that holds the runtime lock and atomically changes only the initial account password hash. Preserve already initialized installations, standalone deployment behavior, and any pre-existing legacy password files; do not delete legacy files automatically.
+**Scope:** Replace the Compose first-start viewer password file with a high-entropy administrator password generated in
+process memory, hashed through Strolch's configured encryption handler without writing plaintext to disk or passing it
+in process arguments. Display it once on the attached console only after initialization succeeds. Add a packaged offline
+reset command that holds the runtime lock and atomically changes only the initial account password hash. Preserve
+already initialized installations, standalone deployment behavior, and any pre-existing legacy password files; do not
+delete legacy files automatically.
 
-**Acceptance criteria:** A new Compose installation requires no viewer password file or password-file environment variable. The generated administrator password is not persisted in a plaintext file, environment, process arguments or Docker application logs; it is printed exactly once after the initialized marker is committed, and `admin` can authenticate with viewer and administrative roles. Restart does not generate or print another password and does not change existing privilege files. The reset command refuses to run while the application owns the runtime lock, rejects missing/ambiguous initial-account records, atomically replaces only the initial account hash, preserves all other users, and prints the replacement only after success; the new password works and the old one fails. Initialization/reset failures disclose no password and preserve fail-closed state. Compose foreground-start instructions, non-retention of the one-time output, reset/recovery, legacy-file handling and the limitation that published `0.0.2` images do not contain this change are documented. Unit, PostgreSQL-backed process and Compose startup checks cover success, restart, reset, lock contention, ambiguous users and failure paths; the Maven verification, script syntax, Compose smoke and whitespace results are recorded.
+**Acceptance criteria:** A new Compose installation requires no viewer password file or password-file environment
+variable. The generated administrator password is not persisted in a plaintext file, environment, process arguments or
+Docker application logs; it is printed exactly once after the initialized marker is committed, and `admin` can
+authenticate with viewer and administrative roles. Restart does not generate or print another password and does not
+change existing privilege files. The reset command refuses to run while the application owns the runtime lock, rejects
+missing/ambiguous initial-account records, atomically replaces only the initial account hash, preserves all other users,
+and prints the replacement only after success; the new password works and the old one fails. Initialization/reset
+failures disclose no password and preserve fail-closed state. Compose foreground-start instructions, non-retention of
+the one-time output, reset/recovery, legacy-file handling and the limitation that published `0.0.2` images do not
+contain this change are documented. Unit, PostgreSQL-backed process and Compose startup checks cover success, restart,
+reset, lock contention, ambiguous users and failure paths; the Maven verification, script syntax, Compose smoke and
+whitespace results are recorded.
 
-**Completion evidence:** Exact verification commands/results, startup/reset output and authentication evidence, plus explicit unrun checks and compatibility/release limitations in the status ledger.
+**Completion evidence:** Exact verification commands/results, startup/reset output and authentication evidence, plus
+explicit unrun checks and compatibility/release limitations in the status ledger.
 
 ## 026 — Allow HTTP origins and persist actionable startup diagnostics
 
 **Dependencies:** 023, 025
 
-**Scope:** Accept valid HTTP and HTTPS viewer origins so local and private-network deployments can be tested without a certificate; HTTPS remains recommended for exposed deployments, while TLS termination belongs to the operator. Preserve exact Origin/CSRF checks and set session-cookie Secure according to the configured scheme. Record actionable, secret-safe stage and failure details for provisioning and startup in the protected persistent application log, while keeping the one-time administrator password and Docker stdout/stderr out of persistent logs. Document origin syntax, HTTP's transport risk, and where to find diagnostics.
+**Scope:** Accept valid HTTP and HTTPS viewer origins so local and private-network deployments can be tested without a
+certificate; HTTPS remains recommended for exposed deployments, while TLS termination belongs to the operator. Preserve
+exact Origin/CSRF checks and set session-cookie Secure according to the configured scheme. Record actionable,
+secret-safe stage and failure details for provisioning and startup in the protected persistent application log, while
+keeping the one-time administrator password and Docker stdout/stderr out of persistent logs. Document origin syntax,
+HTTP's transport risk, and where to find diagnostics.
 
-**Acceptance criteria:** HTTP and HTTPS origins with valid authorities are accepted; malformed origins, credentials, paths, query strings, fragments, and invalid ports are rejected with an explicit configuration diagnostic. HTTP cookies are not marked Secure and HTTPS cookies remain Secure; Origin/CSRF enforcement is unchanged. Initialization and startup failures include the failed stage and useful safe diagnostics in the protected application log without leaking passwords, database credentials, tokens, or arbitrary untrusted exception text; recovery remains fail-closed and existing initialized state is not silently changed. Compose HTTP testing and TLS risk, origin syntax, log location, and one-time-password non-retention are documented. Origin unit/session tests, provisioning diagnostics tests with secret canaries, targeted PostgreSQL-backed process/session tests, Maven/build verification, Compose HTTP configuration checks, and whitespace checks pass; exact results and unrun checks are recorded in the ledger.
+**Acceptance criteria:** HTTP and HTTPS origins with valid authorities are accepted; malformed origins, credentials,
+paths, query strings, fragments, and invalid ports are rejected with an explicit configuration diagnostic. HTTP cookies
+are not marked Secure and HTTPS cookies remain Secure; Origin/CSRF enforcement is unchanged. Initialization and startup
+failures include the failed stage and useful safe diagnostics in the protected application log without leaking
+passwords, database credentials, tokens, or arbitrary untrusted exception text; recovery remains fail-closed and
+existing initialized state is not silently changed. Compose HTTP testing and TLS risk, origin syntax, log location, and
+one-time-password non-retention are documented. Origin unit/session tests, provisioning diagnostics tests with secret
+canaries, targeted PostgreSQL-backed process/session tests, Maven/build verification, Compose HTTP configuration checks,
+and whitespace checks pass; exact results and unrun checks are recorded in the ledger.
 
-**Completion evidence:** Exact test/build/Compose commands and results, diagnostics confidentiality evidence, HTTP/HTTPS authentication and cookie evidence, and explicit unrun checks in the status ledger.
+**Completion evidence:** Exact test/build/Compose commands and results, diagnostics confidentiality evidence, HTTP/HTTPS
+authentication and cookie evidence, and explicit unrun checks in the status ledger.
 
-**Local-storage follow-up:** The release tarball contains empty, protected `state/postgres`, `state/runtime`, `state/app-logs`, `state/caddy-data` and `state/caddy-config` directories. Compose uses only explicit bind mounts with missing-path creation disabled; app-owned paths are initialized before database/application startup without recursively changing existing contents. Archive tests verify entries and modes, Compose tests verify all mounts and fresh/restart/persistence behavior, and the guide documents a stopped, backed-up migration from the prior named volumes. Existing bundles and published images remain unchanged.
+**Local-storage follow-up:** The release tarball contains empty, protected `state/postgres`, `state/runtime`,
+`state/app-logs`, `state/caddy-data` and `state/caddy-config` directories. Compose uses only explicit bind mounts with
+missing-path creation disabled; app-owned paths are initialized before database/application startup without recursively
+changing existing contents. Archive tests verify entries and modes, Compose tests verify all mounts and
+fresh/restart/persistence behavior, and the guide documents a stopped, backed-up migration from the prior named volumes.
+Existing bundles and published images remain unchanged.
 
-**First-install administration follow-up (supersedes the earlier viewer-only/manual-provisioning acceptance above):** A fresh Compose runtime provisions one high-entropy initial `admin` account with `Viewer`, `Admin` and `TokenOperator` roles; its password is displayed once after initialization. The authenticated browser UI creates, updates and removes viewer accounts, provisions Producer users with scoped `event:ingest` PATs, manages unique stable machine-to-instance mappings, and rotates/revokes tokens without direct runtime-file edits. Mutations require the admin privilege and exact-origin/CSRF checks; viewer-only sessions are denied. Identity changes are atomically persisted with owner-only permissions and immediately affect ingestion. Creation failures roll back partial user/token/mapping state where possible; existing initialized installations are never automatically elevated or overwritten. Integration tests cover administrator login, viewer denial, CSRF, account/password operations, narrowly scoped tokens, mapping persistence across restart, token revocation and cleanup; exact test and build evidence, including unavailable checks, is recorded in the ledger.
+**First-install administration follow-up (supersedes the earlier viewer-only/manual-provisioning acceptance above):** A
+fresh Compose runtime provisions one high-entropy initial `admin` account with `Viewer`, `Admin` and `TokenOperator`
+roles; its password is displayed once after initialization. The authenticated browser UI creates, updates and removes
+viewer accounts, provisions Producer users with scoped `event:ingest` PATs, manages unique stable machine-to-instance
+mappings, and rotates/revokes tokens without direct runtime-file edits. Mutations require the admin privilege and
+exact-origin/CSRF checks; viewer-only sessions are denied. Identity changes are atomically persisted with owner-only
+permissions and immediately affect ingestion. Creation failures roll back partial user/token/mapping state where
+possible; existing initialized installations are never automatically elevated or overwritten. Integration tests cover
+administrator login, viewer denial, CSRF, account/password operations, narrowly scoped tokens, mapping persistence
+across restart, token revocation and cleanup; exact test and build evidence, including unavailable checks, is recorded
+in the ledger.
 
 ## 027 — Publish version-qualified Docker tags
 
 **Dependencies:** 023, 024
 
-**Scope:** Publish the application image under major, minor, and full patch-version tags in both the standalone image workflow and the unified release workflow. Preserve any version qualifier, including `-SNAPSHOT`, on all three version-derived tags. Also publish non-SNAPSHOT versions as `latest`; never publish a SNAPSHOT image as `latest`.
+**Scope:** Publish the application image under major, minor, and full patch-version tags in both the standalone image
+workflow and the unified release workflow. Preserve any version qualifier, including `-SNAPSHOT`, on all three
+version-derived tags. Also publish non-SNAPSHOT versions as `latest`; never publish a SNAPSHOT image as `latest`.
 
-**Acceptance criteria:** A valid `MAJOR.MINOR.PATCH` POM version produces major, major.minor, and full-version tags; a qualified version keeps its qualifier on each version-derived tag. A version without a `-SNAPSHOT` suffix also produces a `latest` tag, while SNAPSHOT suffix matching is case-insensitive and never produces `latest`. The image is built once and all applicable references are tagged and pushed. Invalid versions fail before build/publication. The unified release still checks that the immutable full-version image does not already exist, and reports successfully pushed tags if a later push fails. Isolated tests cover stable and SNAPSHOT versions, build/tag/push order, invalid versions and failure short-circuiting; release documentation and README describe the tag policy and mutable `latest` recovery. Record exact checks and unrun external publication checks in the status ledger.
+**Acceptance criteria:** A valid `MAJOR.MINOR.PATCH` POM version produces major, major.minor, and full-version tags; a
+qualified version keeps its qualifier on each version-derived tag. A version without a `-SNAPSHOT` suffix also produces
+a `latest` tag, while SNAPSHOT suffix matching is case-insensitive and never produces `latest`. The image is built once
+and all applicable references are tagged and pushed. Invalid versions fail before build/publication. The unified release
+still checks that the immutable full-version image does not already exist, and reports successfully pushed tags if a
+later push fails. Isolated tests cover stable and SNAPSHOT versions, build/tag/push order, invalid versions and failure
+short-circuiting; release documentation and README describe the tag policy and mutable `latest` recovery. Record exact
+checks and unrun external publication checks in the status ledger.
 
-**Completion evidence:** Exact isolated test, shell syntax and whitespace commands/results; explicit confirmation that no real image was published.
+**Completion evidence:** Exact isolated test, shell syntax and whitespace commands/results; explicit confirmation that
+no real image was published.
 
 ## 028 — Simplify deployment onboarding and Fail2ban setup
 
 **Dependencies:** 018, 021
 
-**Scope:** Make the deployment guide a concise release-bundle installation procedure: download and verify the versioned GitHub archive, unpack it, set fresh database passwords and the public origin, pull the paired image, initialize the database and administrator, then start all services. Make the attached first-start command exit successfully after printing the one-time administrator password, while initialized starts continue serving normally. Keep operational exceptions, recovery and troubleshooting after the happy path; retain the guarded Fail2ban setup and its packaged installer.
+**Scope:** Make the deployment guide a concise release-bundle installation procedure: download and verify the versioned
+GitHub archive, unpack it, set fresh database passwords and the public origin, pull the paired image, initialize the
+database and administrator, then start all services. Make the attached first-start command exit successfully after
+printing the one-time administrator password, while initialized starts continue serving normally. Keep operational
+exceptions, recovery and troubleshooting after the happy path; retain the guarded Fail2ban setup and its packaged
+installer.
 
-**Acceptance criteria:** Deployment documentation follows the user's release flow in order: download the versioned bundle and checksum, verify and unpack it, generate distinct PostgreSQL passwords with the simple documented OpenSSL commands, set `INTRUVIA_PUBLIC_ORIGIN`, pull the release image, run `docker compose up -d --wait db`, run `docker compose run --rm --no-deps -T app` to initialize and capture the one-time administrator password, and then run `docker compose up -d`. No build, Python setup script, or extra first-start command is required. The first-start app command exits zero only after successful provisioning and password output, releasing its runtime lock; initialized runs continue to serve normally and do not print another password. Tests verify first-run exit, one-time password, successful subsequent service startup/login, persisted state and recovery behavior. HTTPS and secret-handling cautions remain beside setup; existing Fail2ban guidance/installer, standalone deployment, backup/restore, operational exceptions and troubleshooting remain documented. The guarded Fail2ban setup preserves the default firewall action, warns about existing `jail.d` files that may override its SSH configuration, and refuses unsafe or conflicting managed targets without overwriting unrelated files or leaking secrets. Record exact checks and unrun checks in the status ledger.
+**Acceptance criteria:** Deployment documentation follows the user's release flow in order: download the versioned
+bundle and checksum, verify and unpack it, generate distinct PostgreSQL passwords with the simple documented OpenSSL
+commands, set `INTRUVIA_PUBLIC_ORIGIN`, pull the release image, run `docker compose up -d --wait db`, run
+`docker compose run --rm --no-deps -T app` to initialize and capture the one-time administrator password, and then run
+`docker compose up -d`. No build, Python setup script, or extra first-start command is required. The first-start app
+command exits zero only after successful provisioning and password output, releasing its runtime lock; initialized runs
+continue to serve normally and do not print another password. Tests verify first-run exit, one-time password, successful
+subsequent service startup/login, persisted state and recovery behavior. HTTPS and secret-handling cautions remain
+beside setup; existing Fail2ban guidance/installer, standalone deployment, backup/restore, operational exceptions and
+troubleshooting remain documented. The guarded Fail2ban setup preserves the default firewall action, warns about
+existing `jail.d` files that may override its SSH configuration, and refuses unsafe or conflicting managed targets
+without overwriting unrelated files or leaking secrets. Record exact checks and unrun checks in the status ledger.
 
-**Completion evidence:** Exact first-start and PostgreSQL/Compose acceptance checks, Fail2ban tests and package/archive checks, documentation/link/shell-syntax checks, and confirmation that normal setup precedes troubleshooting and recovery guidance in the status ledger.
+**Completion evidence:** Exact first-start and PostgreSQL/Compose acceptance checks, Fail2ban tests and package/archive
+checks, documentation/link/shell-syntax checks, and confirmation that normal setup precedes troubleshooting and recovery
+guidance in the status ledger.
 
 ## 029 — Downloadable Fail2ban onboarding
 
 **Dependencies:** 018, 023, 028
 
-**Scope:** Serve a self-contained Fail2ban setup from the Intruvia host, authenticated by the machine's ingestion token, and show an installation command next to newly issued tokens in the administration UI. Document the same flow and retain manual setup for custom configurations.
+**Scope:** Serve a self-contained Fail2ban setup from the Intruvia host, authenticated by the machine's ingestion token,
+and show an installation command next to newly issued tokens in the administration UI. Document the same flow and retain
+manual setup for custom configurations.
 
-**Acceptance criteria:** A scoped, mapped, active producer PAT can download the packaged installer; missing, invalid, insufficient and revoked credentials are rejected. The UI provides a short, copyable command without embedding the token; it downloads a credential-free public launcher to a private temporary file, requires HTTP 200 over verified HTTPS, and runs it only after the complete download. The launcher reads the token through a hidden controlling-terminal prompt and uses it only for the authenticated installer download and root setup input. Keep the installer endpoint machine-authenticated; expose only the credential-free launcher. The default setup creates a separate `/etc/fail2ban/jail.d` SSH configuration, enables `sshd` without requiring an already-running jail, and resolves its action using Fail2ban's file precedence and jail-specific-over-default precedence. It supports `%(action_)s` and `%(action_mwl)s`, adds Intruvia after the preserved action, and leaves unrelated jail and `fail2ban.d` settings untouched. Present readable sections for proposed changes, existing files/load-order warnings, restart impact, confirmation and success verification; Enter accepts defaults and `n` cancels. Reuse identical managed files on rerun, safely reuse/rotate the protected PAT, and refuse unsafe paths, modified/conflicting managed targets and unsupported custom actions without overwriting unrelated configuration. Validate and reload Fail2ban, verify the `sshd` action list, and, only if a successful reload leaves Intruvia absent, restart and verify only `sshd`. If rollback is needed after a targeted restart, remove only owned files and restart `sshd` to restore the previous configuration; restore the prior PAT only when rollback is confirmed, otherwise retain a usable credential. Warn that the targeted restart can temporarily remove and restore bans and that restored bans do not notify Intruvia. Provide actionable, secret-safe failure diagnostics. Cover endpoint authorization, launcher/installer packaging, command length and presentation, supported custom defaults, terminal/token security, defaults/cancellation, configuration warnings, idempotency, successful setup and failure/rollback paths. Record exact checks and unrun checks in the ledger.
+**Acceptance criteria:** A scoped, mapped, active producer PAT can download the packaged installer; missing, invalid,
+insufficient and revoked credentials are rejected. The UI provides a short, copyable command without embedding the
+token; it downloads a credential-free public launcher to a private temporary file, requires HTTP 200 over verified
+HTTPS, and runs it only after the complete download. The launcher reads the token through a hidden controlling-terminal
+prompt and uses it only for the authenticated installer download and root setup input. Keep the installer endpoint
+machine-authenticated; expose only the credential-free launcher. The default setup creates a separate
+`/etc/fail2ban/jail.d` SSH configuration, enables `sshd` without requiring an already-running jail, and resolves its
+action using Fail2ban's file precedence and jail-specific-over-default precedence. It supports `%(action_)s` and
+`%(action_mwl)s`, adds Intruvia after the preserved action, and leaves unrelated jail and `fail2ban.d` settings
+untouched. Present readable sections for proposed changes, existing files/load-order warnings, restart impact,
+confirmation and success verification; Enter accepts defaults and `n` cancels. Reuse identical managed files on rerun,
+safely reuse/rotate the protected PAT, and refuse unsafe paths, modified/conflicting managed targets and unsupported
+custom actions without overwriting unrelated configuration. Validate and reload Fail2ban, verify the `sshd` action list,
+and, only if a successful reload leaves Intruvia absent, restart and verify only `sshd`. If rollback is needed after a
+targeted restart, remove only owned files and restart `sshd` to restore the previous configuration; restore the prior
+PAT only when rollback is confirmed, otherwise retain a usable credential. Warn that the targeted restart can
+temporarily remove and restore bans and that restored bans do not notify Intruvia. Provide actionable, secret-safe
+failure diagnostics. Cover endpoint authorization, launcher/installer packaging, command length and presentation,
+supported custom defaults, terminal/token security, defaults/cancellation, configuration warnings, idempotency,
+successful setup and failure/rollback paths. Record exact checks and unrun checks in the ledger.
 
 **Completion evidence:** Focused HTTP, installer, UI and packaging checks and exact results in the status ledger.
 
@@ -321,119 +570,252 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 005, 023, 029
 
-**Scope:** Simplify machine creation to a required, administrator-chosen machine ID, defaulting the Strolch username and instance ID to that stable value and the token name to its first 64 characters. Keep optional overrides for all three derived values. Allow token issuance and rotation for 1–3650 days or explicit practical non-expiry, without changing existing API field names or mappings.
+**Scope:** Simplify machine creation to a required, administrator-chosen machine ID, defaulting the Strolch username and
+instance ID to that stable value and the token name to its first 64 characters. Keep optional overrides for all three
+derived values. Allow token issuance and rotation for 1–3650 days or explicit practical non-expiry, without changing
+existing API field names or mappings.
 
-**Acceptance criteria:** The admin form needs only a valid machine ID by default; advanced optional overrides can be changed independently, retain entered values, and reset after successful creation. A human-readable machine ID is used as the default stable instance ID; it is not randomly regenerated and changing an existing mapping remains an explicit operation. Both token creation paths reject malformed/out-of-range values, accept 1–3650 days, and treat 0 as practical non-expiry using the documented 9999-12-31 UTC sentinel required by Strolch. Token listings clearly distinguish this sentinel from ordinary expiries. Tests verify default and override behavior, token metadata, authentication, persistence across restart, and revocation. Documentation explains stability, the sentinel's finite end date, and the increased exposure risk and continued revocability of long-lived tokens.
+**Acceptance criteria:** The admin form needs only a valid machine ID by default; advanced optional overrides can be
+changed independently, retain entered values, and reset after successful creation. A human-readable machine ID is used
+as the default stable instance ID; it is not randomly regenerated and changing an existing mapping remains an explicit
+operation. Both token creation paths reject malformed/out-of-range values, accept 1–3650 days, and treat 0 as practical
+non-expiry using the documented 9999-12-31 UTC sentinel required by Strolch. Token listings clearly distinguish this
+sentinel from ordinary expiries. Tests verify default and override behavior, token metadata, authentication, persistence
+across restart, and revocation. Documentation explains stability, the sentinel's finite end date, and the increased
+exposure risk and continued revocability of long-lived tokens.
 
-**Completion evidence:** Exact admin browser and PostgreSQL-backed token lifecycle checks, build/lint results, documentation checks, and any unrun checks in the status ledger.
+**Completion evidence:** Exact admin browser and PostgreSQL-backed token lifecycle checks, build/lint results,
+documentation checks, and any unrun checks in the status ledger.
 
 ## 031 — Usable access administration
 
 **Dependencies:** 023, 029, 030
 
-**Scope:** Redesign access administration as clear, separate user and machine lists with tabs. Keep existing account and machine operations, make each machine's Fail2ban installation command available after creation, and make token rotation easy to find. Preserve one-time token disclosure and existing secure installation command generation.
+**Scope:** Redesign access administration as clear, separate user and machine lists with tabs. Keep existing account and
+machine operations, make each machine's Fail2ban installation command available after creation, and make token rotation
+easy to find. Preserve one-time token disclosure and existing secure installation command generation.
 
-**Acceptance criteria:** Accessible tabs separate user and machine lists, with creation and management actions available without obscuring the lists. Every listed machine offers the token-free installation command on HTTPS and clear HTTPS guidance otherwise; explain that an unrecoverable token must be newly issued. Token rotation is readily available, continues to show its secret only once, and preserves existing API and identity behavior. Browser tests cover tabs, subsequent installation access, rotation, secret lifecycle and HTTP/HTTPS handling; document the workflow and record exact checks and limitations.
+**Acceptance criteria:** Accessible tabs separate user and machine lists, with creation and management actions available
+without obscuring the lists. Every listed machine offers the token-free installation command on HTTPS and clear HTTPS
+guidance otherwise; explain that an unrecoverable token must be newly issued. Token rotation is readily available,
+continues to show its secret only once, and preserves existing API and identity behavior. Browser tests cover tabs,
+subsequent installation access, rotation, secret lifecycle and HTTP/HTTPS handling; document the workflow and record
+exact checks and limitations.
 
-**Completion evidence:** Focused browser/UI checks, build and documentation results, and any unrun checks in the status ledger.
+**Completion evidence:** Focused browser/UI checks, build and documentation results, and any unrun checks in the status
+ledger.
 
 ## 032 — Refresh the Intruvia web interface
 
 **Dependencies:** 031
 
-**Scope:** Redesign the existing Vanilla JavaScript login, event viewer, map, recent-event list and access-administration screens with a cohesive, responsive visual system. Add a compact event summary and visual styling hooks while preserving existing behavior, API contracts, IDs, labels, accessibility semantics and security boundaries. Use local assets and system fonts only; do not add inline styles or external dependencies.
+**Scope:** Redesign the existing Vanilla JavaScript login, event viewer, map, recent-event list and
+access-administration screens with a cohesive, responsive visual system. Add a compact event summary and visual styling
+hooks while preserving existing behavior, API contracts, IDs, labels, accessibility semantics and security boundaries.
+Use local assets and system fonts only; do not add inline styles or external dependencies.
 
-**Acceptance criteria:** Login, viewer and administration have a polished, consistent appearance at desktop and mobile widths, including clear status/notice treatments, readable event rows, map and Leaflet controls, admin tabs/cards and primary/secondary/destructive actions. The event summary reports rolling-window event count, mapped count, unique source IPs and servers. Existing IDs and button labels, safe text rendering, `[hidden]` behavior, reduced-motion support, keyboard focus visibility, admin tab behavior and direct `details` children of the user/machine panels remain intact. No external fonts/CDNs or inline style attributes are introduced. Existing application/browser checks and the Fail2ban installer UI test pass; capture visual evidence for login, viewer and administration, and record exact checks and any unrun checks in the status ledger.
+**Acceptance criteria:** Login, viewer and administration have a polished, consistent appearance at desktop and mobile
+widths, including clear status/notice treatments, readable event rows, map and Leaflet controls, admin tabs/cards and
+primary/secondary/destructive actions. The event summary reports rolling-window event count, mapped count, unique source
+IPs and servers. Existing IDs and button labels, safe text rendering, `[hidden]` behavior, reduced-motion support,
+keyboard focus visibility, admin tab behavior and direct `details` children of the user/machine panels remain intact. No
+external fonts/CDNs or inline style attributes are introduced. Existing application/browser checks and the Fail2ban
+installer UI test pass; capture visual evidence for login, viewer and administration, and record exact checks and any
+unrun checks in the status ledger.
 
-**Completion evidence:** Exact focused browser, UI and package checks, screenshots for the three screens, and any unrun checks recorded in the status ledger.
+**Completion evidence:** Exact focused browser, UI and package checks, screenshots for the three screens, and any unrun
+checks recorded in the status ledger.
 
 ## 033 — Clarify user and machine administration
 
 **Dependencies:** 032
 
-**Scope:** Present users and machines as readable tables with a polished title and description, and move creation, details and management into accessible overlay dialogs. Preserve all existing account, machine, token and Fail2ban installation behavior.
+**Scope:** Present users and machines as readable tables with a polished title and description, and move creation,
+details and management into accessible overlay dialogs. Preserve all existing account, machine, token and Fail2ban
+installation behavior.
 
-**Acceptance criteria:** The administration page has a clear heading and description, with separate user and machine table panels, descriptions, item counts and create actions. Each row opens an overlay detail dialog that supports the existing account/machine operations and reports action status. Creation forms are native dialogs; edit/detail actions use safe text rendering. Confirmations use a shared in-page dialog rather than browser prompts, with cancellation preserving entered values, correct initial focus for destructive actions, Escape cancellation and focus restoration; dialogs never stack. Existing API contracts, self-disable/delete restrictions, admin-delete restrictions, machine-token removal restrictions, one-time secret protection, install command behavior and abort-on-destroy semantics remain intact. Missing machines and unassigned instance IDs have clear status labels. Tables become cards on mobile without horizontal overflow. Unit and browser checks cover formatting, table rendering, dialog behavior, mobile layout and every existing admin action; existing admin, UI-redesign and Fail2ban installer checks pass, and screenshots plus exact results are recorded in the status ledger.
+**Acceptance criteria:** The administration page has a clear heading and description, with separate user and machine
+table panels, descriptions, item counts and create actions. Each row opens an overlay detail dialog that supports the
+existing account/machine operations and reports action status. Creation forms are native dialogs; edit/detail actions
+use safe text rendering. Confirmations use a shared in-page dialog rather than browser prompts, with cancellation
+preserving entered values, correct initial focus for destructive actions, Escape cancellation and focus restoration;
+dialogs never stack. Existing API contracts, self-disable/delete restrictions, admin-delete restrictions, machine-token
+removal restrictions, one-time secret protection, install command behavior and abort-on-destroy semantics remain intact.
+Missing machines and unassigned instance IDs have clear status labels. Tables become cards on mobile without horizontal
+overflow. Unit and browser checks cover formatting, table rendering, dialog behavior, mobile layout and every existing
+admin action; existing admin, UI-redesign and Fail2ban installer checks pass, and screenshots plus exact results are
+recorded in the status ledger.
 
-**Completion evidence:** Exact Node, browser, Maven/package and whitespace checks, screenshots for the administration interface, and any unavailable or unrun checks recorded in the status ledger.
+**Completion evidence:** Exact Node, browser, Maven/package and whitespace checks, screenshots for the administration
+interface, and any unavailable or unrun checks recorded in the status ledger.
 
 ## 034 — Show GeoIP database status in administration
 
 **Dependencies:** 008, 031
 
-**Scope:** Add an administrator-only GeoIP panel showing configured/available state, database metadata, known network count, build and last-load times, age/staleness, update status and lookup outcomes. Count database networks in the background on startup, while counting validated replacement candidates during their existing full validation pass. Keep the existing operator diagnostics contract unchanged and do not expose filesystem paths.
+**Scope:** Add an administrator-only GeoIP panel showing configured/available state, database metadata, known network
+count, build and last-load times, age/staleness, update status and lookup outcomes. Count database networks in the
+background on startup, while counting validated replacement candidates during their existing full validation pass. Keep
+the existing operator diagnostics contract unchanged and do not expose filesystem paths.
 
-**Acceptance criteria:** The GeoIP component exposes an immutable, lock-consistent status snapshot with configured/available flags, edition, description, IP version, languages, node/network counts, build/load times, age, stale threshold/state, update interval/failure state/time and counters by `GeoStatus`. Initial counting does not delay startup, is interruptible and its result is discarded if its reader has been replaced; replacement count is available immediately after a successful swap. A protected `GET /api/v1/admin/geoip` returns uncached JSON to administrators, denies anonymous sessions and viewer-only sessions, and contains no local paths or exception details. The administration UI adds an independently loaded/refreshed GeoIP tab, handles unavailable/unconfigured/error states, and renders all status values as text. Core tests cover asynchronous and replacement counts, metadata, counters, update failures and unconfigured state; REST integration tests cover 401/403/200; pure UI-format tests cover counts, age and status labels. README and developer reference document the panel and endpoint; exact checks and any unavailable tests are recorded in the ledger.
+**Acceptance criteria:** The GeoIP component exposes an immutable, lock-consistent status snapshot with
+configured/available flags, edition, description, IP version, languages, node/network counts, build/load times, age,
+stale threshold/state, update interval/failure state/time and counters by `GeoStatus`. Initial counting does not delay
+startup, is interruptible and its result is discarded if its reader has been replaced; replacement count is available
+immediately after a successful swap. A protected `GET /api/v1/admin/geoip` returns uncached JSON to administrators,
+denies anonymous sessions and viewer-only sessions, and contains no local paths or exception details. The administration
+UI adds an independently loaded/refreshed GeoIP tab, handles unavailable/unconfigured/error states, and renders all
+status values as text. Core tests cover asynchronous and replacement counts, metadata, counters, update failures and
+unconfigured state; REST integration tests cover 401/403/200; pure UI-format tests cover counts, age and status labels.
+README and developer reference document the panel and endpoint; exact checks and any unavailable tests are recorded in
+the ledger.
 
-**Completion evidence:** Focused core, REST/application integration and Node tests, relevant Maven verification, documentation review, and whitespace checks, with exact commands/results and any unrun checks recorded in the ledger.
+**Completion evidence:** Focused core, REST/application integration and Node tests, relevant Maven verification,
+documentation review, and whitespace checks, with exact commands/results and any unrun checks recorded in the ledger.
 
 ## 035 — Persist viewer sessions by default
 
 **Dependencies:** 011, 021
 
-**Scope:** Enable Strolch viewer-session persistence in shipped runtime templates and first-start provisioning. Preserve existing operator-owned runtime configurations and document the manual change for existing deployments.
+**Scope:** Enable Strolch viewer-session persistence in shipped runtime templates and first-start provisioning. Preserve
+existing operator-owned runtime configurations and document the manual change for existing deployments.
 
-**Acceptance criteria:** New and first-start-provisioned `PrivilegeConfig.xml` files contain exactly one `persistSessions=true` parameter. Viewer sessions survive application restarts by default; operators can disable this by setting the parameter to `false`. Existing runtime configuration is not rewritten automatically. Manual provisioning and coordinated backup documentation explain the protected `config/sessions.xml` file and its live session tokens. Unit and PostgreSQL-backed provisioning checks pass where available, and exact results and unavailable checks are recorded in the ledger.
+**Acceptance criteria:** New and first-start-provisioned `PrivilegeConfig.xml` files contain exactly one
+`persistSessions=true` parameter. Viewer sessions survive application restarts by default; operators can disable this by
+setting the parameter to `false`. Existing runtime configuration is not rewritten automatically. Manual provisioning and
+coordinated backup documentation explain the protected `config/sessions.xml` file and its live session tokens. Unit and
+PostgreSQL-backed provisioning checks pass where available, and exact results and unavailable checks are recorded in the
+ledger.
 
-**Completion evidence:** Exact focused unit and integration test results, relevant Maven verification, documentation review, and whitespace checks, including explicit unrun checks.
+**Completion evidence:** Exact focused unit and integration test results, relevant Maven verification, documentation
+review, and whitespace checks, including explicit unrun checks.
 
 ## 036 — Add a security metrics dashboard
 
 **Dependencies:** 012, 015, 034
 
-**Scope:** Add an authenticated dashboard over retained security events with totals, most active IPs/countries/cities/jails/servers, GeoIP outcomes, time windows and hourly activity. Add a protected metrics API using the existing event-read privilege, a dashboard view with automatic refresh, and clear map/dashboard navigation; the Intruvia brand navigates to the map.
+**Scope:** Add an authenticated dashboard over retained security events with totals, most active
+IPs/countries/cities/jails/servers, GeoIP outcomes, time windows and hourly activity. Add a protected metrics API using
+the existing event-read privilege, a dashboard view with automatic refresh, and clear map/dashboard navigation; the
+Intruvia brand navigates to the map.
 
-**Acceptance criteria:** Core aggregation is deterministic and covers totals, unique values, rankings, first/last occurrence, last-24-hour and last-7-day totals, GeoIP status counts and 24 hourly buckets; absent country/city data is excluded from those rankings, and future events do not enter hourly buckets. `GET /api/v1/events/metrics` rejects all query parameters, requires viewer authentication and `event:read`, returns no-store JSON, and maps invalid/unavailable results to 400/503. Dashboard rendering uses text-only DOM APIs, displays useful empty/loading/error states, treats 401/403 as an ended session, aborts timed-out work and refreshes only while visible. The brand navigates to the map and accessible navigation switches between map and dashboard without breaking administration or login/logout. Core unit tests cover aggregation edge cases, REST integration tests cover 401/403/200/400 and seeded GeoIP metrics, and Node tests cover dashboard formatting; relevant module tests and PostgreSQL-backed `EventReadIT` pass where available. README, developer reference, and exact checks/unrun checks are recorded in the status ledger.
+**Acceptance criteria:** Core aggregation is deterministic and covers totals, unique values, rankings, first/last
+occurrence, last-24-hour and last-7-day totals, GeoIP status counts and 24 hourly buckets; absent country/city data is
+excluded from those rankings, and future events do not enter hourly buckets. `GET /api/v1/events/metrics` rejects all
+query parameters, requires viewer authentication and `event:read`, returns no-store JSON, and maps invalid/unavailable
+results to 400/503. Dashboard rendering uses text-only DOM APIs, displays useful empty/loading/error states, treats
+401/403 as an ended session, aborts timed-out work and refreshes only while visible. The brand navigates to the map and
+accessible navigation switches between map and dashboard without breaking administration or login/logout. Core unit
+tests cover aggregation edge cases, REST integration tests cover 401/403/200/400 and seeded GeoIP metrics, and Node
+tests cover dashboard formatting; relevant module tests and PostgreSQL-backed `EventReadIT` pass where available.
+README, developer reference, and exact checks/unrun checks are recorded in the status ledger.
 
-**Completion evidence:** Exact focused core, REST/application integration and Node test results, relevant Maven verification, documentation review, and whitespace checks, including explicit unrun checks.
+**Completion evidence:** Exact focused core, REST/application integration and Node test results, relevant Maven
+verification, documentation review, and whitespace checks, including explicit unrun checks.
 
 ## 037 — Add configurable HTTP alerting
 
 **Dependencies:** 002, 004, 012
 
-**Scope:** Add optional HTTP delivery for each newly committed event, recurring summaries on a configurable interval, or both. Support Gotify's message endpoint and other JSON HTTP services with a configurable endpoint and optional authentication header; do not add an unauthenticated public API or database schema. Task 038 supplies the protected administration UI for these settings.
+**Scope:** Add optional HTTP delivery for each newly committed event, recurring summaries on a configurable interval, or
+both. Support Gotify's message endpoint and other JSON HTTP services with a configurable endpoint and optional
+authentication header; do not add an unauthenticated public API or database schema. Task 038 supplies the protected
+administration UI for these settings.
 
-**Acceptance criteria:** Alerting is disabled by default and existing runtimes remain valid without new files. When enabled, configuration validates an HTTP(S) endpoint, optional safe authentication header, independent push/summary switches, title/priority and a 1–720 hour summary interval. A lifecycle-managed background worker polls committed event pages through the existing locked trusted `EventReadService` path; no operator-managed agent privilege is required. First activation starts at the current head, so old retained events are not replayed. Gotify-compatible JSON contains `title`, `message` and numeric `priority`. HTTP uses bounded timeouts, does not follow redirects, never logs URL/credentials/response bodies/event details, and failures never block ingestion. Persist cursor and summary checkpoint atomically in protected runtime state; retry failed summaries, while per-event delivery remains best effort. Retention gaps and restored database cursors resynchronize safely with warnings, and crash-window loss/duplication bounds are documented. Tests cover validation, HTTP payload/authentication, mode combinations, interval boundaries, failures, restart, cursor gaps, and application lifecycle. README, deployment guide, implementation specification, backlog status and exact verification results are updated.
+**Acceptance criteria:** Alerting is disabled by default and existing runtimes remain valid without new files. When
+enabled, configuration validates an HTTP(S) endpoint, optional safe authentication header, independent push/summary
+switches, title/priority and a 1–720 hour summary interval. A lifecycle-managed background worker polls committed event
+pages through the existing locked trusted `EventReadService` path; no operator-managed agent privilege is required.
+First activation starts at the current head, so old retained events are not replayed. Gotify-compatible JSON contains
+`title`, `message` and numeric `priority`. HTTP uses bounded timeouts, does not follow redirects, never logs
+URL/credentials/response bodies/event details, and failures never block ingestion. Persist cursor and summary checkpoint
+atomically in protected runtime state; retry failed summaries, while per-event delivery remains best effort. Retention
+gaps and restored database cursors resynchronize safely with warnings, and crash-window loss/duplication bounds are
+documented. Tests cover validation, HTTP payload/authentication, mode combinations, interval boundaries, failures,
+restart, cursor gaps, and application lifecycle. README, deployment guide, implementation specification, backlog status
+and exact verification results are updated.
 
-**Completion evidence:** Focused JUnit and local-HTTP tests, application integration where PostgreSQL is available, Maven verification, documentation review, and whitespace checks, with exact commands/results and any unrun checks.
+**Completion evidence:** Focused JUnit and local-HTTP tests, application integration where PostgreSQL is available,
+Maven verification, documentation review, and whitespace checks, with exact commands/results and any unrun checks.
 
 ## 038 — Configure HTTP alerting in the administration UI
 
 **Dependencies:** 032, 037
 
-**Scope:** Let an administrator configure, enable, disable, and update the optional HTTP event pushes and recurring summaries entirely from the existing administration UI. Do not require manual backend configuration or an application restart.
+**Scope:** Let an administrator configure, enable, disable, and update the optional HTTP event pushes and recurring
+summaries entirely from the existing administration UI. Do not require manual backend configuration or an application
+restart.
 
-**Acceptance criteria:** An administrator-only, same-origin/CSRF-protected settings API returns non-secret alert settings and accepts validated updates; stored authentication credentials are never returned, and the UI has explicit keep, replace, and clear behavior. Valid updates are persisted in protected runtime storage and applied immediately, with invalid input or persistence failures leaving active settings unchanged. Enabling after a disabled period starts at the current event head; disabling advances the checkpoint so events observed while disabled are not delivered later. Internal alert polling reuses the event stream lock/read semantics without requiring an operator-managed agent privilege. Accessible administration controls cover endpoint/authentication, independent push and summary modes, titles, priorities and intervals. Deployment documentation no longer asks administrators to edit backend files. REST/authentication, settings persistence/secrets, reconfiguration, disabled-period cursor handling, no-agent-privilege polling, and UI syntax/tests are verified; exact checks and any unrun checks are recorded in the ledger.
+**Acceptance criteria:** An administrator-only, same-origin/CSRF-protected settings API returns non-secret alert
+settings and accepts validated updates; stored authentication credentials are never returned, and the UI has explicit
+keep, replace, and clear behavior. Valid updates are persisted in protected runtime storage and applied immediately,
+with invalid input or persistence failures leaving active settings unchanged. Enabling after a disabled period starts at
+the current event head; disabling advances the checkpoint so events observed while disabled are not delivered later.
+Internal alert polling reuses the event stream lock/read semantics without requiring an operator-managed agent
+privilege. Accessible administration controls cover endpoint/authentication, independent push and summary modes, titles,
+priorities and intervals. Deployment documentation no longer asks administrators to edit backend files.
+REST/authentication, settings persistence/secrets, reconfiguration, disabled-period cursor handling, no-agent-privilege
+polling, and UI syntax/tests are verified; exact checks and any unrun checks are recorded in the ledger.
 
-**Completion evidence:** Focused settings and lifecycle tests, PostgreSQL-backed authenticated API/delivery integration where available, Node checks, relevant Maven verification, documentation review, and whitespace checks, including explicit unrun checks.
+**Completion evidence:** Focused settings and lifecycle tests, PostgreSQL-backed authenticated API/delivery integration
+where available, Node checks, relevant Maven verification, documentation review, and whitespace checks, including
+explicit unrun checks.
 
 ## 039 — Simplify the header account controls
 
 **Dependencies:** 032
 
-**Scope:** Keep Map and Dashboard navigation directly visible and group Administration and Log out in a compact account disclosure under the signed-in username. Preserve existing actions and authorization boundaries while modernizing the responsive top-right header.
+**Scope:** Keep Map and Dashboard navigation directly visible and group Administration and Log out in a compact account
+disclosure under the signed-in username. Preserve existing actions and authorization boundaries while modernizing the
+responsive top-right header.
 
-**Acceptance criteria:** The native account disclosure is keyboard accessible and closes on outside interaction, Escape, navigation, and session changes; Escape restores focus to its trigger. Administration remains hidden unless the existing administrator check succeeds, and administration state is indicated when active. The header and menu fit 320px screens and safely truncate long usernames. Existing Map, Dashboard, Administration, Log out, session, and navigation behavior remains intact. Focused Node tests cover close/focus behavior, and Chromium checks viewer/admin access, dismissal, focus and 320px overflow. All web Node tests, the project build, JavaScript syntax checks, README guidance review, and whitespace checks are recorded, including any unavailable checks.
+**Acceptance criteria:** The native account disclosure is keyboard accessible and closes on outside interaction, Escape,
+navigation, and session changes; Escape restores focus to its trigger. Administration remains hidden unless the existing
+administrator check succeeds, and administration state is indicated when active. The header and menu fit 320px screens
+and safely truncate long usernames. Existing Map, Dashboard, Administration, Log out, session, and navigation behavior
+remains intact. Focused Node tests cover close/focus behavior, and Chromium checks viewer/admin access, dismissal, focus
+and 320px overflow. All web Node tests, the project build, JavaScript syntax checks, README guidance review, and
+whitespace checks are recorded, including any unavailable checks.
 
-**Completion evidence:** Exact focused/full Node results, Maven reactor and application-integration results, Chromium account-menu/320px checks, JavaScript and shell syntax, documentation review, and whitespace checks are recorded in the ledger, including subsequent unrelated-worktree verification failures.
+**Completion evidence:** Exact focused/full Node results, Maven reactor and application-integration results, Chromium
+account-menu/320px checks, JavaScript and shell syntax, documentation review, and whitespace checks are recorded in the
+ledger, including subsequent unrelated-worktree verification failures.
 
 ## 040 — Add IP lookup links to event details and alert pushes
 
 **Dependencies:** 015, 037
 
-**Scope:** Make CrowdSec Threat Intelligence and Shodan lookups directly available from Intruvia's shared event details and HTTP event notifications. Keep external lookup destinations fixed and do not send any requests to third parties automatically.
+**Scope:** Make CrowdSec Threat Intelligence and Shodan lookups directly available from Intruvia's shared event details
+and HTTP event notifications. Keep external lookup destinations fixed and do not send any requests to third parties
+automatically.
 
-**Acceptance criteria:** Event details in both the map and timeline provide accessible links to CrowdSec CTI and Shodan for valid IPv4 and IPv6 addresses. HTTP event pushes append the same links and enable Gotify Markdown rendering only for event notifications that include validated IPs; recurring summaries and test notifications retain their existing plain messages and payload shape. All event-derived Markdown is escaped, links encode IPs as path segments, web anchors are built with DOM APIs and use `noopener noreferrer`, and invalid/missing addresses do not produce links. README and implementation specification document that a user click discloses the IP to the selected external provider and that generic JSON consumers may display Markdown literally. Focused Java tests cover IPv4/IPv6, Fail2ban/CrowdSec, hostile content, invalid IPs and Gotify extras; Node tests cover safe event-detail anchors; relevant Maven, web and whitespace checks are recorded.
+**Acceptance criteria:** Event details in both the map and timeline provide accessible links to CrowdSec CTI and Shodan
+for valid IPv4 and IPv6 addresses. HTTP event pushes append the same links and enable Gotify Markdown rendering only for
+event notifications that include validated IPs; recurring summaries and test notifications retain their existing plain
+messages and payload shape. All event-derived Markdown is escaped, links encode IPs as path segments, web anchors are
+built with DOM APIs and use `noopener noreferrer`, and invalid/missing addresses do not produce links. README and
+implementation specification document that a user click discloses the IP to the selected external provider and that
+generic JSON consumers may display Markdown literally. Focused Java tests cover IPv4/IPv6, Fail2ban/CrowdSec, hostile
+content, invalid IPs and Gotify extras; Node tests cover safe event-detail anchors; relevant Maven, web and whitespace
+checks are recorded.
 
-**Completion evidence:** Exact focused JUnit/local-HTTP and Node results, IDE build, documentation review, JavaScript syntax and whitespace checks are recorded in the status ledger, including any unavailable checks.
+**Completion evidence:** Exact focused JUnit/local-HTTP and Node results, IDE build, documentation review, JavaScript
+syntax and whitespace checks are recorded in the status ledger, including any unavailable checks.
 
 ## 041 — Highlight event sources in the map event stream
 
 **Dependencies:** 015, 036
 
-**Scope:** Make Fail2ban and CrowdSec source labels in the map event stream visually match the corresponding map-marker fill colors. Keep source values safely rendered and do not change event data or backend behavior.
+**Scope:** Make Fail2ban and CrowdSec source labels in the map event stream visually match the corresponding map-marker
+fill colors. Keep source values safely rendered and do not change event data or backend behavior.
 
-**Acceptance criteria:** Event rows render the source as a separate text element with a source class selected only from the known Fail2ban and CrowdSec types; unknown or missing sources use neutral styling and existing fallback labels. Fail2ban labels use the map's teal marker fill (`#42d4c2`) and CrowdSec labels use its orange marker fill (`#ec8b43`), while map legend swatches retain their existing styles. Snapshot and live events use the same row renderer, and scenario, time, location, details, and live highlighting remain intact. Node tests cover both known sources, unknown sources, snapshot/live rendering, safe text and consistency with map/legend colors. JavaScript syntax, full web Node tests, IDE build, and whitespace checks are recorded.
+**Acceptance criteria:** Event rows render the source as a separate text element with a source class selected only from
+the known Fail2ban and CrowdSec types; unknown or missing sources use neutral styling and existing fallback labels.
+Fail2ban labels use the map's teal marker fill (`#42d4c2`) and CrowdSec labels use its orange marker fill (`#ec8b43`),
+while map legend swatches retain their existing styles. Snapshot and live events use the same row renderer, and
+scenario, time, location, details, and live highlighting remain intact. Node tests cover both known sources, unknown
+sources, snapshot/live rendering, safe text and consistency with map/legend colors. JavaScript syntax, full web Node
+tests, IDE build, and whitespace checks are recorded.
 
 **Completion evidence:** Exact Node, syntax, IDE build and whitespace results are recorded in the status ledger.
 
@@ -441,88 +823,174 @@ The foundational product and stack decisions are already captured in the specifi
 
 **Dependencies:** 015, 034
 
-**Scope:** Remove the map-wide warning that is derived from degraded GeoIP statuses among retained events. Keep the bounded-window unmapped count, event details and their individual GeoIP status reasons, and the current GeoIP health diagnostics available to administrators.
+**Scope:** Remove the map-wide warning that is derived from degraded GeoIP statuses among retained events. Keep the
+bounded-window unmapped count, event details and their individual GeoIP status reasons, and the current GeoIP health
+diagnostics available to administrators.
 
-**Acceptance criteria:** Snapshot events and subsequently received `ERROR`/`UNAVAILABLE` events remain visible, their per-event reasons and rolling-window mapped/unmapped metrics remain intact, and no history-derived GeoIP degradation notice is rendered. The current GeoIP health state remains available in the administrator GeoIP panel. Remove the unused map notice element and update product/developer documentation and the browser smoke check without weakening its existing unmapped-reason assertions. Focused and full web Node tests, JavaScript syntax, IDE build, and whitespace checks are recorded; run the browser smoke check if its existing fixture prerequisites are available.
+**Acceptance criteria:** Snapshot events and subsequently received `ERROR`/`UNAVAILABLE` events remain visible, their
+per-event reasons and rolling-window mapped/unmapped metrics remain intact, and no history-derived GeoIP degradation
+notice is rendered. The current GeoIP health state remains available in the administrator GeoIP panel. Remove the unused
+map notice element and update product/developer documentation and the browser smoke check without weakening its existing
+unmapped-reason assertions. Focused and full web Node tests, JavaScript syntax, IDE build, and whitespace checks are
+recorded; run the browser smoke check if its existing fixture prerequisites are available.
 
-**Completion evidence:** Exact focused/full Node, syntax, IDE build, browser smoke availability/result, documentation review, and whitespace results are recorded in the status ledger.
+**Completion evidence:** Exact focused/full Node, syntax, IDE build, browser smoke availability/result, documentation
+review, and whitespace results are recorded in the status ledger.
 
 ## 043 — Search retained events by IP address
 
 **Dependencies:** 012, 013, 015, 032
 
-**Scope:** Add an authenticated, dedicated viewer page for exact IPv4/IPv6 address searches across retained security events. Keep the feature limited to literal IP matching; do not add a general query language or alter snapshot, replay, or live-stream behavior.
+**Scope:** Add an authenticated, dedicated viewer page for exact IPv4/IPv6 address searches across retained security
+events. Keep the feature limited to literal IP matching; do not add a general query language or alter snapshot, replay,
+or live-stream behavior.
 
-**Acceptance criteria:** The authenticated read API accepts exactly one strict IP literal, canonicalizes it with ingestion's literal-only rules, and matches the stored subject IP exactly. Initial searches begin at the current retention floor and capture a fixed committed head; bounded sequence-ordered pages retain that through cursor, exclude later events, and return `410 resync_required` if pruning overtakes a page cursor. Invalid literals, duplicate/unknown parameters, invalid limits/cursors, and expired sessions use existing safe API error/authentication semantics. The new accessible view handles submission, replacement/cancellation, empty results, errors, pagination and session expiry; uses text-safe shared event details; and does not change the live map state. PostgreSQL-backed integration and Node tests cover matches outside the map snapshot, IPv4/IPv6 canonicalization, exact matching, pagination/head stability, retention expiry, validation, authorization and UI states. README and specification explain use and retained-history limits; exact checks and unrun checks are recorded in the ledger.
+**Acceptance criteria:** The authenticated read API accepts exactly one strict IP literal, canonicalizes it with
+ingestion's literal-only rules, and matches the stored subject IP exactly. Initial searches begin at the current
+retention floor and capture a fixed committed head; bounded sequence-ordered pages retain that through cursor, exclude
+later events, and return `410 resync_required` if pruning overtakes a page cursor. Invalid literals, duplicate/unknown
+parameters, invalid limits/cursors, and expired sessions use existing safe API error/authentication semantics. The new
+accessible view handles submission, replacement/cancellation, empty results, errors, pagination and session expiry; uses
+text-safe shared event details; and does not change the live map state. PostgreSQL-backed integration and Node tests
+cover matches outside the map snapshot, IPv4/IPv6 canonicalization, exact matching, pagination/head stability, retention
+expiry, validation, authorization and UI states. README and specification explain use and retained-history limits; exact
+checks and unrun checks are recorded in the ledger.
 
-**Completion evidence:** Exact focused/full Node, authenticated PostgreSQL integration, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+**Completion evidence:** Exact focused/full Node, authenticated PostgreSQL integration, JavaScript syntax, IDE build,
+documentation review, and whitespace results are recorded in the status ledger.
 
 ## 049 — Add location to machine event search and omit received time from search tables
 
 **Dependencies:** 046, 048
 
-**Scope:** Show the location associated with each event in the machine-search table. Remove the Received column from both IP-search and machine-search tables while preserving the IP overview's reference GeoIP observation.
+**Scope:** Show the location associated with each event in the machine-search table. Remove the Received column from
+both IP-search and machine-search tables while preserving the IP overview's reference GeoIP observation.
 
-**Acceptance criteria:** The IP-search table has aligned Source, Server, Event details and Occurred headings/cells only. The machine-search table has aligned Source, Source IP, Location, Event details and Occurred headings/cells only; location uses the event's GeoIP observation and falls back to `Location unavailable` when fields are absent. Location and all other event values remain text-safe. Pagination, responsive labels, the IP overview reference location, and search/session/retention behavior remain unchanged. Node tests cover both table heading/row alignments, differing event locations, missing location data, safe rendering and paging. README and specification describe the resulting tables; exact checks and any unrun checks are recorded in the status ledger.
+**Acceptance criteria:** The IP-search table has aligned Source, Server, Event details and Occurred headings/cells only.
+The machine-search table has aligned Source, Source IP, Location, Event details and Occurred headings/cells only;
+location uses the event's GeoIP observation and falls back to `Location unavailable` when fields are absent. Location
+and all other event values remain text-safe. Pagination, responsive labels, the IP overview reference location, and
+search/session/retention behavior remain unchanged. Node tests cover both table heading/row alignments, differing event
+locations, missing location data, safe rendering and paging. README and specification describe the resulting tables;
+exact checks and any unrun checks are recorded in the status ledger.
 
-**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace
+results are recorded in the status ledger.
 
 ## 044 — Navigate from event IPs to retained-event search
 
 **Dependencies:** 043
 
-**Scope:** Make each event IP in the map's recent-event stream an accessible action that opens the existing IP-search view and immediately searches retained history for that exact address. Preserve safe text rendering, map behavior and the existing search page's bounded pagination and request cancellation.
+**Scope:** Make each event IP in the map's recent-event stream an accessible action that opens the existing IP-search
+view and immediately searches retained history for that exact address. Preserve safe text rendering, map behavior and
+the existing search page's bounded pagination and request cancellation.
 
-**Acceptance criteria:** Snapshot and live events with IPv4/IPv6 addresses render a keyboard-accessible IP action; activating it navigates to IP search and starts a fresh search for the selected address. Missing IP values remain noninteractive. Event content continues to use text nodes. The existing header navigation and search form remain functional, new searches replace/abort prior requests, and a delayed map snapshot cannot make the map reappear after navigation to search. Tests cover event rendering/callbacks, navigation/search handoff, safe rendering, request replacement and delayed map loading. README and specification describe the interaction; exact checks and any unrun checks are recorded in the status ledger.
+**Acceptance criteria:** Snapshot and live events with IPv4/IPv6 addresses render a keyboard-accessible IP action;
+activating it navigates to IP search and starts a fresh search for the selected address. Missing IP values remain
+noninteractive. Event content continues to use text nodes. The existing header navigation and search form remain
+functional, new searches replace/abort prior requests, and a delayed map snapshot cannot make the map reappear after
+navigation to search. Tests cover event rendering/callbacks, navigation/search handoff, safe rendering, request
+replacement and delayed map loading. README and specification describe the interaction; exact checks and any unrun
+checks are recorded in the status ledger.
 
-**Completion evidence:** Focused/full Node, JavaScript syntax, IDE build, documentation review and whitespace results are recorded in the status ledger.
+**Completion evidence:** Focused/full Node, JavaScript syntax, IDE build, documentation review and whitespace results
+are recorded in the status ledger.
 
 ## 045 — Present IP-search event details in a header and table
 
 **Dependencies:** 043, 044
 
-**Scope:** Reshape the retained-event IP search results around the single searched address. Show shared IP context, including validated CrowdSec/Shodan links and an explicitly labeled reference GeoIP observation, in a header; present event-specific source, server, jail/scenario, occurred/received times and each event's GeoIP observation in a semantic table below it.
+**Scope:** Reshape the retained-event IP search results around the single searched address. Show shared IP context,
+including validated CrowdSec/Shodan links and an explicitly labeled reference GeoIP observation, in a header; present
+event-specific source, server, jail/scenario, occurred/received times and each event's GeoIP observation in a semantic
+table below it.
 
-**Acceptance criteria:** A successful non-empty search shows the searched IP and safe external links in a shared header, with the first event's GeoIP result labeled as a reference rather than a universal or current location. Each retained event is one accessible table row with source-specific fields and its own location, map status and accuracy; differences from the reference remain visible. Empty, new, failed, replaced, and expired searches do not leave a stale header or rows. Paging appends rows without changing the existing fixed-cursor, cancellation, timeout, authorization or retention behavior. Event values are rendered as text and links use the existing literal-IP validation and safe target/rel settings. Node coverage exercises header/link rendering, Fail2ban/CrowdSec fields, changed GeoIP observations, paging, empty/replacement/error and session states. README and specification describe the presentation; exact checks and unrun checks are recorded in the status ledger.
+**Acceptance criteria:** A successful non-empty search shows the searched IP and safe external links in a shared header,
+with the first event's GeoIP result labeled as a reference rather than a universal or current location. Each retained
+event is one accessible table row with source-specific fields and its own location, map status and accuracy; differences
+from the reference remain visible. Empty, new, failed, replaced, and expired searches do not leave a stale header or
+rows. Paging appends rows without changing the existing fixed-cursor, cancellation, timeout, authorization or retention
+behavior. Event values are rendered as text and links use the existing literal-IP validation and safe target/rel
+settings. Node coverage exercises header/link rendering, Fail2ban/CrowdSec fields, changed GeoIP observations, paging,
+empty/replacement/error and session states. README and specification describe the presentation; exact checks and unrun
+checks are recorded in the status ledger.
 
-**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace
+results are recorded in the status ledger.
 
 ## 048 — Search retained events by machine
 
 **Dependencies:** 043, 047
 
-**Scope:** Add an authenticated machine-search view for retained security events matching an exact reporting machine instance ID. Allow users to open the search from machine identities in the map event stream, Dashboard server ranking and machine administration, and retain manual machine-ID search; use `source.instanceId`, not a machine account username.
+**Scope:** Add an authenticated machine-search view for retained security events matching an exact reporting machine
+instance ID. Allow users to open the search from machine identities in the map event stream, Dashboard server ranking
+and machine administration, and retain manual machine-ID search; use `source.instanceId`, not a machine account
+username.
 
-**Acceptance criteria:** The authenticated read API accepts exactly one of an IP literal or machine instance ID, validates machine IDs with `MachineIdentities.validId`, and matches the stored source instance ID exactly. Initial machine searches start at the retention floor and capture a fixed committed head; bounded sequence-ordered pages retain that cursor and return `410 resync_required` if pruning overtakes pagination. Invalid, duplicate, ambiguous or unknown query parameters, invalid limits/cursors, and expired sessions use existing safe validation and authentication behavior. The dedicated view supports manual submission, replacement/cancellation, empty results, errors, pagination and session expiry, and shows machine context and event source IP, source-specific fields, server identity and timestamps in an accessible table. Event-stream, Dashboard and administration machine actions use the original nonempty instance ID, remain keyboard accessible, and missing IDs remain noninteractive. Historical events remain searchable after machine mapping changes or removal. Preserve existing IP search and map/stream contracts. PostgreSQL integration and Node tests cover both event sources, exact matching, fixed-head pagination, retention expiry, validation, authorization and UI/navigation states. README and specification describe machine search; exact checks and unrun checks are recorded in the ledger.
+**Acceptance criteria:** The authenticated read API accepts exactly one of an IP literal or machine instance ID,
+validates machine IDs with `MachineIdentities.validId`, and matches the stored source instance ID exactly. Initial
+machine searches start at the retention floor and capture a fixed committed head; bounded sequence-ordered pages retain
+that cursor and return `410 resync_required` if pruning overtakes pagination. Invalid, duplicate, ambiguous or unknown
+query parameters, invalid limits/cursors, and expired sessions use existing safe validation and authentication behavior.
+The dedicated view supports manual submission, replacement/cancellation, empty results, errors, pagination and session
+expiry, and shows machine context and event source IP, source-specific fields, server identity and timestamps in an
+accessible table. Event-stream, Dashboard and administration machine actions use the original nonempty instance ID,
+remain keyboard accessible, and missing IDs remain noninteractive. Historical events remain searchable after machine
+mapping changes or removal. Preserve existing IP search and map/stream contracts. PostgreSQL integration and Node tests
+cover both event sources, exact matching, fixed-head pagination, retention expiry, validation, authorization and
+UI/navigation states. README and specification describe machine search; exact checks and unrun checks are recorded in
+the ledger.
 
-**Completion evidence:** Exact focused/full Node, authenticated PostgreSQL integration, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+**Completion evidence:** Exact focused/full Node, authenticated PostgreSQL integration, JavaScript syntax, IDE build,
+documentation review, and whitespace results are recorded in the status ledger.
 
 ## 047 — Navigate from dashboard IP rankings to retained-event search
 
 **Dependencies:** 036, 043
 
-**Scope:** Make IPs in the authenticated Dashboard's Most active IPs ranking accessible actions that open the existing IP-search view and immediately search retained history. Preserve all other dashboard rankings, metrics and refresh behavior.
+**Scope:** Make IPs in the authenticated Dashboard's Most active IPs ranking accessible actions that open the existing
+IP-search view and immediately search retained history. Preserve all other dashboard rankings, metrics and refresh
+behavior.
 
-**Acceptance criteria:** Dashboard IP entries with an original nonempty key render as keyboard-accessible buttons; activation passes that original key to the existing search-navigation callback, even when the display label differs. Entries without an IP key stay noninteractive, including synthetic ranking fallback labels. Event values remain text-safe; counts and details remain visible; only the IP ranking changes interaction, and repeated renders replace stale actions. Tests cover IPv4/IPv6, missing keys, label/key mismatch, hostile text, repeated rendering and unchanged non-IP rankings, plus app callback wiring to existing immediate search navigation. README and specification describe the shortcut; exact checks and unrun checks are recorded in the status ledger.
+**Acceptance criteria:** Dashboard IP entries with an original nonempty key render as keyboard-accessible buttons;
+activation passes that original key to the existing search-navigation callback, even when the display label differs.
+Entries without an IP key stay noninteractive, including synthetic ranking fallback labels. Event values remain
+text-safe; counts and details remain visible; only the IP ranking changes interaction, and repeated renders replace
+stale actions. Tests cover IPv4/IPv6, missing keys, label/key mismatch, hostile text, repeated rendering and unchanged
+non-IP rankings, plus app callback wiring to existing immediate search navigation. README and specification describe the
+shortcut; exact checks and unrun checks are recorded in the status ledger.
 
-**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace
+results are recorded in the status ledger.
 
 ## 046 — Remove GeoIP observations from IP-search event rows
 
 **Dependencies:** 045
 
-**Scope:** Simplify IP-search event rows by removing their per-event GeoIP observation while retaining the first-match reference GeoIP observation in the shared overview.
+**Scope:** Simplify IP-search event rows by removing their per-event GeoIP observation while retaining the first-match
+reference GeoIP observation in the shared overview.
 
-**Acceptance criteria:** The semantic responsive table contains aligned source, server, event-details, occurred and received columns only; no row renders a GeoIP observation. The shared overview continues to show its clearly labeled first-match reference GeoIP observation and safe threat-intelligence links. Paging, source-specific fields, safe text rendering, empty/replacement/error/session/expiry states and responsive labels remain unchanged. Node coverage verifies five matching table headings/cells across paginated results and that reference GeoIP remains in the overview. README and specification describe the revised presentation; exact checks and any unrun checks are recorded in the ledger.
+**Acceptance criteria:** The semantic responsive table contains aligned source, server, event-details, occurred and
+received columns only; no row renders a GeoIP observation. The shared overview continues to show its clearly labeled
+first-match reference GeoIP observation and safe threat-intelligence links. Paging, source-specific fields, safe text
+rendering, empty/replacement/error/session/expiry states and responsive labels remain unchanged. Node coverage verifies
+five matching table headings/cells across paginated results and that reference GeoIP remains in the overview. README and
+specification describe the revised presentation; exact checks and any unrun checks are recorded in the ledger.
 
-**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+**Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace
+results are recorded in the status ledger.
 
 ## 050 — Simplify README prose and audit documentation paragraphs
 
 **Dependencies:** None
 
-**Scope:** Simplify dense prose in the README and audit tracked Markdown documentation. Split or tighten affected paragraphs without changing technical meaning, structured content or recorded evidence.
+**Scope:** Simplify dense prose in the README and audit tracked Markdown documentation. Split or tighten affected
+paragraphs without changing technical meaning, structured content or recorded evidence.
 
-**Acceptance criteria:** README prose is concise, with paragraphs kept to two or three sentences. Audit all tracked Markdown files and revise prose paragraphs that are overlong, dense or exceed three sentences; preserve commands, warnings, tables, lists and historical results. Validate paragraph structure, local Markdown links and whitespace, then record exact checks and any exceptions in the status ledger.
+**Acceptance criteria:** README prose is concise, with paragraphs kept to two or three sentences. Audit all tracked
+Markdown files and revise prose paragraphs that are overlong, dense or exceed three sentences; preserve commands,
+warnings, tables, lists and historical results. Validate paragraph structure, local Markdown links and whitespace, then
+record exact checks and any exceptions in the status ledger.
 
-**Completion evidence:** Documentation paragraph audit, local-link validation, IDE build and whitespace results are recorded in the status ledger.
+**Completion evidence:** Documentation paragraph audit, local-link validation, IDE build and whitespace results are
+recorded in the status ledger.

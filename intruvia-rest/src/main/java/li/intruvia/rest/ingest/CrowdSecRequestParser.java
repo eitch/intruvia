@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.rest.ingest;
 
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
+import li.intruvia.core.ingest.CrowdSecEvent;
+import li.intruvia.core.ingest.InvalidEventException;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
@@ -11,13 +17,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.google.gson.Strictness;
-import com.google.gson.stream.JsonReader;
-import com.google.gson.stream.JsonToken;
-import li.intruvia.core.ingest.CrowdSecEvent;
-import li.intruvia.core.ingest.InvalidEventException;
-
-/** Parses the bounded JSON array emitted by CrowdSec's HTTP notification plugin. */
+/**
+ * Parses the bounded JSON array emitted by CrowdSec's HTTP notification plugin.
+ */
 public final class CrowdSecRequestParser {
 	public static final int DEFAULT_MAXIMUM_BODY_BYTES = 256 * 1024;
 	public static final int DEFAULT_MAXIMUM_ALERTS = 100;
@@ -157,5 +159,6 @@ public final class CrowdSecRequestParser {
 		return reader.nextString();
 	}
 
-	private record Source(String scope, String value) {}
+	private record Source(String scope, String value) {
+	}
 }

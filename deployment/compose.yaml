@@ -16,7 +16,7 @@ services:
       - DAC_OVERRIDE
       - FOWNER
     network_mode: none
-    entrypoint: ["/bin/sh", "-ec"]
+    entrypoint: [ "/bin/sh", "-ec" ]
     command:
       - |
         case "$$INTRUVIA_UID" in
@@ -75,7 +75,7 @@ services:
       prepare-state:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "PGPASSWORD=\"$$INTRUVIA_DB_PASSWORD\" psql -X -h db -U \"$$INTRUVIA_DB_USERNAME\" -d \"$$POSTGRES_DB\" -tAc 'SELECT 1' >/dev/null 2>&1"]
+      test: [ "CMD-SHELL", "PGPASSWORD=\"$$INTRUVIA_DB_PASSWORD\" psql -X -h db -U \"$$INTRUVIA_DB_USERNAME\" -d \"$$POSTGRES_DB\" -tAc 'SELECT 1' >/dev/null 2>&1" ]
       interval: 5s
       timeout: 5s
       retries: 24
@@ -131,7 +131,7 @@ services:
       - proxy
       - database
     healthcheck:
-      test: ["CMD", "java", "-cp", "/opt/intruvia/intruvia-app.jar:/opt/intruvia/lib/*", "li.intruvia.app.ContainerHealthcheck"]
+      test: [ "CMD", "java", "-cp", "/opt/intruvia/intruvia-app.jar:/opt/intruvia/lib/*", "li.intruvia.app.ContainerHealthcheck" ]
       interval: 10s
       timeout: 5s
       retries: 12

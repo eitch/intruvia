@@ -22,7 +22,8 @@ public final class EventReadArgument extends ServiceArgument {
 		this(snapshot, after, through, limit, searchIp, null);
 	}
 
-	public EventReadArgument(boolean snapshot, long after, Long through, int limit, String searchIp, String searchMachineId) {
+	public EventReadArgument(boolean snapshot, long after, Long through, int limit, String searchIp,
+			String searchMachineId) {
 		this.snapshot = snapshot;
 		this.after = after;
 		this.through = through;

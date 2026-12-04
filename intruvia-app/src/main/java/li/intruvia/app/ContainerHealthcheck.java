@@ -6,12 +6,16 @@ import java.net.HttpURLConnection;
 import java.net.Proxy;
 import java.net.URI;
 
-/** Probes private readiness without requiring a network client in the image. */
+/**
+ * Probes private readiness without requiring a network client in the image.
+ */
 public final class ContainerHealthcheck {
-	private ContainerHealthcheck() {}
+	private ContainerHealthcheck() {
+	}
 
 	static void main(String[] args) {
-		if (args.length != 0 || !ready(URI.create("http://127.0.0.1:8080/health/ready"))) System.exit(1);
+		if (args.length != 0 || !ready(URI.create("http://127.0.0.1:8080/health/ready")))
+			System.exit(1);
 	}
 
 	static boolean ready(URI uri) {
@@ -25,7 +29,8 @@ public final class ContainerHealthcheck {
 		} catch (IOException e) {
 			return false;
 		} finally {
-			if (connection != null) connection.disconnect();
+			if (connection != null)
+				connection.disconnect();
 		}
 	}
 }

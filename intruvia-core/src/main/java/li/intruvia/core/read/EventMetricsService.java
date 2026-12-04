@@ -10,9 +10,7 @@ import li.strolch.utils.concurrent.ElementLockingException;
 
 import java.time.Instant;
 
-import static li.intruvia.core.read.EventReadResult.Outcome.INVALID;
-import static li.intruvia.core.read.EventReadResult.Outcome.OK;
-import static li.intruvia.core.read.EventReadResult.Outcome.UNAVAILABLE;
+import static li.intruvia.core.read.EventReadResult.Outcome.*;
 
 public final class EventMetricsService extends AbstractService<EventReadArgument, EventReadResult> {
 	@Override
@@ -45,7 +43,7 @@ public final class EventMetricsService extends AbstractService<EventReadArgument
 			var events = new EventReadSearch().all(tx);
 			return new EventReadResult(OK, EventMetrics.aggregate(events, Instant.now()));
 		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
-		         ElementLockingException e) {
+				 ElementLockingException e) {
 			return new EventReadResult(UNAVAILABLE, null);
 		}
 	}

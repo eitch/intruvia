@@ -5,7 +5,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 
-/** Apply only after looking up the validated payload's receipt. Boundaries are inclusive. */
+/**
+ * Apply only after looking up the validated payload's receipt. Boundaries are inclusive.
+ */
 public record EventAgePolicy(Duration maximumAge, Duration maximumFutureSkew) {
 	public static final EventAgePolicy DEFAULT = new EventAgePolicy(Duration.ofDays(7), Duration.ofMinutes(5));
 

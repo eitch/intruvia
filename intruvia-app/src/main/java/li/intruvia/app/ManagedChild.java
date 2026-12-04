@@ -5,7 +5,8 @@ import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 final class ManagedChild {
-	private ManagedChild() {}
+	private ManagedChild() {
+	}
 
 	static int run(ProcessBuilder builder, long timeout, TimeUnit unit) throws IOException, InterruptedException {
 		return run(builder, null, timeout, unit);
@@ -20,9 +21,11 @@ final class ManagedChild {
 		try {
 			Process process = owner.start(builder);
 			try (var input = process.getOutputStream()) {
-				if (standardInput != null) input.write(standardInput);
+				if (standardInput != null)
+					input.write(standardInput);
 			}
-			if (!process.waitFor(timeout, unit)) throw ProvisioningFiles.failure();
+			if (!process.waitFor(timeout, unit))
+				throw ProvisioningFiles.failure();
 			return process.exitValue();
 		} catch (InterruptedException e) {
 			interrupted = true;
@@ -34,7 +37,8 @@ final class ManagedChild {
 			} catch (IllegalStateException ignored) {
 				// The shutdown hook is responsible for terminating the child.
 			}
-			if (interrupted) Thread.currentThread().interrupt();
+			if (interrupted)
+				Thread.currentThread().interrupt();
 		}
 	}
 
@@ -43,21 +47,28 @@ final class ManagedChild {
 		private boolean shuttingDown;
 
 		synchronized Process start(ProcessBuilder builder) throws IOException {
-			if (this.shuttingDown) throw ProvisioningFiles.failure();
+			if (this.shuttingDown)
+				throw ProvisioningFiles.failure();
 			this.process = builder.start();
 			return this.process;
 		}
 
 		void shutdown() {
-			synchronized (this) { this.shuttingDown = true; }
-			if (terminate(false)) Thread.currentThread().interrupt();
+			synchronized (this) {
+				this.shuttingDown = true;
+			}
+			if (terminate(false))
+				Thread.currentThread().interrupt();
 		}
 
 		boolean terminate(boolean alreadyInterrupted) {
 			Process child;
-			synchronized (this) { child = this.process; }
+			synchronized (this) {
+				child = this.process;
+			}
 			boolean interrupted = Thread.interrupted() || alreadyInterrupted;
-			if (child == null || !child.isAlive()) return interrupted;
+			if (child == null || !child.isAlive())
+				return interrupted;
 			child.destroy();
 			try {
 				if (!child.waitFor(30, TimeUnit.SECONDS)) {
@@ -75,7 +86,11 @@ final class ManagedChild {
 		private boolean awaitExit(Process child) {
 			boolean interrupted = false;
 			while (child.isAlive()) {
-				try { child.waitFor(); } catch (InterruptedException e) { interrupted = true; }
+				try {
+					child.waitFor();
+				} catch (InterruptedException e) {
+					interrupted = true;
+				}
 			}
 			return interrupted;
 		}

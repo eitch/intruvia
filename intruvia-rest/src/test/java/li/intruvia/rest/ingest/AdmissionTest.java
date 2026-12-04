@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.rest.ingest;
 
+import org.junit.Test;
+
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.concurrent.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
-import org.junit.Test;
+
 import static org.junit.Assert.*;
 
 public class AdmissionTest {
@@ -15,9 +18,12 @@ public class AdmissionTest {
 		var bucket = new TokenBucket(10, 100, time::get);
 		try (var executor = Executors.newFixedThreadPool(8)) {
 			var requests = new ArrayList<Future<Integer>>();
-			for (int i = 0; i < 200; i++) requests.add(executor.submit(bucket::acquire));
+			for (int i = 0; i < 200; i++)
+				requests.add(executor.submit(bucket::acquire));
 			int accepted = 0;
-			for (var request : requests) if (request.get() == 0) accepted++;
+			for (var request : requests)
+				if (request.get() == 0)
+					accepted++;
 			assertEquals(100, accepted);
 		}
 		time.set(99_000_000);
@@ -26,7 +32,8 @@ public class AdmissionTest {
 		assertEquals(0, bucket.acquire());
 		assertEquals(1, bucket.acquire());
 		time.set(1_000_000_000_000L);
-		for (int i = 0; i < 100; i++) assertEquals(0, bucket.acquire());
+		for (int i = 0; i < 100; i++)
+			assertEquals(0, bucket.acquire());
 		assertEquals(1, bucket.acquire());
 	}
 

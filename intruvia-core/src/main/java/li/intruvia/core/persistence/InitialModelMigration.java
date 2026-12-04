@@ -9,9 +9,12 @@ import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.utils.Version;
 
-import static li.intruvia.core.model.ModelConstants.*;
+import static li.intruvia.core.model.ModelConstants.STREAM_ID;
+import static li.intruvia.core.model.ModelConstants.TYPE_EVENT_STREAM_STATE;
 
-/** Versioned initialization; never reset a previously committed stream. */
+/**
+ * Versioned initialization; never reset a previously committed stream.
+ */
 public final class InitialModelMigration extends CodeMigration {
 	public static final Version VERSION = Version.valueOf("0.0.1");
 
@@ -23,7 +26,8 @@ public final class InitialModelMigration extends CodeMigration {
 	public void migrate(ComponentContainer container, Certificate certificate) {
 		try (StrolchTransaction tx = openTx(container, certificate).rollbackOnFailure()) {
 			if (tx.getResourceBy(TYPE_EVENT_STREAM_STATE, STREAM_ID) != null)
-				throw new IllegalStateException("Stream state exists without its initial migration; restore consistent storage");
+				throw new IllegalStateException(
+						"Stream state exists without its initial migration; restore consistent storage");
 			tx.add(new EventModelMapper().toResource(new EventStreamState("0", "0")));
 			buildMigrationVersionChangeCommand(tx);
 			tx.commitOnClose();

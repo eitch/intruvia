@@ -8,7 +8,6 @@ import li.intruvia.core.read.EventReadArgument;
 import li.intruvia.core.read.EventReadResult;
 import li.intruvia.core.read.EventReadService;
 import li.strolch.agent.api.StrolchAgent;
-import li.strolch.service.api.ServiceHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,9 +18,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 
-import static li.intruvia.core.read.EventReadResult.Outcome.EXPIRED;
-import static li.intruvia.core.read.EventReadResult.Outcome.INVALID;
-import static li.intruvia.core.read.EventReadResult.Outcome.OK;
+import static li.intruvia.core.read.EventReadResult.Outcome.*;
 
 /**
  * Polls committed event pages independently of ingestion and best-effort alert delivery.
@@ -47,7 +44,8 @@ public final class AlertingWorker implements AutoCloseable {
 		EventReader reader = (snapshot, after, through) -> agent.getPrivilegeHandler().runAsAgentWithResult(ctx -> {
 			synchronized (EVENT_READ_LOCK) {
 				try (var tx = agent.openTx(ctx.getCertificate(), "Alerting event read", true).rollbackOnFailure()) {
-					return new EventReadService().readTrusted(tx, new EventReadArgument(snapshot, after, through, PAGE_SIZE));
+					return new EventReadService().readTrusted(tx,
+							new EventReadArgument(snapshot, after, through, PAGE_SIZE));
 				}
 			}
 		});
@@ -98,8 +96,8 @@ public final class AlertingWorker implements AutoCloseable {
 					continue;
 				if (this.configuration.pushEnabled())
 					sendEvent(event);
-				long summaryCount = this.configuration.summaryEnabled() ? saturatedIncrement(this.state.summaryCount()) :
-						0;
+				long summaryCount = this.configuration.summaryEnabled() ?
+						saturatedIncrement(this.state.summaryCount()) : 0;
 				this.state = new AlertState(sequence, this.state.summaryStartedAt(), summaryCount);
 			}
 			if (!this.state.equals(before))
@@ -206,8 +204,12 @@ public final class AlertingWorker implements AutoCloseable {
 		if (markdown) {
 			String pathIp = URLEncoder.encode(ip, StandardCharsets.UTF_8);
 			message = escapeMarkdown(message)
-					+ "\n\n[Threat intelligence](https://app.crowdsec.net/cti/" + pathIp + ")"
-					+ " | [Shodan](https://shodan.io/host/" + pathIp + ")";
+					+ "\n\n[Threat intelligence](https://app.crowdsec.net/cti/"
+					+ pathIp
+					+ ")"
+					+ " | [Shodan](https://shodan.io/host/"
+					+ pathIp
+					+ ")";
 		}
 		deliver(this.configuration.pushTitle(), message, this.configuration.pushPriority(), false, markdown);
 	}

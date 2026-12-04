@@ -9,638 +9,659 @@ import UserDialog from './admin/UserDialog.js';
 import {renderUserTable} from './admin/UserTable.js';
 
 export default class AdminPage {
-	constructor(root, username, sessionEnded, showError = () => {}, showMachineSearch = () => {}) {
-		this.root = root;
-		this.username = username;
-		this.sessionEnded = sessionEnded;
-		this.showError = showError;
-		this.showMachineSearch = showMachineSearch;
-		this.controller = new AbortController();
-		this.status = root.querySelector('#admin-status');
-		this.users = root.querySelector('#admin-users');
-		this.machines = root.querySelector('#admin-machines');
-		this.userCount = root.querySelector('#users-count');
-		this.machineCount = root.querySelector('#machines-count');
-		this.secret = root.querySelector('#issued-secret');
-		this.secretValue = root.querySelector('#issued-token');
-		this.issuedSetup = root.querySelector('#issued-setup');
-		this.createUserDialog = root.querySelector('#create-user-dialog');
-		this.createMachineDialog = root.querySelector('#create-machine-dialog');
-		this.detailDialog = root.querySelector('#admin-detail-dialog');
-		this.confirmDialog = new ConfirmDialog(root);
-		this.geoIpTab = root.querySelector('#geoip-tab');
-		this.alertsTab = root.querySelector('#alerts-tab');
-		this.alertingForm = root.querySelector('#alerting-form');
-		this.alertingStatus = root.querySelector('#alerting-status');
-		this.alertingAuthState = root.querySelector('#alerting-auth-state');
-		this.alertingEndpointsTable = root.querySelector('#alerting-endpoints');
-		this.alertingEndpoints = [];
-		this.geoIpRefresh = root.querySelector('#geoip-refresh');
-		this.geoIpPanel = new GeoIpPanel(root.querySelector('#geoip-panel'));
-		this.geoIpLoaded = false;
-		this.geoIpLoading = false;
-		this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab'), this.alertsTab, this.geoIpTab];
-		this.userData = [];
-		this.machineData = [];
-		this.machineSources = new Map();
-		this.activeDetail = null;
-		this.detailMessage = '';
-		this.dialogGeneration = 0;
-		for (const tab of this.tabs) {
-			tab.addEventListener('click', () => this.selectTab(tab), {signal: this.controller.signal});
-			tab.addEventListener('keydown', (event) => this.tabKeydown(event), {signal: this.controller.signal});
-		}
-		this.geoIpRefresh.addEventListener('click', () => this.loadGeoIp(), {signal: this.controller.signal});
-		this.alertingForm.addEventListener('submit', (event) => this.updateAlerting(event),
-			{signal: this.controller.signal});
-		root.querySelector('#add-alerting-endpoint').addEventListener('click', () => this.openAlertingEditor(),
-			{signal: this.controller.signal});
-		root.querySelector('#alerting-cancel').addEventListener('click', () => {
-			this.alertingForm.reset();
-			this.alertingForm.hidden = true;
-			this.alertingStatus.textContent = '';
-		}, {signal: this.controller.signal});
-		root.querySelector('#alerting-test').addEventListener('click', () => this.testAlerting(),
-			{signal: this.controller.signal});
-		this.alertingForm.elements.clearAuthentication.addEventListener('change', () => {
-			if (this.alertingForm.elements.clearAuthentication.checked) {
-				this.alertingForm.elements.authenticationHeaderName.value = '';
-				this.alertingForm.elements.authenticationHeaderValue.value = '';
-			}
-		}, {signal: this.controller.signal});
-		root.querySelector('#create-user').addEventListener('click', () => this.openCreateDialog(this.createUserDialog),
-			{signal: this.controller.signal});
-		root.querySelector('#create-machine').addEventListener('click', () => this.openCreateDialog(this.createMachineDialog),
-			{signal: this.controller.signal});
-		root.querySelectorAll('[data-close-dialog]').forEach((button) => {
-			button.addEventListener('click', () => button.closest('dialog').close(), {signal: this.controller.signal});
-		});
-		root.querySelector('#create-user-form').addEventListener('submit', (event) => this.createUser(event),
-			{signal: this.controller.signal});
-		root.querySelector('#create-machine-form').addEventListener('submit', (event) => this.createMachine(event),
-			{signal: this.controller.signal});
-		this.detailDialog.addEventListener('cancel', () => { this.activeDetail = null; }, {signal: this.controller.signal});
-		root.querySelector('#copy-token').addEventListener('click', () => this.copyToken(), {signal: this.controller.signal});
-		root.querySelector('#dismiss-token').addEventListener('click', () => this.hideSecret(), {signal: this.controller.signal});
-	}
+    constructor(root, username, sessionEnded, showError = () => {
+    }, showMachineSearch = () => {
+    }) {
+        this.root = root;
+        this.username = username;
+        this.sessionEnded = sessionEnded;
+        this.showError = showError;
+        this.showMachineSearch = showMachineSearch;
+        this.controller = new AbortController();
+        this.status = root.querySelector('#admin-status');
+        this.users = root.querySelector('#admin-users');
+        this.machines = root.querySelector('#admin-machines');
+        this.userCount = root.querySelector('#users-count');
+        this.machineCount = root.querySelector('#machines-count');
+        this.secret = root.querySelector('#issued-secret');
+        this.secretValue = root.querySelector('#issued-token');
+        this.issuedSetup = root.querySelector('#issued-setup');
+        this.createUserDialog = root.querySelector('#create-user-dialog');
+        this.createMachineDialog = root.querySelector('#create-machine-dialog');
+        this.detailDialog = root.querySelector('#admin-detail-dialog');
+        this.confirmDialog = new ConfirmDialog(root);
+        this.geoIpTab = root.querySelector('#geoip-tab');
+        this.alertsTab = root.querySelector('#alerts-tab');
+        this.alertingForm = root.querySelector('#alerting-form');
+        this.alertingStatus = root.querySelector('#alerting-status');
+        this.alertingAuthState = root.querySelector('#alerting-auth-state');
+        this.alertingEndpointsTable = root.querySelector('#alerting-endpoints');
+        this.alertingEndpoints = [];
+        this.geoIpRefresh = root.querySelector('#geoip-refresh');
+        this.geoIpPanel = new GeoIpPanel(root.querySelector('#geoip-panel'));
+        this.geoIpLoaded = false;
+        this.geoIpLoading = false;
+        this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab'), this.alertsTab, this.geoIpTab];
+        this.userData = [];
+        this.machineData = [];
+        this.machineSources = new Map();
+        this.activeDetail = null;
+        this.detailMessage = '';
+        this.dialogGeneration = 0;
+        for (const tab of this.tabs) {
+            tab.addEventListener('click', () => this.selectTab(tab), {signal: this.controller.signal});
+            tab.addEventListener('keydown', (event) => this.tabKeydown(event), {signal: this.controller.signal});
+        }
+        this.geoIpRefresh.addEventListener('click', () => this.loadGeoIp(), {signal: this.controller.signal});
+        this.alertingForm.addEventListener('submit', (event) => this.updateAlerting(event),
+            {signal: this.controller.signal});
+        root.querySelector('#add-alerting-endpoint').addEventListener('click', () => this.openAlertingEditor(),
+            {signal: this.controller.signal});
+        root.querySelector('#alerting-cancel').addEventListener('click', () => {
+            this.alertingForm.reset();
+            this.alertingForm.hidden = true;
+            this.alertingStatus.textContent = '';
+        }, {signal: this.controller.signal});
+        root.querySelector('#alerting-test').addEventListener('click', () => this.testAlerting(),
+            {signal: this.controller.signal});
+        this.alertingForm.elements.clearAuthentication.addEventListener('change', () => {
+            if (this.alertingForm.elements.clearAuthentication.checked) {
+                this.alertingForm.elements.authenticationHeaderName.value = '';
+                this.alertingForm.elements.authenticationHeaderValue.value = '';
+            }
+        }, {signal: this.controller.signal});
+        root.querySelector('#create-user').addEventListener('click', () => this.openCreateDialog(this.createUserDialog),
+            {signal: this.controller.signal});
+        root.querySelector('#create-machine').addEventListener('click', () => this.openCreateDialog(this.createMachineDialog),
+            {signal: this.controller.signal});
+        root.querySelectorAll('[data-close-dialog]').forEach((button) => {
+            button.addEventListener('click', () => button.closest('dialog').close(), {signal: this.controller.signal});
+        });
+        root.querySelector('#create-user-form').addEventListener('submit', (event) => this.createUser(event),
+            {signal: this.controller.signal});
+        root.querySelector('#create-machine-form').addEventListener('submit', (event) => this.createMachine(event),
+            {signal: this.controller.signal});
+        this.detailDialog.addEventListener('cancel', () => {
+            this.activeDetail = null;
+        }, {signal: this.controller.signal});
+        root.querySelector('#copy-token').addEventListener('click', () => this.copyToken(), {signal: this.controller.signal});
+        root.querySelector('#dismiss-token').addEventListener('click', () => this.hideSecret(), {signal: this.controller.signal});
+    }
 
-	selectTab(selected, focus = false) {
-		for (const tab of this.tabs) {
-			const active = tab === selected;
-			tab.setAttribute('aria-selected', String(active));
-			tab.tabIndex = active ? 0 : -1;
-			this.root.querySelector(`#${tab.getAttribute('aria-controls')}`).hidden = !active;
-		}
-		if (focus) selected.focus();
-		if (selected === this.geoIpTab && !this.geoIpLoaded) this.loadGeoIp();
-	}
+    selectTab(selected, focus = false) {
+        for (const tab of this.tabs) {
+            const active = tab === selected;
+            tab.setAttribute('aria-selected', String(active));
+            tab.tabIndex = active ? 0 : -1;
+            this.root.querySelector(`#${tab.getAttribute('aria-controls')}`).hidden = !active;
+        }
+        if (focus) selected.focus();
+        if (selected === this.geoIpTab && !this.geoIpLoaded) this.loadGeoIp();
+    }
 
-	tabKeydown(event) {
-		let index = this.tabs.indexOf(event.currentTarget);
-		if (event.key === 'ArrowRight') index = (index + 1) % this.tabs.length;
-		else if (event.key === 'ArrowLeft') index = (index + this.tabs.length - 1) % this.tabs.length;
-		else if (event.key === 'Home') index = 0;
-		else if (event.key === 'End') index = this.tabs.length - 1;
-		else return;
-		event.preventDefault();
-		this.selectTab(this.tabs[index], true);
-	}
+    tabKeydown(event) {
+        let index = this.tabs.indexOf(event.currentTarget);
+        if (event.key === 'ArrowRight') index = (index + 1) % this.tabs.length;
+        else if (event.key === 'ArrowLeft') index = (index + this.tabs.length - 1) % this.tabs.length;
+        else if (event.key === 'Home') index = 0;
+        else if (event.key === 'End') index = this.tabs.length - 1;
+        else return;
+        event.preventDefault();
+        this.selectTab(this.tabs[index], true);
+    }
 
-	async load(message = null, {updateDetailMessage = true} = {}) {
-		this.status.textContent = 'Loading administration settings…';
-		try {
-			const [users, machines, alerting] = await Promise.all([
-				api.getUsers(this.controller.signal), api.getMachines(this.controller.signal),
-				api.getAlertingSettings(this.controller.signal)
-			]);
-			if (this.controller.signal.aborted) return;
-			this.renderUsers(users.users);
-			this.renderMachines(machines.machines);
-			this.renderAlerting(alerting);
-			this.status.textContent = message ?? 'Changes take effect immediately. Ingestion tokens are shown only when created.';
-			if (message && updateDetailMessage) this.detailMessage = message;
-			this.refreshOpenDetail();
-		} catch (error) {
-			this.handleError(error);
-		}
-	}
+    async load(message = null, {updateDetailMessage = true} = {}) {
+        this.status.textContent = 'Loading administration settings…';
+        try {
+            const [users, machines, alerting] = await Promise.all([
+                api.getUsers(this.controller.signal), api.getMachines(this.controller.signal),
+                api.getAlertingSettings(this.controller.signal)
+            ]);
+            if (this.controller.signal.aborted) return;
+            this.renderUsers(users.users);
+            this.renderMachines(machines.machines);
+            this.renderAlerting(alerting);
+            this.status.textContent = message ?? 'Changes take effect immediately. Ingestion tokens are shown only when created.';
+            if (message && updateDetailMessage) this.detailMessage = message;
+            this.refreshOpenDetail();
+        } catch (error) {
+            this.handleError(error);
+        }
+    }
 
-	renderAlerting(settings) {
-		this.alertingEndpoints = settings.endpoints ?? [];
-		this.alertingEndpointsTable.replaceChildren();
-		if (this.alertingEndpoints.length === 0) {
-			const row = document.createElement('tr');
-			const cell = document.createElement('td');
-			cell.className = 'table-empty';
-			cell.colSpan = 4;
-			cell.textContent = 'No HTTP notification endpoints configured.';
-			row.append(cell);
-			this.alertingEndpointsTable.append(row);
-			return;
-		}
-		for (const endpoint of this.alertingEndpoints) {
-			const row = document.createElement('tr');
-			const address = document.createElement('td');
-			address.dataset.label = 'Endpoint';
-			address.textContent = endpoint.endpoint;
-			const delivery = document.createElement('td');
-			delivery.dataset.label = 'Delivery';
-			delivery.textContent = [
-				endpoint.pushEnabled ? 'Each event' : null,
-				endpoint.summaryEnabled ? `Summary every ${endpoint.summaryIntervalHours} hours` : null
-			].filter(Boolean).join(' · ') || 'Disabled';
-			const authentication = document.createElement('td');
-			authentication.dataset.label = 'Authentication';
-			authentication.textContent = endpoint.authenticationConfigured ?
-				`${endpoint.authenticationHeaderName} (secret stored)` : 'None';
-			const actions = document.createElement('td');
-			actions.dataset.label = 'Actions';
-			const edit = document.createElement('button');
-			edit.type = 'button';
-			edit.className = 'button-ghost';
-			edit.textContent = 'Edit';
-			edit.addEventListener('click', () => this.openAlertingEditor(endpoint));
-			const remove = document.createElement('button');
-			remove.type = 'button';
-			remove.className = 'button-danger';
-			remove.textContent = 'Delete';
-			remove.addEventListener('click', () => this.deleteAlerting(endpoint));
-			actions.append(edit, remove);
-			row.append(address, delivery, authentication, actions);
-			this.alertingEndpointsTable.append(row);
-		}
-	}
+    renderAlerting(settings) {
+        this.alertingEndpoints = settings.endpoints ?? [];
+        this.alertingEndpointsTable.replaceChildren();
+        if (this.alertingEndpoints.length === 0) {
+            const row = document.createElement('tr');
+            const cell = document.createElement('td');
+            cell.className = 'table-empty';
+            cell.colSpan = 4;
+            cell.textContent = 'No HTTP notification endpoints configured.';
+            row.append(cell);
+            this.alertingEndpointsTable.append(row);
+            return;
+        }
+        for (const endpoint of this.alertingEndpoints) {
+            const row = document.createElement('tr');
+            const address = document.createElement('td');
+            address.dataset.label = 'Endpoint';
+            address.textContent = endpoint.endpoint;
+            const delivery = document.createElement('td');
+            delivery.dataset.label = 'Delivery';
+            delivery.textContent = [
+                endpoint.pushEnabled ? 'Each event' : null,
+                endpoint.summaryEnabled ? `Summary every ${endpoint.summaryIntervalHours} hours` : null
+            ].filter(Boolean).join(' · ') || 'Disabled';
+            const authentication = document.createElement('td');
+            authentication.dataset.label = 'Authentication';
+            authentication.textContent = endpoint.authenticationConfigured ?
+                `${endpoint.authenticationHeaderName} (secret stored)` : 'None';
+            const actions = document.createElement('td');
+            actions.dataset.label = 'Actions';
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'button-ghost';
+            edit.textContent = 'Edit';
+            edit.addEventListener('click', () => this.openAlertingEditor(endpoint));
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'button-danger';
+            remove.textContent = 'Delete';
+            remove.addEventListener('click', () => this.deleteAlerting(endpoint));
+            actions.append(edit, remove);
+            row.append(address, delivery, authentication, actions);
+            this.alertingEndpointsTable.append(row);
+        }
+    }
 
-	openAlertingEditor(endpoint = null) {
-		const fields = this.alertingForm.elements;
-		this.alertingForm.reset();
-		fields.id.value = endpoint?.id ?? '';
-		fields.endpoint.value = endpoint?.endpoint ?? '';
-		fields.authenticationHeaderName.value = endpoint?.authenticationHeaderName ?? '';
-		fields.authenticationHeaderValue.value = '';
-		fields.clearAuthentication.checked = false;
-		fields.pushEnabled.checked = endpoint?.pushEnabled ?? false;
-		fields.pushTitle.value = endpoint?.pushTitle ?? 'Intruvia event';
-		fields.pushPriority.value = String(endpoint?.pushPriority ?? 5);
-		fields.summaryEnabled.checked = endpoint?.summaryEnabled ?? false;
-		fields.summaryTitle.value = endpoint?.summaryTitle ?? 'Intruvia summary';
-		fields.summaryPriority.value = String(endpoint?.summaryPriority ?? 5);
-		fields.summaryIntervalHours.value = String(endpoint?.summaryIntervalHours ?? 24);
-		fields.pollIntervalSeconds.value = String(endpoint?.pollIntervalSeconds ?? 5);
-		this.alertingForm.querySelector('#alerting-form-title').textContent = endpoint ?
-			'Edit notification endpoint' : 'Add notification endpoint';
-		this.alertingForm.querySelector('button[type="submit"]').textContent = endpoint ? 'Save changes' : 'Save endpoint';
-		this.alertingAuthState.textContent = endpoint?.authenticationConfigured ?
-			'A secret is stored and will not be returned to the browser. Leave it blank to keep it with the same header name, enter a value to replace it, or select clear to remove it.' :
-			'No secret is stored. Enter an authentication header name and secret if the endpoint requires them.';
-		this.alertingStatus.textContent = '';
-		this.alertingForm.hidden = false;
-		fields.endpoint.focus();
-	}
+    openAlertingEditor(endpoint = null) {
+        const fields = this.alertingForm.elements;
+        this.alertingForm.reset();
+        fields.id.value = endpoint?.id ?? '';
+        fields.endpoint.value = endpoint?.endpoint ?? '';
+        fields.authenticationHeaderName.value = endpoint?.authenticationHeaderName ?? '';
+        fields.authenticationHeaderValue.value = '';
+        fields.clearAuthentication.checked = false;
+        fields.pushEnabled.checked = endpoint?.pushEnabled ?? false;
+        fields.pushTitle.value = endpoint?.pushTitle ?? 'Intruvia event';
+        fields.pushPriority.value = String(endpoint?.pushPriority ?? 5);
+        fields.summaryEnabled.checked = endpoint?.summaryEnabled ?? false;
+        fields.summaryTitle.value = endpoint?.summaryTitle ?? 'Intruvia summary';
+        fields.summaryPriority.value = String(endpoint?.summaryPriority ?? 5);
+        fields.summaryIntervalHours.value = String(endpoint?.summaryIntervalHours ?? 24);
+        fields.pollIntervalSeconds.value = String(endpoint?.pollIntervalSeconds ?? 5);
+        this.alertingForm.querySelector('#alerting-form-title').textContent = endpoint ?
+            'Edit notification endpoint' : 'Add notification endpoint';
+        this.alertingForm.querySelector('button[type="submit"]').textContent = endpoint ? 'Save changes' : 'Save endpoint';
+        this.alertingAuthState.textContent = endpoint?.authenticationConfigured ?
+            'A secret is stored and will not be returned to the browser. Leave it blank to keep it with the same header name, enter a value to replace it, or select clear to remove it.' :
+            'No secret is stored. Enter an authentication header name and secret if the endpoint requires them.';
+        this.alertingStatus.textContent = '';
+        this.alertingForm.hidden = false;
+        fields.endpoint.focus();
+    }
 
-	alertingPayload(includeId = false) {
-		const fields = this.alertingForm.elements;
-		const clearAuthentication = fields.clearAuthentication.checked;
-		const settings = {
-			endpoint: fields.endpoint.value,
-			authenticationHeaderName: clearAuthentication ? '' : fields.authenticationHeaderName.value,
-			authenticationHeaderValue: clearAuthentication ? '' : fields.authenticationHeaderValue.value,
-			clearAuthentication,
-			pushEnabled: fields.pushEnabled.checked,
-			pushTitle: fields.pushTitle.value,
-			pushPriority: fields.pushPriority.value,
-			summaryEnabled: fields.summaryEnabled.checked,
-			summaryTitle: fields.summaryTitle.value,
-			summaryPriority: fields.summaryPriority.value,
-			summaryIntervalHours: fields.summaryIntervalHours.value,
-			pollIntervalSeconds: fields.pollIntervalSeconds.value
-		};
-		if (includeId && fields.id.value) settings.id = fields.id.value;
-		return settings;
-	}
+    alertingPayload(includeId = false) {
+        const fields = this.alertingForm.elements;
+        const clearAuthentication = fields.clearAuthentication.checked;
+        const settings = {
+            endpoint: fields.endpoint.value,
+            authenticationHeaderName: clearAuthentication ? '' : fields.authenticationHeaderName.value,
+            authenticationHeaderValue: clearAuthentication ? '' : fields.authenticationHeaderValue.value,
+            clearAuthentication,
+            pushEnabled: fields.pushEnabled.checked,
+            pushTitle: fields.pushTitle.value,
+            pushPriority: fields.pushPriority.value,
+            summaryEnabled: fields.summaryEnabled.checked,
+            summaryTitle: fields.summaryTitle.value,
+            summaryPriority: fields.summaryPriority.value,
+            summaryIntervalHours: fields.summaryIntervalHours.value,
+            pollIntervalSeconds: fields.pollIntervalSeconds.value
+        };
+        if (includeId && fields.id.value) settings.id = fields.id.value;
+        return settings;
+    }
 
-	async updateAlerting(event) {
-		event.preventDefault();
-		const id = this.alertingForm.elements.id.value;
-		const settings = this.alertingPayload();
-		const button = this.alertingForm.querySelector('button[type="submit"]');
-		button.disabled = true;
-		this.alertingStatus.textContent = '';
-		try {
-			const result = id ? await api.updateAlertingSettings(id, settings, this.controller.signal) :
-				await api.createAlertingSettings(settings, this.controller.signal);
-			if (this.controller.signal.aborted) return;
-			this.alertingEndpoints = id ? this.alertingEndpoints.map((item) => item.id === id ? result : item) :
-				[...this.alertingEndpoints, result];
-			this.renderAlerting({endpoints: this.alertingEndpoints});
-			this.alertingForm.reset();
-			this.alertingForm.hidden = true;
-			this.status.textContent = 'Alert settings saved and applied immediately.';
-			this.alertingStatus.textContent = result.pushEnabled || result.summaryEnabled ?
-				'Endpoint saved and active.' : 'Endpoint saved with delivery disabled.';
-		} catch (error) {
-			this.showAlertingError(error, 'save');
-		} finally {
-			if (button.isConnected) button.disabled = false;
-		}
-	}
+    async updateAlerting(event) {
+        event.preventDefault();
+        const id = this.alertingForm.elements.id.value;
+        const settings = this.alertingPayload();
+        const button = this.alertingForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+        this.alertingStatus.textContent = '';
+        try {
+            const result = id ? await api.updateAlertingSettings(id, settings, this.controller.signal) :
+                await api.createAlertingSettings(settings, this.controller.signal);
+            if (this.controller.signal.aborted) return;
+            this.alertingEndpoints = id ? this.alertingEndpoints.map((item) => item.id === id ? result : item) :
+                [...this.alertingEndpoints, result];
+            this.renderAlerting({endpoints: this.alertingEndpoints});
+            this.alertingForm.reset();
+            this.alertingForm.hidden = true;
+            this.status.textContent = 'Alert settings saved and applied immediately.';
+            this.alertingStatus.textContent = result.pushEnabled || result.summaryEnabled ?
+                'Endpoint saved and active.' : 'Endpoint saved with delivery disabled.';
+        } catch (error) {
+            this.showAlertingError(error, 'save');
+        } finally {
+            if (button.isConnected) button.disabled = false;
+        }
+    }
 
-	async testAlerting() {
-		const button = this.alertingForm.querySelector('#alerting-test');
-		button.disabled = true;
-		this.alertingStatus.textContent = 'Sending a test notification…';
-		try {
-			const result = await api.testAlertingSettings(this.alertingPayload(true), this.controller.signal);
-			if (this.controller.signal.aborted) return;
-			this.alertingStatus.textContent = result.message || (result.delivered ?
-				'Test notification delivered.' : 'The destination did not accept the test notification.');
-			if (!result.delivered)
-				this.showError(this.alertingStatus.textContent, 'Test notification was not delivered');
-		} catch (error) {
-			this.showAlertingError(error, 'test');
-		} finally {
-			if (button.isConnected) button.disabled = false;
-		}
-	}
+    async testAlerting() {
+        const button = this.alertingForm.querySelector('#alerting-test');
+        button.disabled = true;
+        this.alertingStatus.textContent = 'Sending a test notification…';
+        try {
+            const result = await api.testAlertingSettings(this.alertingPayload(true), this.controller.signal);
+            if (this.controller.signal.aborted) return;
+            this.alertingStatus.textContent = result.message || (result.delivered ?
+                'Test notification delivered.' : 'The destination did not accept the test notification.');
+            if (!result.delivered)
+                this.showError(this.alertingStatus.textContent, 'Test notification was not delivered');
+        } catch (error) {
+            this.showAlertingError(error, 'test');
+        } finally {
+            if (button.isConnected) button.disabled = false;
+        }
+    }
 
-	async deleteAlerting(endpoint) {
-		const accepted = await this.confirmDialog.confirm({title: 'Delete notification endpoint?',
-			message: `Remove ${endpoint.endpoint} and stop sending alerts to it?`, confirmLabel: 'Delete endpoint', danger: true});
-		if (!accepted || this.controller.signal.aborted) return;
-		this.alertingStatus.textContent = 'Deleting notification endpoint…';
-		try {
-			await api.deleteAlertingSettings(endpoint.id, this.controller.signal);
-			if (this.controller.signal.aborted) return;
-			this.alertingEndpoints = this.alertingEndpoints.filter((item) => item.id !== endpoint.id);
-			this.renderAlerting({endpoints: this.alertingEndpoints});
-			this.alertingStatus.textContent = 'Notification endpoint deleted.';
-		} catch (error) {
-			this.showAlertingError(error, 'delete');
-		}
-	}
+    async deleteAlerting(endpoint) {
+        const accepted = await this.confirmDialog.confirm({
+            title: 'Delete notification endpoint?',
+            message: `Remove ${endpoint.endpoint} and stop sending alerts to it?`,
+            confirmLabel: 'Delete endpoint',
+            danger: true
+        });
+        if (!accepted || this.controller.signal.aborted) return;
+        this.alertingStatus.textContent = 'Deleting notification endpoint…';
+        try {
+            await api.deleteAlertingSettings(endpoint.id, this.controller.signal);
+            if (this.controller.signal.aborted) return;
+            this.alertingEndpoints = this.alertingEndpoints.filter((item) => item.id !== endpoint.id);
+            this.renderAlerting({endpoints: this.alertingEndpoints});
+            this.alertingStatus.textContent = 'Notification endpoint deleted.';
+        } catch (error) {
+            this.showAlertingError(error, 'delete');
+        }
+    }
 
-	showAlertingError(error, action) {
-		if (error.name === 'AbortError') return;
-		if (error.status === 401) {
-			this.sessionEnded();
-			return;
-		}
-		const fallback = error.status === 403 ? 'Administrator access is required.' :
-			error.status === 400 ? 'Check the endpoint URL, authentication header and value, and the displayed numeric ranges.' :
-			error.status === 502 ? 'No response was received. Check that the endpoint is reachable and its TLS certificate is valid.' :
-			error.status === 503 ? 'Intruvia could not persist or apply this change. Check runtime storage permissions; existing settings were retained.' :
-			`Intruvia could not ${action} this notification. Check the service connection and try again.`;
-		const message = error.message && error.message !== 'Request failed. Check the service and try again.' ?
-			error.message : fallback;
-		const labels = {save: 'save', test: 'send a test notification to', delete: 'delete'};
-		const titles = {save: 'Notification could not be saved', test: 'Test notification failed',
-			delete: 'Notification could not be deleted'};
-		const actionLabel = labels[action] ?? action;
-		this.alertingStatus.textContent = `Unable to ${actionLabel} this notification: ${message}`;
-		this.status.textContent = this.alertingStatus.textContent;
-		this.showError(message, titles[action] ?? 'Notification action failed');
-	}
+    showAlertingError(error, action) {
+        if (error.name === 'AbortError') return;
+        if (error.status === 401) {
+            this.sessionEnded();
+            return;
+        }
+        const fallback = error.status === 403 ? 'Administrator access is required.' :
+            error.status === 400 ? 'Check the endpoint URL, authentication header and value, and the displayed numeric ranges.' :
+                error.status === 502 ? 'No response was received. Check that the endpoint is reachable and its TLS certificate is valid.' :
+                    error.status === 503 ? 'Intruvia could not persist or apply this change. Check runtime storage permissions; existing settings were retained.' :
+                        `Intruvia could not ${action} this notification. Check the service connection and try again.`;
+        const message = error.message && error.message !== 'Request failed. Check the service and try again.' ?
+            error.message : fallback;
+        const labels = {save: 'save', test: 'send a test notification to', delete: 'delete'};
+        const titles = {
+            save: 'Notification could not be saved', test: 'Test notification failed',
+            delete: 'Notification could not be deleted'
+        };
+        const actionLabel = labels[action] ?? action;
+        this.alertingStatus.textContent = `Unable to ${actionLabel} this notification: ${message}`;
+        this.status.textContent = this.alertingStatus.textContent;
+        this.showError(message, titles[action] ?? 'Notification action failed');
+    }
 
-	async loadGeoIp() {
-		if (this.geoIpLoading || this.controller.signal.aborted) return;
-		this.geoIpLoading = true;
-		this.geoIpRefresh.disabled = true;
-		this.geoIpPanel.loading();
-		try {
-			const status = await api.getGeoIp(this.controller.signal);
-			if (this.controller.signal.aborted) return;
-			this.geoIpPanel.render(status);
-			this.geoIpLoaded = true;
-		} catch (error) {
-			if (error.name === 'AbortError') return;
-			if (error.status === 401) {
-				this.sessionEnded();
-				return;
-			}
-			const message = error.status === 403 ? 'Administrator access is required.' :
-				error.message || 'Unable to load GeoIP status. Check the connection and try again.';
-			this.geoIpPanel.renderError(message);
-			this.showError(message, 'GeoIP status could not be loaded');
-		} finally {
-			this.geoIpLoading = false;
-			if (this.geoIpRefresh.isConnected) this.geoIpRefresh.disabled = false;
-		}
-	}
+    async loadGeoIp() {
+        if (this.geoIpLoading || this.controller.signal.aborted) return;
+        this.geoIpLoading = true;
+        this.geoIpRefresh.disabled = true;
+        this.geoIpPanel.loading();
+        try {
+            const status = await api.getGeoIp(this.controller.signal);
+            if (this.controller.signal.aborted) return;
+            this.geoIpPanel.render(status);
+            this.geoIpLoaded = true;
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            if (error.status === 401) {
+                this.sessionEnded();
+                return;
+            }
+            const message = error.status === 403 ? 'Administrator access is required.' :
+                error.message || 'Unable to load GeoIP status. Check the connection and try again.';
+            this.geoIpPanel.renderError(message);
+            this.showError(message, 'GeoIP status could not be loaded');
+        } finally {
+            this.geoIpLoading = false;
+            if (this.geoIpRefresh.isConnected) this.geoIpRefresh.disabled = false;
+        }
+    }
 
-	renderUsers(users) {
-		this.userData = users.filter((user) => !user.roles.includes('Producer'));
-		this.userCount.textContent = String(renderUserTable(this.users, users, (user) => this.openUser(user)));
-	}
+    renderUsers(users) {
+        this.userData = users.filter((user) => !user.roles.includes('Producer'));
+        this.userCount.textContent = String(renderUserTable(this.users, users, (user) => this.openUser(user)));
+    }
 
-	renderMachines(machines) {
-		this.machineData = machines;
-		this.machineCount.textContent = String(renderMachineTable(this.machines, machines, (machine) => this.openMachine(machine),
-			(instanceId) => this.showMachineSearch(instanceId)));
-	}
+    renderMachines(machines) {
+        this.machineData = machines;
+        this.machineCount.textContent = String(renderMachineTable(this.machines, machines, (machine) => this.openMachine(machine),
+            (instanceId) => this.showMachineSearch(instanceId)));
+    }
 
-	openCreateDialog(dialog) {
-		const status = dialog.querySelector('[data-dialog-status]');
-		status.textContent = '';
-		dialog.showModal();
-	}
+    openCreateDialog(dialog) {
+        const status = dialog.querySelector('[data-dialog-status]');
+        status.textContent = '';
+        dialog.showModal();
+    }
 
-	openUser(user) {
-		this.activeDetail = {type: 'user', key: user.username};
-		this.detailMessage = '';
-		this.renderDetail(user);
-		this.detailDialog.showModal();
-	}
+    openUser(user) {
+        this.activeDetail = {type: 'user', key: user.username};
+        this.detailMessage = '';
+        this.renderDetail(user);
+        this.detailDialog.showModal();
+    }
 
-	openMachine(machine) {
-		this.activeDetail = {type: 'machine', key: machine.username};
-		this.detailMessage = '';
-		this.renderDetail(machine);
-		this.detailDialog.showModal();
-	}
+    openMachine(machine) {
+        this.activeDetail = {type: 'machine', key: machine.username};
+        this.detailMessage = '';
+        this.renderDetail(machine);
+        this.detailDialog.showModal();
+    }
 
-	refreshOpenDetail() {
-		if (!this.activeDetail) return;
-		const data = this.activeDetail.type === 'user' ?
-			this.userData.find((user) => user.username === this.activeDetail.key) :
-			this.machineData.find((machine) => machine.username === this.activeDetail.key);
-		if (!data) {
-			this.closeDetail();
-			return;
-		}
-		this.renderDetail(data);
-	}
+    refreshOpenDetail() {
+        if (!this.activeDetail) return;
+        const data = this.activeDetail.type === 'user' ?
+            this.userData.find((user) => user.username === this.activeDetail.key) :
+            this.machineData.find((machine) => machine.username === this.activeDetail.key);
+        if (!data) {
+            this.closeDetail();
+            return;
+        }
+        this.renderDetail(data);
+    }
 
-	renderDetail(data) {
-		const close = () => this.closeDetail();
-		const content = this.activeDetail.type === 'user' ? UserDialog(data, {
-			currentUsername: this.username,
-			onClose: close,
-			onSetPassword: (password, button, clear) => this.setUserPassword(data.username, password, button, clear),
-			onSetState: (state, button) => this.setUserState(data.username, state, button),
-			onDelete: (button) => this.deleteUser(data.username, button)
-		}) : MachineDialog(data, {
-			origin: window.location.origin,
-			source: this.machineSources.get(data.username) ?? data.producer ?? '',
-			onSourceChange: (source) => this.machineSources.set(data.username, source),
-			onClose: close,
-			onSaveIdentity: (instanceId, button) => this.setMachineIdentity(data.username, instanceId, button),
-			onSaveProducer: (producer, button) => this.setMachineProducer(data.username, producer, button),
-			onCopyInstall: (field) => this.copyInstallCommand(field),
-			onCreateToken: (token, button, source) => this.createMachineToken(data.username, token, button, source),
-			onRevokeToken: (token, button) => this.revokeMachineToken(data.username, token, button),
-			onRemove: (button) => this.removeMachine(data.username, button)
-		});
-		this.detailDialog.replaceChildren(content);
-		this.detailDialog.querySelector('[data-dialog-status]').textContent = this.detailMessage;
-	}
+    renderDetail(data) {
+        const close = () => this.closeDetail();
+        const content = this.activeDetail.type === 'user' ? UserDialog(data, {
+            currentUsername: this.username,
+            onClose: close,
+            onSetPassword: (password, button, clear) => this.setUserPassword(data.username, password, button, clear),
+            onSetState: (state, button) => this.setUserState(data.username, state, button),
+            onDelete: (button) => this.deleteUser(data.username, button)
+        }) : MachineDialog(data, {
+            origin: window.location.origin,
+            source: this.machineSources.get(data.username) ?? data.producer ?? '',
+            onSourceChange: (source) => this.machineSources.set(data.username, source),
+            onClose: close,
+            onSaveIdentity: (instanceId, button) => this.setMachineIdentity(data.username, instanceId, button),
+            onSaveProducer: (producer, button) => this.setMachineProducer(data.username, producer, button),
+            onCopyInstall: (field) => this.copyInstallCommand(field),
+            onCreateToken: (token, button, source) => this.createMachineToken(data.username, token, button, source),
+            onRevokeToken: (token, button) => this.revokeMachineToken(data.username, token, button),
+            onRemove: (button) => this.removeMachine(data.username, button)
+        });
+        this.detailDialog.replaceChildren(content);
+        this.detailDialog.querySelector('[data-dialog-status]').textContent = this.detailMessage;
+    }
 
-	async createUser(event) {
-		event.preventDefault();
-		const form = event.currentTarget;
-		const values = new FormData(form);
-		const button = form.querySelector('button[type="submit"]');
-		await this.runDialogAction(button, async () => {
-			await api.createUser(Object.fromEntries(values), this.controller.signal);
-			form.reset();
-			this.createUserDialog.close();
-			this.setStatus('Account created.');
-			await this.load('Account created.');
-		}, this.createUserDialog);
-	}
+    async createUser(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        const button = form.querySelector('button[type="submit"]');
+        await this.runDialogAction(button, async () => {
+            await api.createUser(Object.fromEntries(values), this.controller.signal);
+            form.reset();
+            this.createUserDialog.close();
+            this.setStatus('Account created.');
+            await this.load('Account created.');
+        }, this.createUserDialog);
+    }
 
-	async createMachine(event) {
-		event.preventDefault();
-		const form = event.currentTarget;
-		if (!await this.confirmReplaceSecret(this.createMachineDialog)) return;
-		const values = new FormData(form);
-		const button = form.querySelector('button[type="submit"]');
-		await this.runDialogAction(button, async () => {
-			const machineId = values.get('machineId');
-			const source = values.get('producer') || 'fail2ban';
-			const result = await api.createMachine({
-				username: values.get('username') || machineId,
-				instanceId: values.get('instanceId') || machineId,
-				producer: source,
-				tokenName: values.get('tokenName') || machineId.slice(0, 64),
-				validDays: Number(values.get('validDays'))
-			}, this.controller.signal);
-			form.reset();
-			form.querySelector('details').open = false;
-			this.createMachineDialog.close();
-			this.machineSources.set(result.username, source);
-			this.revealToken(result.token, source, result.username);
-			const message = `Machine ${result.username} is ready. Copy its token now; it cannot be shown again.`;
-			this.setStatus(message);
-			await this.load(message);
-		}, this.createMachineDialog);
-	}
+    async createMachine(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        if (!await this.confirmReplaceSecret(this.createMachineDialog)) return;
+        const values = new FormData(form);
+        const button = form.querySelector('button[type="submit"]');
+        await this.runDialogAction(button, async () => {
+            const machineId = values.get('machineId');
+            const source = values.get('producer') || 'fail2ban';
+            const result = await api.createMachine({
+                username: values.get('username') || machineId,
+                instanceId: values.get('instanceId') || machineId,
+                producer: source,
+                tokenName: values.get('tokenName') || machineId.slice(0, 64),
+                validDays: Number(values.get('validDays'))
+            }, this.controller.signal);
+            form.reset();
+            form.querySelector('details').open = false;
+            this.createMachineDialog.close();
+            this.machineSources.set(result.username, source);
+            this.revealToken(result.token, source, result.username);
+            const message = `Machine ${result.username} is ready. Copy its token now; it cannot be shown again.`;
+            this.setStatus(message);
+            await this.load(message);
+        }, this.createMachineDialog);
+    }
 
-	async setUserPassword(username, password, button, clear) {
-		await this.runDialogAction(button, async () => {
-			await api.setUserPassword(username, password, this.controller.signal);
-			clear();
-			await this.load(`Password updated for ${username}.`);
-		});
-	}
+    async setUserPassword(username, password, button, clear) {
+        await this.runDialogAction(button, async () => {
+            await api.setUserPassword(username, password, this.controller.signal);
+            clear();
+            await this.load(`Password updated for ${username}.`);
+        });
+    }
 
-	async setUserState(username, state, button) {
-		await this.runDialogAction(button, async () => {
-			await api.setUserState(username, state, this.controller.signal);
-			await this.load(`Account ${username} updated.`);
-		});
-	}
+    async setUserState(username, state, button) {
+        await this.runDialogAction(button, async () => {
+            await api.setUserState(username, state, this.controller.signal);
+            await this.load(`Account ${username} updated.`);
+        });
+    }
 
-	async deleteUser(username, button) {
-		if (!await this.confirmDetail({title: 'Delete user account?', message: `Delete the account ${username}?`,
-			confirmLabel: 'Delete account', danger: true})) return;
-		await this.runDialogAction(button, async () => {
-			await api.deleteUser(username, this.controller.signal);
-			await this.load(`Account ${username} deleted.`);
-		});
-	}
+    async deleteUser(username, button) {
+        if (!await this.confirmDetail({
+            title: 'Delete user account?', message: `Delete the account ${username}?`,
+            confirmLabel: 'Delete account', danger: true
+        })) return;
+        await this.runDialogAction(button, async () => {
+            await api.deleteUser(username, this.controller.signal);
+            await this.load(`Account ${username} deleted.`);
+        });
+    }
 
-	async setMachineIdentity(username, instanceId, button) {
-		await this.runDialogAction(button, async () => {
-			await api.setMachineIdentity(username, instanceId, this.controller.signal);
-			await this.load(`Identity updated for ${username}; ingestion uses it immediately.`);
-		});
-	}
+    async setMachineIdentity(username, instanceId, button) {
+        await this.runDialogAction(button, async () => {
+            await api.setMachineIdentity(username, instanceId, this.controller.signal);
+            await this.load(`Identity updated for ${username}; ingestion uses it immediately.`);
+        });
+    }
 
-	async setMachineProducer(username, producer, button) {
-		await this.runDialogAction(button, async () => {
-			await api.setMachineProducer(username, producer, this.controller.signal);
-			this.machineSources.set(username, producer);
-			await this.load(`Producer type updated for ${username}.`);
-		});
-	}
+    async setMachineProducer(username, producer, button) {
+        await this.runDialogAction(button, async () => {
+            await api.setMachineProducer(username, producer, this.controller.signal);
+            this.machineSources.set(username, producer);
+            await this.load(`Producer type updated for ${username}.`);
+        });
+    }
 
-	async createMachineToken(username, token, button, source = 'fail2ban') {
-		if (!await this.confirmReplaceSecret(this.detailDialog)) return;
-		await this.runDialogAction(button, async () => {
-			const result = await api.createMachineToken(username, token, this.controller.signal);
-			this.closeDetail();
-			this.revealToken(result.token, source, username);
-			const message = `New token for ${username} created. Copy it now; it cannot be shown again.`;
-			this.setStatus(message);
-			await this.load(message);
-		});
-	}
+    async createMachineToken(username, token, button, source = 'fail2ban') {
+        if (!await this.confirmReplaceSecret(this.detailDialog)) return;
+        await this.runDialogAction(button, async () => {
+            const result = await api.createMachineToken(username, token, this.controller.signal);
+            this.closeDetail();
+            this.revealToken(result.token, source, username);
+            const message = `New token for ${username} created. Copy it now; it cannot be shown again.`;
+            this.setStatus(message);
+            await this.load(message);
+        });
+    }
 
-	async revokeMachineToken(username, token, button) {
-		if (!await this.confirmDetail({title: 'Revoke ingestion token?', message: `Revoke the token ${token.name} for ${username}?`,
-			details: 'This immediately prevents the token from authenticating new events.', confirmLabel: 'Revoke token', danger: true}))
-			return;
-		await this.runDialogAction(button, async () => {
-			await api.revokeMachineToken(username, token.tokenId, this.controller.signal);
-			await this.load(`Token ${token.name} revoked.`);
-		});
-	}
+    async revokeMachineToken(username, token, button) {
+        if (!await this.confirmDetail({
+            title: 'Revoke ingestion token?',
+            message: `Revoke the token ${token.name} for ${username}?`,
+            details: 'This immediately prevents the token from authenticating new events.',
+            confirmLabel: 'Revoke token',
+            danger: true
+        }))
+            return;
+        await this.runDialogAction(button, async () => {
+            await api.revokeMachineToken(username, token.tokenId, this.controller.signal);
+            await this.load(`Token ${token.name} revoked.`);
+        });
+    }
 
-	async removeMachine(username, button) {
-		if (!await this.confirmDetail({title: 'Remove machine?', message: `Remove machine ${username}?`,
-			details: 'This machine has no active tokens and its identity mapping will be removed.',
-			confirmLabel: 'Remove machine', danger: true})) return;
-		const spinner = document.createElement('span');
-		spinner.className = 'machine-removal-spinner';
-		spinner.setAttribute('aria-hidden', 'true');
-		try {
-			await this.runDialogAction(button, async () => {
-				button.prepend(spinner);
-				button.setAttribute('aria-busy', 'true');
-				const status = this.detailDialog.querySelector('[data-dialog-status]');
-				if (status) status.textContent = `Removing machine ${username}…`;
-				await api.deleteMachine(username, this.controller.signal);
-				const removedDetailIsOpen = this.activeDetail?.type === 'machine' && this.activeDetail.key === username;
-				if (removedDetailIsOpen) this.closeDetail();
-				await this.load(`Machine ${username} removed.`, {updateDetailMessage: removedDetailIsOpen || !this.activeDetail});
-			});
-		} finally {
-			spinner.remove();
-			button.removeAttribute('aria-busy');
-		}
-	}
+    async removeMachine(username, button) {
+        if (!await this.confirmDetail({
+            title: 'Remove machine?', message: `Remove machine ${username}?`,
+            details: 'This machine has no active tokens and its identity mapping will be removed.',
+            confirmLabel: 'Remove machine', danger: true
+        })) return;
+        const spinner = document.createElement('span');
+        spinner.className = 'machine-removal-spinner';
+        spinner.setAttribute('aria-hidden', 'true');
+        try {
+            await this.runDialogAction(button, async () => {
+                button.prepend(spinner);
+                button.setAttribute('aria-busy', 'true');
+                const status = this.detailDialog.querySelector('[data-dialog-status]');
+                if (status) status.textContent = `Removing machine ${username}…`;
+                await api.deleteMachine(username, this.controller.signal);
+                const removedDetailIsOpen = this.activeDetail?.type === 'machine' && this.activeDetail.key === username;
+                if (removedDetailIsOpen) this.closeDetail();
+                await this.load(`Machine ${username} removed.`, {updateDetailMessage: removedDetailIsOpen || !this.activeDetail});
+            });
+        } finally {
+            spinner.remove();
+            button.removeAttribute('aria-busy');
+        }
+    }
 
-	async confirmDetail(options) {
-		return this.confirmWithDialog(this.detailDialog, options);
-	}
+    async confirmDetail(options) {
+        return this.confirmWithDialog(this.detailDialog, options);
+    }
 
-	async confirmReplaceSecret(dialog) {
-		if (this.secret.hidden) return true;
-		return this.confirmWithDialog(dialog, {
-			title: 'Replace the token shown?',
-			message: 'Issuing a new token will discard the token currently displayed. Have you saved it securely?',
-			confirmLabel: 'Replace token',
-			danger: true
-		});
-	}
+    async confirmReplaceSecret(dialog) {
+        if (this.secret.hidden) return true;
+        return this.confirmWithDialog(dialog, {
+            title: 'Replace the token shown?',
+            message: 'Issuing a new token will discard the token currently displayed. Have you saved it securely?',
+            confirmLabel: 'Replace token',
+            danger: true
+        });
+    }
 
-	async confirmWithDialog(dialog, options) {
-		const generation = this.dialogGeneration;
-		if (dialog.open) dialog.close();
-		const accepted = await this.confirmDialog.confirm(options);
-		if (this.controller.signal.aborted || generation !== this.dialogGeneration) return false;
-		if (dialog.isConnected) dialog.showModal();
-		return accepted;
-	}
+    async confirmWithDialog(dialog, options) {
+        const generation = this.dialogGeneration;
+        if (dialog.open) dialog.close();
+        const accepted = await this.confirmDialog.confirm(options);
+        if (this.controller.signal.aborted || generation !== this.dialogGeneration) return false;
+        if (dialog.isConnected) dialog.showModal();
+        return accepted;
+    }
 
-	async runDialogAction(button, action, dialog = this.detailDialog) {
-		button.disabled = true;
-		const status = dialog.querySelector('[data-dialog-status]');
-		if (status) status.textContent = '';
-		try {
-			await action();
-		} catch (error) {
-			this.handleError(error);
-		} finally {
-			if (button.isConnected) button.disabled = false;
-		}
-	}
+    async runDialogAction(button, action, dialog = this.detailDialog) {
+        button.disabled = true;
+        const status = dialog.querySelector('[data-dialog-status]');
+        if (status) status.textContent = '';
+        try {
+            await action();
+        } catch (error) {
+            this.handleError(error);
+        } finally {
+            if (button.isConnected) button.disabled = false;
+        }
+    }
 
-	setStatus(message) {
-		this.status.textContent = message;
-		const dialog = this.openDialog();
-		const status = dialog?.querySelector('[data-dialog-status]');
-		if (status) status.textContent = message;
-	}
+    setStatus(message) {
+        this.status.textContent = message;
+        const dialog = this.openDialog();
+        const status = dialog?.querySelector('[data-dialog-status]');
+        if (status) status.textContent = message;
+    }
 
-	openDialog() {
-		return [this.detailDialog, this.createUserDialog, this.createMachineDialog].find((dialog) => dialog.open) ?? null;
-	}
+    openDialog() {
+        return [this.detailDialog, this.createUserDialog, this.createMachineDialog].find((dialog) => dialog.open) ?? null;
+    }
 
-	revealToken(token, source = 'fail2ban', username = null) {
-		this.secretValue.value = token;
-		const setup = MachineSetup({origin: window.location.origin, source,
-			onSourceChange: (selectedSource) => {
-				if (username) this.machineSources.set(username, selectedSource);
-			},
-			onCopyCommand: (field) => this.copyInstallCommand(field)});
-		this.issuedSetup.replaceChildren(setup.element);
-		this.secret.hidden = false;
-		this.secretValue.focus();
-		this.secretValue.select();
-	}
+    revealToken(token, source = 'fail2ban', username = null) {
+        this.secretValue.value = token;
+        const setup = MachineSetup({
+            origin: window.location.origin, source,
+            onSourceChange: (selectedSource) => {
+                if (username) this.machineSources.set(username, selectedSource);
+            },
+            onCopyCommand: (field) => this.copyInstallCommand(field)
+        });
+        this.issuedSetup.replaceChildren(setup.element);
+        this.secret.hidden = false;
+        this.secretValue.focus();
+        this.secretValue.select();
+    }
 
-	hideSecret() {
-		this.secretValue.value = '';
-		this.issuedSetup.replaceChildren();
-		this.secret.hidden = true;
-		this.closeDialogs();
-	}
+    hideSecret() {
+        this.secretValue.value = '';
+        this.issuedSetup.replaceChildren();
+        this.secret.hidden = true;
+        this.closeDialogs();
+    }
 
-	closeDetail() {
-		if (this.detailDialog.open) this.detailDialog.close();
-		this.activeDetail = null;
-	}
+    closeDetail() {
+        if (this.detailDialog.open) this.detailDialog.close();
+        this.activeDetail = null;
+    }
 
-	closeDialogs() {
-		this.dialogGeneration++;
-		for (const dialog of [this.detailDialog, this.createUserDialog, this.createMachineDialog])
-			if (dialog.open) dialog.close();
-		this.activeDetail = null;
-		this.confirmDialog.cancel();
-	}
+    closeDialogs() {
+        this.dialogGeneration++;
+        for (const dialog of [this.detailDialog, this.createUserDialog, this.createMachineDialog])
+            if (dialog.open) dialog.close();
+        this.activeDetail = null;
+        this.confirmDialog.cancel();
+    }
 
-	async copyInstallCommand(field) {
-		const producer = field.dataset.producer === 'crowdsec' ? 'CrowdSec' : 'Fail2ban';
-		try {
-			await navigator.clipboard.writeText(field.value);
-			this.setStatus(`Setup command copied. Run it on the ${producer} host.`);
-		} catch {
-			field.focus();
-			field.select();
-			this.setStatus('Select and copy the setup command.');
-		}
-	}
+    async copyInstallCommand(field) {
+        const producer = field.dataset.producer === 'crowdsec' ? 'CrowdSec' : 'Fail2ban';
+        try {
+            await navigator.clipboard.writeText(field.value);
+            this.setStatus(`Setup command copied. Run it on the ${producer} host.`);
+        } catch {
+            field.focus();
+            field.select();
+            this.setStatus('Select and copy the setup command.');
+        }
+    }
 
-	async copyToken() {
-		try {
-			await navigator.clipboard.writeText(this.secretValue.value);
-			this.setStatus('Token copied. Store it securely; it will not be shown again.');
-		} catch {
-			this.secretValue.focus();
-			this.secretValue.select();
-			this.setStatus('Select and copy the token, then store it securely.');
-		}
-	}
+    async copyToken() {
+        try {
+            await navigator.clipboard.writeText(this.secretValue.value);
+            this.setStatus('Token copied. Store it securely; it will not be shown again.');
+        } catch {
+            this.secretValue.focus();
+            this.secretValue.select();
+            this.setStatus('Select and copy the token, then store it securely.');
+        }
+    }
 
-	handleError(error) {
-		if (error.name === 'AbortError') return;
-		if (error.status === 401) {
-			this.sessionEnded();
-			return;
-		}
-		const message = error.status === 403 ? 'Administrator access is required.' :
-			error.status === 409 ? 'That username or machine identity may already be in use, or the password may not meet the configured policy.' :
-			error.message || 'Intruvia could not complete the request. Check the values and connection, then try again.';
-		this.setStatus(message);
-		this.showError(message, 'Administration request failed');
-	}
+    handleError(error) {
+        if (error.name === 'AbortError') return;
+        if (error.status === 401) {
+            this.sessionEnded();
+            return;
+        }
+        const message = error.status === 403 ? 'Administrator access is required.' :
+            error.status === 409 ? 'That username or machine identity may already be in use, or the password may not meet the configured policy.' :
+                error.message || 'Intruvia could not complete the request. Check the values and connection, then try again.';
+        this.setStatus(message);
+        this.showError(message, 'Administration request failed');
+    }
 
-	destroy() {
-		this.controller.abort();
-		this.alertingForm.elements.authenticationHeaderValue.value = '';
-		this.hideSecret();
-		this.confirmDialog.destroy();
-		this.root.hidden = true;
-	}
+    destroy() {
+        this.controller.abort();
+        this.alertingForm.elements.authenticationHeaderValue.value = '';
+        this.hideSecret();
+        this.confirmDialog.destroy();
+        this.root.hidden = true;
+    }
 }

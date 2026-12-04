@@ -61,12 +61,14 @@ public class MachineAuthenticationTest {
 			return identity.instanceId() + ":" + identity.certificate().getUsername();
 		}
 	}
+
 	@Before
 	public void setup() throws Exception {
 		this.runtime = Files.createTempDirectory(java.nio.file.Path.of("target"), "pat-http-");
 		this.scheduler = Executors.newScheduledThreadPool(1);
 		var encryption = new DefaultEncryptionHandler();
-		encryption.initialize(Map.of("hashAlgorithm", "PBKDF2WithHmacSHA512", "hashIterations", "10000", "hashKeyLength", "256"));
+		encryption.initialize(
+				Map.of("hashAlgorithm", "PBKDF2WithHmacSHA512", "hashIterations", "10000", "hashKeyLength", "256"));
 		String password = encryption.hashPassword("probe-password".toCharArray(), encryption.nextSalt()).toString();
 		StringBuilder users = new StringBuilder("<Users>");
 		for (String username : new String[]{"producer", "second", "unmapped"})
@@ -100,8 +102,8 @@ public class MachineAuthenticationTest {
 				<Policy name="UserAccessPrivilege" class="li.strolch.privilege.policy.UserAccessPrivilege"/>
 				</Policies></Privilege>
 				""".formatted(encryption.nextToken(), encryption.nextToken()));
-		this.handler = new PrivilegeInitializer(false, this.scheduler)
-				.initializeFromXml(this.runtime.resolve("PrivilegeConfig.xml").toFile());
+		this.handler = new PrivilegeInitializer(false, this.scheduler).initializeFromXml(
+				this.runtime.resolve("PrivilegeConfig.xml").toFile());
 		this.owner = this.handler.authenticate("producer", "probe-password".toCharArray(), false);
 	}
 
@@ -147,9 +149,10 @@ public class MachineAuthenticationTest {
 			URI uri = URI.create("http://127.0.0.1:" + connector.getLocalPort() + "/probe?instanceId=spoofed");
 			try (HttpClient client = HttpClient.newHttpClient()) {
 				check(client, uri, null, 401, null);
-				for (String invalid : new String[]{"Basic " + old, "Bearer invalid", "Bearer :", "Bearer " + old + ":extra",
-						"Bearer " + old.substring(0, old.indexOf(':') + 1) + "invalid", "Bearer " + expired, "Bearer " + future,
-						"Bearer " + this.owner.getSessionId(), "Bearer " + "a".repeat(513)})
+				for (String invalid : new String[]{"Basic " + old, "Bearer invalid", "Bearer :",
+						"Bearer " + old + ":extra", "Bearer " + old.substring(0, old.indexOf(':') + 1) + "invalid",
+						"Bearer " + expired, "Bearer " + future, "Bearer " + this.owner.getSessionId(),
+						"Bearer " + "a".repeat(513)})
 					check(client, uri, invalid, 401, null);
 				check(client, uri, "Bearer " + denied, 403, null);
 				check(client, uri, "Bearer " + broad, 403, null);
@@ -161,17 +164,23 @@ public class MachineAuthenticationTest {
 				check(client, uri, "Bearer " + secondToken, 200, "server-b:second");
 				var certificate = this.handler.authenticatePersonalAccessToken(old, "probe");
 				assertEquals(Set.of("event:ingest"), this.handler.validate(certificate).getPrivileges().keySet());
-				var duplicate = HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + old)
-						.header("Authorization", "Bearer " + replacement).build();
+				var duplicate = HttpRequest
+						.newBuilder(uri)
+						.header("Authorization", "Bearer " + old)
+						.header("Authorization", "Bearer " + replacement)
+						.build();
 				assertEquals(401, client.send(duplicate, HttpResponse.BodyHandlers.ofString()).statusCode());
-				var session = HttpRequest.newBuilder(uri).header("Cookie", "JSESSIONID=" + this.owner.getSessionId()).build();
+				var session = HttpRequest
+						.newBuilder(uri)
+						.header("Cookie", "JSESSIONID=" + this.owner.getSessionId())
+						.build();
 				assertEquals(401, client.send(session, HttpResponse.BodyHandlers.ofString()).statusCode());
 				this.handler.removePersonalAccessToken(this.owner, old.split(":", 2)[0]);
 				check(client, uri, "Bearer " + old, 401, null);
 				check(client, uri, "Bearer " + replacement, 200, "server-a:producer");
 				ZonedDateTime expiry = ZonedDateTime.now().plusSeconds(2);
-				String shortLived = this.handler.createPersonalAccessToken(this.owner, "expiry", ZonedDateTime.now().minusMinutes(1),
-						expiry, Set.of(), Set.of("event:ingest"));
+				String shortLived = this.handler.createPersonalAccessToken(this.owner, "expiry",
+						ZonedDateTime.now().minusMinutes(1), expiry, Set.of(), Set.of("event:ingest"));
 				check(client, uri, "Bearer " + shortLived, 200, "server-a:producer");
 				while (!ZonedDateTime.now().isAfter(expiry))
 					Thread.sleep(20);
@@ -217,20 +226,32 @@ public class MachineAuthenticationTest {
 				var launcher = client.send(HttpRequest.newBuilder(launcherUri).GET().build(),
 						HttpResponse.BodyHandlers.ofString());
 				assertEquals(200, launcher.statusCode());
-				assertTrue(launcher.headers().firstValue("Content-Type").orElseThrow().startsWith("text/x-shellscript"));
+				assertTrue(
+						launcher.headers().firstValue("Content-Type").orElseThrow().startsWith("text/x-shellscript"));
 				assertTrue(launcher.body().startsWith("#!/usr/bin/env bash"));
 				assertFalse(launcher.body().contains("synthetic-secret"));
 				check(client, uri, null, 401, null);
-				var unauthenticatedCrowdSec = HttpRequest.newBuilder(crowdSecUri).header("Content-Type", "application/json")
-						.POST(HttpRequest.BodyPublishers.ofString("not-json")).build();
+				var unauthenticatedCrowdSec = HttpRequest
+						.newBuilder(crowdSecUri)
+						.header("Content-Type", "application/json")
+						.POST(HttpRequest.BodyPublishers.ofString("not-json"))
+						.build();
 				var unauthorized = client.send(unauthenticatedCrowdSec, HttpResponse.BodyHandlers.ofString());
 				assertEquals(401, unauthorized.statusCode());
 				assertFalse(unauthorized.body().contains("not-json"));
-				var invalidScope = HttpRequest.newBuilder(crowdSecUri).header("Authorization", "Bearer " + denied)
-						.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("not-json")).build();
+				var invalidScope = HttpRequest
+						.newBuilder(crowdSecUri)
+						.header("Authorization", "Bearer " + denied)
+						.header("Content-Type", "application/json")
+						.POST(HttpRequest.BodyPublishers.ofString("not-json"))
+						.build();
 				assertEquals(403, client.send(invalidScope, HttpResponse.BodyHandlers.ofString()).statusCode());
-				var authenticatedInvalidBody = HttpRequest.newBuilder(crowdSecUri).header("Authorization", "Bearer " + token)
-						.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build();
+				var authenticatedInvalidBody = HttpRequest
+						.newBuilder(crowdSecUri)
+						.header("Authorization", "Bearer " + token)
+						.header("Content-Type", "application/json")
+						.POST(HttpRequest.BodyPublishers.ofString("{}"))
+						.build();
 				var invalidBody = client.send(authenticatedInvalidBody, HttpResponse.BodyHandlers.ofString());
 				assertEquals(400, invalidBody.statusCode());
 				assertTrue(invalidBody.body().contains("invalid_event"));
@@ -247,13 +268,16 @@ public class MachineAuthenticationTest {
 				assertEquals("nosniff", response.headers().firstValue("X-Content-Type-Options").orElseThrow());
 				assertTrue(response.headers().firstValue("Content-Type").orElseThrow().startsWith("text/x-python"));
 				assertFalse(response.body().contains("__INTRUVIA_"));
-				var session = HttpRequest.newBuilder(uri).header("Cookie", "JSESSIONID=" + this.owner.getSessionId()).build();
+				var session = HttpRequest
+						.newBuilder(uri)
+						.header("Cookie", "JSESSIONID=" + this.owner.getSessionId())
+						.build();
 				assertEquals(401, client.send(session, HttpResponse.BodyHandlers.ofString()).statusCode());
 				this.handler.setUserState(this.owner, "second", UserState.DISABLED);
 				check(client, uri, "Bearer " + second, 401, null);
 				for (String name : new String[]{"install.py", "intruvia.py", "intruvia_notify.py"}) {
-					try (var input = li.intruvia.rest.ingest.Fail2banInstallResource.class
-							.getResourceAsStream("/li/intruvia/rest/ingest/fail2ban/" + name)) {
+					try (var input = li.intruvia.rest.ingest.Fail2banInstallResource.class.getResourceAsStream(
+							"/li/intruvia/rest/ingest/fail2ban/" + name)) {
 						assertNotNull(input);
 						assertTrue(response.body().contains(Base64.getEncoder().encodeToString(input.readAllBytes())));
 					}
@@ -277,7 +301,8 @@ public class MachineAuthenticationTest {
 		Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r-----"));
 		assertThrows(IOException.class, () -> MachineIdentities.load(file));
 		Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
-		for (String invalid : new String[]{"producer=one\nproducer=two", "producer=one\nsecond=one", "bad", "=server", "user=bad id"}) {
+		for (String invalid : new String[]{"producer=one\nproducer=two", "producer=one\nsecond=one", "bad", "=server",
+				"user=bad id"}) {
 			Files.writeString(file, invalid);
 			assertThrows(IOException.class, () -> MachineIdentities.load(file));
 		}
@@ -287,11 +312,13 @@ public class MachineAuthenticationTest {
 	}
 
 	private String issue(Certificate owner, Set<String> privileges, int fromMinutes, int toMinutes) {
-		return this.handler.createPersonalAccessToken(owner, "display-name-is-not-identity", ZonedDateTime.now().plusMinutes(fromMinutes),
-				ZonedDateTime.now().plusMinutes(toMinutes), Set.of(), privileges);
+		return this.handler.createPersonalAccessToken(owner, "display-name-is-not-identity",
+				ZonedDateTime.now().plusMinutes(fromMinutes), ZonedDateTime.now().plusMinutes(toMinutes), Set.of(),
+				privileges);
 	}
 
-	private static void check(HttpClient client, URI uri, String authorization, int expected, String identity) throws Exception {
+	private static void check(HttpClient client, URI uri, String authorization, int expected, String identity)
+			throws Exception {
 		var builder = HttpRequest.newBuilder(uri);
 		if (authorization != null)
 			builder.header("Authorization", authorization);
@@ -306,7 +333,8 @@ public class MachineAuthenticationTest {
 			assertFalse(response.body().contains("Exception"));
 			var error = JsonParser.parseString(response.body()).getAsJsonObject().getAsJsonObject("error");
 			assertEquals(Set.of("code", "message", "requestId"), error.keySet());
-			assertEquals(expected == 401 ? "Authentication required" : "Ingestion permission and server identity required",
+			assertEquals(
+					expected == 401 ? "Authentication required" : "Ingestion permission and server identity required",
 					error.get("message").getAsString());
 			// Malformed punctuation such as ':' is JSON syntax, not a secret to search for in the whole body.
 			if (authorization != null && authorization.length() > 23)

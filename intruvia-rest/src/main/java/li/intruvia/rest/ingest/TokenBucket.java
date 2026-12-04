@@ -3,7 +3,9 @@ package li.intruvia.rest.ingest;
 
 import java.util.function.LongSupplier;
 
-/** Monotonic, synchronized admission; returns whole Retry-After seconds, or zero on acceptance. */
+/**
+ * Monotonic, synchronized admission; returns whole Retry-After seconds, or zero on acceptance.
+ */
 public final class TokenBucket {
 	private final int rate;
 	private final int capacity;
@@ -11,7 +13,9 @@ public final class TokenBucket {
 	private double tokens;
 	private long updated;
 
-	public TokenBucket(int rate, int capacity) { this(rate, capacity, System::nanoTime); }
+	public TokenBucket(int rate, int capacity) {
+		this(rate, capacity, System::nanoTime);
+	}
 
 	TokenBucket(int rate, int capacity, LongSupplier clock) {
 		if (rate <= 0 || capacity <= 0)
@@ -25,7 +29,8 @@ public final class TokenBucket {
 
 	public synchronized int acquire() {
 		long now = this.clock.getAsLong();
-		this.tokens = Math.min(this.capacity, this.tokens + Math.max(0, now - this.updated) / 1_000_000_000.0 * this.rate);
+		this.tokens = Math.min(this.capacity,
+				this.tokens + Math.max(0, now - this.updated) / 1_000_000_000.0 * this.rate);
 		this.updated = now;
 		if (this.tokens >= 1) {
 			this.tokens--;

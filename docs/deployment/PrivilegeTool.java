@@ -28,8 +28,11 @@ public class PrivilegeTool {
 		if (args.length < 3)
 			throw new IllegalArgumentException("Invalid privilege operation");
 		String mode = args[1];
-		if (!(mode.equals("hash") && args.length == 4 || mode.equals("hash-stdin") && args.length == 3 ||
-				mode.equals("issue") && args.length == 9 || mode.equals("revoke") && args.length == 5))
+		if (!(
+				mode.equals("hash") && args.length == 4
+						|| mode.equals("hash-stdin") && args.length == 3
+						|| mode.equals("issue") && args.length == 9
+						|| mode.equals("revoke") && args.length == 5))
 			throw new IllegalArgumentException("Invalid privilege operation");
 		var scheduler = Executors.newSingleThreadScheduledExecutor();
 		char[] password = null;
@@ -49,35 +52,35 @@ public class PrivilegeTool {
 						|| !PosixFilePermissions.toString(Files.getPosixFilePermissions(input)).matches("r[w-]-------"))
 					throw new IllegalArgumentException("Password input must be an owner-only regular file");
 				password = Files.readString(input).stripTrailing().toCharArray();
-			if (password.length == 0)
-				throw new IllegalArgumentException("Empty password");
-			if (mode.equals("hash") && args.length == 4) {
-				var encryption = handler.getEncryptionHandler();
-				writeNew(Path.of(args[3]), encryption.hashPassword(password, encryption.nextSalt()).toString());
-			} else {
-				var certificate = handler.authenticate(args[2], password, false);
-				try {
-					if (mode.equals("issue") && args.length == 9) {
-						Path output = Path.of(args[8]);
-						if (Files.exists(output))
-							throw new IllegalArgumentException("Output already exists");
-						var from = ZonedDateTime.parse(args[6]);
-						var to = ZonedDateTime.parse(args[7]);
-						if (!to.isAfter(from))
-							throw new IllegalArgumentException("Invalid validity window");
-						String token = handler.createPersonalAccessToken(certificate, args[4], args[5], from, to,
-								Set.of(), Set.of("event:ingest"));
-						handler.persist(certificate);
-						writeNew(output, token);
-					} else if (mode.equals("revoke") && args.length == 5) {
-						handler.removePersonalAccessToken(certificate, args[4]);
-						handler.persist(certificate);
-					} else
-						throw new IllegalArgumentException("Invalid arguments");
-				} finally {
-					handler.invalidate(certificate);
+				if (password.length == 0)
+					throw new IllegalArgumentException("Empty password");
+				if (mode.equals("hash") && args.length == 4) {
+					var encryption = handler.getEncryptionHandler();
+					writeNew(Path.of(args[3]), encryption.hashPassword(password, encryption.nextSalt()).toString());
+				} else {
+					var certificate = handler.authenticate(args[2], password, false);
+					try {
+						if (mode.equals("issue") && args.length == 9) {
+							Path output = Path.of(args[8]);
+							if (Files.exists(output))
+								throw new IllegalArgumentException("Output already exists");
+							var from = ZonedDateTime.parse(args[6]);
+							var to = ZonedDateTime.parse(args[7]);
+							if (!to.isAfter(from))
+								throw new IllegalArgumentException("Invalid validity window");
+							String token = handler.createPersonalAccessToken(certificate, args[4], args[5], from, to,
+									Set.of(), Set.of("event:ingest"));
+							handler.persist(certificate);
+							writeNew(output, token);
+						} else if (mode.equals("revoke") && args.length == 5) {
+							handler.removePersonalAccessToken(certificate, args[4]);
+							handler.persist(certificate);
+						} else
+							throw new IllegalArgumentException("Invalid arguments");
+					} finally {
+						handler.invalidate(certificate);
+					}
 				}
-			}
 			}
 		} catch (Exception e) {
 			// Framework exceptions can contain sensitive configuration; keep the operator boundary fixed.
@@ -98,15 +101,20 @@ public class PrivilegeTool {
 		try {
 			if (bytes.length == 0 || bytes.length > 4096)
 				throw new IllegalArgumentException("Invalid password input");
-			chars = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-					.onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes));
-			if (!chars.hasRemaining()) throw new IllegalArgumentException("Empty password");
+			chars = StandardCharsets.UTF_8
+					.newDecoder()
+					.onMalformedInput(CodingErrorAction.REPORT)
+					.onUnmappableCharacter(CodingErrorAction.REPORT)
+					.decode(ByteBuffer.wrap(bytes));
+			if (!chars.hasRemaining())
+				throw new IllegalArgumentException("Empty password");
 			char[] password = new char[chars.remaining()];
 			chars.get(password);
 			return password;
 		} finally {
 			Arrays.fill(bytes, (byte) 0);
-			if (chars != null && chars.hasArray()) Arrays.fill(chars.array(), '\0');
+			if (chars != null && chars.hasArray())
+				Arrays.fill(chars.array(), '\0');
 		}
 	}
 

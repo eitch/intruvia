@@ -31,8 +31,11 @@ public final class Fail2banInstallResource {
 	public Response download() {
 		try {
 			byte[] installer = assemble(this.assets);
-			return Response.ok(installer, "text/x-python; charset=UTF-8").header("Cache-Control", "no-store")
-					.header("X-Content-Type-Options", "nosniff").build();
+			return Response
+					.ok(installer, "text/x-python; charset=UTF-8")
+					.header("Cache-Control", "no-store")
+					.header("X-Content-Type-Options", "nosniff")
+					.build();
 		} catch (IOException e) {
 			return IngestHttp.error(503, "unavailable", "Installer unavailable");
 		}

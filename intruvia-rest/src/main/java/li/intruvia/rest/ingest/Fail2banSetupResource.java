@@ -30,8 +30,11 @@ public final class Fail2banSetupResource {
 			byte[] bytes = input.readAllBytes();
 			if (bytes.length == 0)
 				throw new IOException("Setup launcher empty");
-			return Response.ok(bytes, "text/x-shellscript; charset=UTF-8").header("Cache-Control", "no-store")
-					.header("X-Content-Type-Options", "nosniff").build();
+			return Response
+					.ok(bytes, "text/x-shellscript; charset=UTF-8")
+					.header("Cache-Control", "no-store")
+					.header("X-Content-Type-Options", "nosniff")
+					.build();
 		} catch (IOException e) {
 			return IngestHttp.error(503, "unavailable", "Setup launcher unavailable");
 		}

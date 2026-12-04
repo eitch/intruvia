@@ -50,7 +50,10 @@ public class Fail2banSetupResourceTest {
 
 	private static InputStream brokenStream() {
 		return new InputStream() {
-			@Override public int read() throws IOException { throw new IOException("sensitive"); }
+			@Override
+			public int read() throws IOException {
+				throw new IOException("sensitive");
+			}
 		};
 	}
 

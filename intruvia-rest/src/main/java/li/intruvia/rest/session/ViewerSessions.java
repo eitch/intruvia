@@ -13,7 +13,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** Shared REST/future WebSocket validation. No cached authorization or parallel session/token registry. */
+/**
+ * Shared REST/future WebSocket validation. No cached authorization or parallel session/token registry.
+ */
 public final class ViewerSessions {
 	public static final String COOKIE = "IntruviaSession";
 	public static final String READ = "event:read";
@@ -28,9 +30,13 @@ public final class ViewerSessions {
 		this.clock = clock;
 	}
 
-	public ViewerConfiguration configuration() { return this.configuration; }
+	public ViewerConfiguration configuration() {
+		return this.configuration;
+	}
 
-	/** Mutations and WebSocket upgrades require Origin; ordinary same-origin GET fetches may omit it. */
+	/**
+	 * Mutations and WebSocket upgrades require Origin; ordinary same-origin GET fetches may omit it.
+	 */
 	public void checkOrigin(List<String> origins, boolean required) {
 		if (this.configuration.origin() == null)
 			throw ViewerHttp.failure(503);
@@ -76,13 +82,17 @@ public final class ViewerSessions {
 		return validateToken(cookie(headers));
 	}
 
-	/** Use on a WebSocket upgrade, then revalidate the token during the connection lifetime. */
+	/**
+	 * Use on a WebSocket upgrade, then revalidate the token during the connection lifetime.
+	 */
 	public Certificate validateUpgrade(HttpHeaders headers) {
 		checkOrigin(headers.getRequestHeader("Origin"), true);
 		return validate(headers);
 	}
 
-	/** Caller must enforce exact Origin and cookie-only transport before using this for an upgrade. */
+	/**
+	 * Caller must enforce exact Origin and cookie-only transport before using this for an upgrade.
+	 */
 	public Certificate validateToken(String token) {
 		if (token == null || token.length() > 1024 || !token.matches("[A-Za-z0-9_-]+:[A-Za-z0-9_-]+"))
 			throw ViewerHttp.failure(401);
@@ -97,8 +107,12 @@ public final class ViewerSessions {
 		if (!certificate.getUsage().isAny() || certificate.getUserState().isSystem())
 			throw ViewerHttp.failure(401);
 		// Framework idle cleanup is periodic. Enforce a fixed maximum lifetime synchronously on every read/upgrade.
-		if (!this.clock.instant().isBefore(certificate.getLoginTime().toInstant()
-				.plusSeconds(this.handler.get().getSessionMaxKeepAliveMinutes() * 60L))) {
+		if (!this.clock
+				.instant()
+				.isBefore(certificate
+						.getLoginTime()
+						.toInstant()
+						.plusSeconds(this.handler.get().getSessionMaxKeepAliveMinutes() * 60L))) {
 			this.handler.get().invalidate(certificate);
 			throw ViewerHttp.failure(401);
 		}
@@ -124,18 +138,26 @@ public final class ViewerSessions {
 		}
 	}
 
-	public void logout(Certificate certificate) { this.handler.get().invalidate(certificate); }
+	public void logout(Certificate certificate) {
+		this.handler.get().invalidate(certificate);
+	}
 
-	/** Servlet/WebSocket adapter: normalized lowercase header names, preserving duplicate values. */
+	/**
+	 * Servlet/WebSocket adapter: normalized lowercase header names, preserving duplicate values.
+	 */
 	public Certificate validateUpgrade(java.util.Map<String, List<String>> headers) {
 		checkOrigin(headers.get("origin"), true);
-		if (headers.containsKey("authorization")) throw ViewerHttp.failure(401);
+		if (headers.containsKey("authorization"))
+			throw ViewerHttp.failure(401);
 		var site = headers.get("sec-fetch-site");
-		if (site != null && !List.of("same-origin").equals(site)) throw ViewerHttp.failure(403);
+		if (site != null && !List.of("same-origin").equals(site))
+			throw ViewerHttp.failure(403);
 		return validateToken(cookieValues(headers.get("cookie")));
 	}
 
-	public static String cookie(HttpHeaders headers) { return cookieValues(headers.getRequestHeader(HttpHeaders.COOKIE)); }
+	public static String cookie(HttpHeaders headers) {
+		return cookieValues(headers.getRequestHeader(HttpHeaders.COOKIE));
+	}
 
 	public static String cookieValues(List<String> cookies) {
 		String value = null;

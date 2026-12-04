@@ -13,7 +13,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 final class PrivilegeToolRunner {
-	private PrivilegeToolRunner() {}
+	private PrivilegeToolRunner() {
+	}
 
 	static String hash(Path applicationJar, Path config, char[] password, Path workspace) throws Exception {
 		Path result = workspace.resolve(".viewer-hash");
@@ -25,11 +26,14 @@ final class PrivilegeToolRunner {
 		byte[] input = new byte[encoded.remaining()];
 		encoded.get(input);
 		try {
-			if (ManagedChild.run(builder, input, 60, TimeUnit.SECONDS) != 0) throw ProvisioningFiles.failure();
+			if (ManagedChild.run(builder, input, 60, TimeUnit.SECONDS) != 0)
+				throw ProvisioningFiles.failure();
 			RuntimeLock.requireFile(result);
-			if (Files.size(result) > 4096) throw ProvisioningFiles.failure();
+			if (Files.size(result) > 4096)
+				throw ProvisioningFiles.failure();
 			String hash = Files.readString(result).strip();
-			if (hash.isEmpty()) throw ProvisioningFiles.failure();
+			if (hash.isEmpty())
+				throw ProvisioningFiles.failure();
 			return hash;
 		} finally {
 			Arrays.fill(input, (byte) 0);

@@ -16,7 +16,8 @@ public class ManagedChildTest {
 	@Test(timeout = 10000)
 	public void terminatesAnOverdueChild() {
 		var failure = assertThrows(ConfigurationFailure.class,
-				() -> ManagedChild.run(new ProcessBuilder("/bin/sh", "-c", "exec sleep 30"), 100, TimeUnit.MILLISECONDS));
+				() -> ManagedChild.run(new ProcessBuilder("/bin/sh", "-c", "exec sleep 30"), 100,
+						TimeUnit.MILLISECONDS));
 		assertFalse(failure.getMessage().contains("sleep"));
 	}
 }

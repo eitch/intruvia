@@ -3,13 +3,16 @@ package li.intruvia.rest.stream;
 
 import jakarta.websocket.CloseReason;
 import jakarta.websocket.Session;
+
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.function.Consumer;
 
-/** One outstanding asynchronous send, with a bounded pending queue and independent send deadline. */
+/**
+ * One outstanding asynchronous send, with a bounded pending queue and independent send deadline.
+ */
 final class StreamConnection {
 	static final int CAPACITY = 1000;
 	static final int MESSAGE_BYTES = 65536;
@@ -21,7 +24,11 @@ final class StreamConnection {
 	private boolean sending;
 	private boolean closed;
 	private boolean queueDisconnect;
-	synchronized boolean queueDisconnect() { return this.queueDisconnect; }
+
+	synchronized boolean queueDisconnect() {
+		return this.queueDisconnect;
+	}
+
 	private int terminalCode;
 	private long sendStarted;
 	private long pingAt;
@@ -34,7 +41,8 @@ final class StreamConnection {
 		this(session, token, after, removal, System::nanoTime);
 	}
 
-	StreamConnection(Session session, String token, long after, Consumer<StreamConnection> removal, java.util.function.LongSupplier time) {
+	StreamConnection(Session session, String token, long after, Consumer<StreamConnection> removal,
+			java.util.function.LongSupplier time) {
 		this(session, token, after, removal, time, StreamLimits.DEFAULT);
 	}
 
@@ -71,20 +79,25 @@ final class StreamConnection {
 	synchronized void finish(String frame, int code) {
 		offer(frame);
 		this.terminalCode = code;
-		if (!this.sending && this.queue.isEmpty()) close(code, "Reload snapshot");
+		if (!this.sending && this.queue.isEmpty())
+			close(code, "Reload snapshot");
 	}
 
 	private void drain() {
-		if (this.sending || this.closed || this.queue.isEmpty()) return;
+		if (this.sending || this.closed || this.queue.isEmpty())
+			return;
 		this.sending = true;
 		this.sendStarted = this.time.getAsLong();
 		try {
 			this.session.getAsyncRemote().sendText(this.queue.remove(), result -> {
 				synchronized (this) {
 					this.sending = false;
-					if (!result.isOK()) close(1011, "Send failed");
-					else if (this.queue.isEmpty() && this.terminalCode != 0) close(this.terminalCode, "Reload snapshot");
-					else drain();
+					if (!result.isOK())
+						close(1011, "Send failed");
+					else if (this.queue.isEmpty() && this.terminalCode != 0)
+						close(this.terminalCode, "Reload snapshot");
+					else
+						drain();
 				}
 			});
 		} catch (RuntimeException e) {
@@ -92,8 +105,13 @@ final class StreamConnection {
 		}
 	}
 
-	synchronized boolean active() { return !this.closed && this.terminalCode == 0; }
-	synchronized void pong() { this.awaitingPong = false; }
+	synchronized boolean active() {
+		return !this.closed && this.terminalCode == 0;
+	}
+
+	synchronized void pong() {
+		this.awaitingPong = false;
+	}
 
 	synchronized void heartbeat() {
 		long now = this.time.getAsLong();
@@ -101,25 +119,31 @@ final class StreamConnection {
 			close(1013, "Send timeout; reconnect");
 			return;
 		}
-		if (now - this.pingAt < 15_000_000_000L) return;
+		if (now - this.pingAt < 15_000_000_000L)
+			return;
 		if (this.awaitingPong) {
 			close(1001, "Heartbeat timeout");
 			return;
 		}
 		this.pingAt = now;
 		this.awaitingPong = true;
-		try { this.session.getAsyncRemote().sendPing(ByteBuffer.allocate(0)); }
-		catch (IOException | RuntimeException e) { close(1011, "Heartbeat failed"); }
+		try {
+			this.session.getAsyncRemote().sendPing(ByteBuffer.allocate(0));
+		} catch (IOException | RuntimeException e) {
+			close(1011, "Heartbeat failed");
+		}
 	}
 
 	synchronized void close(int code, String reason) {
-		if (this.closed) return;
+		if (this.closed)
+			return;
 		this.closed = true;
 		this.queueDisconnect = code == 1013;
 		this.queue.clear();
 		this.removal.accept(this);
-		try { this.session.close(new CloseReason(CloseReason.CloseCodes.getCloseCode(code), reason)); }
-		catch (IOException | RuntimeException e) {
+		try {
+			this.session.close(new CloseReason(CloseReason.CloseCodes.getCloseCode(code), reason));
+		} catch (IOException | RuntimeException e) {
 			// Already removed; Jetty's idle/send deadlines bound transport cleanup.
 		}
 	}

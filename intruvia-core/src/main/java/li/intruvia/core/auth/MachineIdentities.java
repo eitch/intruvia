@@ -5,20 +5,13 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.*;
 import java.nio.file.attribute.PosixFilePermission;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 
-/** Protected username-to-instance mapping; contains no credentials or verification material. */
+/**
+ * Protected username-to-instance mapping; contains no credentials or verification material.
+ */
 public final class MachineIdentities {
 	private static final Set<PosixFilePermission> FILE_PERMISSIONS = Set.of(PosixFilePermission.OWNER_READ,
 			PosixFilePermission.OWNER_WRITE);
@@ -34,9 +27,13 @@ public final class MachineIdentities {
 		this.snapshot = snapshot;
 	}
 
-	public Map<String, String> instances() { return this.snapshot.instances(); }
+	public Map<String, String> instances() {
+		return this.snapshot.instances();
+	}
 
-	public Map<String, String> producers() { return this.snapshot.producers(); }
+	public Map<String, String> producers() {
+		return this.snapshot.producers();
+	}
 
 	public static MachineIdentities load(Path path) throws IOException {
 		Path file = path.toAbsolutePath().normalize();
@@ -49,7 +46,10 @@ public final class MachineIdentities {
 		if (!validId(username) || !validId(instanceId))
 			throw new IllegalArgumentException("Invalid machine identity mapping");
 		Map<String, String> updated = new HashMap<>(this.snapshot.instances());
-		if (updated.entrySet().stream().anyMatch(entry -> !entry.getKey().equals(username) && entry.getValue().equals(instanceId)))
+		if (updated
+				.entrySet()
+				.stream()
+				.anyMatch(entry -> !entry.getKey().equals(username) && entry.getValue().equals(instanceId)))
 			throw new IllegalArgumentException("Instance identity is already assigned");
 		updated.put(username, instanceId);
 		persist(validated(updated, this.snapshot.producers()));
@@ -60,7 +60,10 @@ public final class MachineIdentities {
 		if (!validId(username) || !validId(instanceId) || producer != null && !validProducer(producer))
 			throw new IllegalArgumentException("Invalid machine mapping");
 		Map<String, String> updatedInstances = new HashMap<>(this.snapshot.instances());
-		if (updatedInstances.entrySet().stream().anyMatch(entry -> !entry.getKey().equals(username) && entry.getValue().equals(instanceId)))
+		if (updatedInstances
+				.entrySet()
+				.stream()
+				.anyMatch(entry -> !entry.getKey().equals(username) && entry.getValue().equals(instanceId)))
 			throw new IllegalArgumentException("Instance identity is already assigned");
 		updatedInstances.put(username, instanceId);
 		Map<String, String> updatedProducers = new HashMap<>(this.snapshot.producers());
@@ -108,15 +111,20 @@ public final class MachineIdentities {
 		Path staged = Files.createTempFile(parent, ".machine-identities-", ".tmp");
 		try {
 			Files.setPosixFilePermissions(staged, FILE_PERMISSIONS);
-			String content = new TreeMap<>(updated.instances()).entrySet().stream()
-					.map(entry -> entry.getKey() + "=" + entry.getValue() +
-							(updated.producers().containsKey(entry.getKey()) ? "=" + updated.producers().get(entry.getKey()) : "") + "\n")
+			String content = new TreeMap<>(updated.instances())
+					.entrySet()
+					.stream()
+					.map(entry -> entry.getKey() + "=" + entry.getValue() + (
+							updated.producers().containsKey(entry.getKey()) ?
+									"=" + updated.producers().get(entry.getKey()) : "") + "\n")
 					.collect(java.util.stream.Collectors.joining());
 			byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-			try (FileChannel channel = FileChannel.open(staged, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+			try (FileChannel channel = FileChannel.open(staged, StandardOpenOption.WRITE,
+					StandardOpenOption.TRUNCATE_EXISTING)) {
 				ByteBuffer buffer = ByteBuffer.wrap(bytes);
 				while (buffer.hasRemaining()) {
-					if (channel.write(buffer) == 0) Thread.yield();
+					if (channel.write(buffer) == 0)
+						Thread.yield();
 				}
 				channel.force(true);
 			} finally {
@@ -143,9 +151,11 @@ public final class MachineIdentities {
 				if (line.isBlank() || line.startsWith("#"))
 					continue;
 				String[] fields = line.split("=", -1);
-				if ((fields.length != 2 && fields.length != 3) || !validId(fields[0]) || !validId(fields[1]) ||
-						fields.length == 3 && !validProducer(fields[2]) ||
-						instances.putIfAbsent(fields[0], fields[1]) != null)
+				if ((fields.length != 2 && fields.length != 3)
+						|| !validId(fields[0])
+						|| !validId(fields[1])
+						|| fields.length == 3 && !validProducer(fields[2])
+						|| instances.putIfAbsent(fields[0], fields[1]) != null)
 					throw new IOException("Invalid or duplicate machine identity mapping");
 				if (fields.length == 3)
 					producers.put(fields[0], fields[2]);
@@ -159,10 +169,12 @@ public final class MachineIdentities {
 	private static Snapshot validated(Map<String, String> instances, Map<String, String> producers) {
 		Map<String, String> instanceCopy = Map.copyOf(instances);
 		Map<String, String> producerCopy = Map.copyOf(producers);
-		if (instanceCopy.entrySet().stream().anyMatch(entry -> !validId(entry.getKey()) || !validId(entry.getValue())) ||
-				new HashSet<>(instanceCopy.values()).size() != instanceCopy.size() ||
-				producerCopy.entrySet().stream().anyMatch(entry -> !instanceCopy.containsKey(entry.getKey()) ||
-						!validProducer(entry.getValue())))
+		if (instanceCopy.entrySet().stream().anyMatch(entry -> !validId(entry.getKey()) || !validId(entry.getValue()))
+				|| new HashSet<>(instanceCopy.values()).size() != instanceCopy.size()
+				|| producerCopy
+				.entrySet()
+				.stream()
+				.anyMatch(entry -> !instanceCopy.containsKey(entry.getKey()) || !validProducer(entry.getValue())))
 			throw new IllegalArgumentException("Invalid or ambiguous machine identity mapping");
 		return new Snapshot(instanceCopy, producerCopy);
 	}

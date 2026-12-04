@@ -2,50 +2,61 @@
 import {request} from './transport.js';
 
 export const getSession = (signal) => request('/api/v1/session', {signal});
-export const login = (username, password, signal) => request('/api/v1/session', {method: 'POST', body: {username, password}, signal});
+export const login = (username, password, signal) => request('/api/v1/session', {
+    method: 'POST',
+    body: {username, password},
+    signal
+});
 export const logout = (signal) => request('/api/v1/session', {method: 'DELETE', signal});
 export const getSnapshot = (signal) => request('/api/v1/events/snapshot?limit=1000', {signal});
 export const getMetrics = (signal) => request('/api/v1/events/metrics', {signal});
 export const searchEvents = (ip, {after, through, limit = 100}, signal) => {
-	const query = new URLSearchParams({ip, limit: String(limit)});
-	if (after != null) query.set('after', String(after));
-	if (through != null) query.set('through', String(through));
-	return request(`/api/v1/events/search?${query}`, {signal});
+    const query = new URLSearchParams({ip, limit: String(limit)});
+    if (after != null) query.set('after', String(after));
+    if (through != null) query.set('through', String(through));
+    return request(`/api/v1/events/search?${query}`, {signal});
 };
 export const searchMachineEvents = (machine, {after, through, limit = 100}, signal) => {
-	const query = new URLSearchParams({machine, limit: String(limit)});
-	if (after != null) query.set('after', String(after));
-	if (through != null) query.set('through', String(through));
-	return request(`/api/v1/events/search?${query}`, {signal});
+    const query = new URLSearchParams({machine, limit: String(limit)});
+    if (after != null) query.set('after', String(after));
+    if (through != null) query.set('through', String(through));
+    return request(`/api/v1/events/search?${query}`, {signal});
 };
 export const getWorldBoundaries = (signal) => request('./data/world-110m.geojson', {signal});
 export const getUsers = (signal) => request('/api/v1/admin/users', {signal});
 export const createUser = (user, signal) => request('/api/v1/admin/users', {method: 'POST', body: user, signal});
 export const setUserPassword = (username, password, signal) => request(`/api/v1/admin/users/${encodeURIComponent(username)}/password`,
-	{method: 'PUT', body: {password}, signal});
+    {method: 'PUT', body: {password}, signal});
 export const setUserState = (username, state, signal) => request(`/api/v1/admin/users/${encodeURIComponent(username)}/state`,
-	{method: 'PUT', body: {state}, signal});
+    {method: 'PUT', body: {state}, signal});
 export const deleteUser = (username, signal) => request(`/api/v1/admin/users/${encodeURIComponent(username)}`,
-	{method: 'DELETE', signal});
+    {method: 'DELETE', signal});
 export const getMachines = (signal) => request('/api/v1/admin/machines', {signal});
 export const getGeoIp = (signal) => request('/api/v1/admin/geoip', {signal});
 export const getAlertingSettings = (signal) => request('/api/v1/admin/alerts', {signal});
 export const createAlertingSettings = (settings, signal) => request('/api/v1/admin/alerts',
-	{method: 'POST', body: settings, signal});
+    {method: 'POST', body: settings, signal});
 export const updateAlertingSettings = (id, settings, signal) => request(`/api/v1/admin/alerts/${encodeURIComponent(id)}`,
-	{method: 'PUT', body: settings, signal});
+    {method: 'PUT', body: settings, signal});
 export const deleteAlertingSettings = (id, signal) => request(`/api/v1/admin/alerts/${encodeURIComponent(id)}`,
-	{method: 'DELETE', signal});
+    {method: 'DELETE', signal});
 export const testAlertingSettings = (settings, signal) => request('/api/v1/admin/alerts/test',
-	{method: 'POST', body: settings, signal});
-export const createMachine = (machine, signal) => request('/api/v1/admin/machines', {method: 'POST', body: machine, signal});
+    {method: 'POST', body: settings, signal});
+export const createMachine = (machine, signal) => request('/api/v1/admin/machines', {
+    method: 'POST',
+    body: machine,
+    signal
+});
 export const setMachineIdentity = (username, instanceId, signal) => request(`/api/v1/admin/machines/${encodeURIComponent(username)}`,
-	{method: 'PUT', body: {instanceId}, signal});
+    {method: 'PUT', body: {instanceId}, signal});
 export const setMachineProducer = (username, producer, signal) => request(
-	`/api/v1/admin/machines/${encodeURIComponent(username)}/producer`, {method: 'PUT', body: {producer}, signal});
+    `/api/v1/admin/machines/${encodeURIComponent(username)}/producer`, {method: 'PUT', body: {producer}, signal});
 export const deleteMachine = (username, signal) => request(`/api/v1/admin/machines/${encodeURIComponent(username)}`,
-	{method: 'DELETE', signal});
+    {method: 'DELETE', signal});
 export const createMachineToken = (username, token, signal) => request(`/api/v1/admin/machines/${encodeURIComponent(username)}/tokens`,
-	{method: 'POST', body: token, signal});
+    {method: 'POST', body: token, signal});
 export const revokeMachineToken = (username, tokenId, signal) => request(
-	`/api/v1/admin/machines/${encodeURIComponent(username)}/tokens/${encodeURIComponent(tokenId)}`, {method: 'DELETE', signal});
+    `/api/v1/admin/machines/${encodeURIComponent(username)}/tokens/${encodeURIComponent(tokenId)}`, {
+        method: 'DELETE',
+        signal
+    });

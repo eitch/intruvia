@@ -8,7 +8,9 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.UUID;
 
-/** SQL is used only to provision/drop a unique test database, never for application persistence. */
+/**
+ * SQL is used only to provision/drop a unique test database, never for application persistence.
+ */
 final class DatabaseFixture implements AutoCloseable {
 	final Path runtime;
 	final String url;
@@ -24,11 +26,18 @@ final class DatabaseFixture implements AutoCloseable {
 		this.runtime = Files.createTempDirectory(Path.of("target"), "database-runtime-").toAbsolutePath();
 		Files.createDirectories(this.runtime.resolve("config"));
 		Files.createDirectories(this.runtime.resolve("data"));
-		String config = Files.readString(Path.of("src/main/runtime/config/StrolchConfiguration.xml"))
-				.replace("<db.useEnv>true</db.useEnv>", "<db.useEnv>false</db.useEnv>" +
-						"<db.url>" + xml(this.url) + "</db.url><db.username>" + xml(this.username) +
-						"</db.username><db.password>" + xml(this.password) + "</db.password>" +
-						"<db.pool.maximumPoolSize>2</db.pool.maximumPoolSize>")
+		String config = Files
+				.readString(Path.of("src/main/runtime/config/StrolchConfiguration.xml"))
+				.replace("<db.useEnv>true</db.useEnv>",
+						"<db.useEnv>false</db.useEnv>"
+								+ "<db.url>"
+								+ xml(this.url)
+								+ "</db.url><db.username>"
+								+ xml(this.username)
+								+ "</db.username><db.password>"
+								+ xml(this.password)
+								+ "</db.password>"
+								+ "<db.pool.maximumPoolSize>2</db.pool.maximumPoolSize>")
 				.replace("<allowSchemaCreation>false", "<allowSchemaCreation>true")
 				// Never read or update an operator's database from the runtime template during tests.
 				.replaceAll("<databasePath>[^<]*</databasePath>",
@@ -45,7 +54,8 @@ final class DatabaseFixture implements AutoCloseable {
 
 	java.util.Map<String, String> productionEnvironment() throws Exception {
 		var path = this.runtime.resolve("config/StrolchConfiguration.xml");
-		Files.writeString(path, Files.readString(path).replace("<db.useEnv>false</db.useEnv>", "<db.useEnv>true</db.useEnv>"));
+		Files.writeString(path,
+				Files.readString(path).replace("<db.useEnv>false</db.useEnv>", "<db.useEnv>true</db.useEnv>"));
 		return java.util.Map.of("DB_URL", this.url, "DB_USERNAME", this.username, "DB_PASSWORD", this.password);
 	}
 
@@ -57,36 +67,41 @@ final class DatabaseFixture implements AutoCloseable {
 		try (var connection = admin(); var statement = connection.createStatement()) {
 			statement.executeUpdate("ALTER DATABASE " + this.database + " ALLOW_CONNECTIONS " + available);
 			if (!available)
-				statement.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '" + this.database + "'");
+				statement.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '"
+						+ this.database
+						+ "'");
 		}
 	}
 
 	boolean hasBlockedWrite() throws SQLException {
-		try (var connection = admin(); var statement = connection.createStatement();
-				var rows = statement.executeQuery("SELECT count(*) FROM pg_stat_activity WHERE datname = '" + this.database +
-						"' AND wait_event_type = 'Lock' AND state = 'active'")) {
-			rows.next(); return rows.getInt(1) > 0;
+		try (var connection = admin(); var statement = connection.createStatement(); var rows = statement.executeQuery(
+				"SELECT count(*) FROM pg_stat_activity WHERE datname = '"
+						+ this.database
+						+ "' AND wait_event_type = 'Lock' AND state = 'active'")) {
+			rows.next();
+			return rows.getInt(1) > 0;
 		}
 	}
 
 	void rejectRollbackFixture() throws SQLException {
 		try (var connection = DriverManager.getConnection(this.url, this.username, this.password);
-				var statement = connection.createStatement()) {
+			 var statement = connection.createStatement()) {
 			statement.executeUpdate("ALTER TABLE resources ADD CONSTRAINT fixture_failure CHECK (id <> 'rolled-back')");
 		}
 	}
 
 	void rejectReceipt(String id) throws SQLException {
 		try (var connection = DriverManager.getConnection(this.url, this.username, this.password);
-				var statement = connection.createStatement()) {
-			statement.executeUpdate("ALTER TABLE resources ADD CONSTRAINT ingest_failure CHECK (id <> '" +
-					id.replace("'", "''") + "')");
+			 var statement = connection.createStatement()) {
+			statement.executeUpdate("ALTER TABLE resources ADD CONSTRAINT ingest_failure CHECK (id <> '"
+					+ id.replace("'", "''")
+					+ "')");
 		}
 	}
 
 	void allowReceipt() throws SQLException {
 		try (var connection = DriverManager.getConnection(this.url, this.username, this.password);
-				var statement = connection.createStatement()) {
+			 var statement = connection.createStatement()) {
 			statement.executeUpdate("ALTER TABLE resources DROP CONSTRAINT ingest_failure");
 		}
 	}

@@ -2,7 +2,7 @@
 import IpSearchPage from './IpSearchPage.js';
 
 export default class MachineSearchPage extends IpSearchPage {
-	constructor(root, onSessionEnded) {
-		super(root, onSessionEnded, {machineSearch: true});
-	}
+    constructor(root, onSessionEnded) {
+        super(root, onSessionEnded, {machineSearch: true});
+    }
 }

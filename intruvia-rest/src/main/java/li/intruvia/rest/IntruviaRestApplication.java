@@ -3,20 +3,9 @@ package li.intruvia.rest;
 
 import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.rest.auth.MachineAuthenticationFilter;
-import li.intruvia.rest.ingest.Fail2banInstallResource;
-import li.intruvia.rest.ingest.Fail2banSetupResource;
-import li.intruvia.rest.ingest.Fail2banResource;
-import li.intruvia.rest.ingest.CrowdSecResource;
-import li.intruvia.rest.ingest.GlobalAdmissionFilter;
-import li.intruvia.rest.ingest.IngestExceptionMapper;
-import li.intruvia.rest.ingest.IngestionLimits;
-import li.intruvia.rest.ingest.InstanceAdmission;
+import li.intruvia.rest.ingest.*;
 import li.intruvia.rest.read.EventsResource;
-import li.intruvia.rest.session.SessionResource;
-import li.intruvia.rest.session.AdministrationResource;
-import li.intruvia.rest.session.ViewerAuthenticationFilter;
-import li.intruvia.rest.session.ViewerException;
-import li.intruvia.rest.session.ViewerSessions;
+import li.intruvia.rest.session.*;
 import li.strolch.privilege.handler.PrivilegeHandler;
 import li.strolch.service.api.ServiceHandler;
 import org.glassfish.jersey.server.ResourceConfig;
@@ -40,7 +29,8 @@ public class IntruviaRestApplication extends ResourceConfig {
 	}
 
 	public IntruviaRestApplication(Supplier<PrivilegeHandler> handler, MachineIdentities identities,
-			Supplier<ServiceHandler> services, IngestionLimits limits, li.intruvia.rest.ingest.TokenBucket globalAdmission) {
+			Supplier<ServiceHandler> services, IngestionLimits limits,
+			li.intruvia.rest.ingest.TokenBucket globalAdmission) {
 		this(handler, identities);
 		register(new GlobalAdmissionFilter(globalAdmission));
 		var admission = new InstanceAdmission(identities, limits);
@@ -59,7 +49,8 @@ public class IntruviaRestApplication extends ResourceConfig {
 		return this;
 	}
 
-	public IntruviaRestApplication viewers(ViewerSessions sessions, Supplier<PrivilegeHandler> handler, MachineIdentities identities) {
+	public IntruviaRestApplication viewers(ViewerSessions sessions, Supplier<PrivilegeHandler> handler,
+			MachineIdentities identities) {
 		return viewers(sessions, handler, identities, null);
 	}
 
