@@ -456,3 +456,13 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** The authenticated read API accepts exactly one strict IP literal, canonicalizes it with ingestion's literal-only rules, and matches the stored subject IP exactly. Initial searches begin at the current retention floor and capture a fixed committed head; bounded sequence-ordered pages retain that through cursor, exclude later events, and return `410 resync_required` if pruning overtakes a page cursor. Invalid literals, duplicate/unknown parameters, invalid limits/cursors, and expired sessions use existing safe API error/authentication semantics. The new accessible view handles submission, replacement/cancellation, empty results, errors, pagination and session expiry; uses text-safe shared event details; and does not change the live map state. PostgreSQL-backed integration and Node tests cover matches outside the map snapshot, IPv4/IPv6 canonicalization, exact matching, pagination/head stability, retention expiry, validation, authorization and UI states. README and specification explain use and retained-history limits; exact checks and unrun checks are recorded in the ledger.
 
 **Completion evidence:** Exact focused/full Node, authenticated PostgreSQL integration, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+
+## 044 — Navigate from event IPs to retained-event search
+
+**Dependencies:** 043
+
+**Scope:** Make each event IP in the map's recent-event stream an accessible action that opens the existing IP-search view and immediately searches retained history for that exact address. Preserve safe text rendering, map behavior and the existing search page's bounded pagination and request cancellation.
+
+**Acceptance criteria:** Snapshot and live events with IPv4/IPv6 addresses render a keyboard-accessible IP action; activating it navigates to IP search and starts a fresh search for the selected address. Missing IP values remain noninteractive. Event content continues to use text nodes. The existing header navigation and search form remain functional, new searches replace/abort prior requests, and a delayed map snapshot cannot make the map reappear after navigation to search. Tests cover event rendering/callbacks, navigation/search handoff, safe rendering, request replacement and delayed map loading. README and specification describe the interaction; exact checks and any unrun checks are recorded in the status ledger.
+
+**Completion evidence:** Focused/full Node, JavaScript syntax, IDE build, documentation review and whitespace results are recorded in the status ledger.

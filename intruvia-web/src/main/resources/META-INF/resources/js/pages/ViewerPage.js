@@ -8,11 +8,12 @@ import {snapshotModel} from '../utils/snapshot.js';
 import {formatNumber, hasCoordinates} from '../utils/format.js';
 
 export default class ViewerPage {
-	constructor(root, status, onSessionEnded, showError = () => {}) {
+	constructor(root, status, onSessionEnded, showError = () => {}, searchIp) {
 		this.root = root;
 		this.status = status;
 		this.onSessionEnded = onSessionEnded;
 		this.showError = showError;
+		this.searchIp = searchIp;
 		this.controller = null;
 		this.map = null;
 		this.model = null;
@@ -30,7 +31,7 @@ export default class ViewerPage {
 			else if (this.hiddenCount) this.root.querySelector('#away-notice').textContent = `${formatNumber(this.hiddenCount)} new events received while away.`;
 		};
 		document.addEventListener('visibilitychange', this.visibility);
-		this.list = new EventList(root.querySelector('#events'), (event) => this.map?.show(event));
+		this.list = new EventList(root.querySelector('#events'), (event) => this.map?.show(event), this.searchIp);
 		this.refreshButton = root.querySelector('#refresh');
 		this.refresh = () => this.load();
 		this.refreshButton.addEventListener('click', this.refresh);
@@ -54,7 +55,6 @@ export default class ViewerPage {
 			]);
 			if (controller.signal.aborted) return;
 			this.model = snapshotModel(snapshot);
-			this.root.hidden = false;
 			if (!this.map) this.map = new EventMap(this.root.querySelector('#map'), boundaries);
 			this.map.render(this.model.items);
 			this.list.render(this.model.items);
@@ -79,7 +79,6 @@ export default class ViewerPage {
 				'Unable to load the snapshot or local map. Check the connection and try again.';
 			this.status.textContent = message;
 			if (!isRecovery) this.showError(message, 'Events could not be loaded');
-			this.root.hidden = false;
 			if (isRecovery) {
 				this.status.textContent = 'Offline · Retrying snapshot recovery. Previously received events remain visible.';
 				const ceiling = Math.min(30000, 2000 * 2 ** Math.min(this.loadAttempt++, 4));

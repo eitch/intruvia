@@ -73,11 +73,12 @@ function showViewer(session) {
 	ipSearchRoot.hidden = true;
 	manageButton.hidden = true;
 	adminRoot.hidden = true;
+	viewerRoot.hidden = false;
 	loginPanel.hidden = true;
 	account.hidden = false;
 	activateNavigation(mapNavigation);
 	document.querySelector('#username').textContent = session.username;
-	page = new ViewerPage(viewerRoot, status, () => showLogin('Your session ended. Please sign in.'), showError);
+	page = new ViewerPage(viewerRoot, status, () => showLogin('Your session ended. Please sign in.'), showError, showIpSearch);
 	dashboardPage = new DashboardPage(dashboardRoot, () => showLogin('Your session ended. Please sign in.'), showError);
 	ipSearchPage = new IpSearchPage(ipSearchRoot, () => showLogin('Your session ended. Please sign in.'));
 	page.load();
@@ -167,7 +168,7 @@ function showDashboard() {
 	activateNavigation(dashboardNavigation);
 	dashboardPage.load({reportError: true});
 }
-function showIpSearch() {
+function showIpSearch(ip) {
 	if (!ipSearchPage) return;
 	accountMenu.close();
 	adminPage?.hideSecret();
@@ -176,6 +177,7 @@ function showIpSearch() {
 	dashboardRoot.hidden = true;
 	ipSearchRoot.hidden = false;
 	activateNavigation(ipSearchNavigation);
+	if (typeof ip === 'string' && ip) void ipSearchPage.search(ip);
 }
 form.addEventListener('submit', signIn);
 logoutButton.addEventListener('click', signOut);
@@ -184,7 +186,7 @@ document.querySelector('#back-to-events').addEventListener('click', showEvents);
 brandHome.addEventListener('click', showEvents);
 mapNavigation.addEventListener('click', showEvents);
 dashboardNavigation.addEventListener('click', showDashboard);
-ipSearchNavigation.addEventListener('click', showIpSearch);
+ipSearchNavigation.addEventListener('click', () => showIpSearch());
 window.addEventListener('pagehide', () => {
 	controller.abort();
 	accountMenu.destroy();

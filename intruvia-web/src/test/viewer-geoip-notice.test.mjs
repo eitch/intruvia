@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import EventList from '../main/resources/META-INF/resources/js/components/EventList.js';
 import ViewerPage from '../main/resources/META-INF/resources/js/pages/ViewerPage.js';
+import Recovery from '../main/resources/META-INF/resources/js/pages/viewer/Recovery.js';
 
 const html = readFileSync(new URL('../main/resources/META-INF/resources/index.html', import.meta.url), 'utf8');
 
@@ -13,6 +14,8 @@ class FakeElement {
 		this.children = [];
 		this.className = '';
 		this.classNames = new Set();
+		this.attributes = {};
+		this.listeners = new Map();
 		this.classList = {
 			add: (name) => this.classNames.add(name),
 			remove: (name) => this.classNames.delete(name)
@@ -34,7 +37,10 @@ class FakeElement {
 		this.children = children.flatMap((child) => child.tagName === '#fragment' ? child.children : [child]);
 	}
 
-	addEventListener() {}
+	addEventListener(name, listener) { this.listeners.set(name, listener); }
+	removeEventListener(name) { this.listeners.delete(name); }
+	setAttribute(name, value) { this.attributes[name] = value; }
+	click() { this.listeners.get('click')?.(); }
 
 	remove() {}
 }
@@ -43,12 +49,32 @@ function withDocument(action) {
 	const originalDocument = globalThis.document;
 	globalThis.document = {
 		hidden: false,
+		addEventListener() {},
+		removeEventListener() {},
 		createElement: (tagName) => new FakeElement(tagName),
 		createDocumentFragment: () => new FakeElement('#fragment'),
 		createTextNode: (text) => ({textContent: text})
 	};
 	try {
 		return action();
+	} finally {
+		if (originalDocument === undefined) delete globalThis.document;
+		else globalThis.document = originalDocument;
+	}
+}
+
+async function withAsyncDocument(action) {
+	const originalDocument = globalThis.document;
+	globalThis.document = {
+		hidden: false,
+		addEventListener() {},
+		removeEventListener() {},
+		createElement: (tagName) => new FakeElement(tagName),
+		createDocumentFragment: () => new FakeElement('#fragment'),
+		createTextNode: (text) => ({textContent: text})
+	};
+	try {
+		return await action();
 	} finally {
 		if (originalDocument === undefined) delete globalThis.document;
 		else globalThis.document = originalDocument;
@@ -129,5 +155,48 @@ test('live degraded events remain visible and counted without a map-wide notice'
 		assertUnmappedReason(listRoot.children[0], 'GeoIP database unavailable');
 	} finally {
 		list.destroy();
+	}
+}));
+
+test('viewer routes IP actions from snapshot and live events to retained search', () => withDocument(() => {
+	const elements = new Map(['#recovery-notice', '#events', '#refresh', '#away-notice']
+		.map((selector) => [selector, new FakeElement(selector === '#events' ? 'ol' : 'span')]));
+	const root = {hidden: false, querySelector: (selector) => elements.get(selector) ?? null};
+	const searched = [];
+	const page = new ViewerPage(root, new FakeElement('p'), () => {}, () => {}, (ip) => { searched.push(ip); });
+	const snapshot = makeEvent('5', {status: 'NOT_FOUND'});
+	page.list.render([snapshot]);
+	elements.get('#events').children[0].children[0].children[0].click();
+	const live = makeEvent('6', {status: 'NOT_FOUND'});
+	page.list.apply(live, null);
+	elements.get('#events').children[0].children[0].children[0].click();
+	assert.deepEqual(searched, ['203.0.113.5', '203.0.113.6']);
+	page.destroy();
+}));
+
+test('a delayed map snapshot cannot unhide the IP search view', async () => withAsyncDocument(async () => {
+	const originalFetch = globalThis.fetch;
+	const originalStart = Recovery.prototype.start;
+	let resolveFetch;
+	globalThis.fetch = () => new Promise((resolve) => { resolveFetch = resolve; });
+	Recovery.prototype.start = function () {};
+	const selectors = ['#recovery-notice', '#events', '#refresh', '#away-notice', '#stat-events', '#stat-mapped',
+		'#stat-ips', '#stat-servers', '#window', '#empty'];
+	const elements = new Map(selectors.map((selector) => [selector,
+		new FakeElement(selector === '#events' ? 'ol' : 'span')]));
+	const root = {hidden: false, querySelector: (selector) => elements.get(selector) ?? null};
+	const page = new ViewerPage(root, new FakeElement('p'), () => {}, () => {});
+	page.map = {render() {}, destroy() {}};
+	try {
+		const loading = page.load();
+		root.hidden = true;
+		resolveFetch({ok: true, status: 200, json: async () => ({items: [], cursor: '0', truncated: false})});
+		await loading;
+		assert.equal(root.hidden, true);
+	} finally {
+		page.destroy();
+		Recovery.prototype.start = originalStart;
+		if (originalFetch === undefined) delete globalThis.fetch;
+		else globalThis.fetch = originalFetch;
 	}
 }));

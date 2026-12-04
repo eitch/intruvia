@@ -3,7 +3,13 @@ import {formatTime, locationText, hasCoordinates, unmappedReason} from '../utils
 import {eventDetails, eventSourceName} from './eventDetails.js';
 
 export default class EventList {
-	constructor(root, showOnMap) { this.root = root; this.showOnMap = showOnMap; this.rows = new Map(); this.timers = new Map(); }
+	constructor(root, showOnMap, searchIp) {
+		this.root = root;
+		this.showOnMap = showOnMap;
+		this.searchIp = searchIp;
+		this.rows = new Map();
+		this.timers = new Map();
+	}
 	render(events) {
 		this.destroy();
 		const fragment = document.createDocumentFragment();
@@ -19,7 +25,19 @@ export default class EventList {
 		this.rows.set(event.id, row);
 		const title = document.createElement('strong');
 		title.className = 'event-title';
-		title.textContent = `${event.subject?.ip || 'Unknown IP'} · ${event.source?.instanceId || 'Unknown server'}`;
+		const ip = typeof event.subject?.ip === 'string' ? event.subject.ip.trim() : '';
+		if (ip) {
+			const ipButton = document.createElement('button');
+			ipButton.type = 'button';
+			ipButton.className = 'event-ip-link';
+			ipButton.textContent = ip;
+			ipButton.setAttribute('aria-label', `Search retained events for ${ip}`);
+			ipButton.addEventListener('click', () => this.searchIp?.(ip));
+			title.append(ipButton);
+		} else {
+			title.append(document.createTextNode('Unknown IP'));
+		}
+		title.append(document.createTextNode(` · ${event.source?.instanceId || 'Unknown server'}`));
 		const summary = document.createElement('p');
 		summary.className = 'event-meta';
 		const scenario = event.attributes?.crowdsec?.scenario;

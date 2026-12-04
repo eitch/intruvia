@@ -276,6 +276,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 #events .event-meta { margin: .35rem 0 .6rem; color: #96a9b9; font-size: .78rem; line-height: 1.55; }
 #events .event-unmapped { color: var(--warning); }
 #events button { margin-top: .1rem; font-size: .79rem; }
+#events .event-ip-link { margin: 0; padding: 0; color: #86dcd2; background: transparent; border: 0; font: inherit; text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
+#events .event-ip-link:hover:not(:disabled) { color: #b8fff5; background: transparent; transform: none; }
+#events .event-ip-link:focus-visible { outline: 2px solid #b8fff5; outline-offset: 3px; }
 #events details { margin-top: .6rem; }
 #events summary { color: #86dcd2; cursor: pointer; font-size: .8rem; }
 .empty-state { padding: 1rem; color: var(--muted); background: var(--surface-muted); border: 1px dashed var(--border-strong); border-radius: .7rem; }

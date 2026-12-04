@@ -6,6 +6,8 @@ import EventList from '../main/resources/META-INF/resources/js/components/EventL
 
 const css = readFileSync(new URL('../main/resources/META-INF/resources/viewer.css', import.meta.url), 'utf8');
 const map = readFileSync(new URL('../main/resources/META-INF/resources/js/components/EventMap.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../main/resources/META-INF/resources/js/app.js', import.meta.url), 'utf8');
+const viewerPage = readFileSync(new URL('../main/resources/META-INF/resources/js/pages/ViewerPage.js', import.meta.url), 'utf8');
 
 class FakeElement {
 	constructor(tagName) {
@@ -14,6 +16,8 @@ class FakeElement {
 		this.dataset = {};
 		this.className = '';
 		this.classNames = new Set();
+		this.attributes = {};
+		this.listeners = new Map();
 		this.classList = {
 			add: (name) => this.classNames.add(name),
 			remove: (name) => this.classNames.delete(name)
@@ -33,7 +37,9 @@ class FakeElement {
 		this.children = children.flatMap((child) => child.tagName === '#fragment' ? child.children : [child]);
 	}
 
-	addEventListener() {}
+	addEventListener(name, listener) { this.listeners.set(name, listener); }
+	setAttribute(name, value) { this.attributes[name] = value; }
+	click() { this.listeners.get('click')?.(); }
 
 	remove() {}
 }
@@ -62,6 +68,10 @@ function event(type, id = type) {
 		occurredAt: '2026-01-01T00:00:00Z',
 		geo: {status: 'NOT_FOUND'}
 	};
+}
+
+function ipButton(row) {
+	return row.children.find((child) => child.className === 'event-title')?.children.find((child) => child.className === 'event-ip-link');
 }
 
 function sourceLabel(row) {
@@ -112,6 +122,57 @@ test('unknown and missing sources retain fallback text with neutral label stylin
 		assert.deepEqual([...label.classNames], []);
 	}
 }));
+
+test('snapshot and live IP actions search exact IPv4 and IPv6 values and render IPs as text', () => withDocument(() => {
+	const searched = [];
+	const unsafeText = ['<img', 'src=x onerror=alert(1)>'].join(' ');
+	for (const [index, ip] of ['198.51.100.8', '2001:db8::8', unsafeText].entries()) {
+		const snapshotRoot = new FakeElement('ul');
+		const snapshotList = new EventList(snapshotRoot, () => {}, (value) => { searched.push(value); });
+		const snapshotEvent = event('fail2ban', `snapshot-${index}`);
+		snapshotEvent.subject.ip = ip;
+		snapshotList.render([snapshotEvent]);
+		const snapshotButton = ipButton(snapshotRoot.children[0]);
+		assert.equal(snapshotButton.textContent, ip);
+		assert.equal(snapshotButton.attributes['aria-label'], `Search retained events for ${ip}`);
+		snapshotButton.click();
+
+		const liveRoot = new FakeElement('ul');
+		const liveList = new EventList(liveRoot, () => {}, (value) => { searched.push(value); });
+		const liveEvent = event('crowdsec', `live-${index}`);
+		liveEvent.subject.ip = ip;
+		liveList.apply(liveEvent, null);
+		const liveButton = ipButton(liveRoot.children[0]);
+		assert.equal(liveButton.textContent, ip);
+		liveButton.click();
+		liveList.destroy();
+	}
+	assert.deepEqual(searched, [
+		'198.51.100.8', '198.51.100.8', '2001:db8::8', '2001:db8::8',
+		unsafeText, unsafeText
+	]);
+
+	const missingRoot = new FakeElement('ul');
+	const missingList = new EventList(missingRoot, () => {}, () => assert.fail('Missing IP must not be searchable'));
+	const missing = event('fail2ban', 'missing-ip');
+	delete missing.subject.ip;
+	missingList.render([missing]);
+	const title = missingRoot.children[0].children.find((child) => child.className === 'event-title');
+	assert.equal(ipButton(missingRoot.children[0]), undefined);
+	assert.equal(title.children[0].textContent, 'Unknown IP');
+	missingList.destroy();
+}));
+
+test('viewer and app wire event IP actions to navigation and an immediate retained search', () => {
+	assert.match(viewerPage, /new EventList\(root\.querySelector\('#events'\), \(event\) => this\.map\?\.show\(event\), this\.searchIp\)/);
+	assert.match(app, /new ViewerPage\(viewerRoot, status, [\s\S]*?showIpSearch\)/);
+	assert.match(app, /function showIpSearch\(ip\)/);
+	assert.match(app, /ipSearchRoot\.hidden = false;[\s\S]*?void ipSearchPage\.search\(ip\)/);
+	assert.match(app, /ipSearchNavigation\.addEventListener\('click', \(\) => showIpSearch\(\)\)/);
+	assert.match(app, /viewerRoot\.hidden = false;/);
+	assert.doesNotMatch(viewerPage, /this\.root\.hidden = false;/);
+	assert.match(css, /#events \.event-ip-link:focus-visible \{ outline:/);
+});
 
 test('source labels and legend swatches match the map marker fill colors', () => {
 	assert.match(map, /fillColor: crowdsec \? '#ec8b43' : '#42d4c2'/);
