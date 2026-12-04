@@ -7,12 +7,12 @@ Run browser suites through the single runner from the repository root:
 bash docs/verification/run-browser-regressions.sh
 ```
 
-The runner builds the app with `mvn -B -pl intruvia-app -am package`, starts one
-disposable PostgreSQL 18 container bound to loopback, runs the selected browser suite(s),
-checks that fixture databases were removed, and removes only the container it created.
-Screenshots, fixture logs, and per-suite output go under
-`target/verification/browser/<run-id>/`; set `INTRUVIA_BROWSER_OUTPUT_DIR` to choose a
-different output root. No production service or database is used.
+The runner builds the app with `mvn -B -pl intruvia-app -am package`, starts one disposable PostgreSQL 18 container
+bound to loopback, and runs the selected browser suites. It checks that fixture databases were removed and removes only
+the container it created.
+
+Screenshots, fixture logs, and per-suite output go under `target/verification/browser/<run-id>/`; set
+`INTRUVIA_BROWSER_OUTPUT_DIR` to choose another output root. No production service or database is used.
 
 ## Suites
 
@@ -37,10 +37,11 @@ bash docs/verification/run-browser-regressions.sh admin-tables
 bash docs/verification/run-browser-regressions.sh capacity
 ```
 
-`capacity` starts a fixture with an 8 GiB JVM heap and can take several minutes; it is
-not included in `all`. Its measurements and screenshots are written to that run's
-`capacity/` output directory. Set `CAPACITY_EVENTS` to change the sustained event count;
-the 100-event burst and 100,000-event seed remain part of the workload.
+`capacity` starts a fixture with an 8 GiB JVM heap and can take several minutes; it is not included in `all`. Its
+measurements and screenshots are written to that run's `capacity/` output directory.
+
+Set `CAPACITY_EVENTS` to change the sustained event count. The 100-event burst and 100,000-event seed remain part of the
+workload.
 
 ## Prerequisites and configuration
 
@@ -68,10 +69,11 @@ sdk use maven 3.10.0
 bash docs/verification/run-browser-regressions.sh viewer
 ```
 
-Use the runner's `--help` for the supported selections. It validates prerequisites before
-building and reports failures without suppressing tests. Browser suites require an
-available Docker daemon even when a test uses a mock response; their application fixtures
-connect only to the runner's disposable PostgreSQL container.
+Use the runner's `--help` for supported selections. It validates prerequisites before building and reports failures
+without suppressing tests.
+
+Browser suites require an available Docker daemon, even when a test uses a mock response. Application fixtures connect
+only to the runner's disposable PostgreSQL container.
 
 ## Other checks
 

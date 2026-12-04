@@ -1,15 +1,16 @@
 # Fail2ban notification integration
 
-**Best effort only: events can be lost during an outage after at most three
-attempts within 15 seconds. There is no persistent offline queue.** Notification
-failure leaves the existing ban action effective. Notifications may delay the
-jail's next action by up to 16 seconds; this integration is synchronous.
+**Best effort only: events can be lost during an outage after at most three attempts within 15 seconds. There is no
+persistent offline queue.** Notification failure leaves the existing ban action effective.
+
+Notifications may delay the jail's next action by up to 16 seconds; this integration is synchronous.
 
 Requires Unix/Linux, Python 3 standard library and Fail2ban's Python-action API
 (verified with Fail2ban 1.1.0). No pip packages are required. `intruvia.py` is the
-additive action template; its `ban()` callback is the Python equivalent of
-`actionban`. It does not use a shell or substitute `<matches>` or other values
-into a shell command. Start, stop, unban, reban and restored bans do not notify.
+additive action template; its `ban()` callback is the Python equivalent of `actionban`.
+
+It does not use a shell or substitute `<matches>` or other values into a shell command.
+Start, stop, unban, reban and restored bans do not notify.
 
 ## Quick setup for the SSH jail
 
@@ -31,38 +32,41 @@ in both places below with your exact HTTPS origin:
 (set +x; umask 077; t=$(mktemp) || exit 1; trap 'rm -f -- "$t"' EXIT; s=$(curl -qfsS --proto '=https' --max-time 60 -o "$t" -w '%{http_code}' 'https://intruvia.example.org/api/v1/fail2ban/setup.sh') && [ "$s" = 200 ] || { echo 'Launcher download failed; setup not run.' >&2; exit 1; }; bash "$t" 'https://intruvia.example.org')
 ```
 
-The launcher reports token, HTTPS, and installer-download failures before setup. The
-installer then presents separate **WHAT WILL CHANGE**, **EXISTING CONFIGURATION**,
-**POSSIBLE SERVICE IMPACT**, and **CONFIRMATION** sections. Review the listed `jail.d`
-files because their load order may override the generated SSH settings; no unrelated file
-is replaced. Press Enter to accept the defaults or type `n` to cancel. If reload omits
-Intruvia, only `sshd` may be restarted; this can temporarily remove and restore bans, and
-restored bans do not send Intruvia notifications. After setup, use the printed commands to
-verify the `sshd` action list and jail status.
+The launcher reports token, HTTPS, and installer-download failures before setup. The installer then presents separate
+**WHAT WILL CHANGE**, **EXISTING CONFIGURATION**, **POSSIBLE SERVICE IMPACT**, and **CONFIRMATION** sections.
 
-The installer reads jail configuration in Fail2ban's precedence order and supports the
-standard `%(action_)s` and `%(action_mwl)s` actions, whether inherited from `[DEFAULT]` or
-set on the SSH jail. It creates `/etc/fail2ban/jail.d/intruvia-sshd.local`, enables
-`sshd`, preserves its effective supported action exactly and appends Intruvia last, so
-the existing firewall and any mail behavior remain enabled. Existing settings
-such as `bantime`, `findtime`, `ignoreip`, `mta`, `destemail`, `logtarget` and `dbpurgeage`
-are left untouched. Other custom action lists require the manual procedure below. A later
-jail-specific `*.local` file can still override the generated action, so review the listed
-files and use the manual procedure if another file defines an SSH action after Intruvia.
+Review the listed `jail.d` files because their load order may override generated SSH settings; no unrelated file is
+replaced. Press Enter to accept the defaults or type `n` to cancel.
 
-The installer validates and reloads Fail2ban, then verifies that `sshd` reports the
-Intruvia action. It recognizes both one-action-per-line output and comma-separated lists
-such as Fail2ban 1.0.x returns, matching complete action names only. If reload succeeds
-but the action is absent, it restarts only `sshd` and verifies again; it does not restart
-the whole Fail2ban service. A jail restart may
-temporarily remove and restore existing bans, and restored bans do not send Intruvia
-notifications. Identical managed files are reused on rerun; modified or conflicting
-Intruvia target files are never overwritten. The protected PAT can be safely reused or
-rotated, and is restored after a failed setup when rollback is confirmed; it is retained
-if the live configuration or rollback state is uncertain. Errors identify the failed setup
-stage without printing tokens or untrusted command output. The token is stored in a
-root-only file, not in the command, arguments, URL or jail configuration. A dedicated
-Fail2ban service account or private CA also requires the manual procedure below.
+If reload omits Intruvia, only `sshd` may be restarted; this can temporarily remove and restore bans, and restored bans do
+not send Intruvia notifications. After setup, use the printed commands to verify the `sshd` action list and jail status.
+
+The installer reads jail configuration in Fail2ban's precedence order and supports the standard `%(action_)s` and
+`%(action_mwl)s` actions, whether inherited from `[DEFAULT]` or set on the SSH jail. It creates
+`/etc/fail2ban/jail.d/intruvia-sshd.local` and enables `sshd`.
+
+It preserves the effective supported action exactly and appends Intruvia last, so existing firewall and mail behavior
+remain enabled. Settings such as `bantime`, `findtime`, `ignoreip`, `mta`, `destemail`, `logtarget`, and `dbpurgeage`
+remain unchanged.
+
+Other custom action lists require the manual procedure below. A later jail-specific `*.local` file can override the
+generated action, so review the listed files and use the manual procedure if another file defines an SSH action after
+Intruvia.
+
+The installer validates and reloads Fail2ban, then verifies that `sshd` reports the Intruvia action. It recognizes both
+one-action-per-line output and comma-separated lists such as Fail2ban 1.0.x returns, matching complete action names only.
+If reload succeeds but the action is absent, it restarts only `sshd` and verifies again; it does not restart the whole
+Fail2ban service.
+
+A jail restart may temporarily remove and restore existing bans, and restored bans do not send Intruvia notifications.
+Identical managed files are reused on rerun; modified or conflicting Intruvia target files are never overwritten.
+
+The protected PAT can be reused or rotated. It is restored after a failed setup when rollback is confirmed; it is retained
+if the live configuration or rollback state is uncertain. Errors identify the failed setup stage without printing tokens
+or untrusted command output.
+
+The token is stored in a root-only file, not in the command, arguments, URL or jail configuration. A dedicated Fail2ban
+service account or private CA also requires the manual procedure below.
 
 Confirm that both actions are active with `sudo fail2ban-client get sshd actions`. Test
 only in a disposable jail; do not ban a real administrator. See the [deployment guide](../../docs/DEPLOYMENT.md#connect-a-fail2ban-host)
@@ -83,20 +87,20 @@ sudo install -o root -g root -m 0644 intruvia_notify.py /usr/local/lib/intruvia/
 sudo install -o root -g root -m 0644 intruvia.py /etc/fail2ban/action.d/intruvia.py
 ```
 
-Use a protected provisioning channel to create `/etc/fail2ban/intruvia.pat`, owned
-by root with mode `0600` (or `0400`). Its only line must be the issued
-`tokenId:tokenValue`, without the `Bearer ` prefix. An optional final newline is
-accepted. Never paste the token into a command argument, URL, jail configuration,
-log or source control. File size is capped at 4096 bytes. Symlinks, nonregular
-files, group/other access and a different owner are rejected. Root is the default
-Fail2ban service user; if running under another dedicated service account, that
-account must own the file. Keep the file's parent directories, action, helper and
-Python interpreter protected from untrusted writes. No secret file is shipped.
+Use a protected provisioning channel to create `/etc/fail2ban/intruvia.pat`, owned by root with mode `0600` (or `0400`).
+Its only line must be the issued `tokenId:tokenValue`, without the `Bearer ` prefix; an optional final newline is accepted.
 
-Inspect the jail's current effective `action` list. Merge the example into that
-jail in `/etc/fail2ban/jail.local` or `jail.d/intruvia.local`, retaining every
-existing action and appending `intruvia.py`. For a jail currently using
-`%(action_)s`, the result is:
+Never paste the token into a command argument, URL, jail configuration, log or source control. File size is capped at
+4096 bytes. Symlinks, nonregular files, group/other access and a different owner are rejected.
+
+Root is the default Fail2ban service user; if running under another dedicated service account, that account must own the
+file. Keep the file's parent directories, action, helper and Python interpreter protected from untrusted writes. No
+secret file is shipped.
+
+Inspect the jail's current effective `action` list. Merge the example into that jail in `/etc/fail2ban/jail.local` or
+`jail.d/intruvia.local`, retaining every existing action and appending `intruvia.py`.
+
+For a jail currently using `%(action_)s`, the result is:
 
 ```ini
 [sshd]
@@ -104,17 +108,20 @@ action = %(action_)s
          intruvia.py[endpoint="https://intruvia.example.org/api/v1/fail2ban/events"]
 ```
 
-If the current jail uses `%(action_mwl)s` or custom actions, preserve that exact
-list instead of replacing it with `%(action_)s`. Put the notification last so the
-existing firewall action runs first. Do not replace `banaction`. The example does
-not enable a jail or change a filter, firewall rule, ban time or unban behavior.
+If the current jail uses `%(action_mwl)s` or custom actions, preserve that exact list instead of replacing it with
+`%(action_)s`. Put the notification last so the existing firewall action runs first.
 
-Set the real HTTPS ingestion endpoint. System trust roots verify certificates
-and hostnames. For a private CA add `ca_file="/etc/fail2ban/intruvia-ca.pem"` to
-the bracketed action options. Keep that PEM trust file protected. HTTP, redirects,
-URL credentials, queries and fragments are rejected; there is no insecure-TLS
-switch. The helper connects directly, ignoring proxy environment variables.
-The endpoint must have exactly `/api/v1/fail2ban/events` as its path.
+Do not replace `banaction`. The example does not enable a jail or change a filter, firewall rule, ban time or unban
+behavior.
+
+Set the real HTTPS ingestion endpoint. System trust roots verify certificates and hostnames.
+
+For a private CA add `ca_file="/etc/fail2ban/intruvia-ca.pem"` to the bracketed action options. Keep that PEM trust file
+protected.
+
+HTTP, redirects, URL credentials, queries and fragments are rejected; there is no insecure-TLS switch. The helper
+connects directly, ignoring proxy environment variables. The endpoint must have exactly `/api/v1/fail2ban/events` as its
+path.
 
 Optional action parameters: `token_file`, `ca_file`, `helper`, `python`. Defaults
 are `/etc/fail2ban/intruvia.pat`, system trust, `/usr/local/lib/intruvia/intruvia_notify.py`
@@ -128,32 +135,35 @@ sudo fail2ban-client reload
 sudo fail2ban-client get sshd actions
 ```
 
-Confirm the existing action and `intruvia` are both listed. Review Fail2ban's
-local log for the fixed warning `Intruvia notification failed; event may be lost`.
-No payload, IP, PAT, endpoint or remote response body is included in this warning.
-Use a controlled test ban only in a disposable jail; do not ban a real administrator.
-Rotate by atomically replacing the private PAT file with the new scoped token
-for the same technical user, then revoke the old token. The next invocation reads
-the new file without a Fail2ban restart.
+Confirm the existing action and `intruvia` are both listed. Review Fail2ban's local log for the fixed warning
+`Intruvia notification failed; event may be lost`. The warning includes no payload, IP, PAT, endpoint or remote response
+body.
+
+Use a controlled test ban only in a disposable jail; do not ban a real administrator. Rotate by atomically replacing the
+private PAT file with the new scoped token for the same technical user, then revoke the old token. The next invocation
+reads the new file without a Fail2ban restart.
 
 ## Delivery behavior
 
-Each invocation generates one UUID and UTC timestamp and JSON-encodes the IP,
-jail and optional nonnegative failure count. The action passes values in an argv
-list using `--option=value`, so leading dashes, quotes, Unicode and shell-looking
-text remain data. No log-match content is transmitted. The helper reuses the
-identical UTF-8 body and Authorization header across retries. `200` and `201`
-mean success; `429`, `5xx` and network failures retry at most three total attempts.
-Other responses, including other `4xx` and redirects, stop immediately. TLS
-certificate verification failure is terminal.
+Each invocation generates one UUID and UTC timestamp and JSON-encodes the IP, jail and optional nonnegative failure
+count. The action passes values in an argv list using `--option=value`, so leading dashes, quotes, Unicode and
+shell-looking text remain data. No log-match content is transmitted.
 
-Backoff is jittered (0.25–0.75 seconds then 0.5–1.5 seconds). A valid Retry-After
-integer or HTTP date is a minimum wait; if it exceeds the remaining budget, the
-helper stops instead of retrying early. Connections/reads time out after at most
-four seconds each; a Unix real-time alarm caps the whole invocation after argument parsing at
-15 seconds, including PAT loading, TLS setup, DNS and trickled headers. The action kills/reaps a helper
-still running after 16 seconds. Failures do not raise from the action. A fresh
-ban invocation has a fresh ID; resubmitting it manually is a distinct event.
+The helper reuses the identical UTF-8 body and Authorization header across retries. `200` and `201` mean success; `429`,
+`5xx` and network failures retry at most three total attempts.
+
+Other responses, including other `4xx` and redirects, stop immediately. TLS certificate verification failure is
+terminal.
+
+Backoff is jittered (0.25–0.75 seconds then 0.5–1.5 seconds). A valid `Retry-After` integer or HTTP date is a minimum
+wait; if it exceeds the remaining budget, the helper stops instead of retrying early.
+
+Connections and reads time out after at most four seconds each. A Unix real-time alarm caps the whole invocation at 15
+seconds after argument parsing, including PAT loading, TLS setup, DNS and trickled headers. The action kills/reaps a helper
+still running after 16 seconds.
+
+Failures do not raise from the action. A fresh ban invocation has a fresh ID; resubmitting it manually is a distinct
+event.
 
 ## Verification
 

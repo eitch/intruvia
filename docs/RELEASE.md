@@ -1,6 +1,13 @@
 # Intruvia release procedure
 
-This guide is for release owners. Administrators should use the [installation and recovery guide](DEPLOYMENT.md), not this document. The recommended one-command workflow is `scripts/release.sh`: by default it assembles the application with Maven tests skipped, while `--with-tests` opts into PostgreSQL-backed verification; either mode builds the versioned Docker image and administrator tarball, commits the release POM versions and pushes an annotated Git tag, pushes the image and creates a GitHub release with the tarball and checksum, advances the Maven reactor to the next `-SNAPSHOT` version, and posts one reviewed Mastodon announcement as its final action.
+This guide is for release owners. Administrators should use the [installation and recovery guide](DEPLOYMENT.md).
+
+Run `scripts/release.sh` for the recommended release. By default, it assembles the application with Maven tests skipped;
+`--with-tests` opts into PostgreSQL-backed verification.
+
+Both modes build the versioned Docker image and administrator tarball, commit the release POM versions, and push an
+annotated Git tag. They also publish the image, create a GitHub release with the tarball and checksum, advance the Maven
+reactor to the next `-SNAPSHOT`, and post one reviewed Mastodon announcement as the final action.
 
 The older [GitHub source-release procedure](GITHUB_RELEASE.md) remains available for a source-only GitHub release and Mastodon announcement. It is separate and does not publish the image or administrator bundle.
 
@@ -8,9 +15,21 @@ The older [GitHub source-release procedure](GITHUB_RELEASE.md) remains available
 
 Before starting a release, the release owner must review the proposed release commit, dependency pins, generated release notes, product behavior and deployment requirements, and resolve any release blockers. The script's Maven packaging or verification does not grant approval to release or replace environment-specific checks.
 
-Use a release checkout on the intended branch with its configured upstream. The working tree must be clean, and the local branch must exactly match the remote branch. Confirm the Git remote identifies the intended GitHub.com repository. The command needs permission to push the branch and tag, push to `repo.strolch.li/intruvia`, and create GitHub releases.
+Use a release checkout on the intended branch with its configured upstream. The working tree must be clean, and the local
+branch must exactly match the remote branch.
 
-Required tools are Bash, Git, Python 3, Java 25, Maven 3.10, Docker, `curl`, `sha256sum`, and GitHub CLI (`gh`) authenticated to the intended GitHub account. Docker must be running and logged in to `repo.strolch.li`; when using `--with-tests`, it must also be able to run the project's PostgreSQL 18 verification container. Configure the Git author and committer identity before starting. Serialize releases and enforce immutable full-version tags in the registry; major, minor and `latest` aliases are intentionally mutable. Publishing an older version can move `latest` backward. The script checks the full-version image before publication, but cannot make an external registry's tag creation atomic with its preflight.
+Confirm the Git remote identifies the intended GitHub.com repository. The command needs permission to push the branch
+and tag, push to `repo.strolch.li/intruvia`, and create GitHub releases.
+
+Required tools are Bash, Git, Python 3, Java 25, Maven 3.10, Docker, `curl`, `sha256sum`, and GitHub CLI (`gh`)
+authenticated to the intended GitHub account. Docker must be running and logged in to `repo.strolch.li`; with
+`--with-tests`, it must also run the project's PostgreSQL 18 verification container.
+
+Configure the Git author and committer identity before starting. Serialize releases and keep full-version registry tags
+immutable; major, minor, and `latest` aliases are mutable.
+
+Publishing an older version can move `latest` backward. The script checks the full-version image before publication, but
+cannot make external tag creation atomic with its preflight.
 
 ## Version selection and run
 
@@ -38,9 +57,23 @@ scripts/release.sh --with-tests
 
 Skipping tests in the release command does not waive product or operational release gates. Complete the required acceptance checks separately and do not publish until all applicable gates pass.
 
-The script reads the current root Maven version and asks whether this is a `major`, `minor`, or `patch` release. It accepts a plain `MAJOR.MINOR.PATCH` version or that version with `-SNAPSHOT`. A patch release from a `-SNAPSHOT` uses its existing numeric version (for example, `1.4.2-SNAPSHOT` releases as `1.4.2`); a patch release from a plain version increments it (for example, `1.4.2` releases as `1.4.3`). Major and minor selections increment that component and reset lower components, so `minor` from `1.4.2-SNAPSHOT` selects `1.5.0`. After a successful release, the next development version is always the following patch `-SNAPSHOT` (for example, `1.5.1-SNAPSHOT`).
+The script reads the root Maven version and asks whether this is a `major`, `minor`, or `patch` release. It accepts a
+plain `MAJOR.MINOR.PATCH` version or that version with `-SNAPSHOT`.
 
-Before editing the POMs, the script prints the selected Maven build mode, proposed Maven version, `vVERSION` tag, Docker image tags, GitHub asset names, next `-SNAPSHOT` version, Mastodon destination and exact captured announcement, along with the planned release actions. For version `1.5.0`, the image tags are `1`, `1.5`, `1.5.0` and `latest`. After reviewing the plan and confirming that required release gates have passed, press Enter to approve (`[Y/n]`); typing `y` or `yes` also approves. Typing `n` or `no`, any other input, or reaching end-of-file cancels before release files are changed. No second confirmation is required; release-gate approval remains the release owner's responsibility.
+A patch release from a `-SNAPSHOT` uses its existing numeric version (for example, `1.4.2-SNAPSHOT` releases as
+`1.4.2`); a patch release from a plain version increments it (for example, `1.4.2` releases as `1.4.3`). Major and
+minor selections increment that component and reset lower components, so `minor` from `1.4.2-SNAPSHOT` selects `1.5.0`.
+After a successful release, the next development version is the following patch `-SNAPSHOT` (for example,
+`1.5.1-SNAPSHOT`).
+
+Before editing the POMs, the script prints the selected build mode and release plan. It includes the proposed Maven version,
+`vVERSION` tag, Docker tags, GitHub assets, next `-SNAPSHOT`, Mastodon destination, and captured announcement.
+
+For version `1.5.0`, the image tags are `1`, `1.5`, `1.5.0`, and `latest`. After reviewing the plan and confirming that
+release gates have passed, press Enter to approve (`[Y/n]`); `y` or `yes` also approves.
+
+Typing `n` or `no`, any other input, or end-of-file cancels before files change. No second confirmation is required;
+release-gate approval remains the release owner's responsibility.
 
 After approval, the script verifies the clean synchronized branch, remote/repository identity, GitHub authentication, absence of the local/remote tag and GitHub release, absence of the versioned registry image and local output artifacts, and Docker availability. It then:
 
@@ -53,7 +86,12 @@ After approval, the script verifies the clean synchronized branch, remote/reposi
 
 The script does not publish Maven artifacts. GitHub's automatic source archives are in addition to the explicitly attached administrator bundle and checksum. A checksum detects accidental transfer damage; it is not a signature and does not independently authenticate the publisher.
 
-The standalone `build-and-push-docker.sh` workflow uses the same version-derived tags. A `-SNAPSHOT` qualifier is retained on every version tag—for example `1-SNAPSHOT`, `1.5-SNAPSHOT` and `1.5.2-SNAPSHOT`—so a snapshot never replaces a stable alias; SNAPSHOT versions never publish `latest`. Non-SNAPSHOT versions publish `latest` after their three version tags. This alias is mutable and can move backward if an older release is published, so serialize releases and inspect the registry before recovery.
+The standalone `build-and-push-docker.sh` workflow uses the same version-derived tags. A `-SNAPSHOT` qualifier remains
+on each version tag—for example, `1-SNAPSHOT`, `1.5-SNAPSHOT`, and `1.5.2-SNAPSHOT`—so snapshots never replace stable
+aliases; SNAPSHOT versions do not publish `latest`.
+
+Non-SNAPSHOT versions publish `latest` after their three version tags. This alias is mutable and can move backward if an
+older release is published, so serialize releases and inspect the registry before recovery.
 
 ## Partial failure and recovery
 

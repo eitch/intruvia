@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **49 / 49**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **50 / 50**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below, including application UID/GID handling, first-start administration, version-qualified Docker tags, unified release/Mastodon flow, metrics, optional HTTP alerting, alert administration, and responsive account controls.
 - Foundational decisions specify the MVP boundary, Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack, module boundaries, generic event model, local MaxMind enrichment, authenticated ingestion/viewing, durable replay and map highlighting.
 - Dependency pins, application bootstrap, event contracts, persistence, ingestion, viewer sessions, snapshot/history reads, WebSocket streaming, browser recovery, deployment and release procedures have recorded verification evidence. Historical failures, environment limits and later follow-ups are described in the execution log.
@@ -74,8 +74,23 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 | 047 | Navigate from dashboard IP rankings to retained-event search | 036, 043 | DONE | Most active IP entries with original keys are accessible buttons that navigate to and immediately run retained-event search; missing keys and non-IP rankings stay noninteractive. Focused/full web tests, syntax, IDE build and whitespace checks passed. No browser E2E. See execution log. |
 | 048 | Search retained events by machine | 043, 047 | DONE | Authenticated exact `source.instanceId` search uses fixed-head pagination and expiry semantics; machine actions navigate from the event stream, Dashboard and administration. PostgreSQL integration, web tests, syntax, IDE build and whitespace checks passed; no browser E2E. See execution log. |
 | 049 | Add location to machine event search and omit received time from search tables | 046, 048 | DONE | Machine rows include safe per-event location with unavailable fallback; both IP and machine tables omit Received while IP overview reference GeoIP remains. Focused/full web tests, syntax, whitespace and ledger checks passed; no browser E2E. See execution log. |
+| 050 | Simplify README prose and audit documentation paragraphs | None | DONE | Simplified README sections and split dense prose in project guides. Audited 18 tracked Markdown files: 646 prose paragraphs, none over three sentences; structured list continuations and historical log entries preserved. 133 local links/heading anchors resolve; 12 external links skipped. IDE build and `git diff --check` passed; no browser verification (documentation-only). See execution log. |
 
 ## Execution log
+
+### 2026-12-04 — task 050 started
+
+- Junie: task 050 set to IN_PROGRESS. Counts: DONE 49 / 50, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 050, next task none.
+- Scope: simplify the README, audit all tracked Markdown documentation, and split or tighten affected prose while preserving technical requirements, examples, lists, tables and recorded evidence.
+- Verification: completed; see completion entry below.
+
+### 2026-12-04 — task 050 completed
+
+- Junie: task 050 IN_PROGRESS → DONE after documentation acceptance checks. Counts: DONE 50 / 50, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Scope: simplified the README's feature overview, search descriptions, alerting and onboarding paragraphs. Audited and split dense prose in tracked Markdown guidance while preserving commands, technical requirements, tables, lists and historical evidence.
+- Verification: Java 25.0.5.1 and Maven 3.10.2 verified. Inline Python paragraph audit scanned all 18 tracked Markdown files and 646 prose paragraphs; zero prose paragraphs exceeded three sentences. Inline Python link/anchor check resolved 133 local Markdown targets and heading anchors; 12 external links were skipped. `git diff --check` passed. IntelliJ IDE build succeeded with no problems.
+- Verification corrections: the first anchor-check invocation exited 2 before scanning because of shell quoting; the corrected checker completed successfully. The first ledger assertion found task 050 was not last in the backlog; moved it to the end and the final assertion passed. The paragraph audit excludes code blocks, headings, tables, list items/list continuations and dated execution-log entries as structured content.
+- Not run: application tests and browser visual checks; this task changes documentation only.
 
 ### 2026-12-04 — task 049 started
 

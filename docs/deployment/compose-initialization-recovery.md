@@ -8,17 +8,22 @@ against unrelated clients.
 The runtime directory must be empty and owned by the configured application UID/GID (defaults to `10001:10001`) with
 mode `0700`. `INTRUVIA_UID` and `INTRUVIA_GID` in `.env` must be non-zero decimal IDs. The application generates the
 initial viewer password in memory, stores only the configured Strolch hash, and displays the password once after
-successful initialization. After the database is ready, run `docker compose run --rm --no-deps -T app` attached
-to the terminal; it exits successfully after initialization and password output, releasing the runtime lock. Then start
-the deployment with `docker compose up -d`. An initialized app start serves normally and never changes the viewer or
-redisplays the password. The Docker app logging driver is `none`, so Docker logs cannot recover the output.
+successful initialization.
+
+After the database is ready, run `docker compose run --rm --no-deps -T app` attached to the terminal; it exits
+successfully after initialization and password output, releasing the runtime lock. Then start the deployment with
+`docker compose up -d`.
+
+An initialized app start serves normally and never changes the viewer or redisplays the password. The Docker app logging
+driver is `none`, so Docker logs cannot recover the output.
 
 `INTRUVIA_PUBLIC_ORIGIN` accepts an exact HTTP or HTTPS origin with an optional port and no credentials, path, query,
 fragment or trailing slash. Use `http://localhost` for certificate-free local testing; HTTPS is recommended for exposed
-services because HTTP does not encrypt viewer credentials or session cookies. TLS termination is the operator's
-responsibility. Startup/provisioning diagnostics are kept in `/var/log/intruvia/startup-failures.log`, backed by the
-bundle's `state/app-logs` directory; the log records a stage and safe stack details, never arbitrary exception messages or credentials.
-It does not contain the one-time viewer password.
+services because HTTP does not encrypt viewer credentials or session cookies.
+
+TLS termination is the operator's responsibility. Startup/provisioning diagnostics are kept in
+`/var/log/intruvia/startup-failures.log`, backed by the bundle's `state/app-logs` directory. The log records a stage and
+safe stack details, never arbitrary exception messages or credentials, and does not contain the one-time viewer password.
 
 If the output is missed, stop the app and run the packaged `/usr/local/bin/intruvia-reset-viewer-password` command via
 `docker compose run --rm --no-deps -T --entrypoint ... app`. It takes the runtime lock, replaces only the existing
@@ -33,7 +38,9 @@ migration and drop disabled; a separate protected temporary runtime is used for 
 
 For a fresh bundle, set `INTRUVIA_UID` and `INTRUVIA_GID` in `.env` before starting Compose; the default is
 `10001:10001`. The one-shot `prepare-state` service sets ownership and mode `0700` on the runtime, app-log and secrets
-directory roots only. It never recursively changes existing files. PostgreSQL and proxy identities are independent.
+directory roots only. It never recursively changes existing files.
+
+PostgreSQL and proxy identities are independent.
 
 Changing identity on an initialized bundle requires an explicit offline migration. Do not start the app with the new IDs
 until the existing app files have the matching numeric owner:
@@ -52,6 +59,7 @@ until the existing app files have the matching numeric owner:
    Do not change ownership under `state/postgres`, `state/caddy-data` or `state/caddy-config`; those services use
    different identities. On rootless Docker or a host with user-namespace remapping, apply the equivalent ownership in
    the mapped host IDs.
+
 3. Start the database and wait for it to become healthy; this also prepares the three application directory roots.
    Then start the app and proxy and verify readiness, login, offline operations, and that sensitive files remain mode
    `0600` inside mode-`0700` directories:
@@ -68,11 +76,16 @@ Changing `.env` alone is not an ownership migration and never triggers recursive
 
 Compose's `db` healthcheck connects to hostname `db` over the private database network using `INTRUVIA_DB_USERNAME` and
 `INTRUVIA_DB_PASSWORD`, the same authentication route used by the app. If that check fails, dependent `docker compose up`
-startup remains blocked. Commands using `docker compose run --no-deps app` bypass the dependency health gate, but the app
-still authenticates to `db` and will fail startup until the mismatch is repaired. PostgreSQL's `POSTGRES_*` values and
-the bootstrap use of `INTRUVIA_DB_*` initialize a **new** `state/postgres` directory only; `INTRUVIA_DB_*` still configure app and
-healthcheck connections. Editing `INTRUVIA_DB_PASSWORD` does not change the role password in an existing
-database directory. Do not remove or recreate it to clear an authentication failure.
+startup remains blocked.
+
+Commands using `docker compose run --no-deps app` bypass the dependency health gate, but the app still authenticates to
+`db` and will fail startup until the mismatch is repaired. PostgreSQL's `POSTGRES_*` values and the bootstrap use of
+`INTRUVIA_DB_*` initialize a **new** `state/postgres` directory only; `INTRUVIA_DB_*` still configure app and healthcheck
+connections.
+
+Editing `INTRUVIA_DB_PASSWORD` does not change the role password in an existing database directory. Do not remove or
+recreate it to clear an authentication failure.
+
 Use the Compose file and application image from the same deployment release. Do not mix files or images from different
 releases when repairing a credential mismatch.
 

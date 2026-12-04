@@ -8,11 +8,11 @@ lookups.
 
 ## Runtime and modules
 
-The application runs Strolch and embedded Jetty in one process. Jetty serves the
-Jersey HTTP API, the event WebSocket, and the static browser application. The process
-binds to loopback by default; a same-origin reverse proxy provides external HTTPS/WSS.
-Strolch owns the domain model, component lifecycle, privilege checks, transactions,
-and the PostgreSQL-backed cached realm.
+The application runs Strolch and embedded Jetty in one process. Jetty serves the Jersey HTTP API, the event WebSocket,
+and the static browser application.
+
+The process binds to loopback by default; a same-origin reverse proxy provides external HTTPS/WSS. Strolch owns the
+domain model, component lifecycle, privilege checks, transactions, and the PostgreSQL-backed cached realm.
 
 The Maven modules separate these responsibilities:
 
@@ -44,12 +44,12 @@ with best-effort delivery, independent of persisted event history.
 
 ## Boundaries and operations
 
-The deployment is a single process and database realm; it does not provide clustered
-ordering or high availability. Event history is bounded by age and count (30 days and
-100,000 events by default). Event delivery is recoverable from persisted history, but
-the application does not promise exactly-once network delivery or zero-loss recovery
-from an older backup. Backups must coordinate the complete database with the matching
-runtime and privilege configuration.
+The deployment is a single process and database realm; it does not provide clustered ordering or high availability.
+Event history is bounded by age and count (30 days and 100,000 events by default). Event delivery is recoverable from
+persisted history, but the application does not promise exactly-once network delivery or zero-loss recovery from an
+older backup.
+
+Backups must coordinate the complete database with the matching runtime and privilege configuration.
 
 For deployment, backups, and recovery, see the [deployment guide](DEPLOYMENT.md).
 Operator references cover [GeoIP database updates](architecture/geoip-database-updates.md),

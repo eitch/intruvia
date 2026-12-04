@@ -516,3 +516,13 @@ The foundational product and stack decisions are already captured in the specifi
 **Acceptance criteria:** The semantic responsive table contains aligned source, server, event-details, occurred and received columns only; no row renders a GeoIP observation. The shared overview continues to show its clearly labeled first-match reference GeoIP observation and safe threat-intelligence links. Paging, source-specific fields, safe text rendering, empty/replacement/error/session/expiry states and responsive labels remain unchanged. Node coverage verifies five matching table headings/cells across paginated results and that reference GeoIP remains in the overview. README and specification describe the revised presentation; exact checks and any unrun checks are recorded in the ledger.
 
 **Completion evidence:** Exact focused/full Node, JavaScript syntax, IDE build, documentation review, and whitespace results are recorded in the status ledger.
+
+## 050 — Simplify README prose and audit documentation paragraphs
+
+**Dependencies:** None
+
+**Scope:** Simplify dense prose in the README and audit tracked Markdown documentation. Split or tighten affected paragraphs without changing technical meaning, structured content or recorded evidence.
+
+**Acceptance criteria:** README prose is concise, with paragraphs kept to two or three sentences. Audit all tracked Markdown files and revise prose paragraphs that are overlong, dense or exceed three sentences; preserve commands, warnings, tables, lists and historical results. Validate paragraph structure, local Markdown links and whitespace, then record exact checks and any exceptions in the status ledger.
+
+**Completion evidence:** Documentation paragraph audit, local-link validation, IDE build and whitespace results are recorded in the status ledger.

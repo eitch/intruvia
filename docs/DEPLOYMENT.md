@@ -1,10 +1,10 @@
 # Intruvia deployment and recovery
 
-Follow the [Compose deployment](#compose-deployment) steps in order, then
-[connect a Fail2ban host](#connect-a-fail2ban-host). The standalone procedure is an
-alternative to Compose. Operational exceptions and
-[troubleshooting and recovery](#troubleshooting-and-recovery) are at the end.
-For a system overview, see the [architecture guide](ARCHITECTURE.md).
+Follow the [Compose deployment](#compose-deployment) steps in order, then [connect a Fail2ban host](#connect-a-fail2ban-host).
+The standalone procedure is an alternative to Compose.
+
+Operational exceptions and [troubleshooting and recovery](#troubleshooting-and-recovery) are at the end. For a system
+overview, see the [architecture guide](ARCHITECTURE.md).
 
 ## Compose deployment
 
@@ -27,24 +27,27 @@ sed -i "s/POSTGRES_ADMIN_PASSWORD=/POSTGRES_ADMIN_PASSWORD=$(openssl rand -hex 1
 sed -i "s/INTRUVIA_DB_PASSWORD=/INTRUVIA_DB_PASSWORD=$(openssl rand -hex 16)/" .env
 ```
 
-The two `sed` commands are for a fresh bundle whose database password fields are empty;
-do not rerun them or use them on an existing deployment. Keep `.env` private. Do not
-extract over existing data; see [backup and restore](#backup-and-restore) before replacing
-or migrating a deployment.
+The two `sed` commands are for a fresh bundle whose database password fields are empty; do not rerun them or use them on
+an existing deployment. Keep `.env` private.
 
-Compose runs the application as a non-root numeric user. Set `INTRUVIA_UID` and
-`INTRUVIA_GID` in `.env` before starting services; both default to `10001` and must be
-non-zero decimal IDs. PostgreSQL and proxy identities are unchanged. For an initialized
-bundle, follow the [offline ownership migration](deployment/compose-initialization-recovery.md#change-the-application-uid-and-gid)
-before starting with a different identity; startup never recursively changes existing files.
+Do not extract over existing data. See [backup and restore](#backup-and-restore) before replacing or migrating a
+deployment.
 
-Edit the existing `INTRUVIA_PUBLIC_ORIGIN=` line in `.env` to the exact origin, such as
-`https://intruvia.example.org` (public service) or `http://localhost` (local use). Use no
-credentials, path, trailing slash, query or fragment. For public HTTPS, point DNS at this
-host and allow inbound ports 80 and 443 for the bundled proxy. Never expose plain HTTP to
-an untrusted network. Protect the terminal and `.env`; do not print resolved Compose
-configuration or grant Docker access to unauthorized users. Then pull the image paired
-with this release and prepare the database:
+Compose runs the application as a non-root numeric user. Set `INTRUVIA_UID` and `INTRUVIA_GID` in `.env` before starting
+services; both default to `10001` and must be non-zero decimal IDs. PostgreSQL and proxy identities are unchanged.
+
+For an initialized bundle, follow the [offline ownership migration](deployment/compose-initialization-recovery.md#change-the-application-uid-and-gid)
+before starting with a different identity. Startup never recursively changes existing files.
+
+Set the existing `INTRUVIA_PUBLIC_ORIGIN=` line in `.env` to the exact origin, such as `https://intruvia.example.org`
+(public service) or `http://localhost` (local use). Do not include credentials, a path, trailing slash, query, or
+fragment.
+
+For public HTTPS, point DNS at this host and allow inbound ports 80 and 443 for the bundled proxy. Never expose plain
+HTTP to an untrusted network. Protect the terminal and `.env`; do not print resolved Compose configuration or grant Docker
+access to unauthorized users.
+
+Then pull the image paired with this release and prepare the database:
 
 ```bash
 vi .env
@@ -53,12 +56,12 @@ docker compose pull
 docker compose up -d --wait db
 ```
 
-Run the first start attached to the terminal. It initializes the empty runtime and
-database, prints the initial `admin` password once, and exits successfully; save that
-password in a protected password manager before continuing. Docker does not retain app
-stdout/stderr, so `docker compose logs` cannot recover the password. If this command
-fails, or its output is missed, use the [troubleshooting and recovery](#troubleshooting-and-recovery)
-instructions rather than deleting runtime or database state.
+Run the first start attached to the terminal. It initializes the empty runtime and database, prints the initial `admin`
+password once, and exits successfully; save that password in a protected password manager before continuing.
+
+Docker does not retain app stdout/stderr, so `docker compose logs` cannot recover the password. If this command fails or
+its output is missed, use the [troubleshooting and recovery](#troubleshooting-and-recovery) instructions rather than
+deleting runtime or database state.
 
 ```bash
 docker compose run --rm --no-deps -T app
@@ -70,24 +73,25 @@ Start the full deployment:
 docker compose up -d
 ```
 
-Sign in at the configured origin with the saved administrator password. Only the proxy
-publishes ports 80 and 443; the app and PostgreSQL stay on private Docker networks. Use
-**Administration** to create viewer accounts, add machines and stable instance IDs, issue
-scoped ingestion tokens, and rotate or revoke them. Each new token is displayed once.
-See [troubleshooting and recovery](#troubleshooting-and-recovery) before changing
-credentials on an initialized database.
+Sign in at the configured origin with the saved administrator password. Only the proxy publishes ports 80 and 443; the
+app and PostgreSQL stay on private Docker networks.
+
+Use **Administration** to create viewer accounts, add machines and stable instance IDs, issue scoped ingestion tokens,
+and rotate or revoke them. Each new token is displayed once. See [troubleshooting and recovery](#troubleshooting-and-recovery)
+before changing credentials on an initialized database.
 
 ### Connect a Fail2ban host
 
-After the first administrator login, use **Administration** to create a machine for each
-reporting server and assign its stable instance ID. Copy the displayed installation
-command to the Fail2ban host and run it in Bash from an interactive shell or SSH session.
-The short command first downloads the complete credential-free launcher to a private
-temporary file over verified HTTPS and runs it only after HTTP 200. The launcher prompts
-for the token without echoing it, downloads the authenticated installer, then starts the
-guided setup with `sudo`. The token is not added to shell history or passed in a command
-argument or URL. Run from a controlling terminal; the host needs Bash, curl, Python 3,
-sudo and trusted HTTPS access to Intruvia.
+After the first administrator login, use **Administration** to create a machine for each reporting server and assign its
+stable instance ID. Copy the displayed installation command to the Fail2ban host and run it in Bash from an interactive
+shell or SSH session.
+
+The short command downloads the credential-free launcher to a private temporary file over verified HTTPS and runs it
+only after HTTP 200. The launcher prompts for the token without echoing it, downloads the authenticated installer, then
+starts the guided setup with `sudo`.
+
+The token is not added to shell history or passed in a command argument or URL. Run from a controlling terminal; the host
+needs Bash, curl, Python 3, sudo, and trusted HTTPS access to Intruvia.
 
 The displayed command contains the configured origin. For reference, this is the same
 command with an example origin (the UI command should be copied exactly):
@@ -96,37 +100,40 @@ command with an example origin (the UI command should be copied exactly):
 (set +x; umask 077; t=$(mktemp) || exit 1; trap 'rm -f -- "$t"' EXIT; s=$(curl -qfsS --proto '=https' --max-time 60 -o "$t" -w '%{http_code}' 'https://intruvia.example.org/api/v1/fail2ban/setup.sh') && [ "$s" = 200 ] || { echo 'Launcher download failed; setup not run.' >&2; exit 1; }; bash "$t" 'https://intruvia.example.org')
 ```
 
-The setup presents **WHAT WILL CHANGE**, **EXISTING CONFIGURATION**, **POSSIBLE SERVICE
-IMPACT**, and **CONFIRMATION** sections. It creates a new SSH jail configuration in
-`/etc/fail2ban/jail.d`, enables `sshd`, and does not require the jail to be running already.
-Review listed `jail.d` files because load order may override Intruvia's settings; the
-installer does not replace unrelated files. Press Enter to accept the defaults or type `n`
-to cancel. If reload does not load Intruvia, only `sshd` may be restarted; this can
-temporarily remove and restore bans, and restored bans do not send Intruvia notifications.
+The setup presents **WHAT WILL CHANGE**, **EXISTING CONFIGURATION**, **POSSIBLE SERVICE IMPACT**, and **CONFIRMATION**
+sections. It creates a new SSH jail configuration in `/etc/fail2ban/jail.d`, enables `sshd`, and does not require the jail
+to be running already.
 
-The authenticated self-contained installer creates the root-only PAT file. It reads
-Fail2ban's effective SSH action using configuration precedence, supports
-`%(action_)s` and `%(action_mwl)s`, preserves that action (including firewall and mail
-behavior), and appends Intruvia last. It leaves unrelated settings and files untouched,
-reuses identical managed files on rerun, and refuses modified/conflicting Intruvia targets
-or unsupported custom actions. It validates and reloads Fail2ban, verifies the `sshd` action
-list and, if reload leaves Intruvia absent, restarts only `sshd` and verifies again. Failures
-give fixed, stage-specific guidance without exposing credentials. If setup does not complete,
-check the printed diagnostic, then inspect `sudo fail2ban-client status sshd` and the Fail2ban
-service logs; existing jail files are not changed automatically. Success prints commands to
-verify the jail and its actions. For custom-action, dedicated-user or private-CA alternatives,
-see the
+Review listed `jail.d` files because load order may override Intruvia's settings; the installer does not replace unrelated
+files. Press Enter to accept the defaults or type `n` to cancel.
+
+If reload does not load Intruvia, only `sshd` may be restarted; this can temporarily remove and restore bans, and restored
+bans do not send Intruvia notifications.
+
+The authenticated self-contained installer creates the root-only PAT file. It reads Fail2ban's effective SSH action using
+configuration precedence, supports `%(action_)s` and `%(action_mwl)s`, preserves that action (including firewall and mail
+behavior), and appends Intruvia last.
+
+It leaves unrelated settings and files untouched, reuses identical managed files on rerun, and refuses
+modified/conflicting Intruvia targets or unsupported custom actions. It validates and reloads Fail2ban, verifies the
+`sshd` action list and, if reload leaves Intruvia absent, restarts only `sshd` and verifies again.
+
+Failures give fixed, stage-specific guidance without exposing credentials. If setup does not complete, check the printed
+diagnostic, then inspect `sudo fail2ban-client status sshd` and the Fail2ban service logs; existing jail files are not
+changed automatically. Success prints commands to verify the jail and its actions.
+
+For custom-action, dedicated-user or private-CA alternatives, see the
 [Fail2ban integration guide](../integrations/fail2ban/README.md).
 Notifications are best-effort and have no offline queue.
 
 #### Test ingestion connectivity
 
-After creating the machine in **Administration**, run this Bash example on a host with
-Python 3 and curl. Replace the example origin with the exact configured public origin
-(no path prefix or trailing slash). Paste the machine's one-time `tokenId:tokenValue`
-when prompted; it is read silently and passed to curl through its config input, not a
-command argument or shell history. Keep shell tracing disabled, and do not use `curl -k`:
-curl must verify the server's TLS certificate.
+After creating the machine in **Administration**, run this Bash example on a host with Python 3 and curl. Replace the
+example origin with the exact configured public origin (no path prefix or trailing slash).
+
+Paste the machine's one-time `tokenId:tokenValue` when prompted; it is read silently and passed to curl through its config
+input, not a command argument or shell history. Keep shell tracing disabled, and do not use `curl -k`: curl must verify
+the server's TLS certificate.
 
 ```bash
 (
@@ -146,22 +153,23 @@ curl must verify the server's TLS certificate.
 )
 ```
 
-A successful new event returns `201` and its event ID and sequence. Each run generates a
-new UUID, so it creates another persistent event that may appear in the viewer. The
-reserved `203.0.113.42` documentation address should not produce a real map location.
-Intruvia attributes the event to the machine ID mapped to the token, not to an identity
-in the request. Keep the host clock synchronized: timestamps more than five minutes in
-the future or seven days old are rejected.
+A successful new event returns `201` and its event ID and sequence. Each run generates a new UUID, so it creates another
+persistent event that may appear in the viewer.
+
+The reserved `203.0.113.42` documentation address should not produce a real map location. Intruvia attributes the event to
+the machine ID mapped to the token, not to an identity in the request. Keep the host clock synchronized: timestamps more
+than five minutes in the future or seven days old are rejected.
 
 ### Configure the MaxMind GeoIP database
 
-Compose does not include a database. Obtain your own licensed GeoLite2 City or GeoIP2
-City MMDB. After first start, stop the app and place it at
-`state/runtime/geoip/GeoLite2-City.mmdb` on the host. Ensure the directory and file are
-accessible to the configured app UID (`INTRUVIA_UID`, default `10001`); the app needs
-write access to the directory for staged updates. In
-`state/runtime/config/StrolchConfiguration.xml`, set the `GeoIp` component's
-`databasePath` to its container path and restart the app:
+Compose does not include a database. Obtain your own licensed GeoLite2 City or GeoIP2 City MMDB.
+
+After first start, stop the app and place it at `state/runtime/geoip/GeoLite2-City.mmdb` on the host. Ensure the
+directory and file are accessible to the configured app UID (`INTRUVIA_UID`, default `10001`); the app needs write access
+to the directory for staged updates.
+
+In `state/runtime/config/StrolchConfiguration.xml`, set the `GeoIp` component's `databasePath` to its container path and
+restart the app:
 
 ```xml
 <databasePath>/var/lib/intruvia/runtime/geoip/GeoLite2-City.mmdb</databasePath>
@@ -173,16 +181,16 @@ never overwrite the active database in place.
 
 ### Persistent data
 
-The bundle includes these persistent, bundle-relative directories before first start:
-`state/postgres`, `state/runtime`, `state/app-logs`, `state/caddy-data` and
-`state/caddy-config`. Compose uses bind mounts only; it does not create Docker named
-volumes. Keep the whole bundle directory on protected storage and include these paths
-in backups. The one-shot `prepare-state` service sets `state/runtime`, `state/app-logs`
-and `secrets/` to the configured app UID/GID (default `10001:10001`) and mode `0700`
-before PostgreSQL starts; it changes only those directory roots, not their contents.
-Existing files therefore keep their owners and modes unless an administrator deliberately
-migrates them offline. PostgreSQL prepares its own data directory. Do not move or delete
-the bundle while services use it.
+The bundle includes these persistent, bundle-relative directories before first start: `state/postgres`, `state/runtime`,
+`state/app-logs`, `state/caddy-data` and `state/caddy-config`. Compose uses bind mounts only; it does not create Docker
+named volumes. Keep the whole bundle directory on protected storage and include these paths in backups.
+
+The one-shot `prepare-state` service sets `state/runtime`, `state/app-logs` and `secrets/` to the configured app UID/GID
+(default `10001:10001`) and mode `0700` before PostgreSQL starts; it changes only those directory roots, not their
+contents. Existing files therefore keep their owners and modes unless an administrator deliberately migrates them
+offline.
+
+PostgreSQL prepares its own data directory. Do not move or delete the bundle while services use it.
 
 ### Operate the Compose deployment
 
@@ -211,6 +219,7 @@ paused until the new origin is verified.
 
    Preserve runtime file ownership for the configured app UID/GID, mode `0600`, private
    directory modes, and `.env` mode `0600`.
+
 3. Coordinate DNS, certificates, and proxy configuration. The browser Origin and the
    configured value must match exactly, including any port.
 4. Recreate services and verify HTTPS, viewer login, and WSS before reopening ingress:
@@ -223,27 +232,28 @@ This does not rotate existing users or credentials.
 
 #### Manage viewer users, machines, and tokens
 
-For fresh installations, use **Administration** in the browser. The **Users** tab lists accounts;
-expand **Create user** or a user's **Manage user** action to make changes. Create viewer accounts,
-set or reset their passwords, enable or disable accounts, and remove accounts that are
-no longer needed. Add each machine with a stable, human-readable machine ID; by default
-it becomes both the unique Strolch username and the instance ID, while the token name uses
-the first 64 characters. Optional advanced overrides let you change those values
-independently. Keep the machine ID and instance mapping stable: instance IDs attribute
-events and participate in retry deduplication. The application creates an ingestion-only
-Strolch user and issues a token limited to `event:ingest`. The mapping is saved
-immediately, so no runtime file edit or restart is required. The **Machines** tab lists
-reporting hosts and provides **Add machine**, **Install Fail2ban**, and **Rotate token** actions.
-The installation command is available later from the machine's list entry over HTTPS;
-it never contains a token. If the original token is unavailable, create and copy a new one.
+For fresh installations, use **Administration** in the browser. The **Users** tab lists accounts; expand **Create user** or
+a user's **Manage user** action to make changes. Create viewer accounts, set or reset their passwords, enable or disable
+accounts, and remove accounts that are no longer needed.
 
-Tokens can be valid for 1–3650 days. Enter `0` for practical non-expiry: Strolch requires
-an expiry, so Intruvia stores the finite sentinel `9999-12-31 23:59:59 UTC`, not a truly
-infinite lifetime. Long-lived tokens increase exposure if a host is compromised and
-remain revocable; securely transfer each newly displayed token, and revoke old tokens
-after a replacement is installed. Rotation creates an additional token; it does not revoke
-the old one automatically. Plaintext PAT values are shown only once and are never
-included in the machine list.
+Add each machine with a stable, human-readable machine ID; by default, it becomes both the unique Strolch username and the
+instance ID, while the token name uses the first 64 characters. Optional advanced overrides let you change those values
+independently. Keep the machine ID and instance mapping stable: instance IDs attribute events and participate in retry
+deduplication.
+
+The application creates an ingestion-only Strolch user and issues a token limited to `event:ingest`. The mapping is
+saved immediately, so no runtime file edit or restart is required. The **Machines** tab lists reporting hosts and provides
+**Add machine**, **Install Fail2ban**, and **Rotate token** actions.
+
+The installation command is available later from the machine's list entry over HTTPS; it never contains a token. If the
+original token is unavailable, create and copy a new one.
+
+Tokens can be valid for 1–3650 days. Enter `0` for practical non-expiry: Strolch requires an expiry, so Intruvia stores
+the finite sentinel `9999-12-31 23:59:59 UTC`, not a truly infinite lifetime.
+
+Long-lived tokens increase exposure if a host is compromised and remain revocable; securely transfer each newly displayed
+token, and revoke old tokens after a replacement is installed. Rotation creates an additional token; it does not revoke
+the old one automatically. Plaintext PAT values are shown only once and are never included in the machine list.
 
 The browser administration endpoints require the initial administrator session and
 the same exact-origin/CSRF checks as other session-changing requests. Viewer-only
@@ -273,28 +283,31 @@ docker compose run --rm --no-deps -T --entrypoint tar app \
 sha256sum /protected/backup/database.dump /protected/backup/runtime.tar.gz > /protected/backup/SHA256SUMS
 ```
 
-Check every exit status. Keep `.env`, proxy settings/state, and bundle/image identity
-separately in the encrypted backup set. Record time, release/JAR hashes, and
-`snapshot cursor/minAfter`. Protect IP history, password/PAT hashes, and privilege
-secrets. When session persistence is enabled, `runtime/config/sessions.xml` contains
-live session tokens; protect it like the other privilege files and include it in the
-encrypted, access-restricted backup. Back up or reprovision licensed MMDB files.
-Restart the app and reopen ingress only after readiness.
+Check every exit status. Keep `.env`, proxy settings/state, and bundle/image identity separately in the encrypted backup
+set. Record time, release/JAR hashes, and `snapshot cursor/minAfter`.
+
+Protect IP history, password/PAT hashes, and privilege secrets. When session persistence is enabled,
+`runtime/config/sessions.xml` contains live session tokens; protect it like the other privilege files and include it in the
+encrypted, access-restricted backup.
+
+Back up or reprovision licensed MMDB files. Restart the app and reopen ingress only after readiness.
 
 ##### Restore into a fresh project
 
-Restore into a **fresh, isolated** Compose project with empty `state/postgres` and
-`state/runtime` directories, matching release/bundle, and protected `.env`. Keep the old
-installation and all writers stopped. Verify checksums, then start only the new `db`:
+Restore into a **fresh, isolated** Compose project with empty `state/postgres` and `state/runtime` directories, matching
+release/bundle, and protected `.env`. Keep the old installation and all writers stopped.
+
+Verify checksums, then start only the new `db`:
 
 ```bash
 docker compose up -d db
 ```
 
-Wait for the database health check. Confirm the new `state/runtime` directory is empty
-and owned by the configured app UID/GID. Restore the whole dump as the application role
-into its empty database, then extract the matching runtime. Run each command separately;
-stop if one fails:
+Wait for the database health check. Confirm the new `state/runtime` directory is empty and owned by the configured app
+UID/GID.
+
+Restore the whole dump as the application role into its empty database, then extract the matching runtime. Run each
+command separately; stop if one fails:
 
 ```bash
 docker compose exec -T db sh -c 'export PGPASSWORD="$INTRUVIA_DB_PASSWORD"; \
@@ -304,17 +317,17 @@ docker compose run --rm --no-deps -T --entrypoint tar app \
   -C /var/lib/intruvia/runtime --strip-components=1 --no-same-owner -xzf - < /protected/backup/runtime.tar.gz
 ```
 
-Check both exit statuses. Preserve private modes and initialization markers; never merge
-with an existing runtime or database. Restore proxy/configuration state as needed and
-match database credentials and public origin to the runtime. Then start one app and
-verify readiness, login, snapshot IDs/cursors, and identical-retry behavior. Reconcile
-revocations before reopening ingress.
+Check both exit statuses. Preserve private modes and initialization markers; never merge with an existing runtime or
+database. Restore proxy/configuration state as needed and match database credentials and public origin to the runtime.
 
-An older backup may lose acknowledged events/receipts, resurrect revoked PATs, and
-reuse sequence numbers. Rotate potentially resurrected credentials and require viewers
-to reload and sign in; even a cursor at or below the restored head may represent a
-different history. Backups cannot recover later events, and Fail2ban has no persistent
-notification queue.
+Then start one app and verify readiness, login, snapshot IDs/cursors, and identical-retry behavior. Reconcile revocations
+before reopening ingress.
+
+An older backup may lose acknowledged events/receipts, resurrect revoked PATs, and reuse sequence numbers. Rotate
+potentially resurrected credentials and require viewers to reload and sign in; even a cursor at or below the restored head
+may represent a different history.
+
+Backups cannot recover later events, and Fail2ban has no persistent notification queue.
 
 #### Rotate database and application credentials
 
@@ -342,19 +355,20 @@ panel or a protected offline Strolch procedure, not bootstrap environment values
 
 #### Optional GeoIP and Fail2ban
 
-For optional GeoIP, provide a licensed MMDB through a protected readable mount and
-configure the runtime; use the staged update procedure in the source/Java distribution.
-Without one, GeoIP remains degraded but ingestion is ready. Install the bundled
-`integrations/fail2ban/` helper on each reporting host as an additive action; preserve
-the existing firewall action. Delivery is best effort (three attempts within 15 seconds,
-no persistent queue). Review the packaged integration guide before use.
+For optional GeoIP, provide a licensed MMDB through a protected readable mount and configure the runtime; use the staged
+update procedure in the source/Java distribution. Without one, GeoIP remains degraded but ingestion is ready.
+
+Install the bundled `integrations/fail2ban/` helper on each reporting host as an additive action; preserve the existing
+firewall action. Delivery is best effort (three attempts within 15 seconds, no persistent queue). Review the packaged
+integration guide before use.
 
 ## Standalone deployment (advanced)
 
-Use this path to run one Intruvia process with PostgreSQL and a same-host TLS reverse
-proxy, without Compose. Run it as a dedicated unprivileged `intruvia` account.
-Paths and `intruvia.example.org` are examples; secrets below are placeholders, never usable
-credentials. For the standard first-start path, use [Compose deployment](#compose-deployment).
+Use this path to run one Intruvia process with PostgreSQL and a same-host TLS reverse proxy, without Compose. Run it as a
+dedicated unprivileged `intruvia` account.
+
+Paths and `intruvia.example.org` are examples; secrets below are placeholders, never usable credentials. For the standard
+first-start path, use [Compose deployment](#compose-deployment).
 
 ### Prepare the distribution and database
 
@@ -420,25 +434,26 @@ DB_POOL_connectionTimeout=30000
 DB_POOL_validationTimeout=5000
 ```
 
-Keep real secrets out of shell history and process arguments. Environment variables
-are visible to the service owner/root; protect that account. For a remote database
-use JDBC `sslmode=verify-full` and a configured trusted root certificate. The XML
-pool values are ignored when `db.useEnv=true`; the environment names above are case
-sensitive. [All settings and bounds](architecture/runtime-configuration.md).
+Keep real secrets out of shell history and process arguments. Environment variables are visible to the service owner/root;
+protect that account.
+
+For a remote database, use JDBC `sslmode=verify-full` and a configured trusted root certificate. The XML pool values are
+ignored when `db.useEnv=true`; the environment names above are case sensitive. See [all settings and
+bounds](architecture/runtime-configuration.md).
 
 ### Provision the external runtime while stopped
 
-Use `umask 077`. Copy `PrivilegeConfig.xml.example`, `PrivilegeRoles.xml.example`
-and `PrivilegeUsers.xml.example` in runtime/config to their `.xml` names. Retain
-third-party notices. Replace the two `CHANGE-ME` values with two independent random
-secrets (for example generated with `openssl rand -hex 32`), using a protected
-editor. Preserve these values across upgrades/restores. Keep configuration files
-0600 and directories 0700. XML values must be escaped when editing. In
-`PrivilegeConfig.xml`, set `<Parameter name="persistSessions" value="true"/>`
-inside the container's `<Parameters>` element to retain viewer sessions across
-restarts; set it to `false` if this is not desired. Existing runtimes are not
-updated automatically when installing a new release, so apply this change
-manually while Intruvia is stopped.
+Use `umask 077`. Copy `PrivilegeConfig.xml.example`, `PrivilegeRoles.xml.example` and `PrivilegeUsers.xml.example` in
+`runtime/config` to their `.xml` names. Retain third-party notices.
+
+Replace the two `CHANGE-ME` values with independent random secrets (for example, generate them with `openssl rand -hex 32`)
+using a protected editor. Preserve these values across upgrades/restores.
+
+Keep configuration files at mode `0600` and directories at mode `0700`. Escape XML values when editing.
+
+In `PrivilegeConfig.xml`, set `<Parameter name="persistSessions" value="true"/>` inside the container's `<Parameters>`
+element to retain viewer sessions across restarts; set it to `false` if this is not desired. Existing runtimes are not
+updated automatically when installing a new release, so apply this change manually while Intruvia is stopped.
 
 Add these roles inside `PrivilegeRoles.xml`'s existing `<Roles>` element:
 
@@ -453,18 +468,18 @@ Add these roles inside `PrivilegeRoles.xml`'s existing `<Roles>` element:
 </Role>
 ```
 
-Keep the supplied SYSTEM agent and its roles. Add ENABLED users with unique userId
-and username: `viewer` with `Viewer`, optionally `Operator` for diagnostics;
-`producer-a` with `Producer`; `token-admin` with `TokenOperator`. Do not assign viewer,
-agent or operator roles to producers. The token operator is an offline credential
-administrator, never a browser user or PAT owner for ingestion.
+Keep the supplied SYSTEM agent and its roles. Add ENABLED users with unique userId and username: `viewer` with `Viewer`,
+optionally `Operator` for diagnostics; `producer-a` with `Producer`; and `token-admin` with `TokenOperator`.
 
-The included source-mode Java [PrivilegeTool](deployment/PrivilegeTool.java) uses
-the configured Strolch encryption and management APIs. It requires no compilation
-or additional libraries beyond the distribution. **Stop Intruvia before running
-it**: a second XML privilege handler must never write concurrently with a live one.
-Run from the distribution root as the runtime owner. Create temporary password
-files using a protected editor (one password, no trailing whitespace), mode 0600:
+Do not assign viewer, agent or operator roles to producers. The token operator is an offline credential administrator,
+never a browser user or PAT owner for ingestion.
+
+The included source-mode Java [PrivilegeTool](deployment/PrivilegeTool.java) uses the configured Strolch encryption and
+management APIs. It requires no compilation or additional libraries beyond the distribution.
+
+**Stop Intruvia before running it**: a second XML privilege handler must never write concurrently with a live one. Run
+from the distribution root as the runtime owner. Create temporary password files using a protected editor (one password,
+no trailing whitespace), mode `0600`:
 
 ```bash
 java --class-path 'lib/*' docs/deployment/PrivilegeTool.java \
@@ -480,81 +495,81 @@ Put the generated hash in the user's password attribute; it is sensitive too:
 </User>
 ```
 
-Repeat hashing with distinct strong passwords for the technical user and token
-operator, adjusting ID/name/role. Remove temporary plaintext password/hash files
-after provisioning. The tool writes outputs with CREATE_NEW and mode 0600; it
-never prints passwords or PATs. Protect its whole working directory. A failed
-issuance may have persisted a token before output failed; inspect/revoke the
-orphan through authorized Strolch tooling before retrying. Never erase privilege
-files to recover from such a failure.
+Repeat hashing with distinct strong passwords for the technical user and token operator, adjusting ID/name/role. Remove
+temporary plaintext password/hash files after provisioning.
 
-Copy viewer.properties.example to viewer.properties and set exactly
-`origin=https://intruvia.example.org` (no slash). Add mode-0600
-`config/machine-identities.conf`:
+The tool writes outputs with `CREATE_NEW` and mode `0600`; it never prints passwords or PATs. Protect its whole working
+directory. A failed issuance may have persisted a token before output failed; inspect/revoke the orphan through authorized
+Strolch tooling before retrying.
+
+Never erase privilege files to recover from such a failure.
+
+Copy `viewer.properties.example` to `viewer.properties` and set exactly `origin=https://intruvia.example.org` (no slash).
+Add mode-`0600` `config/machine-identities.conf`:
 
 ```text
 producer-a=server-a
 ```
 
-The stable instance ID is mapped from the authenticated username, never a caller
-field or token label. No duplicate names/IDs; changes require restart. Rotation
-keeps the same owner and mapping. Missing origin/mapping disables that access.
+The stable instance ID is mapped from the authenticated username, never a caller field or token label. Do not duplicate
+names/IDs; changes require a restart.
+
+Rotation keeps the same owner and mapping. A missing origin or mapping disables that access.
 
 ### Optional HTTP alerting
 
 Configure alert delivery in the authenticated administration UI under **Alerts**.
 No backend configuration file, privilege-file edit, manual restart, or separate
-service is required. Alerting is disabled by default; enable per-event push,
-recurring summaries, or both, and save to apply changes immediately. Settings are
-persisted in protected runtime storage automatically; administrators should not
-edit the generated `config/alerts.properties` file.
+service is required. Alerting is disabled by default; enable per-event push, recurring summaries, or both, and save to
+apply changes immediately.
 
-The Alerts page shows every configured destination in one table. Add a destination,
-edit or delete an existing row, and configure event pushes and summaries separately
-for each endpoint. Use **Test notification** while adding or editing to send a sample
-message with the current form values; testing neither saves the form nor changes a
-delivery cursor. Validation, endpoint rejection and runtime-storage failures are
-shown in the administration page with corrective guidance. A failed save keeps the
-entered values in the form and does not replace the active settings.
+Settings are persisted in protected runtime storage automatically; administrators should not edit the generated
+`config/alerts.properties` file.
 
-For Gotify, use its [`POST /message` API](https://gotify.net/api-docs), Gotify's
-application-token header (`X-Gotify-Key`), and the `/message` endpoint rather than
-putting a token in the URL. Use HTTPS unless the destination is on a trusted local
-network. The generic HTTP(S) endpoint may omit authentication or use a custom
-header name and value. The credential field is write-only: leaving it blank keeps
-the stored credential when its header name is unchanged; use the explicit clear
-control to remove it. Saved settings and API responses never reveal the stored
-credential.
+The Alerts page shows every configured destination in one table. Add a destination, edit or delete an existing row, and
+configure event pushes and summaries separately for each endpoint.
 
-Push and summary modes are independent and both default to disabled.
-When enabled, event pushes include the event sequence, action/category, source,
-subject IP, Fail2ban jail or CrowdSec scenario, and occurrence time. Summaries count
-events since activation or the last successful summary; the interval is rolling
-(1–720 hours, default 24), not a calendar-time schedule. Priorities are 0–10
-(default 5). Polling is every 1–300 seconds (default 5).
+Use **Test notification** while adding or editing to send a sample message with the current form values; testing neither
+saves the form nor changes a delivery cursor. Validation, endpoint rejection and runtime-storage failures are shown in
+the administration page with corrective guidance. A failed save keeps the entered values in the form and does not
+replace the active settings.
 
-The worker reads only committed ordered event pages through the internal locked
-event-read path. First activation starts at the current event head, so old retained
-events are not sent. Enabling after a disabled period likewise starts at the then-
-current head; events observed while disabled are not delivered later. Its cursor and
-summary checkpoint are atomically persisted in the protected runtime file
-`data/alerts.state`; preserve it with the matching database backup. If retention
-removes events before the cursor, or a restored database has a lower head than the
-saved cursor, the worker warns and resynchronizes to the current head; alerts for
-skipped events cannot be recovered.
+For Gotify, use its [`POST /message` API](https://gotify.net/api-docs), the application-token header (`X-Gotify-Key`),
+and the `/message` endpoint rather than putting a token in the URL. Use HTTPS unless the destination is on a trusted local
+network.
+
+The generic HTTP(S) endpoint may omit authentication or use a custom header name and value. The credential field is
+write-only: leaving it blank keeps the stored credential when its header name is unchanged; use the explicit clear
+control to remove it. Saved settings and API responses never reveal the stored credential.
+
+Push and summary modes are independent and both default to disabled. When enabled, event pushes include the event
+sequence, action/category, source, subject IP, Fail2ban jail or CrowdSec scenario, and occurrence time.
+
+Summaries count events since activation or the last successful summary; the interval is rolling (1–720 hours, default
+24), not a calendar-time schedule. Priorities are 0–10 (default 5). Polling is every 1–300 seconds (default 5).
+
+The worker reads only committed ordered event pages through the internal locked event-read path. First activation starts
+at the current event head, so old retained events are not sent. Enabling after a disabled period likewise starts at the
+then-current head; events observed while disabled are not delivered later.
+
+Its cursor and summary checkpoint are atomically persisted in the protected runtime file `data/alerts.state`; preserve it
+with the matching database backup. If retention removes events before the cursor, or a restored database has a lower head
+than the saved cursor, the worker warns and resynchronizes to the current head; alerts for skipped events cannot be
+recovered.
 
 Each destination has its own cursor and summary checkpoint. Existing single-endpoint
 installations keep using `data/alerts.state`; additional UI-managed destinations use
 separate generated `data/alerts-<id>.state` files. Preserve all of these state files
 with the matching database backup.
 
-HTTP requests have bounded connect/request timeouts and redirects are not followed.
-An unsuccessful event push is best effort: the event cursor advances and that push
-is not retried. Failed summaries retain their count and are retried on later polls.
-A crash after a successful send but before its checkpoint is saved can duplicate a
-push or summary; delivery is neither exactly-once nor a persistent offline queue.
-Failures never block ingestion. Logs omit destination URLs, credentials, response
-bodies and event details.
+HTTP requests have bounded connect/request timeouts and redirects are not followed. An unsuccessful event push is best
+effort: the event cursor advances and that push is not retried. Failed summaries retain their count and are retried on
+later polls.
+
+A crash after a successful send but before its checkpoint is saved can duplicate a push or summary; delivery is neither
+exactly-once nor a persistent offline queue. Failures never block ingestion.
+
+Logs omit destination URLs, credentials, response bodies and event details.
 
 Issue a PAT while stopped, with explicit UTC validity dates appropriate to your
 policy (the dates here are syntax examples, replace before running):
@@ -565,11 +580,11 @@ java --class-path 'lib/*' docs/deployment/PrivilegeTool.java \
   producer-a initial REPLACE_WITH_START_UTC REPLACE_WITH_EXPIRY_UTC /protected/producer.pat
 ```
 
-The tool always requests only `event:ingest`, persists `PrivilegeTokens.xml` and
-writes the one-time `tokenId:tokenValue` secret to the new protected file. Back up
-all privilege files together. Install the file on its reporting host using an
-authenticated secure channel with no console output; root owns it, mode 0600.
-Neither the technical-user password nor operator password belongs on that host.
+The tool always requests only `event:ingest`, persists `PrivilegeTokens.xml` and writes the one-time `tokenId:tokenValue`
+secret to the new protected file. Back up all privilege files together.
+
+Install the file on its reporting host using an authenticated secure channel with no console output; root owns it, mode
+`0600`. Neither the technical-user password nor operator password belongs on that host.
 
 For rotation, stop Intruvia, issue a second PAT for the same owner to a different
 output path, restart, replace the producer file atomically, and verify delivery.
@@ -581,12 +596,13 @@ java --class-path 'lib/*' docs/deployment/PrivilegeTool.java \
   /var/lib/intruvia/runtime/config revoke token-admin /protected/operator-password OLD_TOKEN_ID
 ```
 
-This offline recipe entails maintenance downtime. Supported Strolch management
-APIs on the same running handler can instead rotate/revoke without downtime;
-Intruvia exposes no public management endpoint. Revocation/expiry is checked on
-every request, including cached PATs. An already accepted request may finish.
-Disabling a user blocks all its PATs; privilege scope changes require reissue.
-Expired/revoked secrets cannot be recovered; issue replacements.
+This offline recipe entails maintenance downtime. Supported Strolch management APIs on the same running handler can
+instead rotate/revoke without downtime; Intruvia exposes no public management endpoint.
+
+Revocation/expiry is checked on every request, including cached PATs. An already accepted request may finish.
+
+Disabling a user blocks all its PATs; privilege scope changes require reissue. Expired/revoked secrets cannot be
+recovered; issue replacements.
 
 ### First start and TLS/WSS
 
@@ -629,16 +645,18 @@ After the first-start checks pass, enable the unit:
 sudo systemctl enable intruvia
 ```
 
-Adapt [nginx.conf.example](deployment/nginx.conf.example) for the hostname, TLS files,
-and loopback app port. Jetty binds `127.0.0.1`, so nginx must share its host/network
-namespace. Permit inbound 443 only; keep 8080 and PostgreSQL private. Serve `/` and
-`/api/v1` on the configured origin (no URL prefix).
+Adapt [nginx.conf.example](deployment/nginx.conf.example) for the hostname, TLS files, and loopback app port. Jetty binds
+`127.0.0.1`, so nginx must share its host/network namespace.
 
-The proxy preserves Origin/Cookie/Authorization, forwards WSS upgrade headers, disables
-buffering, and allows 75-second heartbeat traffic. Review [nginx WebSocket proxying](https://nginx.org/en/docs/http/websocket.html).
-Health is loopback-only. Proxy 413/429/502 responses may differ from the app's JSON
-contract; proxy limits supplement, not replace, app rate limits. Review local logging
-overrides: the example suppresses access logs and limits error logs to avoid secrets.
+Permit inbound 443 only; keep 8080 and PostgreSQL private. Serve `/` and `/api/v1` on the configured origin (no URL
+prefix).
+
+The proxy preserves Origin/Cookie/Authorization, forwards WSS upgrade headers, disables buffering, and allows 75-second
+heartbeat traffic. Review [nginx WebSocket proxying](https://nginx.org/en/docs/http/websocket.html).
+
+Health is loopback-only. Proxy 413/429/502 responses may differ from the app's JSON contract; proxy limits supplement,
+not replace, app rate limits. Review local logging overrides: the example suppresses access logs and limits error logs to
+avoid secrets.
 
 Test and reload nginx:
 
@@ -659,37 +677,41 @@ Verify the deployment:
 
 ### GeoIP, Fail2ban and retention
 
-Obtain your own licensed MaxMind City MMDB externally. Empty/missing databasePath
-keeps readiness UP but stores UNAVAILABLE geography. Configure an absolute readable
-path in the GeoIp component. Follow the [staged update procedure](architecture/geoip-database-updates.md):
-external geoipupdate credentials stay protected; publish a complete file by atomic
-rename to `<databasePath>.staged` on the same filesystem. The component validates
-and replaces it; failed updates retain the working reader. Never overwrite the
-active file in place. Diagnostics report load/build age and a 14-day stale flag.
+Obtain your own licensed MaxMind City MMDB externally. Empty/missing databasePath keeps readiness UP but stores
+UNAVAILABLE geography. Configure an absolute readable path in the GeoIp component.
+
+Follow the [staged update procedure](architecture/geoip-database-updates.md). Keep external `geoipupdate` credentials
+protected, and publish a complete file by atomic rename to `<databasePath>.staged` on the same filesystem. The component
+validates and replaces it; failed updates retain the working reader.
+
+Never overwrite the active file in place. Diagnostics report load/build age and a 14-day stale flag.
+
 Historical enrichment does not change. GeoIP is approximate network location.
 
-Follow [Fail2ban installation](../integrations/fail2ban/README.md) to install the
-packaged Python helper/action and append it LAST alongside each jail's existing
-firewall action. Only new actionban callbacks notify; never replace the ban action.
-Use the real HTTPS URL and the private PAT file. Test in an isolated jail first.
-**Best effort only: three attempts within 15 seconds, no persistent offline queue;
-events can be lost during outages or this guide's maintenance windows.** Failures
-do not fail the normal firewall action. Monitor the concise local failure log.
+Follow [Fail2ban installation](../integrations/fail2ban/README.md) to install the packaged Python helper/action and append
+it LAST alongside each jail's existing firewall action. Only new `actionban` callbacks notify; never replace the ban
+action.
 
-Events default to 30 days/100,000 records, receipts at least 30 days/1,000,000.
-Retention prunes an oldest prefix and advances minAfter; full unexpired receipt
-storage rejects new events with 429/Retry-After instead of evicting receipts.
+Use the real HTTPS URL and the private PAT file. Test in an isolated jail first. **Best effort only: three attempts
+within 15 seconds, no persistent offline queue; events can be lost during outages or this guide's maintenance windows.**
+
+Failures do not fail the normal firewall action. Monitor the concise local failure log.
+
+Events default to 30 days/100,000 records, receipts at least 30 days/1,000,000. Retention prunes an oldest prefix and
+advances `minAfter`; full unexpired receipt storage rejects new events with 429/Retry-After instead of evicting receipts.
 See [retention settings](architecture/event-retention.md); do not delete rows manually.
-Readiness validates DB connectivity and may temporarily fail under pool saturation.
-Operator diagnostics require Viewer+Operator; counters reset on restart.
+
+Readiness validates DB connectivity and may temporarily fail under pool saturation. Operator diagnostics require
+Viewer+Operator; counters reset on restart.
 
 ### Consistent backup and restore
 
-Use PostgreSQL 18 client tools, an owner-only .pgpass/PGPASSFILE for credentials,
-and ordinary PGHOST/PGPORT/PGUSER/PGDATABASE environment settings. Backups contain
-protected IP/history and password/PAT hashes. Encrypt them at rest, restrict access,
-keep off-host copies and routinely restore to an isolated database. Preserve the
-exact release tree and checksum manifest as part of the backup set.
+Use PostgreSQL 18 client tools, an owner-only `.pgpass`/`PGPASSFILE` for credentials, and ordinary
+`PGHOST`/`PGPORT`/`PGUSER`/`PGDATABASE` environment settings. Backups contain protected IP/history and password/PAT
+hashes.
+
+Encrypt backups at rest, restrict access, keep off-host copies, and routinely restore to an isolated database. Preserve
+the exact release tree and checksum manifest as part of the backup set.
 
 1. Pause producer notification traffic at the proxy, stop Intruvia gracefully and
    verify process exit. Never start another process on the same realm. If shutdown
@@ -736,16 +758,16 @@ exact release tree and checksum manifest as part of the backup set.
    Open browser pages may need reload/login before recovery; a snapshot cannot recover
    events absent from the backup. Only unpause producers after these checks.
 
-RPO is the last successful backup, not zero: later acknowledged events/receipts and
-revocations may be lost. Restoring can resurrect revoked PATs and reuse sequence
-numbers assigned after the backup. Keep ingress paused, reconcile token revocations,
-rotate potentially resurrected credentials, and require every viewer to reload and
-sign in before reopening; a cursor at/below the restored head cannot detect all
-alternate histories. Recovery time depends on database size and operator actions;
-no RTO, point-in-time recovery or HA guarantee is provided. Long producer outages
-lose notifications independently of backups. Retention also deliberately loses old
-history. The [specification's deferred features](INTRUVIA_SPECIFICATION.md#explicitly-deferred)
-include control/unban, offline queue, analytics, export, multi-tenancy and clustering.
+RPO is the last successful backup, not zero: later acknowledged events/receipts and revocations may be lost. Restoring can
+resurrect revoked PATs and reuse sequence numbers assigned after the backup. Keep ingress paused, reconcile token
+revocations, rotate potentially resurrected credentials, and require every viewer to reload and sign in before reopening;
+a cursor at/below the restored head cannot detect all alternate histories.
+
+Recovery time depends on database size and operator actions; no RTO, point-in-time recovery or HA guarantee is provided.
+Long producer outages lose notifications independently of backups. Retention also deliberately loses old history.
+
+The [specification's deferred features](INTRUVIA_SPECIFICATION.md#explicitly-deferred) include control/unban, offline
+queue, analytics, export, multi-tenancy and clustering.
 
 ## Troubleshooting and recovery
 
@@ -763,23 +785,22 @@ include control/unban, offline queue, analytics, export, multi-tenancy and clust
 
 ### Inspect startup diagnostics
 
-Startup and first-start provisioning failures are written to the protected persistent
-file `/var/log/intruvia/startup-failures.log` in `state/app-logs`. It records the failed
-stage, safe diagnostic details and stack locations; it omits arbitrary exception messages
-and credentials. Docker's `none` logging driver discards app stdout/stderr. Read the log
-without starting the app or its dependencies:
+Startup and first-start provisioning failures are written to the protected persistent file
+`/var/log/intruvia/startup-failures.log` in `state/app-logs`. It records the failed stage, safe diagnostic details and
+stack locations; it omits arbitrary exception messages and credentials.
+
+Docker's `none` logging driver discards app stdout/stderr. Read the log without starting the app or its dependencies:
 
 ```bash
 docker compose run --rm --no-deps -T --entrypoint sh app -c \
   'cat /var/log/intruvia/startup-failures.log'
 ```
 
-Keep the database and runtime intact while investigating. In particular,
-`.intruvia-initializing` means initialization was interrupted or is ambiguous; never
-delete markers, staging data or schema objects to force a retry. Follow the bundled
-[initialization and recovery guide](deployment/compose-initialization-recovery.md),
-restore a matching database/runtime backup, or deliberately create new empty state only
-for a disposable new deployment.
+Keep the database and runtime intact while investigating. In particular, `.intruvia-initializing` means initialization
+was interrupted or is ambiguous; never delete markers, staging data or schema objects to force a retry.
+
+Follow the bundled [initialization and recovery guide](deployment/compose-initialization-recovery.md), restore a matching
+database/runtime backup, or deliberately create new empty state only for a disposable new deployment.
 
 ### Recover a missed initial administrator password
 
@@ -805,11 +826,11 @@ rotate initialized roles. Preserve `state/postgres` and use the bundled
 
 ### Offline credential recovery (advanced)
 
-Use offline commands only for break-glass recovery or planned maintenance; routine user,
-machine, mapping and token changes belong in **Administration**. Pause ingress, stop the
-app, back up the matching database and runtime, and use an owner-only password file in
-`secrets/` owned by the configured app UID/GID. Never put passwords in command arguments or environment
-variables. Do not edit initialized privilege files; the initial administrator has the
+Use offline commands only for break-glass recovery or planned maintenance; routine user, machine, mapping, and token
+changes belong in **Administration**. Pause ingress, stop the app, and back up the matching database and runtime.
+
+Use an owner-only password file in `secrets/` owned by the configured app UID/GID. Never put passwords in command
+arguments or environment variables. Do not edit initialized privilege files; the initial administrator has the
 `TokenOperator` role.
 
 With a protected password file for an enabled token operator, issue a scoped token to a
@@ -821,9 +842,9 @@ docker compose run --rm --no-deps app offline issue admin /run/secrets/admin-pas
 docker compose run --rm --no-deps app offline revoke admin /run/secrets/admin-password OLD_TOKEN_ID
 ```
 
-Replace the UTC values with dates required by your policy. The one-time `tokenId:tokenValue`
-must be transferred securely and never exposed in commands or logs. A failed issue may
-persist an orphan token before output fails; inspect/revoke it through authorized Strolch
-tooling before retrying. Offline token commands do not configure a machine mapping; use
-the UI for that. Never copy fresh templates over an initialized runtime or erase
-privilege files.
+Replace the UTC values with dates required by your policy. Transfer the one-time `tokenId:tokenValue` securely; never
+expose it in commands or logs.
+
+A failed issue may persist an orphan token before output fails; inspect/revoke it through authorized Strolch tooling
+before retrying. Offline token commands do not configure a machine mapping; use the UI for that. Never copy fresh
+templates over an initialized runtime or erase privilege files.

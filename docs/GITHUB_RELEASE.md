@@ -1,12 +1,12 @@
 # GitHub source release procedure
 
-For the recommended end-to-end release—including the versioned Docker image and
-administrator tarball—use [`scripts/release.sh`](RELEASE.md). It previews and posts
-one configured Mastodon announcement as its final action; see the combined release
-guide for its environment-variable prerequisites and recovery procedure. The separate
-`scripts/create-github-release.sh` workflow below remains available for a source-only
-GitHub release, the next Maven `-SNAPSHOT` transition, and one Mastodon announcement.
-It does not publish a Maven artifact, Docker image, or deployment tarball.
+For the recommended end-to-end release—including the versioned Docker image and administrator tarball—use
+[`scripts/release.sh`](RELEASE.md). It previews and posts one configured Mastodon announcement as its final action; see
+the combined release guide for environment-variable prerequisites and recovery.
+
+The `scripts/create-github-release.sh` workflow below remains available for a source-only GitHub release, the next Maven
+`-SNAPSHOT` transition, and one Mastodon announcement. It does not publish a Maven artifact, Docker image, or deployment
+tarball.
 
 ## Release gates
 
@@ -63,19 +63,16 @@ scripts/create-github-release.sh \
   --approve-release v1.2.3
 ```
 
-The script checks the exact remote/branch, clean synchronized worktree, existing
-local/remote tag state, GitHub authentication/repository identity, all five Maven
-POM versions, and the PostgreSQL-backed verification before publishing. The tag is
-`vVERSION`; a release version equal to the current POM version is allowed and makes
-an explicitly empty release commit. The annotated tag and branch are pushed without
-force. GitHub's release is created for that verified tag, then the five POMs move to
-the requested next SNAPSHOT and that commit is pushed. The Mastodon post happens
-last. A Mastodon token is supplied to `curl` through standard input configuration,
-not as a command-line argument.
+The script checks the exact remote and branch, worktree state, tag state, GitHub identity, all five Maven POM versions,
+and PostgreSQL-backed verification before publishing. The tag is `vVERSION`; a release version equal to the current POM
+version is allowed and makes an explicitly empty release commit.
 
-GitHub automatically provides source archives for the tag. This separate procedure does
-not attach the deployment tarball or publish container images. Never infer those actions
-or their verification from a successful source release.
+The annotated tag and branch are pushed without force. GitHub's release is created for that tag, then the five POMs move
+to the requested next SNAPSHOT and that commit is pushed. The Mastodon post happens last, and its token is supplied to
+`curl` through standard input configuration rather than a command-line argument.
+
+GitHub automatically provides source archives for the tag. This procedure does not attach the deployment tarball or
+publish container images. Do not infer those actions or their verification from a successful source release.
 
 ## Partial failure and recovery
 
