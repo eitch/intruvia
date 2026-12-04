@@ -127,6 +127,6 @@ command argument or URL.
 
 ## Project links
 
-[Release notes](docs/RELEASE_NOTES.md) · [Release workflow](docs/RELEASE.md) ·
-[Developer reference](docs/DEVELOPMENT.md) ·
+[Release workflow](docs/RELEASE.md) ·
+[Architecture](docs/ARCHITECTURE.md) · [Developer reference](docs/DEVELOPMENT.md) ·
 [License](LICENSE) — GNU Affero General Public License v3.0 only (`AGPL-3.0-only`)

@@ -4,6 +4,7 @@ Follow the [Compose deployment](#compose-deployment) steps in order, then
 [connect a Fail2ban host](#connect-a-fail2ban-host). The standalone procedure is an
 alternative to Compose. Operational exceptions and
 [troubleshooting and recovery](#troubleshooting-and-recovery) are at the end.
+For a system overview, see the [architecture guide](ARCHITECTURE.md).
 
 ## Compose deployment
 
@@ -167,7 +168,7 @@ write access to the directory for staged updates. In
 ```
 
 Without a usable database, the app remains ready and accepts events, but GeoIP enrichment
-is unavailable. For later updates, follow the [staged update procedure](architecture/008-geoip-replacement.md);
+is unavailable. For later updates, follow the [staged update procedure](architecture/geoip-database-updates.md);
 never overwrite the active database in place.
 
 ### Persistent data
@@ -423,7 +424,7 @@ Keep real secrets out of shell history and process arguments. Environment variab
 are visible to the service owner/root; protect that account. For a remote database
 use JDBC `sslmode=verify-full` and a configured trusted root certificate. The XML
 pool values are ignored when `db.useEnv=true`; the environment names above are case
-sensitive. [All settings and bounds](architecture/019-runtime-operations.md).
+sensitive. [All settings and bounds](architecture/runtime-configuration.md).
 
 ### Provision the external runtime while stopped
 
@@ -612,8 +613,8 @@ sudo systemctl start intruvia
 curl --fail http://127.0.0.1:8080/health/ready
 ```
 
-Strolch creates its schema and Intruvia migration `0.0.1`; no manual model import is
-needed.
+Strolch creates its schema and Intruvia initializes the initial event-stream state; no
+manual model import is needed.
 
 Before enabling the [systemd example](deployment/intruvia.service.example):
 
@@ -660,7 +661,7 @@ Verify the deployment:
 
 Obtain your own licensed MaxMind City MMDB externally. Empty/missing databasePath
 keeps readiness UP but stores UNAVAILABLE geography. Configure an absolute readable
-path in the GeoIp component. Follow the [staged update procedure](architecture/008-geoip-replacement.md):
+path in the GeoIp component. Follow the [staged update procedure](architecture/geoip-database-updates.md):
 external geoipupdate credentials stay protected; publish a complete file by atomic
 rename to `<databasePath>.staged` on the same filesystem. The component validates
 and replaces it; failed updates retain the working reader. Never overwrite the
@@ -678,7 +679,7 @@ do not fail the normal firewall action. Monitor the concise local failure log.
 Events default to 30 days/100,000 records, receipts at least 30 days/1,000,000.
 Retention prunes an oldest prefix and advances minAfter; full unexpired receipt
 storage rejects new events with 429/Retry-After instead of evicting receipts.
-See [retention settings](architecture/013-retention.md); do not delete rows manually.
+See [retention settings](architecture/event-retention.md); do not delete rows manually.
 Readiness validates DB connectivity and may temporarily fail under pool saturation.
 Operator diagnostics require Viewer+Operator; counters reset on restart.
 

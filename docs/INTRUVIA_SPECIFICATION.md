@@ -1,12 +1,12 @@
 # Intruvia — implementation specification
 
-Version: 1.2 · Date: 2026-12-02 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md. Strolch PAT integration pending (task 005 reopened).
+Version: 1.2 · Date: 2026-12-02 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
 
 ## 1. Purpose and MVP boundary
 
 Intruvia is a self-hosted, read-only security-event viewer. Fail2ban and CrowdSec instances on multiple servers report security events to authenticated APIs. Intruvia normalizes and persists each event, enriches its source IP using a local MaxMind database, and pushes it to authenticated browsers. A world map highlights each newly received, geolocated event immediately.
 
-The implementation must use Java, Strolch, JAX-RS, embedded Jetty, Maven, and a Vanilla JavaScript UI. The earlier conversation references the structure of Chronivaro, but its source code and dependency versions were not supplied. Reuse established project conventions when available; do not claim exact compatibility until task 001 verifies the build and runtime combination.
+The implementation uses Java, Strolch, JAX-RS, embedded Jetty, Maven, and a Vanilla JavaScript UI. Keep dependency versions and integration conventions aligned with the pinned project configuration; do not claim compatibility based on an unavailable sibling project.
 
 ### Included
 
@@ -49,7 +49,7 @@ Use one application process and one Strolch realm. Run behind a TLS reverse prox
 | `intruvia-web` | Packaged HTML, CSS, ES modules and pinned local map-library assets; no framework or required Node build |
 | `intruvia-app` | Embedded Jetty bootstrap, Strolch configuration, runtime wiring and distribution; assembles other modules |
 
-Root POM centralizes dependency management, compiler and test settings. Task 001 pins a supported Java LTS and a compatible Strolch/JAX-RS/Jetty/WebSocket combination; do not mix `javax` and `jakarta` APIs. Prefer the user's existing Strolch bootstrap, session, privilege and packaging conventions. No Spring or parallel ORM.
+The root POM centralizes dependency management, compiler and test settings, and pins the supported Java, Strolch, JAX-RS, Jetty and WebSocket versions. Do not mix `javax` and `jakarta` APIs. Prefer the user's existing Strolch bootstrap, session, privilege and packaging conventions. No Spring or parallel ORM.
 
 Strolch owns component lifecycle and persistence access. REST resources delegate to services; commands perform mutations inside transactions; searches provide reads. Map `SecurityEvent`, `EventStreamState`, and `IngestReceipt` to Strolch Resources with typed parameter bags. Keep serialization DTOs separate from mutable model elements. Use the supported Strolch PostgreSQL persistence implementation for production, with transaction rollback and restart recovery verified against the pinned release. Do not store production events solely in memory or raw log files. This module/design mapping is an Intruvia design choice, not a claim about existing project code.
 
@@ -81,7 +81,7 @@ One immutable `SecurityEvent` describes one observation. Repeated bans of the sa
 | `geo.accuracyRadiusKm` | Optional nonnegative number |
 | `geo.provider`, `databaseEdition`, `databaseBuildAt`, `lookedUpAt` | Provenance; provider `maxmind` for attempted database lookups; nullable where unavailable |
 
-Use typed bags for envelope/source/subject/observer/geo fields and a versioned, size-limited namespaced attributes representation. Task 003 documents the exact mapping supported by the pinned Strolch release. The CrowdSec adapter accepts only IP-scoped alerts and retains the normalized IP, start time, scenario and optional alert ID; other producer metadata is discarded. Do not implement an extension plugin framework now. Unknown future schema versions fail clearly; missing optional fields are tolerated in the UI. Do not store raw matching log lines, passwords, or arbitrary inbound JSON.
+Use typed bags for envelope/source/subject/observer/geo fields and a versioned, size-limited namespaced attributes representation, following the supported Strolch Resource model. The CrowdSec adapter accepts only IP-scoped alerts and retains the normalized IP, start time, scenario and optional alert ID; other producer metadata is discarded. Do not implement an extension plugin framework now. Unknown future schema versions fail clearly; missing optional fields are tolerated in the UI. Do not store raw matching log lines, passwords, or arbitrary inbound JSON.
 
 `EventStreamState` persists the last committed sequence and the minimum replay cursor. `IngestReceipt` stores `(instanceId, source.eventId)`, canonical validated payload digest, event ID, sequence, and expiry. Never include enrichment or server timestamps in the payload digest.
 
@@ -252,10 +252,10 @@ Integration tests use actual Strolch persistence and embedded Jetty: concurrent 
 
 Browser end-to-end test: two server credentials submit distinct public-IP fixture events; each produces exactly one persisted event and visible highlight without refresh; a repeated retry does not produce another pulse. Test overlapping points, IPv6, unmapped addresses, reconnect between snapshot and stream, reduced motion, and payload text that resembles HTML. Test foreground latency with 10 events/second sustained for five minutes, 100-event burst, two browsers and 100,000 retained events; record hardware, browser and measured p95. Backpressure must preserve durable events even if a browser needs to reconnect.
 
-Release requires tasks 001–022 complete, successful clean Maven verification, restart/backup/restore evidence, reproducible deployment, documented credentials/database provisioning, and explicit notification-delivery limitations. This specification does not claim implementation or tests already exist.
+Release requires completion of the defined MVP scope, successful clean Maven verification, restart/backup/restore evidence, reproducible deployment, documented credentials/database provisioning, and explicit notification-delivery limitations. This specification does not claim implementation or tests already exist.
 
 ## 12. Reference basis and unresolved implementation details
 
-The user has fixed the scope and stack. This document selects concrete MVP defaults for persistence, retention, transport and UI to remove ambiguity. Task 001 verifies exact versions and integration APIs against an available sibling project or upstream sample; task 003 fixes the exact Strolch parameter mapping. Neither task may broaden scope silently.
+The user has fixed the scope and stack. This document selects concrete MVP defaults for persistence, retention, transport and UI to remove ambiguity. Exact versions and integration APIs are selected in the Maven configuration; the Strolch parameter mapping follows the supported framework API. Neither decision broadens scope silently.
 
 Strolch's [architecture](https://strolch.li/documentation/architecture/) separates REST, services/commands, searches and components. Its [transaction documentation](https://strolch.li/documentation/transactions/) describes transaction outcomes and explicit locking, and [realm documentation](https://strolch.li/documentation/realms/) describes PostgreSQL persistence configuration. Consult the pinned release when implementing those mechanisms. Jetty's [WebSocket server documentation](https://jetty.org/docs/jetty/12/programming-guide/server/websocket.html) provides the integration reference if a compatible Jetty 12 line is selected. These references were checked on 2026-09-28; they do not select dependency versions for the project.

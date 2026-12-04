@@ -23,9 +23,7 @@ It does not contain the one-time viewer password.
 If the output is missed, stop the app and run the packaged `/usr/local/bin/intruvia-reset-viewer-password` command via
 `docker compose run --rm --no-deps -T --entrypoint ... app`. It takes the runtime lock, replaces only the existing
 viewer hash atomically, and prints the replacement once to the attached console. It fails without changing credentials
-if the app still owns the runtime lock or the viewer record is missing or ambiguous. Legacy password files from older
-deployments are not read or deleted automatically; protect and remove them manually according to the site's secret
-handling policy when no longer needed.
+if the app still owns the runtime lock or the viewer record is missing or ambiguous.
 
 The application holds `.intruvia.lock` for its entire lifetime and offline privilege operations take the same lock. Do
 not edit the privilege files or run another writer while either is active. The normal runtime keeps schema creation,
@@ -66,81 +64,6 @@ until the existing app files have the matching numeric owner:
 If the backup, current owners, or host UID mapping are uncertain, stop and resolve that before starting the application.
 Changing `.env` alone is not an ownership migration and never triggers recursive ownership changes.
 
-### Migrate an existing named-volume installation
-
-The new bundle uses protected, bundle-relative directories and never discovers or copies an older Compose installation's
-named volumes. Do not start it against the empty packaged directories until migration is complete. This migration must be
-offline, backed up, and performed with all application and database writers stopped; keep the old volumes intact until
-the new installation has been verified.
-
-1. Make and verify a coordinated database/runtime backup as described in the
-   [deployment guide](../DEPLOYMENT.md#backup-and-restore). In the old bundle, record the Compose project name and the
-   actual volume names used for `/var/lib/postgresql`, `/var/lib/intruvia/runtime`, `/var/log/intruvia`, `/data` and
-   `/config`. They are usually `<project>_postgres_data`, `<project>_runtime`, `<project>_app_logs`,
-   `<project>_caddy_data` and `<project>_caddy_config`; inspect the old containers and `docker volume ls` rather than
-   relying on these defaults.
-2. Stop and remove the old containers without removing their volumes:
-
-   ```bash
-   docker compose stop app caddy db
-   docker compose down
-   ```
-
-   Do not add `--volumes` or `-v`. Keep the old bundle directory and its protected configuration.
-3. Extract the new archive into a separate protected directory. From that new bundle, carry over the existing public
-   origin and database names/credentials into `.env`, but retain the new bundle's versioned `INTRUVIA_IMAGE` reference;
-   set `.env` to mode `0600`. Merge any intentional old `Caddyfile` changes into the new bundle's `Caddyfile`. Copy the
-   old bundle's `secrets/` contents to the new `secrets/` directory, preserving ownership and modes. For example, with
-   `OLD_BUNDLE` set to the absolute old bundle path:
-
-   ```bash
-   set -euo pipefail
-   OLD_BUNDLE=/absolute/path/to/old/bundle
-   docker run --rm --user 0:0 \
-     --mount "type=bind,source=$OLD_BUNDLE/secrets,target=/source,readonly" \
-     --mount "type=bind,source=$PWD/secrets,target=/destination" \
-     --entrypoint sh postgres:18-bookworm -ec 'cp -a /source/. /destination/'
-   chmod 0600 .env
-   ```
-
-   Do not copy the old database or runtime over a running service.
-4. Set the following variables to the **actual** old names. Run these commands from the new bundle root; the packaged
-   target directories already exist. The copy container runs as root so `cp -a` preserves numeric ownership, modes and
-   timestamps from the stopped volumes:
-
-   ```bash
-   set -euo pipefail
-   OLD_POSTGRES_VOLUME=oldproject_postgres_data
-   OLD_RUNTIME_VOLUME=oldproject_runtime
-   OLD_APP_LOGS_VOLUME=oldproject_app_logs
-   OLD_CADDY_DATA_VOLUME=oldproject_caddy_data
-   OLD_CADDY_CONFIG_VOLUME=oldproject_caddy_config
-
-   copy_volume() {
-     docker run --rm --user 0:0 \
-       --mount "type=volume,source=$1,target=/source,readonly" \
-       --mount "type=bind,source=$PWD/$2,target=/destination" \
-       --entrypoint sh postgres:18-bookworm -ec 'cp -a /source/. /destination/'
-   }
-   copy_volume "$OLD_POSTGRES_VOLUME" state/postgres
-   copy_volume "$OLD_RUNTIME_VOLUME" state/runtime
-   copy_volume "$OLD_APP_LOGS_VOLUME" state/app-logs
-   copy_volume "$OLD_CADDY_DATA_VOLUME" state/caddy-data
-   copy_volume "$OLD_CADDY_CONFIG_VOLUME" state/caddy-config
-   ```
-
-   Replace every example volume name before running. Stop if a source volume is missing or a copy command fails. Verify
-   each source/destination pair's file contents and numeric owners/modes before starting Compose; keep the backup and old
-   volumes unchanged.
-5. From the new bundle, run `docker compose config --quiet`, start PostgreSQL and wait for its health check, then start
-   the app and proxy. Verify application readiness, viewer login, expected history and proxy certificates. The new
-   `prepare-state` service changes only the runtime, app-log and secrets directory ownership/mode to the application
-   user; it does not recursively change copied files. Keep the previous named volumes until verification and a fresh
-   backup are complete. Do not start the old stack again against a second copy of the data.
-
-If the old volume names or data layout are uncertain, stop and restore from the verified backup into a fresh bundle
-instead of guessing or deleting data.
-
 ### Repair a database credential mismatch
 
 Compose's `db` healthcheck connects to hostname `db` over the private database network using `INTRUVIA_DB_USERNAME` and
@@ -176,8 +99,8 @@ reconciled safely, keep the database and runtime intact and use the coordinated 
 
 ### If initialization fails
 
-1. Stop the application and all other database and privilege-file writers. Preserve the entire database, runtime, logs
-   and any legacy password file before investigating. Treat them as sensitive. Inspect the persistent app log at
+1. Stop the application and all other database and privilege-file writers. Preserve the entire database, runtime and logs
+   before investigating. Treat them as sensitive. Inspect the persistent app log at
    `/var/log/intruvia/startup-failures.log` for the failed stage and safe stack details. The protected `.intruvia-staging`
    and `.intruvia-bootstrap` directories may also contain diagnostic logs and secrets.
 2. If the runtime contains only `.intruvia.lock` and there is no `.intruvia-initializing` marker, correct the reported
@@ -192,6 +115,5 @@ reconciled safely, keep the database and runtime intact and use the coordinated 
    password. Never reset an existing installation automatically.
 
 If initialization reached `.intruvia-initialized` and the in-progress marker is absent but startup output was missed, use
-the stopped-app password reset described above. Keep any legacy password file protected and remove it manually when
-appropriate. Keep the matching database and runtime together:
+the stopped-app password reset described above. Keep the matching database and runtime together:
 restoring either alone can roll back privilege secrets, users or event cursors independently of the other.

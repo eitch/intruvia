@@ -167,5 +167,6 @@ PYTHONDONTWRITEBYTECODE=1 python3 integrations/fail2ban/tests/action_smoke.py /p
 Tests use only the standard library, an installed OpenSSL executable for temporary
 TLS certificates, and the real unpacked Fail2ban source for the smoke check. The
 smoke runs a temporary unprivileged polling jail/socket and a harmless marker
-action; it does not change the host firewall or running Fail2ban service. See
-[design and verification notes](../../docs/architecture/018-fail2ban-notifications.md).
+action; it does not change the host firewall or running Fail2ban service. See the
+[developer reference](../../docs/DEVELOPMENT.md#fail2ban-notification-action) for the
+notification behavior and delivery limits.

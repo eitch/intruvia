@@ -1,8 +1,9 @@
 # Intruvia developer reference
 
-This document collects contributor-focused build, verification, architecture, and
-implementation notes. For a product overview, see the [root README](../README.md);
-for deployment and recovery, see the [deployment guide](./DEPLOYMENT.md).
+This document collects contributor-focused build, verification, and implementation
+notes. For a product overview, see the [root README](../README.md); for the system
+overview, see the [architecture guide](./ARCHITECTURE.md); for deployment and recovery,
+see the [deployment guide](./DEPLOYMENT.md).
 The [implementation specification](./INTRUVIA_SPECIFICATION.md), [backlog](./INTRUVIA_BACKLOG.md),
 and [status ledger](./INTRUVIA_BACKLOG_STATUS.md) track requirements and progress.
 
@@ -51,8 +52,8 @@ Third-party components retain their respective licenses.
 ## Verified runtime baseline
 
 The build pins Java 25, Strolch, Jersey and Jetty; an isolated compatibility probe
-verifies their integration. See the [baseline decision](./architecture/001-runtime-baseline.md) for exact
-versions, integration conventions and verification limits. Run it with Java 25:
+verifies their integration. Exact dependency pins are in the root POM; the
+[architecture guide](./ARCHITECTURE.md) summarizes the runtime. Run the probe with Java 25:
 
 ```bash
 JAVA_HOME=/path/to/jdk-25 PATH=/path/to/jdk-25/bin:$PATH \
@@ -92,8 +93,6 @@ scripts/verify-postgresql.sh
 Intruvia pins Strolch `2.8.0-1` and resolves the published artifacts from
 `https://repo.strolch.li/repository/strolch-releases/`. Normal verification uses the
 POM's release coordinate; no local snapshot installation or version override is needed.
-The published release and checksums used in the PostgreSQL validation are recorded in
-the [Strolch 2.8.0-1 validation report](./verification/023-acceptance.md#strolch-280-1-release-validation).
 If your Maven cache previously received a locally installed framework artifact under
 the same release coordinate, use a fresh local repository for provenance checks, for
 example `scripts/verify-postgresql.sh -Dmaven.repo.local=/path/to/empty/repository`;
@@ -114,9 +113,9 @@ first start.
 
 ## Event contracts (v1)
 
-The core module now provides immutable event, GeoIP, receipt and stream-state contracts
-and a typed Strolch Resource mapper. See the [field mapping](./architecture/003-event-model.md),
-[v1 API schema](./api/v1.schema.json) and [complete synthetic fixture](./api/event-v1.json).
+The core module provides immutable event, GeoIP, receipt and stream-state contracts
+and a typed Strolch Resource mapper. See the [v1 API schema](./api/v1.schema.json) and
+[complete synthetic fixture](./api/event-v1.json).
 Sequences are decimal strings on the wire; absent coordinates remain null. The fixture
 uses a documentation IPv6 address with invented geography solely for serialization tests;
 real ingestion classifies that address as NON_PUBLIC. The ingestion HTTP endpoint is available below. Run `scripts/verify-postgresql.sh` with Java 25 to verify JSON and
@@ -133,12 +132,12 @@ The authenticated Strolch username maps to a stable server identity; callers can
 choose that identity in the request. Revocation, expiry and disabled-user state are
 checked for cached PATs, without an Intruvia restart. No public token-administration
 endpoint is exposed. See the [administrator guide](./DEPLOYMENT.md#manage-viewer-users-machines-and-tokens)
-for provisioning and rotation, and the [verified framework API and implementation
-details](./architecture/005-machine-authentication.md).
+for provisioning and rotation, and the [architecture guide](./ARCHITECTURE.md#event-flow)
+for the high-level authentication and ingestion flow.
 
-The pinned Strolch release includes the upstream PAT persistence fixes. Its runtime and
-database compatibility results are recorded in the
-[Strolch 2.8.0-1 validation report](./verification/023-acceptance.md#strolch-280-1-release-validation).
+The pinned Strolch release includes the upstream PAT persistence fixes. Use the
+PostgreSQL-backed verification above to exercise the supported framework/database
+integration.
 
 ## Fail2ban input validation
 
@@ -148,8 +147,8 @@ Fail2ban adapter. Inputs are limited to
 are rejected. IPv4-mapped IPv6 becomes IPv4, timestamps become UTC, and equivalent
 payloads share a stable digest. Jail text remains plain data, with a 128-character
 Unicode limit. Accepted retries can be checked before the separate seven-day age /
-five-minute future policy. See the [validation table and integration contract](./architecture/006-fail2ban-validation.md)
-for limits, constructor configuration, digest format and trusted envelope mapping.
+five-minute future policy. See the [Fail2ban integration guide](../integrations/fail2ban/README.md)
+and [v1 API schema](./api/v1.schema.json) for producer setup and event shape.
 
 Run focused validation and contract tests without PostgreSQL using Java 25:
 
@@ -165,7 +164,8 @@ application starts; private/reserved addresses yield `NON_PUBLIC`, and missing r
 and lookup failures have distinct statuses. Partial locations remain unmapped, and
 legitimate zero coordinates are preserved. GeoIP is approximate network location, not
 a person's physical location. See the [administrator guide](./DEPLOYMENT.md#geoip-fail2ban-and-retention)
-for provisioning and updates, and the [enrichment policy and fixtures](./architecture/007-geoip-enrichment.md).
+for provisioning and updates, and the [architecture guide](./ARCHITECTURE.md#event-flow)
+for where enrichment occurs in ingestion.
 
 Administrators can inspect the live component snapshot in **Administration → GeoIP**, or
 request `GET /api/v1/admin/geoip` with an administrator viewer session. The response is
@@ -187,9 +187,8 @@ write transaction, and event, receipt and sequence commit atomically. Equal retr
 return the original ID/sequence, including after event pruning; changed payloads
 conflict. An accepted retry bypasses timestamp-age rejection and new enrichment.
 
-The public POST endpoint delegates to this service. See the [service contract and locking
-protocol](./architecture/009-atomic-ingestion.md) for result handling and later
-retention integration. Run `scripts/verify-postgresql.sh` with Java 25 for the
+The public POST endpoint delegates to this service. See the [architecture guide](./ARCHITECTURE.md#event-flow)
+for the high-level persistence and deduplication flow. Run `scripts/verify-postgresql.sh` with Java 25 for the
 real-database concurrency, rollback and retry checks.
 
 ## Fail2ban ingestion HTTP endpoint
@@ -216,10 +215,10 @@ instance's bucket. PAT rotation shares the bucket. A separate global bucket allo
 at 256 with a 30-second idle timeout. Request-rate rejection returns `429` with
 integer `Retry-After` seconds; connection saturation pauses accepts. No request queues
 or rate state are persisted; restart resets buckets. Compressed request bodies are
-unsupported. See [runtime settings and bounds](./architecture/010-ingestion-http.md)
-for configuration details.
+unsupported. See [runtime configuration](./architecture/runtime-configuration.md)
+for operational bounds.
 
-See [HTTP design, setting bounds and checks](./architecture/010-ingestion-http.md).
+See the [architecture guide](./ARCHITECTURE.md) for the system-level flow.
 Verify with Java 25 and `scripts/verify-postgresql.sh`.
 Receipt-capacity admission and ordered WebSocket delivery are available.
 
@@ -229,7 +228,8 @@ Viewer sessions require the configured exact origin; missing configuration disab
 them. HTTP is allowed only for explicit loopback development origins. HTTPS origins
 receive Secure, HttpOnly, SameSite=Strict cookies restricted to `/api/v1`; no token
 belongs in browser storage. See the [administrator guide](./DEPLOYMENT.md#manage-viewer-users-machines-and-tokens)
-for user/runtime provisioning and the [session contract](./architecture/011-viewer-sessions.md).
+for user/runtime provisioning and the [architecture guide](./ARCHITECTURE.md#event-flow)
+for the viewer authentication boundary.
 
 The same-origin client logs in with `POST /api/v1/session`, JSON `{username,password}`,
 `Content-Type: application/json` and `X-Intruvia-CSRF: 1`; the browser sends Origin.
@@ -261,8 +261,9 @@ in browser code. `after` is required and exclusive; there are no offset/search f
 Malformed or ahead-of-head cursors and invalid limits return `400`. A cursor below
 `minAfter` returns `410` with `error.code=resync_required`; load a new snapshot.
 These routes require a valid viewer cookie and `event:read`; machine PATs and Bearer
-headers cannot authenticate reads. Responses are uncached. Automatic retention is available as described below. See [read contracts and consistency](./architecture/012-event-reads.md)
-and [v1 schemas](./api/v1.schema.json). Verify with Java 25 and
+headers cannot authenticate reads. Responses are uncached. Automatic retention is available as described below.
+See the [v1 schemas](./api/v1.schema.json) and [architecture guide](./ARCHITECTURE.md#event-flow).
+Verify with Java 25 and
 `scripts/verify-postgresql.sh`.
 
 For retained-event metrics, request `GET /api/v1/events/metrics` with no query
@@ -288,7 +289,7 @@ are preserved. The delay recommends when to retry; it does not guarantee availab
 capacity. Ordinary request-rate limits also remain in effect.
 
 Receipt lifetime cannot be less than 30 days. See the [administrator guide](./DEPLOYMENT.md)
-for runtime setup, and [retention settings, transaction semantics and verification](./architecture/013-retention.md).
+for runtime setup, and [retention settings and cleanup behavior](./architecture/event-retention.md).
 Run the full PostgreSQL suite with Java 25 and `scripts/verify-postgresql.sh`.
 
 
@@ -313,7 +314,7 @@ Each connection is bounded to 1000 pending/in-flight frames, 64 KiB per message 
 Ping/pong detects dead connections. A 250 ms durable poll recovers a missed post-commit
 wakeup. Upgrades share the REST global request bucket and Jetty connection cap.
 
-See the [protocol, lifecycle and recovery contract](./architecture/014-event-stream.md).
+See the [architecture guide](./ARCHITECTURE.md#event-flow) for the event delivery model.
 Verify with Java 25 and `scripts/verify-postgresql.sh`.
 Live browser highlighting and automatic recovery are available below.
 
@@ -341,8 +342,8 @@ recovery snapshots have no pulses and cannot recover history beyond retention.
 Failed recovery reads preserve the previous view and retry. **Refresh snapshot**
 can also restart recovery manually. Events received while hidden remain in the
 bounded model; on return, a new-events count appears. Background animation timing
-is browser-controlled and is not guaranteed. See the [recovery contract and browser
-checks](./architecture/017-browser-recovery.md). See [highlight design and measured browser checks](./architecture/016-live-highlights.md).
+is browser-controlled and is not guaranteed. See the [architecture guide](./ARCHITECTURE.md#event-flow)
+for the durable history and reconnect behavior.
 Missing locations remain in the list with an individual reason. Historical GeoIP
 results do not indicate current database-reader health; consult the administrator
 GeoIP panel for the current status. GeoIP is an approximate network location, not
@@ -350,8 +351,8 @@ a person's physical location.
 
 Leaflet 1.9.4 (BSD-2-Clause) and Natural Earth v5.1.2 public-domain 1:110m boundaries
 are packaged locally, with attribution below the map. No tile provider, API key,
-CDN or frontend build is needed. See the [viewer design, provenance and browser
-verification procedure](./architecture/015-snapshot-viewer.md).
+CDN or frontend build is needed. The static viewer is served by the application described
+in the [architecture guide](./ARCHITECTURE.md#runtime-and-modules).
 
 ## Fail2ban notification action
 
@@ -389,7 +390,7 @@ Missing optional identity/viewer files disable the corresponding access; missing
 GeoIP remains degraded. EventStream defaults are 1000 queued frames, 65536 bytes,
 10 seconds to send, and a 250 ms poll. Session TTL/maximum lifetime are bounded to
 1–1440 minutes.
-See the [complete configuration and diagnostic contract](./architecture/019-runtime-operations.md)
+See the [complete configuration and diagnostic contract](./architecture/runtime-configuration.md)
 for ranges, database pool timeout settings and shutdown behavior.
 
 Each API response carries a server-generated `X-Request-ID`; API error JSON uses
@@ -408,33 +409,21 @@ call; it does not destroy storage under active writes. Forced termination still 
 on PostgreSQL transaction atomicity and durable replay. No delivery through a long
 producer outage is promised by the notification helper.
 
-### Full MVP and capacity verification
+### Historical capacity verification
 
-The optional [MVP validation harness](./architecture/020-mvp-validation.md)
-uses the existing browser tooling and disposable PostgreSQL. It seeds 100,000
-retained events, submits events under two server identities, and measures two
-browser contexts during a five-minute 10 events/second workload plus a 100-event
-burst. The [capacity test report](./verification/020-acceptance.txt) records the
-measured results and limits; the existence of this harness does not establish a
-passing capacity or release gate.
+The optional [capacity suite](./verification/README.md#suites) runs through
+`bash docs/verification/run-browser-regressions.sh capacity`. It exercises two server
+identities and browser contexts against disposable PostgreSQL, with 100,000 retained
+events, a five-minute 10 events/second workload, and a concurrent 100-event burst. The
+suite is resource-intensive and is not included in the default browser run. In the
+recorded run, all 3,100 events committed and appeared; combined-workload p95 was 951/961
+ms and receipt-to-frame p95 was 29 ms. Burst-only p95 was about 9.2 seconds, so the result
+is not a one-second guarantee for each phase or request.
 
-The capacity fixture matches production environment-mode pool defaults: 10
-connections, 30,000 ms acquisition and 5,000 ms validation timeout. XML-credential
-runtimes instead use their XML pool settings; the template's 3,000 ms acquisition
-budget can reject requests during a concurrent burst. See the [administrator
-guide](./DEPLOYMENT.md) and [runtime operations
-contract](./architecture/019-runtime-operations.md) for pool and readiness-monitor
-configuration. The validation report lists separate burst latency and failures.
-
-The capacity test measured combined-workload p95 of 951/961 ms across the two browsers;
-receipt-to-frame p95 was 29 ms. All 3,100 events committed and appeared. The burst
-phase alone had about 9.2 seconds p95, so this is not a one-second guarantee for
-each phase or request. See the [capacity test report](./verification/020-acceptance.txt) for
-raw measurements, failed attempts, hardware and receipt-population limits.
-
-## Release evidence
-
-See the [local HTTPS/WSS and restore rehearsal report](./verification/021-acceptance.txt)
-for measured results and limits. The historical MVP review and acceptance checklist
-([review](./RELEASE_NOTES.md), [checklist](./verification/022-acceptance.md)) are
-development records, not evidence of a supported release or an installed deployment.
+The test used environment-mode pool defaults of 10 connections, 30,000 ms acquisition,
+and 5,000 ms validation. XML-credential runtimes use their XML pool settings; the
+template's 3,000 ms acquisition budget rejected requests during an earlier concurrent
+burst. See the [administrator guide](./DEPLOYMENT.md) and
+[runtime operations reference](./architecture/runtime-configuration.md) for current
+configuration. Detailed generated reports and screenshots were removed after production
+verification; the status ledger retains the historical findings and limitations.

@@ -12,17 +12,12 @@ It does not publish a Maven artifact, Docker image, or deployment tarball.
 
 Before running the script, the release owner must:
 
-1. Review the [0.0.1 release acceptance record](verification/022-acceptance.md),
-   current release notes, dependency pins, the validated Strolch `2.8.0-1` release and
-   the exact release commit. The script's Maven verification is not a substitute for
-   reviewing the release evidence or an
-   operator's release approval.
-2. Resolve and record any release blockers. The published `0.0.2` image was pulled,
-   audited and upgraded from `0.0.1`; its digest, state-retention evidence and unrun
-   environment-specific checks are recorded in the
-   [0.0.2 deployment verification record](verification/023-acceptance.md).
-   This source-only workflow does not perform Docker image or deployment-bundle
-   publication; do not infer those actions from a successful GitHub source release.
+1. Review the exact release commit, dependency pins, generated release notes and
+   applicable product/deployment checks. The script's Maven verification is not a
+   substitute for release-owner review and approval.
+2. Resolve and record release blockers. This source-only workflow does not publish a
+   Docker image or deployment bundle; do not infer those actions from a successful
+   GitHub source release.
 3. Prepare reviewed GitHub release notes and the final Mastodon text as UTF-8 files.
    Mastodon text is limited to 500 characters by the script.
 4. Confirm the exact GitHub.com owner/repository, configured remote name and URL,
