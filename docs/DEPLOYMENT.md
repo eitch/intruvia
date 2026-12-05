@@ -76,6 +76,24 @@ bans without notifications for restored bans. For custom actions or manual setup
 [Fail2ban integration guide](../integrations/fail2ban/README.md). Notifications are best-effort and have no offline
 queue.
 
+### Connect a CrowdSec host
+
+After the first administrator login, create a machine for the CrowdSec host in **Administration** → **Machines**, select
+**CrowdSec** as its producer, and issue a machine token with only the `event:ingest` scope. Copy the displayed setup
+command and run it in a private interactive terminal on the CrowdSec host. It requires `sudo` and Python 3, prompts for
+the token without echoing it, and connects to Intruvia over HTTPS; never paste the token into a URL or an untrusted
+terminal.
+
+The command creates `/etc/crowdsec/notifications/intruvia.yaml` with mode `0600`, refuses to overwrite an existing file,
+and leaves CrowdSec profiles and service state unchanged. To enable delivery, merge `intruvia` into the `notifications`
+list and `Alert.GetScope() == "Ip"` into the `filter` of each existing profile that should send alerts. Combine the IP
+condition with any existing filter; do not replace the profile's decisions, filters or other notification plugins. A
+batch containing any non-IP alert is rejected in full.
+
+Validate the plugin with `cscli notifications test intruvia`, then reload or restart CrowdSec using your distribution's
+service procedure and check its notification logs. For manual setup and troubleshooting, see the
+[CrowdSec integration guide](https://github.com/eitch/intruvia/blob/develop/integrations/crowdsec/README.md).
+
 For [optional GeoIP](ADVANCED_DEPLOYMENT.md#configure-the-maxmind-geoip-database), [backups](ADVANCED_DEPLOYMENT.md#backup-and-restore),
 [updates](ADVANCED_DEPLOYMENT.md#operate-the-compose-deployment), standalone deployment, alerting and other operational
 procedures, see the [advanced deployment guide](ADVANCED_DEPLOYMENT.md).

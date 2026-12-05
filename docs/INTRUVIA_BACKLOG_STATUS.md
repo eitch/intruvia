@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **51 / 51**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **52 / 52**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -86,8 +86,33 @@ summary counts, current/next task and update date whenever status changes.
 | 049  | Add location to machine event search and omit received time from search tables | 046, 048           | DONE   | Machine rows include safe per-event location with unavailable fallback; both IP and machine tables omit Received while IP overview reference GeoIP remains. Focused/full web tests, syntax, whitespace and ledger checks passed; no browser E2E. See execution log.                                                                                                                                                                                                                                                                                                                                                     |
 | 050  | Simplify README prose and audit documentation paragraphs                       | None               | DONE   | Simplified README sections and split dense prose in project guides. Audited 18 tracked Markdown files: 646 prose paragraphs, none over three sentences; structured list continuations and historical log entries preserved. 133 local links/heading anchors resolve; 12 external links skipped. IDE build and `git diff --check` passed; no browser verification (documentation-only). See execution log.                                                                                                                                                                                                               |
 | 051  | Separate advanced deployment guidance                                         | None               | DONE   | Concise Compose first-start guide, preserved advanced reference, retargeted links, and packaged both guides. Markdown link/anchor audit, shell syntax, tarball regression, and whitespace checks passed; stale runtime-template baselines refreshed from unchanged tracked files. See execution log.                                                                                                                                                                                                                                                                                                  |
+| 052  | Add CrowdSec deployment onboarding                                            | None               | DONE   | Concise machine/token setup, protected HTTPS command, profile merge/IP filter, plugin test and service reload added beside Fail2ban. Source behavior and local links verified; `git diff --check` passed. See execution log.                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## Execution log
+
+### 2026-12-05 — task 052 completed
+
+- Junie: `docs/DEPLOYMENT.md` now documents CrowdSec setup beside Fail2ban: scoped machine token, private HTTPS setup
+  command, protected no-overwrite notification file, safe profile merging, IP-scope filtering, plugin validation,
+  service reload and whole-batch rejection for unsupported alert scopes. The source-only integration guide is linked on
+  the repository's `develop` branch.
+- Verification: documentation assertions matched the integration guide, machine setup UI and generated installer
+  behavior; the linked source file exists. Local Markdown links and anchors in `docs/DEPLOYMENT.md` passed, as did
+  `git diff --check`.
+- Verification correction: the first inline assertion expected token-issuance wording in the setup UI component, which
+  only renders setup steps. The assertion was narrowed to the UI's documented profile/test/reload behavior and the full
+  check passed.
+- Not run: application build/tests or runtime deployment; this was a documentation-only change.
+- Junie: task 052 marked DONE. Counts: DONE 52 / 52, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+
+### 2026-12-05 — task 052 started
+
+- Junie: task 052 set to IN_PROGRESS. Counts: DONE 51 / 52, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 052, next
+  task none.
+- Scope: add concise CrowdSec onboarding to `docs/DEPLOYMENT.md` while retaining the existing Fail2ban path. Cover
+  machine/token setup, the HTTPS-only host command, safe profile merging, IP-scope filtering, validation and reload;
+  link to the source-only integration guide.
+- Verification: completed; see completion entry above.
 
 ### 2026-12-05 — task 051 completed
 

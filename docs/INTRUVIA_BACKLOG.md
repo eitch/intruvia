@@ -1012,3 +1012,21 @@ checks pass; exact results and any unrun checks are recorded in the status ledge
 
 **Completion evidence:** Documentation link/anchor validation, deployment tarball test, and whitespace results are
 recorded in the status ledger.
+
+## 052 — Add CrowdSec deployment onboarding
+
+**Dependencies:** None
+
+**Scope:** Add concise CrowdSec host onboarding beside Fail2ban in `docs/DEPLOYMENT.md`, covering machine and scoped
+token setup, the generated host command, required profile configuration, validation and service reload. Link to the
+repository-only CrowdSec integration guide for manual setup and operational details.
+
+**Acceptance criteria:** The instructions match the machine setup UI and CrowdSec integration guide; protect the token,
+require HTTPS and private interactive input, explain that the command creates a protected file without overwriting or
+changing profiles/reloading CrowdSec, and require IP-scope filtering, plugin validation and a distribution-appropriate
+reload. Profile changes must be merged without replacing existing decisions or plugins, and the documentation must note
+that a batch containing non-IP alerts is rejected. Local Markdown links and `git diff --check` pass; exact results and
+unrun checks are recorded in the status ledger.
+
+**Completion evidence:** Documentation review, local-link validation, and whitespace results are recorded in the status
+ledger.
