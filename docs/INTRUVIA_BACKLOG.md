@@ -1030,3 +1030,24 @@ unrun checks are recorded in the status ledger.
 
 **Completion evidence:** Documentation review, local-link validation, and whitespace results are recorded in the status
 ledger.
+
+## 053 — Configure unified release credentials and Mastodon visibility
+
+**Dependencies:** 024
+
+**Scope:** Configure the unified release script through flags, environment variables, or a trusted automatically loaded
+`${HOME}/.config/intruvia/release.env` file. Add explicit config-file selection, preserve existing release gates and
+authenticated `gh` fallback, and support choosing Mastodon status visibility.
+
+**Acceptance criteria:** CLI flags override environment values, which override the default or explicitly selected
+release environment file. Support `GITHUB_TOKEN`, `MASTODON_INSTANCE`, `MASTODON_ACCESS_TOKEN`, `MASTODON_VISIBILITY`,
+and the existing announcement-file setting; validate visibility and default it to `public`. A configured GitHub token is
+passed to `gh` through `GH_TOKEN`, while existing `gh` authentication still works when no token is configured. The
+review plan displays visibility and the final Mastodon request sends it; secrets are never printed or passed to `curl` as
+arguments. Missing explicit files, invalid settings and unreadable announcement files stop before release changes.
+Regression coverage verifies file, environment and flag precedence, GitHub token propagation, public/default and
+selected visibility, secret non-disclosure and existing release ordering. Update release documentation and README;
+record exact checks and unrun checks in the status ledger.
+
+**Completion evidence:** Exact shell syntax, unified release regression, documentation review, and whitespace results are
+recorded in the status ledger.

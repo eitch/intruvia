@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **52 / 52**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **53 / 53**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -87,8 +87,39 @@ summary counts, current/next task and update date whenever status changes.
 | 050  | Simplify README prose and audit documentation paragraphs                       | None               | DONE   | Simplified README sections and split dense prose in project guides. Audited 18 tracked Markdown files: 646 prose paragraphs, none over three sentences; structured list continuations and historical log entries preserved. 133 local links/heading anchors resolve; 12 external links skipped. IDE build and `git diff --check` passed; no browser verification (documentation-only). See execution log.                                                                                                                                                                                                               |
 | 051  | Separate advanced deployment guidance                                         | None               | DONE   | Concise Compose first-start guide, preserved advanced reference, retargeted links, and packaged both guides. Markdown link/anchor audit, shell syntax, tarball regression, and whitespace checks passed; stale runtime-template baselines refreshed from unchanged tracked files. See execution log.                                                                                                                                                                                                                                                                                                  |
 | 052  | Add CrowdSec deployment onboarding                                            | None               | DONE   | Concise machine/token setup, protected HTTPS command, profile merge/IP filter, plugin test and service reload added beside Fail2ban. Source behavior and local links verified; `git diff --check` passed. See execution log.                                                                                                                                                                                                                                                                                                                                                                                               |
+| 053  | Configure unified release credentials and Mastodon visibility                 | 024                | DONE   | Added flags, automatic/explicit trusted environment-file loading, file → environment → flag precedence, `GITHUB_TOKEN` to `GH_TOKEN` mapping, visibility validation/posting, approval-plan preview, tests and operator documentation. JDK/Maven prerequisites, shell syntax, unified regression and whitespace checks passed; no release was published. See execution log.                                                                                                                                                                                                                                      |
 
 ## Execution log
+
+### 2026-12-05 — task 053 completed
+
+- Junie: `scripts/release.sh` now accepts `--github-token`, `--mastodon-instance`, `--mastodon-token`,
+  `--mastodon-visibility`, `--mastodon-text-file`, and `--config-file`; it automatically loads the trusted
+  `${HOME}/.config/intruvia/release.env` when present. Environment values override file values and flags override the
+  environment; configured `GITHUB_TOKEN` is exposed to `gh` through `GH_TOKEN`, while existing `gh` login remains usable.
+  Mastodon visibility defaults to `public`, is validated and previewed, and is sent with the final status request.
+- Documentation: `docs/RELEASE.md` documents the settings, precedence, trusted-file permissions and token-flag exposure;
+  `README.md` links release owners to the configuration guide.
+- Verification: `java -version` reported OpenJDK 25.0.5.1; `mvn -version` reported Maven 3.10.2 using Java 25.0.5.1.
+  `bash -n scripts/release.sh scripts/test-unified-release.sh` passed; `bash scripts/test-unified-release.sh` passed,
+  including file/environment/flag precedence, secret non-disclosure, visibility, malformed/missing config and existing
+  release ordering; `git diff --check` passed.
+- Verification history: the pre-implementation regression stopped at the expected missing visibility behavior. An
+  intermediate run exposed a test fixture that had reset `--with-tests`; the fixture was corrected and the final full
+  regression passed.
+- Not run: the Java/Maven application build and any real GitHub, registry, or Mastodon release request; this change is
+  confined to the shell release workflow and its local regression suite.
+- Junie: task 053 marked DONE. Counts: DONE 53 / 53, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+
+### 2026-12-05 — task 053 started
+
+- Junie: task 053 set to IN_PROGRESS. Dependencies 024 are DONE. Counts: DONE 52 / 53, TODO 0, IN_PROGRESS 1, BLOCKED 0;
+  current task 053, next task none.
+- Scope: add unified-release flags and automatic trusted configuration from
+  `${HOME}/.config/intruvia/release.env`, preserving environment/flag precedence, existing `gh` authentication fallback,
+  release gates and posting order. Validate Mastodon visibility, include it in the approval plan and status request, and
+  update release docs and tests.
+- Verification at task start: pending; final results are recorded in the completion entry above.
 
 ### 2026-12-05 — task 052 completed
 

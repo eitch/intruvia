@@ -160,3 +160,7 @@ replace the jail's existing firewall action or put a token in a command argument
 [Release workflow](docs/RELEASE.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Developer reference](docs/DEVELOPMENT.md) ·
 [License](LICENSE) — GNU Affero General Public License v3.0 only (`AGPL-3.0-only`)
+
+Release owners can configure the unified workflow with flags or environment variables; it automatically loads the trusted
+`${HOME}/.config/intruvia/release.env` file when present. See the [release guide](docs/RELEASE.md) for supported settings,
+precedence, token handling, and visibility options.

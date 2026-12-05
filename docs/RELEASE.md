@@ -24,11 +24,12 @@ local
 branch must exactly match the remote branch.
 
 Confirm the Git remote identifies the intended GitHub.com repository. The command needs permission to push the branch
-and tag, push to `repo.strolch.li/intruvia`, and create GitHub releases.
+and tag, push to `repo.strolch.li/intruvia`, and create GitHub releases. Authenticate `gh` to the intended account or
+provide `GITHUB_TOKEN`; the script passes a configured GitHub token to `gh` through `GH_TOKEN`.
 
-Required tools are Bash, Git, Python 3, Java 25, Maven 3.10, Docker, `curl`, `sha256sum`, and GitHub CLI (`gh`)
-authenticated to the intended GitHub account. Docker must be running and logged in to `repo.strolch.li`; with
-`--with-tests`, it must also run the project's PostgreSQL 18 verification container.
+Required tools are Bash, Git, Python 3, Java 25, Maven 3.10, Docker, `curl`, `sha256sum`, and GitHub CLI (`gh`). Docker
+must be running and logged in to `repo.strolch.li`; with `--with-tests`, it must also run the project's PostgreSQL 18
+verification container.
 
 Configure the Git author and committer identity before starting. Serialize releases and keep full-version registry tags
 immutable; major, minor, and `latest` aliases are mutable.
@@ -36,13 +37,52 @@ immutable; major, minor, and `latest` aliases are mutable.
 Publishing an older version can move `latest` backward. The script checks the full-version image before publication, but
 cannot make external tag creation atomic with its preflight.
 
-## Version selection and run
+## Release configuration
 
-Before running the release, export `MASTODON_INSTANCE` as the HTTPS origin (no path, query or fragment), load a
-publishing token into `MASTODON_ACCESS_TOKEN`, and set `MASTODON_TEXT_FILE` to a reviewed UTF-8 text file containing
-1–500 characters. The script validates and captures the text before displaying it, so changes to the file after approval
-do not change the post. Read the token without putting it in shell history or command arguments, and do not enable shell
-tracing while it is exported:
+The release script accepts settings from command-line flags, environment variables, or a trusted shell environment file.
+Unless `--config-file FILE` selects a different file, it automatically loads
+`${HOME}/.config/intruvia/release.env` when that file exists. A missing default file is allowed; a missing explicitly
+selected file stops the release. Values are resolved in this order: command-line flags override environment variables,
+which override values from the loaded file.
+
+The file is sourced as Bash code, not parsed as inert dotenv data. Only use a file you trust, keep it out of version
+control, and protect it with owner-only permissions (for example, `chmod 600`). The supported settings are:
+
+| Environment variable          | Meaning / default                                                          |
+|-------------------------------|----------------------------------------------------------------------------|
+| `GITHUB_TOKEN`                | Optional GitHub CLI token; mapped to `GH_TOKEN`. Without it, existing `gh` login/authentication is used. |
+| `MASTODON_INSTANCE`           | Required HTTPS origin, without path, query, or fragment.                   |
+| `MASTODON_ACCESS_TOKEN`       | Required token used only for the Mastodon request.                         |
+| `MASTODON_VISIBILITY`         | `public` by default; allowed values are `public`, `unlisted`, `private`, and `direct`. |
+| `MASTODON_TEXT_FILE`          | Required path to the reviewed announcement text.                           |
+
+For example, create the automatically loaded file with shell assignments:
+
+```bash
+umask 077
+install -d -m 700 "$HOME/.config/intruvia"
+cat > "$HOME/.config/intruvia/release.env" <<'EOF'
+GITHUB_TOKEN='replace-with-github-token'
+MASTODON_INSTANCE='https://mastodon.example'
+MASTODON_ACCESS_TOKEN='replace-with-mastodon-token'
+MASTODON_VISIBILITY='unlisted'
+MASTODON_TEXT_FILE='/secure/path/to/reviewed-mastodon-post.txt'
+EOF
+chmod 600 "$HOME/.config/intruvia/release.env"
+```
+
+The equivalent flags are `--github-token`, `--mastodon-instance`, `--mastodon-token`, `--mastodon-visibility`, and
+`--mastodon-text-file`; `--config-file FILE` selects the config file. For example, the command
+`scripts/release.sh --mastodon-visibility public` overrides only visibility. Token values passed as flags can be visible
+in process arguments and shell history; prefer the protected file or environment when that exposure is not acceptable.
+The script does not print token values and does not pass the Mastodon token as a `curl` argument.
+
+Before running a release, set `MASTODON_INSTANCE` as the HTTPS origin (no path, query or fragment), provide
+`MASTODON_ACCESS_TOKEN`, and set `MASTODON_TEXT_FILE` to a reviewed UTF-8 text file containing 1–500 characters. The
+script validates and captures the text before displaying it, so changes to the file after approval do not change the
+post. If supplying the token through the environment instead of the protected file, read it without putting it in shell
+history or command arguments. Do not enable shell tracing while running the release script or while credentials are in
+scope; tracing can expose sourced file assignments and exported values:
 
 ```bash
 export MASTODON_INSTANCE=https://mastodon.example
@@ -51,6 +91,8 @@ read -r -s -p 'Mastodon access token: ' MASTODON_ACCESS_TOKEN
 printf '\n'
 export MASTODON_ACCESS_TOKEN
 ```
+
+## Version selection and run
 
 From the repository root, run:
 
@@ -79,7 +121,8 @@ After a successful release, the next development version is the following patch 
 
 Before editing the POMs, the script prints the selected build mode and release plan. It includes the proposed Maven
 version,
-`vVERSION` tag, Docker tags, GitHub assets, next `-SNAPSHOT`, Mastodon destination, and captured announcement.
+`vVERSION` tag, Docker tags, GitHub assets, next `-SNAPSHOT`, Mastodon destination and visibility, and captured
+announcement.
 
 For version `1.5.0`, the image tags are `1`, `1.5`, `1.5.0`, and `latest`. After reviewing the plan and confirming that
 release gates have passed, press Enter to approve (`[Y/n]`); `y` or `yes` also approves.
@@ -102,7 +145,8 @@ and Docker availability. It then:
    release notes and attaches the tarball and checksum. It verifies both asset names are listed.
 5. Changes all five POMs to the next patch `-SNAPSHOT` version, commits that development version and pushes the branch
    without force.
-6. Posts the exact reviewed Mastodon announcement once to the configured instance as the final action.
+6. Posts the exact reviewed Mastodon announcement once to the configured instance with the selected visibility as the
+   final action.
 
 The script does not publish Maven artifacts. GitHub's automatic source archives are in addition to the explicitly
 attached administrator bundle and checksum. A checksum detects accidental transfer damage; it is not a signature and

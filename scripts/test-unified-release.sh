@@ -13,6 +13,13 @@ release_confirmation=
 release_confirmation_eof=false
 mastodon_instance=https://mastodon.example
 mastodon_token=test-token-value
+mastodon_visibility=
+expected_mastodon_visibility=public
+github_token=
+expected_gh_token=
+github_cli_token=
+test_extra_secrets=()
+release_test_unset_config_env=false
 expected_mastodon_text='Intruvia release review — ready: quote "ok" & track it.'
 mastodon_text_file="$work/mastodon.txt"
 bin="$work/bin"
@@ -62,7 +69,13 @@ cat > "$bin/gh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 case "${1:-} ${2:-}" in
-	'auth status') exit 0 ;;
+	'auth status')
+		[[ ${GH_TOKEN:-} == "${RELEASE_TEST_EXPECTED_GH_TOKEN:-}" ]] || exit 56
+		if [[ -n ${GH_TOKEN:-} ]]; then
+			[[ " $* " != *"$GH_TOKEN"* ]] || exit 57
+		fi
+		exit 0
+		;;
 	'repo view') printf '%s\n' "$RELEASE_TEST_GITHUB_REPOSITORY" ;;
 	'api --paginate') printf '%s\n' "${RELEASE_TEST_EXISTING_RELEASES:-}" ;;
 	'release create')
@@ -89,8 +102,11 @@ cat > "$bin/curl" <<'EOF'
 set -euo pipefail
 arguments=$*
 [[ $arguments == *'--config -'* ]] || exit 50
-[[ $arguments == *'https://mastodon.example/api/v1/statuses'* ]] || exit 51
+[[ $arguments == *"${RELEASE_TEST_EXPECTED_MASTODON_INSTANCE%/}/api/v1/statuses"* ]] || exit 51
 [[ $arguments != *"$MASTODON_ACCESS_TOKEN"* ]] || exit 52
+if [[ -n ${GH_TOKEN:-} ]]; then
+	[[ $arguments != *"$GH_TOKEN"* ]] || exit 60
+fi
 status_found=false
 for argument in "$@"; do
 	case $argument in
@@ -101,6 +117,16 @@ for argument in "$@"; do
 	esac
 done
 [[ $status_found == true ]] || exit 54
+visibility_found=false
+for argument in "$@"; do
+	case $argument in
+		visibility=*)
+			[[ ${argument#visibility=} == "$RELEASE_TEST_EXPECTED_MASTODON_VISIBILITY" ]] || exit 58
+			visibility_found=true
+			;;
+	esac
+done
+[[ $visibility_found == true ]] || exit 59
 configuration=
 while IFS= read -r line; do
 	configuration+="$line"$'\n'
@@ -255,6 +281,7 @@ EOF
 invoke_release() (
 	cd "$project"
 	export PATH="$bin:$PATH"
+	export HOME="$case_root/home"
 	export RELEASE_TEST_LOG="$log"
 	export RELEASE_TEST_REAL_GIT="$real_git"
 	export RELEASE_TEST_REMOTE_URL="$remote_url"
@@ -265,11 +292,33 @@ invoke_release() (
 	export RELEASE_TEST_IMAGE_EXISTS="${image_exists:-}"
 	export RELEASE_TEST_EXISTING_RELEASES="${existing_releases:-}"
 	export RELEASE_TEST_EXPECTED_MASTODON_TEXT="$expected_mastodon_text"
+	export RELEASE_TEST_EXPECTED_MASTODON_VISIBILITY="$expected_mastodon_visibility"
+	export RELEASE_TEST_EXPECTED_MASTODON_INSTANCE="$mastodon_instance"
+	export RELEASE_TEST_EXPECTED_GH_TOKEN="${expected_gh_token:-}"
 	export RELEASE_TEST_MASTODON_TEXT_FILE="$work/mastodon.txt"
 	export RELEASE_TEST_MUTATE_MASTODON_TEXT="${mutate_mastodon_text:-}"
-	export MASTODON_INSTANCE="$mastodon_instance"
-	export MASTODON_ACCESS_TOKEN="$mastodon_token"
-	export MASTODON_TEXT_FILE="$mastodon_text_file"
+	if [[ $release_test_unset_config_env == true ]]; then
+		unset GITHUB_TOKEN GH_TOKEN MASTODON_INSTANCE MASTODON_ACCESS_TOKEN MASTODON_VISIBILITY MASTODON_TEXT_FILE
+	else
+		export MASTODON_INSTANCE="$mastodon_instance"
+		export MASTODON_ACCESS_TOKEN="$mastodon_token"
+		export MASTODON_TEXT_FILE="$mastodon_text_file"
+		if [[ -n $github_token ]]; then
+			export GITHUB_TOKEN="$github_token"
+		else
+			unset GITHUB_TOKEN
+		fi
+		if [[ -n $mastodon_visibility ]]; then
+			export MASTODON_VISIBILITY="$mastodon_visibility"
+		else
+			unset MASTODON_VISIBILITY
+		fi
+		if [[ -n $github_cli_token ]]; then
+			export GH_TOKEN="$github_cli_token"
+		else
+			unset GH_TOKEN
+		fi
+	fi
  if [[ $release_confirmation_eof == true ]]; then
 		printf '%s\n' "$release_type" | "$project/scripts/release.sh" "${release_options[@]}"
 	else
@@ -355,6 +404,11 @@ assert_success() {
 		fail 'release plan did not describe the Mastodon announcement destination'
 	[[ $(<"$output") == *"$expected_mastodon_text"* ]] ||
 		fail 'release plan did not display the exact reviewed Mastodon text'
+	[[ $(<"$output") == *"Mastodon visibility: $expected_mastodon_visibility"* ]] ||
+		fail 'release plan did not display the Mastodon visibility'
+	for secret in "$mastodon_token" "$expected_gh_token" "$github_token" "${test_extra_secrets[@]}"; do
+		[[ -z $secret || $(<"$output") != *"$secret"* ]] || fail 'release output disclosed a configured token'
+	done
 	printf '%s\n' \
 		"$build_step" \
 		"image-build repo.strolch.li/intruvia:$release_version" \
@@ -385,6 +439,120 @@ release_confirmation=yes
 setup_project major 1.2.3
 assert_success 2.0.0 2.0.1-SNAPSHOT v2.0.0
 release_confirmation=
+
+release_type=patch
+expected_release=1.2.4
+expected_tag=v1.2.4
+release_test_unset_config_env=true
+expected_gh_token=file-github-secret
+mastodon_instance=https://file-only.example
+mastodon_token=file-mastodon-secret
+expected_mastodon_visibility=unlisted
+setup_project file-only-config 1.2.3
+mkdir -p "$case_root/home/.config/intruvia"
+printf 'GITHUB_TOKEN=%q\nMASTODON_INSTANCE=%q\nMASTODON_ACCESS_TOKEN=%q\nMASTODON_VISIBILITY=%q\nMASTODON_TEXT_FILE=%q\n' \
+	"$expected_gh_token" "$mastodon_instance" "$mastodon_token" "$expected_mastodon_visibility" "$mastodon_text_file" \
+	> "$case_root/home/.config/intruvia/release.env"
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+release_test_unset_config_env=false
+expected_gh_token=
+mastodon_instance=https://mastodon.example
+mastodon_token=test-token-value
+expected_mastodon_visibility=public
+
+release_type=patch
+expected_release=1.2.4
+expected_tag=v1.2.4
+release_test_unset_config_env=true
+expected_gh_token=explicit-file-github-secret
+mastodon_instance=https://explicit-file.example
+mastodon_token=explicit-file-mastodon-secret
+expected_mastodon_visibility=private
+setup_project explicit-file-only-config 1.2.3
+printf 'GITHUB_TOKEN=%q\nMASTODON_INSTANCE=%q\nMASTODON_ACCESS_TOKEN=%q\nMASTODON_VISIBILITY=%q\nMASTODON_TEXT_FILE=%q\n' \
+	"$expected_gh_token" "$mastodon_instance" "$mastodon_token" "$expected_mastodon_visibility" "$mastodon_text_file" \
+	> "$case_root/explicit-release.env"
+release_options=(--config-file "$case_root/explicit-release.env")
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+release_options=()
+release_test_unset_config_env=false
+expected_gh_token=
+mastodon_instance=https://mastodon.example
+mastodon_token=test-token-value
+expected_mastodon_visibility=public
+
+release_type=patch
+expected_release=1.2.4
+expected_tag=v1.2.4
+setup_project environment-config-precedence 1.2.3
+mkdir -p "$case_root/home/.config/intruvia"
+printf 'GITHUB_TOKEN=%q\nMASTODON_INSTANCE=%q\nMASTODON_ACCESS_TOKEN=%q\nMASTODON_VISIBILITY=%q\n' \
+	'file-github-secret' 'https://file.example' 'file-mastodon-secret' 'private' \
+	> "$case_root/home/.config/intruvia/release.env"
+printf '%s\n' 'config file announcement must lose to the environment' > "$case_root/config-mastodon.txt"
+printf 'MASTODON_TEXT_FILE=%q\n' "$case_root/config-mastodon.txt" \
+	>> "$case_root/home/.config/intruvia/release.env"
+github_token=environment-github-secret
+expected_gh_token=$github_token
+mastodon_instance=https://environment.example
+mastodon_token=environment-mastodon-secret
+mastodon_visibility=private
+expected_mastodon_visibility=private
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+github_token=
+expected_gh_token=
+mastodon_instance=https://mastodon.example
+mastodon_token=test-token-value
+mastodon_visibility=
+expected_mastodon_visibility=public
+
+release_type=patch
+expected_release=1.2.4
+expected_tag=v1.2.4
+setup_project flag-config-precedence 1.2.3
+printf '%s\n' 'default file announcement must lose to the flag' > "$case_root/default-config-mastodon.txt"
+printf '%s\n' 'explicit file announcement must lose to the flag' > "$case_root/explicit-config-mastodon.txt"
+printf '%s\n' 'environment announcement must lose to the flag' > "$case_root/environment-mastodon.txt"
+mastodon_text_file="$case_root/environment-mastodon.txt"
+mkdir -p "$case_root/home/.config/intruvia"
+printf 'GITHUB_TOKEN=%q\nMASTODON_INSTANCE=%q\nMASTODON_ACCESS_TOKEN=%q\nMASTODON_VISIBILITY=%q\n' \
+	'file-github-secret' 'https://file.example' 'file-mastodon-secret' 'public' \
+	> "$case_root/home/.config/intruvia/release.env"
+printf 'MASTODON_TEXT_FILE=%q\n' "$case_root/default-config-mastodon.txt" \
+	>> "$case_root/home/.config/intruvia/release.env"
+printf 'GITHUB_TOKEN=%q\nMASTODON_INSTANCE=%q\nMASTODON_ACCESS_TOKEN=%q\nMASTODON_VISIBILITY=%q\n' \
+	'explicit-file-github-secret' 'https://explicit-file.example' 'explicit-file-mastodon-secret' 'private' \
+	> "$case_root/explicit-release.env"
+printf 'MASTODON_TEXT_FILE=%q\n' "$case_root/explicit-config-mastodon.txt" >> "$case_root/explicit-release.env"
+github_token=environment-github-secret
+mastodon_instance=https://environment.example
+mastodon_token=environment-mastodon-secret
+mastodon_visibility=unlisted
+release_options=(--config-file "$case_root/explicit-release.env" --github-token flag-github-secret \
+	--mastodon-instance https://flag.example --mastodon-token flag-mastodon-secret --mastodon-visibility direct \
+	--mastodon-text-file "$work/mastodon.txt")
+expected_gh_token=flag-github-secret
+mastodon_instance=https://flag.example
+mastodon_token=flag-mastodon-secret
+expected_mastodon_visibility=direct
+test_extra_secrets=(file-github-secret file-mastodon-secret explicit-file-github-secret explicit-file-mastodon-secret)
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+release_options=()
+github_token=
+expected_gh_token=
+test_extra_secrets=()
+mastodon_text_file="$work/mastodon.txt"
+mastodon_instance=https://mastodon.example
+mastodon_token=test-token-value
+mastodon_visibility=
+expected_mastodon_visibility=public
+
+setup_project existing-gh-token 1.2.3
+github_cli_token=existing-gh-token-secret
+expected_gh_token=$github_cli_token
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+github_cli_token=
+expected_gh_token=
 
 release_type=patch
 expected_release=1.2.4
@@ -486,6 +654,24 @@ setup_project missing-mastodon-token 1.2.3
 mastodon_token=
 assert_mastodon_preflight_failure 'MASTODON_ACCESS_TOKEN is not set'
 mastodon_token=test-token-value
+
+setup_project invalid-mastodon-visibility 1.2.3
+mastodon_visibility=followers
+assert_mastodon_preflight_failure 'MASTODON_VISIBILITY must be one of'
+mastodon_visibility=
+
+setup_project missing-explicit-config 1.2.3
+release_options=(--config-file "$case_root/missing-release.env")
+expect_failure 'Release environment file does not exist'
+assert_release_unchanged 1.2.3 v1.2.4
+release_options=(--with-tests)
+
+setup_project malformed-explicit-config 1.2.3
+printf 'this is not valid shell syntax !!!\n' > "$case_root/malformed-release.env"
+release_options=(--config-file "$case_root/malformed-release.env")
+expect_failure 'Unable to load release environment file'
+assert_release_unchanged 1.2.3 v1.2.4
+release_options=(--with-tests)
 
 setup_project unsafe-mastodon-token 1.2.3
 mastodon_token=$'test-token\nvalue'

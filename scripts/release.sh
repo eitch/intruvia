@@ -6,6 +6,18 @@ export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 completed_steps=()
 with_tests=false
+config_file_set=false
+config_file_option=
+cli_github_token_set=false
+cli_github_token=
+cli_mastodon_instance_set=false
+cli_mastodon_instance=
+cli_mastodon_token_set=false
+cli_mastodon_token=
+cli_mastodon_visibility_set=false
+cli_mastodon_visibility=
+cli_mastodon_text_file_set=false
+cli_mastodon_text_file=
 
 fail() {
 	printf 'ERROR: %s\n' "$1" >&2
@@ -23,7 +35,8 @@ fail() {
 
 post_mastodon() {
 	python3 - <<'PY' | curl --config - --fail --silent --show-error --output /dev/null \
-		--data-urlencode "status=$mastodon_text" "$mastodon_endpoint"
+		--data-urlencode "status=$mastodon_text" --data-urlencode "visibility=$mastodon_visibility" \
+		"$mastodon_endpoint"
 import os
 import sys
 
@@ -35,11 +48,121 @@ sys.stdout.write('header = "Authorization: Bearer ' + escaped + '"\n')
 PY
 }
 
-if (($# == 1)) && [[ $1 == --with-tests ]]; then
-	with_tests=true
-elif (($# != 0)); then
-	printf 'Usage: %s [--with-tests]\n' "$0" >&2
-	exit 2
+usage() {
+	printf 'Usage: %s [--with-tests] [--config-file FILE] [--github-token TOKEN] [--mastodon-instance HTTPS_URL]\n' "$0" >&2
+	printf '\t[--mastodon-token TOKEN] [--mastodon-visibility public|unlisted|private|direct] [--mastodon-text-file FILE]\n' >&2
+}
+
+while (($#)); do
+	case $1 in
+		--with-tests)
+			with_tests=true
+			shift
+			;;
+		--config-file|--github-token|--mastodon-instance|--mastodon-token|--mastodon-visibility|--mastodon-text-file)
+			if (($# < 2)) || [[ -z $2 ]]; then
+				usage
+				exit 2
+			fi
+			option=$1
+			value=$2
+			case $option in
+				--config-file)
+					config_file_set=true
+					config_file_option=$value
+					;;
+				--github-token)
+					cli_github_token_set=true
+					cli_github_token=$value
+					;;
+				--mastodon-instance)
+					cli_mastodon_instance_set=true
+					cli_mastodon_instance=$value
+					;;
+				--mastodon-token)
+					cli_mastodon_token_set=true
+					cli_mastodon_token=$value
+					;;
+				--mastodon-visibility)
+					cli_mastodon_visibility_set=true
+					cli_mastodon_visibility=$value
+					;;
+				--mastodon-text-file)
+					cli_mastodon_text_file_set=true
+					cli_mastodon_text_file=$value
+					;;
+			esac
+			shift 2
+			;;
+		*)
+			usage
+			exit 2
+			;;
+	esac
+done
+
+initial_github_token_set=${GITHUB_TOKEN+x}
+initial_github_token=${GITHUB_TOKEN-}
+initial_gh_token_set=${GH_TOKEN+x}
+initial_gh_token=${GH_TOKEN-}
+initial_mastodon_instance_set=${MASTODON_INSTANCE+x}
+initial_mastodon_instance=${MASTODON_INSTANCE-}
+initial_mastodon_token_set=${MASTODON_ACCESS_TOKEN+x}
+initial_mastodon_token=${MASTODON_ACCESS_TOKEN-}
+initial_mastodon_visibility_set=${MASTODON_VISIBILITY+x}
+initial_mastodon_visibility=${MASTODON_VISIBILITY-}
+initial_mastodon_text_file_set=${MASTODON_TEXT_FILE+x}
+initial_mastodon_text_file=${MASTODON_TEXT_FILE-}
+
+default_config_file=
+if [[ -n ${HOME:-} ]]; then
+	default_config_file="$HOME/.config/intruvia/release.env"
+fi
+if [[ $config_file_set == true ]]; then
+	release_env_file=$config_file_option
+else
+	release_env_file=$default_config_file
+fi
+
+load_release_env=false
+if [[ $config_file_set == true ]]; then
+	[[ -e $release_env_file || -L $release_env_file ]] || fail "Release environment file does not exist: $release_env_file"
+	[[ -f $release_env_file && -r $release_env_file ]] ||
+		fail "Release environment file is not a readable regular file: $release_env_file"
+	load_release_env=true
+elif [[ -n $release_env_file && ( -e $release_env_file || -L $release_env_file ) ]]; then
+	[[ -f $release_env_file && -r $release_env_file ]] ||
+		fail "Release environment file is not a readable regular file: $release_env_file"
+	load_release_env=true
+fi
+
+if [[ $load_release_env == true ]]; then
+	set -a
+	if ! source "$release_env_file"; then
+		set +a
+		fail "Unable to load release environment file: $release_env_file"
+	fi
+	set +a
+fi
+
+if [[ $initial_github_token_set == x ]]; then export GITHUB_TOKEN=$initial_github_token; fi
+if [[ $initial_gh_token_set == x ]]; then export GH_TOKEN=$initial_gh_token; fi
+if [[ $initial_mastodon_instance_set == x ]]; then export MASTODON_INSTANCE=$initial_mastodon_instance; fi
+if [[ $initial_mastodon_token_set == x ]]; then export MASTODON_ACCESS_TOKEN=$initial_mastodon_token; fi
+if [[ $initial_mastodon_visibility_set == x ]]; then export MASTODON_VISIBILITY=$initial_mastodon_visibility; fi
+if [[ $initial_mastodon_text_file_set == x ]]; then export MASTODON_TEXT_FILE=$initial_mastodon_text_file; fi
+
+if [[ $cli_github_token_set == true ]]; then export GITHUB_TOKEN=$cli_github_token; fi
+if [[ $cli_mastodon_instance_set == true ]]; then export MASTODON_INSTANCE=$cli_mastodon_instance; fi
+if [[ $cli_mastodon_token_set == true ]]; then export MASTODON_ACCESS_TOKEN=$cli_mastodon_token; fi
+if [[ $cli_mastodon_visibility_set == true ]]; then export MASTODON_VISIBILITY=$cli_mastodon_visibility; fi
+if [[ $cli_mastodon_text_file_set == true ]]; then export MASTODON_TEXT_FILE=$cli_mastodon_text_file; fi
+
+if [[ -n ${GITHUB_TOKEN:-} ]]; then
+	export GH_TOKEN=$GITHUB_TOKEN
+fi
+if [[ -z ${MASTODON_VISIBILITY+x} ]]; then
+	export MASTODON_VISIBILITY=public
 fi
 
 for tool in git python3 gh docker mvn java sha256sum curl; do
@@ -117,9 +240,14 @@ checksum_path="$output_directory/$checksum_name"
 
 mastodon_instance=${MASTODON_INSTANCE:-}
 mastodon_text_file=${MASTODON_TEXT_FILE:-}
+mastodon_visibility=${MASTODON_VISIBILITY-}
 [[ -n $mastodon_instance ]] || fail 'MASTODON_INSTANCE is not set'
 [[ -n $mastodon_text_file ]] || fail 'MASTODON_TEXT_FILE is not set'
 [[ -n ${MASTODON_ACCESS_TOKEN:-} ]] || fail 'MASTODON_ACCESS_TOKEN is not set'
+case $mastodon_visibility in
+	public|unlisted|private|direct) ;;
+	*) fail 'MASTODON_VISIBILITY must be one of public, unlisted, private, or direct' ;;
+esac
 [[ -f $mastodon_text_file && -r $mastodon_text_file && -s $mastodon_text_file ]] ||
 	fail 'Mastodon announcement file is missing, unreadable, or empty'
 if ! mastodon_text=$(python3 - "$mastodon_text_file" "$mastodon_instance" <<'PY'
@@ -191,11 +319,11 @@ if [[ $with_tests == true ]]; then
 else
 	release_build_mode='clean package -DskipTests (tests skipped)'
 fi
-printf '\nRelease plan:\n  Version: %s -> %s\n  Git tag: %s\n  Docker tags: %s\n  GitHub assets: %s and %s\n  Maven build: %s\n  Next Maven version: %s\n  Mastodon instance: %s\n  Mastodon announcement (trimmed UTF-8 text):\n%s\n  Actions:\n    1. Set all five reactor POMs to %s and run the selected Maven build.\n    2. Build the versioned Docker image and administrator bundle.\n    3. Commit release versions, create annotated tag %s, and push the release branch and tag.\n    4. Push Docker image tags: %s.\n    5. Create GitHub release %s with %s and its checksum.\n    6. Commit and push the next development version %s.\n    7. Post the reviewed Mastodon announcement once to %s.\n' \
+printf '\nRelease plan:\n  Version: %s -> %s\n  Git tag: %s\n  Docker tags: %s\n  GitHub assets: %s and %s\n  Maven build: %s\n  Next Maven version: %s\n  Mastodon instance: %s\n  Mastodon visibility: %s\n  Mastodon announcement (trimmed UTF-8 text):\n%s\n  Actions:\n    1. Set all five reactor POMs to %s and run the selected Maven build.\n    2. Build the versioned Docker image and administrator bundle.\n    3. Commit release versions, create annotated tag %s, and push the release branch and tag.\n    4. Push Docker image tags: %s.\n    5. Create GitHub release %s with %s and its checksum.\n    6. Commit and push the next development version %s.\n    7. Post the reviewed Mastodon announcement once to %s (visibility: %s).\n' \
 	"$current_version" "$release_version" "$tag" "$image_tag_list" "$archive_name" "$checksum_name" \
-	"$release_build_mode" "$next_snapshot_version" "$mastodon_instance" "$mastodon_text" \
+	"$release_build_mode" "$next_snapshot_version" "$mastodon_instance" "$mastodon_visibility" "$mastodon_text" \
 	"$release_version" "$tag" "$image_tag_list" "$tag" "$archive_name" "$next_snapshot_version" \
-	"$mastodon_instance"
+	"$mastodon_instance" "$mastodon_visibility"
 if ! read -r -p 'Confirm the release gates passed and proceed? [Y/n] ' release_confirmation; then
 	fail 'Release confirmation was not provided'
 fi
