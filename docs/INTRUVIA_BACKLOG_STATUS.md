@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-04 · Generated verification outputs removed after production deployment
+Updated: 2026-12-05 · Generated verification outputs removed after production deployment
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **50 / 50**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **51 / 51**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -85,8 +85,37 @@ summary counts, current/next task and update date whenever status changes.
 | 048  | Search retained events by machine                                              | 043, 047           | DONE   | Authenticated exact `source.instanceId` search uses fixed-head pagination and expiry semantics; machine actions navigate from the event stream, Dashboard and administration. PostgreSQL integration, web tests, syntax, IDE build and whitespace checks passed; no browser E2E. See execution log.                                                                                                                                                                                                                                                                                                                     |
 | 049  | Add location to machine event search and omit received time from search tables | 046, 048           | DONE   | Machine rows include safe per-event location with unavailable fallback; both IP and machine tables omit Received while IP overview reference GeoIP remains. Focused/full web tests, syntax, whitespace and ledger checks passed; no browser E2E. See execution log.                                                                                                                                                                                                                                                                                                                                                     |
 | 050  | Simplify README prose and audit documentation paragraphs                       | None               | DONE   | Simplified README sections and split dense prose in project guides. Audited 18 tracked Markdown files: 646 prose paragraphs, none over three sentences; structured list continuations and historical log entries preserved. 133 local links/heading anchors resolve; 12 external links skipped. IDE build and `git diff --check` passed; no browser verification (documentation-only). See execution log.                                                                                                                                                                                                               |
+| 051  | Separate advanced deployment guidance                                         | None               | DONE   | Concise Compose first-start guide, preserved advanced reference, retargeted links, and packaged both guides. Markdown link/anchor audit, shell syntax, tarball regression, and whitespace checks passed; stale runtime-template baselines refreshed from unchanged tracked files. See execution log.                                                                                                                                                                                                                                                                                                  |
 
 ## Execution log
+
+### 2026-12-05 — task 051 completed
+
+- Junie: `docs/DEPLOYMENT.md` now covers the straightforward Compose first start and Fail2ban onboarding; detailed
+  operational guidance is preserved in `docs/ADVANCED_DEPLOYMENT.md`. Inbound links were retargeted, source-only
+  references in the advanced guide are identified, and the release bundle includes both guides.
+- Packaging integrity: the first two `bash scripts/test-deployment-tarball.sh` attempts stopped at existing stale
+  template hashes (`StrolchConfiguration.xml`: expected
+  `cbe0c4ae846372998b838251699c3f46600c5bc57e12e867a08fa141be06a4e5`, tracked
+  `392212b1229866f11e91dc9e637b045382c1aee59da21b6a217e0a840b66e020`; `PrivilegeConfig.xml.example`: expected
+  `e7a5e7bed622b06ff8165cc9150b0fd122f45e11b3d8489d3a4cacbcf35b4549`, tracked
+  `72cfa0dd65530171272f17bfbfc3c438d06078ad1281e54615b5cb945fadf9c2`). Both tracked templates were unchanged from
+  `HEAD`; the reviewed exact-byte baselines were refreshed. The final `bash scripts/test-deployment-tarball.sh` passed,
+  including archive allowlist, checksum, permission, content-comparison and secret-exclusion assertions.
+- Checks: selected SDKMAN Java 25.0.5.0+8-tem and Maven 3.10.2; `java -version` and `mvn -version` passed. Local
+  Markdown link/anchor audit passed for 10 documents; `bash -n scripts/build-deployment-tarball.sh
+  scripts/test-deployment-tarball.sh` and `git diff --check` passed.
+- No Maven application build or runtime deployment was run; this was a documentation and deployment-bundle change.
+- Junie: task 051 marked DONE. Counts: DONE 51 / 51, TODO 0, IN_PROGRESS 0, BLOCKED 0; current task none, next task none.
+
+### 2026-12-05 — task 051 started
+
+- Junie: task 051 set to IN_PROGRESS. Counts: DONE 50 / 51, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 051, next
+  task none.
+- Scope: keep `docs/DEPLOYMENT.md` focused on a straightforward Compose first start and move detailed operations to
+  `docs/ADVANCED_DEPLOYMENT.md`. Preserve procedures and safety guidance, retarget inbound links, include the advanced
+  guide in the release bundle, and verify its archive allowlist.
+- Verification: pending.
 
 ### 2026-12-04 — task 050 started
 

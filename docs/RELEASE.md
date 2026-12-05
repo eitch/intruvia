@@ -1,6 +1,7 @@
 # Intruvia release procedure
 
-This guide is for release owners. Administrators should use the [installation and recovery guide](DEPLOYMENT.md).
+This guide is for release owners. Administrators should use the [deployment guide](DEPLOYMENT.md) for a new Compose
+installation and the [advanced deployment guide](ADVANCED_DEPLOYMENT.md) for operations and recovery.
 
 Run `scripts/release.sh` for the recommended release. By default, it assembles the application with Maven tests skipped;
 `--with-tests` opts into PostgreSQL-backed verification.

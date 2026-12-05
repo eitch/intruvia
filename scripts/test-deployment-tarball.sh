@@ -32,6 +32,7 @@ printf '%s\n' \
 	'./db/' \
 	'./db/init.sh' \
 	'./docs/' \
+	'./docs/ADVANCED_DEPLOYMENT.md' \
 	'./docs/DEPLOYMENT.md' \
 	'./docs/RELEASE.md' \
 	'./docs/deployment/' \
@@ -99,6 +100,7 @@ compare_file LICENSE LICENSE
 compare_file intruvia-app/src/main/runtime/LICENSE-Strolch LICENSE-Strolch
 compare_file README.md README.md
 compare_file docs/DEPLOYMENT.md docs/DEPLOYMENT.md
+compare_file docs/ADVANCED_DEPLOYMENT.md docs/ADVANCED_DEPLOYMENT.md
 compare_file docs/RELEASE.md docs/RELEASE.md
 compare_file docs/deployment/compose-initialization-recovery.md docs/deployment/compose-initialization-recovery.md
 for file in StrolchConfiguration.xml PrivilegeConfig.xml.example PrivilegeRoles.xml.example PrivilegeUsers.xml.example \
@@ -152,7 +154,7 @@ printf '%s\n' '<project xmlns="http://maven.apache.org/POM/4.0.0"><version>2.4.6
 cp -p "$root/deployment/compose.yaml" "$root/deployment/Caddyfile" "$root/deployment/.env.example" "$fixture/deployment/"
 cp -p "$root/deployment/db/init.sh" "$fixture/deployment/db/"
 cp -p "$root/LICENSE" "$root/README.md" "$fixture/"
-cp -p "$root/docs/DEPLOYMENT.md" "$root/docs/RELEASE.md" "$fixture/docs/"
+cp -p "$root/docs/DEPLOYMENT.md" "$root/docs/ADVANCED_DEPLOYMENT.md" "$root/docs/RELEASE.md" "$fixture/docs/"
 cp -p "$root/docs/deployment/compose-initialization-recovery.md" "$fixture/docs/deployment/"
 cp -p "$root/intruvia-app/src/main/runtime/LICENSE-Strolch" "$fixture/intruvia-app/src/main/runtime/"
 for file in StrolchConfiguration.xml PrivilegeConfig.xml.example PrivilegeRoles.xml.example PrivilegeUsers.xml.example \
@@ -168,6 +170,8 @@ default_archive=$fixture/target/deployment-release/intruvia-deployment-2.4.6-tes
 default_checksum=$default_archive.sha256
 [[ -f $default_archive && -f $default_checksum ]] || fail 'no-argument defaults did not create the POM-versioned bundle'
 (cd "$(dirname "$default_archive")" && sha256sum -c "$(basename "$default_checksum")")
+tar -xOzf "$default_archive" ./docs/ADVANCED_DEPLOYMENT.md | cmp - "$root/docs/ADVANCED_DEPLOYMENT.md" ||
+	fail 'fixture archive changed the advanced deployment guide'
 tar -xOzf "$default_archive" ./.env > "$work/default-env"
 grep -Fx 'INTRUVIA_IMAGE=repo.strolch.li/intruvia:2.4.6-test' "$work/default-env" > /dev/null ||
 	fail 'default image reference does not use the project repository and POM version'

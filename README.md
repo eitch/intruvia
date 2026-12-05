@@ -109,8 +109,9 @@ status from Administration. The GeoIP tab reports database availability, freshne
 Intruvia can send Gotify-compatible JSON notifications to an HTTP(S) endpoint. Configure per-event notifications,
 recurring summaries (hourly through every 30 days), or both in the **Alerts** tab; no file edit or restart is required.
 
-Alerting is disabled by default, and event ingestion continues if a destination is unavailable. See
-the [deployment guide](docs/DEPLOYMENT.md#optional-http-alerting) for credentials, retry semantics, and delivery limits.
+Alerting is disabled by default, and event ingestion continues if a destination is unavailable. See the
+[advanced deployment guide](docs/ADVANCED_DEPLOYMENT.md#optional-http-alerting) for credentials, retry semantics, and
+delivery limits.
 
 Event notifications and map details include CrowdSec Threat Intelligence and Shodan links for valid IP addresses. Links
 make no background requests, but clicking one discloses the IP to that provider. Gotify event notifications use
@@ -129,9 +130,9 @@ Markdown; other JSON consumers may display it literally.
 
 ## Get started
 
-Follow the [deployment guide](docs/DEPLOYMENT.md) to download and start the release bundle with Compose.
-The deployment guide covers non-root application UID/GID settings and the backed-up ownership migration required to
-change identity after initialization.
+Follow the [deployment guide](docs/DEPLOYMENT.md) to download and start the release bundle with Compose. The
+[advanced deployment guide](docs/ADVANCED_DEPLOYMENT.md) covers non-root application UID/GID settings and the backed-up
+ownership migration required to change identity after initialization.
 
 After the first administrator login, open the account menu and choose **Administration**. In the **Machines** tab,
 create a machine with a stable ID and issue its one-time `event:ingest` token; the ID defaults the username and instance

@@ -3,14 +3,16 @@
 This document collects contributor-focused build, verification, and implementation notes. For a product overview, see
 the [root README](../README.md); for the system overview, see the [architecture guide](./ARCHITECTURE.md).
 
-For deployment and recovery, see the [deployment guide](./DEPLOYMENT.md). The [implementation
+For a new Compose installation, see the [deployment guide](./DEPLOYMENT.md); for advanced operations and recovery, see
+the [advanced deployment guide](./ADVANCED_DEPLOYMENT.md). The [implementation
 specification](./INTRUVIA_SPECIFICATION.md), [backlog](./INTRUVIA_BACKLOG.md), and [status
 ledger](./INTRUVIA_BACKLOG_STATUS.md) track requirements and progress.
 
 ## Deployment
 
-Follow the [deployment and recovery guide](./DEPLOYMENT.md) for Compose or standalone deployment, credentials, backups,
-and recovery. The [release procedure](./RELEASE.md) describes how to prepare an image, administrator bundle, Git tag,
+Follow the [advanced deployment and recovery guide](./ADVANCED_DEPLOYMENT.md) for detailed Compose or standalone
+deployment, credentials, backups, and recovery. The [deployment guide](./DEPLOYMENT.md) covers a new Compose
+installation. The [release procedure](./RELEASE.md) describes how to prepare an image, administrator bundle, Git tag,
 and
 GitHub release.
 
@@ -83,7 +85,7 @@ The retry checks the blocker again and preserves previous failure evidence.
 Use Java 25 and Maven from the repository root. For build, release and local run
 instructions, see the [release procedure](./RELEASE.md).
 For standalone deployment and runtime provisioning, see the
-[administrator guide](./DEPLOYMENT.md#standalone-deployment-advanced).
+[advanced deployment guide](./ADVANCED_DEPLOYMENT.md#standalone-deployment-advanced).
 
 Run the PostgreSQL-backed verification with:
 
@@ -114,7 +116,7 @@ with CREATEDB and run `mvn -B clean verify`.
 Never point tests at production. No browser/Node build is required.
 
 `mvn verify` and the application-level tests do not install or configure a persistent
-runtime. Follow the [administrator guide](./DEPLOYMENT.md) for runtime setup and
+runtime. Follow the [deployment guide](./DEPLOYMENT.md) for a new Compose runtime and
 first start.
 
 ## Event contracts (v1)
@@ -140,7 +142,7 @@ The authenticated Strolch username maps to a stable server identity; callers can
 Revocation, expiry and disabled-user state are checked for cached PATs, without an Intruvia restart. No public
 token-administration endpoint is exposed.
 
-See the [administrator guide](./DEPLOYMENT.md#manage-viewer-users-machines-and-tokens) for provisioning and rotation,
+See the [advanced deployment guide](./ADVANCED_DEPLOYMENT.md#manage-viewer-users-machines-and-tokens) for provisioning and rotation,
 and
 the [architecture guide](./ARCHITECTURE.md#event-flow) for the high-level authentication and ingestion flow.
 
@@ -176,7 +178,7 @@ missing records and lookup failures have distinct statuses.
 Partial locations remain unmapped, and legitimate zero coordinates are preserved. GeoIP is approximate network location,
 not a person's physical location.
 
-See the [administrator guide](./DEPLOYMENT.md#geoip-fail2ban-and-retention) for provisioning and updates, and the
+See the [advanced deployment guide](./ADVANCED_DEPLOYMENT.md#geoip-fail2ban-and-retention) for provisioning and updates, and the
 [architecture guide](./ARCHITECTURE.md#event-flow) for where enrichment occurs in ingestion.
 
 Administrators can inspect the live component snapshot in **Administration → GeoIP** or request
@@ -248,7 +250,7 @@ Viewer sessions require the configured exact origin; missing configuration disab
 explicit loopback development origins.
 
 HTTPS origins receive Secure, HttpOnly, SameSite=Strict cookies restricted to `/api/v1`; no token belongs in browser
-storage. See the [administrator guide](./DEPLOYMENT.md#manage-viewer-users-machines-and-tokens) for user/runtime
+storage. See the [advanced deployment guide](./ADVANCED_DEPLOYMENT.md#manage-viewer-users-machines-and-tokens) for user/runtime
 provisioning and the [architecture guide](./ARCHITECTURE.md#event-flow) for the viewer authentication boundary.
 
 The same-origin client logs in with `POST /api/v1/session`, JSON `{username,password}`, `Content-Type: application/json`
@@ -317,7 +319,7 @@ available capacity.
 
 Ordinary request-rate limits also remain in effect.
 
-Receipt lifetime cannot be less than 30 days. See the [administrator guide](./DEPLOYMENT.md)
+Receipt lifetime cannot be less than 30 days. See the [advanced deployment guide](./ADVANCED_DEPLOYMENT.md)
 for runtime setup, and [retention settings and cleanup behavior](./architecture/event-retention.md).
 Run the full PostgreSQL suite with Java 25 and `scripts/verify-postgresql.sh`.
 
@@ -394,7 +396,7 @@ in the [architecture guide](./ARCHITECTURE.md#runtime-and-modules).
 The distribution includes `integrations/fail2ban/`: a Python 3 standard-library
 HTTPS notification helper and an additive Fail2ban Python action. Only new ban
 callbacks notify; unban/start/stop do not. See the
-[administrator guide](./DEPLOYMENT.md#geoip-fail2ban-and-retention) and
+[advanced deployment guide](./ADVANCED_DEPLOYMENT.md#geoip-fail2ban-and-retention) and
 [integration guide](../integrations/fail2ban/README.md) for installation.
 
 **Delivery is best effort: events can be lost after three attempts within 15 seconds during outages. There is no
@@ -414,8 +416,8 @@ unavailable. Only one readiness probe runs at a time; overlapping probes return 
 
 Monitor with a finite timeout and retry rather than treating one busy probe as a permanent outage.
 
-The diagnostics route requires an account with both the `Viewer` and supplied `Operator` roles. See the [administrator
-guide](./DEPLOYMENT.md#manage-viewer-users-machines-and-tokens) for provisioning. After ordinary cookie login,
+The diagnostics route requires an account with both the `Viewer` and supplied `Operator` roles. See the [advanced
+deployment guide](./ADVANCED_DEPLOYMENT.md#manage-viewer-users-machines-and-tokens) for provisioning. After ordinary cookie login,
 `GET /api/v1/diagnostics` reports process-lifetime ingestion created/duplicate/failure counters, active stream
 connections, slow-consumer disconnects, GeoIP load/build/age and stale/update status, and effective stream bounds.
 
@@ -438,7 +440,7 @@ only.
 Framework/Jersey logging is disabled because it can contain connection or model values. Replacing the logging
 configuration can re-enable sensitive framework logs; review it before use.
 
-See the [administrator guide](./DEPLOYMENT.md) for log and service-manager configuration.
+See the [advanced deployment guide](./ADVANCED_DEPLOYMENT.md) for log and service-manager configuration.
 
 On SIGTERM/Ctrl+C, new API work is rejected, readiness fails, active API calls drain, then the stream, Jetty, Strolch
 jobs, GeoIP readers and persistence close. The administrator guide covers service-manager timeout configuration.
@@ -465,7 +467,7 @@ The test used environment-mode pool defaults of 10 connections, 30,000 ms acquis
 XML-credential runtimes use their XML pool settings; the template's 3,000 ms acquisition budget rejected requests during
 an earlier concurrent burst.
 
-See the [administrator guide](./DEPLOYMENT.md)
+See the [advanced deployment guide](./ADVANCED_DEPLOYMENT.md)
 and [runtime operations reference](./architecture/runtime-configuration.md)
 for current configuration. Detailed generated reports and screenshots were removed after production verification; the
 status ledger retains the historical findings and limitations.

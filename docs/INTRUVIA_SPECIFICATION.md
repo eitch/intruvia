@@ -479,7 +479,8 @@ Persist actionable, secret-safe startup and provisioning diagnostics in the prot
 Docker stdout/stderr retention. Offline privilege operations and application use must serialize access to privilege
 files.
 
-Back up and restore the whole database and matching runtime together. See the [deployment guide](DEPLOYMENT.md).
+Back up and restore the whole database and matching runtime together. See the
+[advanced deployment guide](ADVANCED_DEPLOYMENT.md).
 
 Compose release bundles use only relative bind mounts for persistent state and include the empty protected local
 directories before extraction completes: `state/postgres`, `state/runtime`, `state/app-logs`, `state/caddy-data` and
@@ -575,7 +576,7 @@ lost,
 and no exactly-once or durable offline-delivery guarantee is made.
 
 Preserve the runtime state with the matching database backup. The full operator procedure is in the
-[deployment guide](DEPLOYMENT.md#optional-http-alerting).
+[advanced deployment guide](ADVANCED_DEPLOYMENT.md#optional-http-alerting).
 
 ## 11. Verification and release gate
 

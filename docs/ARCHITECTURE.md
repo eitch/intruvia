@@ -51,7 +51,8 @@ older backup.
 
 Backups must coordinate the complete database with the matching runtime and privilege configuration.
 
-For deployment, backups, and recovery, see the [deployment guide](DEPLOYMENT.md).
+For a first deployment, see the [deployment guide](DEPLOYMENT.md); for backups and recovery, see the
+[advanced deployment guide](ADVANCED_DEPLOYMENT.md).
 Operator references cover [GeoIP database updates](architecture/geoip-database-updates.md),
 [event retention](architecture/event-retention.md), and
 [runtime configuration and operations](architecture/runtime-configuration.md).

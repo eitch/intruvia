@@ -78,6 +78,6 @@ only to the runner's disposable PostgreSQL container.
 ## Other checks
 
 Current deployment and release checks live in [`scripts/`](../../scripts/) and are
-described in the [deployment guide](../DEPLOYMENT.md), [release procedure](../RELEASE.md),
-and [development guide](../DEVELOPMENT.md). Use these current checks for release and
+described in the [deployment guide](../DEPLOYMENT.md), [advanced deployment guide](../ADVANCED_DEPLOYMENT.md),
+[release procedure](../RELEASE.md), and [development guide](../DEVELOPMENT.md). Use these current checks for release and
 deployment validation; the browser suites here focus on application UI regressions.

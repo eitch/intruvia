@@ -157,8 +157,8 @@ for file in StrolchConfiguration.xml PrivilegeConfig.xml.example PrivilegeRoles.
 		ingestion.properties.example; do
 	copy_file "$root/intruvia-app/src/main/runtime/config/$file" "$bundle/runtime-templates/config/$file"
 	case $file in
-		StrolchConfiguration.xml) baseline=cbe0c4ae846372998b838251699c3f46600c5bc57e12e867a08fa141be06a4e5 ;;
-		PrivilegeConfig.xml.example) baseline=e7a5e7bed622b06ff8165cc9150b0fd122f45e11b3d8489d3a4cacbcf35b4549 ;;
+		StrolchConfiguration.xml) baseline=392212b1229866f11e91dc9e637b045382c1aee59da21b6a217e0a840b66e020 ;;
+		PrivilegeConfig.xml.example) baseline=72cfa0dd65530171272f17bfbfc3c438d06078ad1281e54615b5cb945fadf9c2 ;;
 		PrivilegeRoles.xml.example) baseline=2cb6a8764ed0c3411ffa775db7d381ee1351c153b3da13154777c370ac6fbeb2 ;;
 		PrivilegeUsers.xml.example) baseline=3b76ded939ac3a624f0b9fef65c9f66d031c597e23a4455923e017bf51bc20f5 ;;
 		ingestion.properties.example) baseline=567c91635a6dee400719e5e1a1c4c558e8375ec87f9f83774661c96987a5c958 ;;
@@ -173,6 +173,7 @@ copy_file "$root/LICENSE" "$bundle/LICENSE"
 copy_file "$root/intruvia-app/src/main/runtime/LICENSE-Strolch" "$bundle/LICENSE-Strolch"
 copy_file "$root/README.md" "$bundle/README.md"
 copy_file "$root/docs/DEPLOYMENT.md" "$bundle/docs/DEPLOYMENT.md"
+copy_file "$root/docs/ADVANCED_DEPLOYMENT.md" "$bundle/docs/ADVANCED_DEPLOYMENT.md"
 copy_file "$root/docs/RELEASE.md" "$bundle/docs/RELEASE.md"
 copy_file "$root/docs/deployment/compose-initialization-recovery.md" "$bundle/docs/deployment/compose-initialization-recovery.md"
 for file in README.md install.py intruvia.py intruvia_notify.py jail.local.example; do

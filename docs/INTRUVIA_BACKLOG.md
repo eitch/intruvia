@@ -994,3 +994,21 @@ record exact checks and any exceptions in the status ledger.
 
 **Completion evidence:** Documentation paragraph audit, local-link validation, IDE build and whitespace results are
 recorded in the status ledger.
+
+## 051 — Separate advanced deployment guidance
+
+**Dependencies:** None
+
+**Scope:** Keep `docs/DEPLOYMENT.md` focused on a straightforward Compose deployment and first login. Move detailed
+Compose operations, optional setup, standalone deployment, backup/restore, troubleshooting and recovery procedures to
+`docs/ADVANCED_DEPLOYMENT.md`, preserving their technical details and safety warnings. Retarget references to moved
+sections and include the advanced guide in release bundles.
+
+**Acceptance criteria:** The short deployment guide clearly directs readers to the advanced guide for optional or
+operational procedures. Moved procedures and safety warnings remain available with valid internal links; inbound links
+from project documentation point to the correct guide. The release archive contains both guides and its isolated
+tarball test verifies the advanced guide's contents. Local Markdown links/anchors, the tarball test, and whitespace
+checks pass; exact results and any unrun checks are recorded in the status ledger.
+
+**Completion evidence:** Documentation link/anchor validation, deployment tarball test, and whitespace results are
+recorded in the status ledger.
