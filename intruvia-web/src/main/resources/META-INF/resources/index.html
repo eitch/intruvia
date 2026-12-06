@@ -307,8 +307,8 @@
         <div class="toolbar page-heading">
             <div><p class="eyebrow">ADMINISTRATION</p>
                 <h2 id="admin-title">Administration</h2>
-                <p class="admin-intro">Manage viewer access, reporting machines, alert delivery, and GeoIP database
-                    status.</p></div>
+                <p class="admin-intro">Manage viewer access, reporting machines, firewall feed tokens, alert delivery,
+                    and GeoIP database status.</p></div>
             <button id="back-to-events" class="button-ghost" type="button">Back to events</button>
         </div>
         <p id="admin-status" class="notice notice-info" role="status" aria-live="polite"></p>
@@ -317,6 +317,9 @@
             </button>
             <button id="machines-tab" type="button" role="tab" aria-selected="false" aria-controls="machines-panel"
                     tabindex="-1">Machines
+            </button>
+            <button id="firewall-feeds-tab" type="button" role="tab" aria-selected="false"
+                    aria-controls="firewall-feeds-panel" tabindex="-1">Firewall feeds
             </button>
             <button id="alerts-tab" type="button" role="tab" aria-selected="false" aria-controls="alerts-panel"
                     tabindex="-1">Alerts
@@ -446,6 +449,59 @@
                     </div>
                 </form>
             </dialog>
+        </section>
+        <section id="firewall-feeds-panel" class="admin-card" role="tabpanel" aria-labelledby="firewall-feeds-tab"
+                 tabindex="0" hidden>
+            <div class="admin-panel-heading">
+                <div><p class="eyebrow">FIREWALL PULL</p>
+                    <h3>Firewall IP feeds</h3>
+                    <p class="caption">Issue separate client tokens for dynamically generated IPv4 and IPv6 lists.</p></div>
+            </div>
+            <p class="caption">Feeds default to observations from the last 7 days and allow up to 30 days. They include
+                retained Fail2ban and CrowdSec observations; they do not represent active bans or guarantee history
+                completeness.</p>
+            <p class="notice notice-warning">Feed requests require the <code>Authorization: Bearer &lt;token&gt;</code>
+                header. URLs contain no credentials, so use a client that supports a custom Authorization header and
+                always use HTTPS. Never log the header; anyone who obtains the token can download feeds until you revoke it.</p>
+            <p class="caption">The old query-token format is no longer accepted. Rotate tokens previously used in URLs
+                if they may have been recorded in access logs.</p>
+            <p id="firewall-feed-status" class="notice notice-info" role="status" aria-live="polite">Select this tab to
+                load firewall feed tokens.</p>
+            <form id="firewall-feed-form" class="dialog-form">
+                <h4>Issue a client token</h4>
+                <label>Client name<input name="name" required maxlength="64" autocomplete="off"></label>
+                <label>Token validity<select name="validDays">
+                    <option value="30">30 days</option>
+                    <option value="365" selected>365 days</option>
+                    <option value="0">Practical non-expiry</option>
+                </select></label>
+                <button class="button-primary" type="submit">Issue token</button>
+            </form>
+            <section id="firewall-feed-issued" class="issued-secret" hidden aria-labelledby="firewall-feed-issued-title">
+                <h4 id="firewall-feed-issued-title">New firewall feed token and URLs</h4>
+                <p>Copy the token and configure it as an Authorization Bearer header. The token is shown only once and
+                    cannot be retrieved again; the URLs below contain no credentials.</p>
+                <label>Firewall feed token<textarea id="firewall-feed-token" readonly rows="3"></textarea></label>
+                <button id="copy-firewall-feed-token" class="button-ghost" type="button">Copy Bearer token</button>
+                <label>IPv4 feed URL<textarea id="firewall-feed-ipv4-url" readonly rows="3"></textarea></label>
+                <button id="copy-firewall-feed-ipv4" class="button-ghost" type="button">Copy IPv4 URL</button>
+                <label>IPv6 feed URL<textarea id="firewall-feed-ipv6-url" readonly rows="3"></textarea></label>
+                <button id="copy-firewall-feed-ipv6" class="button-ghost" type="button">Copy IPv6 URL</button>
+                <button id="dismiss-firewall-feed" class="button-ghost" type="button">Done</button>
+            </section>
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Client</th>
+                        <th scope="col">Valid until</th>
+                        <th scope="col">Last used</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody id="firewall-feed-tokens"></tbody>
+                </table>
+            </div>
         </section>
         <section id="alerts-panel" class="admin-card" role="tabpanel" aria-labelledby="alerts-tab" tabindex="0" hidden>
             <div class="admin-panel-heading">

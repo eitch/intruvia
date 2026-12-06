@@ -20,6 +20,7 @@ import java.util.function.Supplier;
 @Priority(Priorities.AUTHENTICATION)
 public final class MachineAuthenticationFilter implements ContainerRequestFilter {
 	public static final String INGEST = "event:ingest";
+	private static final String FIREWALL_FEED_USER = "intruvia-firewall-feed";
 	private final Supplier<PrivilegeHandler> handler;
 	private final MachineIdentities identities;
 
@@ -46,6 +47,10 @@ public final class MachineAuthenticationFilter implements ContainerRequestFilter
 			certificate = privileges.authenticatePersonalAccessToken(token, "intruvia-ingest");
 			context = privileges.validate(certificate);
 		} catch (AccessDeniedException e) {
+			reject(request, 401, "unauthorized", "Authentication required");
+			return;
+		}
+		if (FIREWALL_FEED_USER.equals(certificate.getUsername())) {
 			reject(request, 401, "unauthorized", "Authentication required");
 			return;
 		}

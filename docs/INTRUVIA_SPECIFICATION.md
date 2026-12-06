@@ -1,6 +1,6 @@
 # Intruvia — implementation specification
 
-Version: 1.2 · Date: 2026-12-02 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
+Version: 1.4 · Date: 2026-12-06 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
 
 ## 1. Purpose and MVP boundary
 
@@ -20,9 +20,10 @@ an unavailable sibling project.
 - Generic, versioned security-event envelope and typed Fail2ban/CrowdSec adapters.
 - Durable event history, retry deduplication, bounded history API.
 - Authenticated exact IPv4/IPv6 search across retained security events.
+- Dynamically generated, token-protected IPv4 and IPv6 firewall feeds for retained recent observations.
 - Local MaxMind GeoLite2 City or GeoIP2 City enrichment for IPv4 and IPv6.
 - Authenticated world map, recent-event list, connection state, and live highlighting.
-- Browser administration of viewer accounts, producer identities, and scoped ingestion tokens.
+- Browser administration of viewer accounts, producer identities, scoped ingestion tokens, and firewall-feed tokens.
 - Reconnect recovery, basic operational diagnostics, bounded storage and queues.
 - Installation guidance and an additive Fail2ban notification action.
 - Optional generic HTTP event pushes and recurring summaries, including Gotify-compatible JSON.
@@ -32,7 +33,7 @@ an unavailable sibling project.
 Global firewall or blocklist management; ban/unban commands; bidirectional control; unban ingestion and active-ban
 state; additional event sources beyond Fail2ban and CrowdSec; generic public ingestion API; agents beyond the small
 notification helper; correlation, advanced analytics, heatmaps, risk scoring, ASN enrichment, threat intelligence;
-email; event export; general/full-text search beyond exact IP and machine-identity lookups specified below;
+email; general/full-text search beyond exact IP and machine-identity lookups specified below;
 multi-tenancy; HA/clustering; message brokers; mobile apps; automatic historical re-enrichment. A received ban or alert
 is an observation, not proof of an attack or the current firewall state.
 
@@ -340,6 +341,37 @@ both `after` and the original `through`.
 Default 500, max 1000. Malformed/duplicate/unknown parameters or invalid cursors return `400`; if pruning overtakes a
 later page cursor, return `410 resync_required` and require a new search. The endpoint does not resolve hostnames,
 accept CIDRs, or provide a general search/filter engine.
+
+### Firewall IP feeds
+
+Expose `GET /api/v1/firewall/ips/ipv4[?days=7]` and the corresponding `ipv6` path for firewall pull clients. Authenticate
+only through exactly one `Authorization: Bearer <tokenId>:<tokenValue>` header. Reject missing, malformed, duplicate or
+non-Bearer authorization headers, and reject `token` query parameters even when a valid header is present. A token in a
+query string is never accepted. Authenticate the PAT through Strolch and require the sole `firewall-feed:read` privilege.
+These credentials must not authenticate ingestion, viewer, WebSocket, or administration routes. Require TLS, never log
+Authorization headers or token values, and return `Cache-Control: no-store` and `Pragma: no-cache`.
+
+`days` is optional, defaults to 7, and accepts only decimal integers from 1 through 30; malformed, duplicate, or
+out-of-range values return `400`. Recompute each response from retained events on every request, selecting observations
+whose `occurredAt` is at or after the UTC cutoff `now - days`. Include Fail2ban and CrowdSec observations; this is not an
+active-ban list or a guarantee of delivery completeness. Existing event retention and capacity limits may remove older
+observations before the requested cutoff. Other query parameters, including `token`, are invalid; `days` is the only
+supported query parameter.
+
+Classify the canonical subject IP by address family, deduplicate identical IPs, sort the literal addresses in a stable
+ascending order, and return `text/plain` with one address per line and a final newline when nonempty. An empty feed is
+an empty body. Administrator-only session routes issue, list as metadata only, and revoke PATs; each token has exactly
+the `firewall-feed:read` privilege and authenticates only as the dedicated `intruvia-firewall-feed` identity. The
+identity has only the `FirewallFeed` role, is managed by the feed-token routes rather than ordinary user administration,
+and cannot authenticate browser sessions or event ingestion. Allow multiple overlapping tokens for independently
+configured clients; disclose each secret only at issuance, separately from credential-free IPv4/IPv6 URLs. Clients must
+support a custom Authorization header.
+
+Provision the `FirewallFeed` role with only `firewall-feed:read` in the packaged privilege-role template. Existing
+installations must add the role to their runtime `PrivilegeRoles.xml` while stopped and restart before issuing tokens;
+do not overwrite other configured roles. The previous query-token URL format is no longer accepted; rotate tokens
+previously used in URLs if they may have been recorded in access logs. Treat feed PATs as bearer secrets: use TLS, never
+log Authorization headers, and do not cache responses.
 
 ## 7. WebSocket protocol and recovery
 

@@ -543,6 +543,9 @@ Add these roles inside `PrivilegeRoles.xml`'s existing `<Roles>` element:
 <Role name="Producer">
   <Privilege name="event:ingest" policy="DefaultPrivilege"><Allow>event:ingest</Allow></Privilege>
 </Role>
+<Role name="FirewallFeed">
+  <Privilege name="firewall-feed:read" policy="DefaultPrivilege"><Allow>firewall-feed:read</Allow></Privilege>
+</Role>
 <Role name="TokenOperator">
   <Privilege name="PrivilegePersonalAccessToken" policy="DefaultPrivilege"><AllAllowed>true</AllAllowed></Privilege>
   <Privilege name="PrivilegePersonalAccessTokenUser" policy="UserAccessPrivilege"><AllAllowed>true</AllAllowed></Privilege>
@@ -555,6 +558,18 @@ optionally `Operator` for diagnostics; `producer-a` with `Producer`; and `token-
 
 Do not assign viewer, agent or operator roles to producers. The token operator is an offline credential administrator,
 never a browser user or PAT owner for ingestion.
+
+#### Firewall feed role on upgraded installations
+
+The runtime creates its dedicated `intruvia-firewall-feed` identity the first time an administrator issues a feed token.
+At startup, Intruvia adds the missing feed-only `FirewallFeed` role to the configured `PrivilegeRoles.xml` without
+replacing the file or changing other roles. If a role with that name already exists but grants anything other than
+`firewall-feed:read`, startup fails with a safe diagnostic; reconcile that role manually rather than broadening its
+privileges. Other runtime privilege changes are not automatically merged, and the application never copies templates
+over an initialized runtime.
+
+Do not grant this role to viewer, producer, or administrator accounts; the application assigns it only to its dedicated
+feed identity.
 
 The included source-mode Java [PrivilegeTool](deployment/PrivilegeTool.java) uses the configured Strolch encryption and
 management APIs. It requires no compilation or additional libraries beyond the distribution.
@@ -666,8 +681,13 @@ Before enabling the [systemd example](deployment/intruvia.service.example):
 
 - Adjust Java, application, and runtime paths; it sets the umask, restart policy, and
   120-second shutdown budget.
-- Configure bounded journal retention. The application rotates logs at 10 MB, five
-  days, or 50 MB total; do not enable framework SQL/request logging in production.
+- Configure bounded journal retention. SLF4J/Logback writes INFO and higher to stdout and the configured
+  `intruvia.log.dir` (`/var/lib/intruvia/logs/intruvia.log` in the systemd example); it rotates at 10 MB, five days, or
+  50 MB total. Docker uses `/var/log/intruvia/intruvia.log`. Restrict access to both destinations, do not enable SQL or
+  request logging, and never log Authorization headers or feed PATs. Feed requests authenticate with a Bearer header,
+  not a URL token. The shipped appenders suppress only the successful transaction/service timing summaries from
+  Strolch's `AbstractTransaction` and `StrolchComponent` loggers; they do not suppress SAX parser INFO output. Deploy
+  the updated application and restart Intruvia to apply this filter.
 
 After the first-start checks pass, enable the unit:
 
@@ -687,8 +707,8 @@ heartbeat traffic. Review [nginx WebSocket proxying](https://nginx.org/en/docs/h
 
 Health is loopback-only. Proxy 413/429/502 responses may differ from the app's JSON contract; proxy limits supplement,
 not replace, app rate limits. Review local logging overrides: the example suppresses access logs and limits error logs
-to
-avoid secrets.
+to avoid secrets. Never record Authorization headers. The previous query-token format is rejected; rotate any token used
+in a URL if it may have appeared in access logs.
 
 Test and reload nginx:
 
@@ -810,6 +830,7 @@ queue, analytics, export, multi-tenancy and clustering.
 | Symptom                        | Check / action                                                                                                                                                                                                                                      |
 |--------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Startup fails                  | Inspect `/var/log/intruvia/startup-failures.log` in `state/app-logs` for the failed stage and safe stack details; verify HTTP/HTTPS origin syntax, required XML/privilege settings, DB health and schema flags without deleting runtime or database |
+| Firewall token creation fails  | Match the response `requestId` to `/var/log/intruvia/intruvia.log` (Docker) or `${intruvia.log.dir}/intruvia.log`; check for a conflicting `FirewallFeed` role and preserve the original exception message as protected information |
 | Ready 503                      | DB network/authentication, finite pool acquisition/validation budget; retry a busy probe with a monitor timeout above 35 seconds for defaults                                                                                                       |
 | Viewer 403 / WebSocket refused | Exact configured HTTP/HTTPS origin including port, Origin/CSRF headers, Viewer role, cookie Secure flag for HTTPS, proxy upgrade headers; PATs cannot authenticate viewers                                                                          |
 | Ingestion 401 / 403            | PAT validity/owner enabled/revocation, exact event:ingest scope, stable mapping; viewer cookies never ingest                                                                                                                                        |
@@ -823,7 +844,10 @@ queue, analytics, export, multi-tenancy and clustering.
 
 Startup and first-start provisioning failures are written to the protected persistent file
 `/var/log/intruvia/startup-failures.log` in `state/app-logs`. It records the failed stage, safe diagnostic details and
-stack locations; it omits arbitrary exception messages and credentials.
+stack locations; it omits arbitrary exception messages and credentials. Normal SLF4J/Logback application logs are
+separate: unexpected administration failures include the request ID, operation, exception class and stack locations,
+but omit exception messages, request bodies and credentials. Protect them as operational data; do not share raw logs
+without reviewing them first.
 
 Docker's `none` logging driver discards app stdout/stderr. Read the log without starting the app or its dependencies:
 

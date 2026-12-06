@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-05 · Generated verification outputs removed after production deployment
+Updated: 2026-12-06 · Generated verification outputs removed after production deployment
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **53 / 53**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **57 / 57**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -58,7 +58,7 @@ summary counts, current/next task and update date whenever status changes.
 | 021  | Document and verify deployment and recovery                                    | 018, 019           | DONE   | [Guide](DEPLOYMENT.md), design (retired task note; see the architecture guide and Git history), acceptance/limits (historical output retained in Git history), clean verify (historical output retained in Git history), rehearsal (historical output retained in Git history), browser (historical output retained in Git history), hashes (historical output retained in Git history). 87 Maven tests pass; fresh packaged runtime, TLS/WSS, scoped PAT rotation/revocation, whole-database/runtime restore and ahead-cursor browser resnapshot pass.                                                                 |
 | 022  | Perform the MVP release review                                                 | 020, 021           | DONE   | Release review completed; 87 Maven tests, all three browser suites and 10 helper tests passed. Exact release checks, capacity caveats and historical outcomes are summarized in this ledger.                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | 023  | Package a Compose deployment bundle                                            | 022                | DONE   | Prior first-install/admin, release, upgrade, bind-storage, auth and recovery evidence is retained. Arbitrary application UID/GID follow-up passed for default `10001:10001` and custom `23456:34567`, including private ownership/modes, invalid values, startup/restart, password reset and offline operations; exact checks below.                                                                                                                                                                                                                                                                                    |
-| 024  | Automate GitHub source releases and announcements                              | 022                | DONE   | Source-only and unified release workflows pass their isolated suites. Unified Mastodon preview, captured message, final posting order, input validation, cancellation and ambiguous failure recovery pass without external publication; exact checks below.                                                                                                                                                                                                                                                                                                                                                             |
+| 024  | Automate GitHub source releases and announcements                              | 022                | DONE   | Source-only and unified release workflows pass their isolated suites. Unified release generates its default versioned Mastodon text and tag URL, supports an optional text-file override, rechecks repository identity after approval, and covers preview/post, cancellation and failure gates without external publication; follow-up checks below.                                                                                                                                                                                                                                      |
 | 025  | Generate and recover initial account passwords without plaintext files         | 023                | DONE   | Generated initial credential, protected one-time console output, runtime-locked reset and compatibility guide; historical viewer-baseline verification is retained and fresh-install administrator semantics are updated under task 023. See execution log below; published `0.0.2` does not contain this change.                                                                                                                                                                                                                                                                                                       |
 | 026  | Allow HTTP origins and persist actionable startup diagnostics                  | 023, 025           | DONE   | HTTP/HTTPS origin and cookie tests, safe persistent startup diagnostics, packaged-entrypoint failure checks, PostgreSQL-backed Maven verify and HTTP Compose/Caddy configuration checks passed; see execution log below.                                                                                                                                                                                                                                                                                                                                                                                                |
 | 027  | Publish version-qualified Docker tags                                          | 023, 024           | DONE   | Both workflows publish major, minor and full-version tags, plus mutable `latest` only for non-SNAPSHOT versions; SNAPSHOT suffix detection is case-insensitive. Stable/SNAPSHOT/qualified versions and tag/push failures are covered. Prior and follow-up evidence is retained below.                                                                                                                                                                                                                                                                                                                                   |
@@ -88,8 +88,134 @@ summary counts, current/next task and update date whenever status changes.
 | 051  | Separate advanced deployment guidance                                         | None               | DONE   | Concise Compose first-start guide, preserved advanced reference, retargeted links, and packaged both guides. Markdown link/anchor audit, shell syntax, tarball regression, and whitespace checks passed; stale runtime-template baselines refreshed from unchanged tracked files. See execution log.                                                                                                                                                                                                                                                                                                  |
 | 052  | Add CrowdSec deployment onboarding                                            | None               | DONE   | Concise machine/token setup, protected HTTPS command, profile merge/IP filter, plugin test and service reload added beside Fail2ban. Source behavior and local links verified; `git diff --check` passed. See execution log.                                                                                                                                                                                                                                                                                                                                                                                               |
 | 053  | Configure unified release credentials and Mastodon visibility                 | 024                | DONE   | Added flags, automatic/explicit trusted environment-file loading, file → environment → flag precedence, `GITHUB_TOKEN` to `GH_TOKEN` mapping, visibility validation/posting, approval-plan preview, tests and operator documentation. JDK/Maven prerequisites, shell syntax, unified regression and whitespace checks passed; no release was published. See execution log.                                                                                                                                                                                                                                      |
+| 054  | Publish administrator-managed firewall IP feeds                              | 005, 013, 031, 043 | DONE   | Dynamically generated, uncached IPv4/IPv6 feeds use dedicated Strolch PATs; admin UI issues, lists and revokes overlapping tokens. PostgreSQL runtime integration, core/web targeted tests and whitespace checks pass. Full web suite: 68/71; three pre-existing CSS-format regex assertions fail despite the expected multiline rules being present. Exact evidence below.                                                                                                                                                                                              |
+| 055  | Fix firewall feed token provisioning and operational logging                 | 054                | DONE   | Existing runtimes add only the missing feed-only role without replacing unrelated XML; incompatible roles fail safely. Token creation returns a feed-specific error and logs request-correlated, message-sanitized stack traces. SLF4J/Logback INFO, JUL forwarding, bounded rotation and operator guidance are covered by focused Maven and PostgreSQL integration checks; see execution log.                                                                                                                                                                            |
+| 056  | Suppress repetitive Strolch timing summaries                                 | 055                | DONE   | Appender-level filtering suppresses only matching INFO timing summaries from `AbstractTransaction` and `StrolchComponent`; console/file regression tests retain unrelated INFO, warnings/errors and SAX output. Java 25/Maven focused suite (3 tests), negative control and whitespace check passed; see execution log.                                                                                                                                                                                                                                      |
+| 057  | Require Bearer authorization for firewall feeds                              | 054                | DONE   | Firewall feeds require one Bearer header and reject token query parameters; the UI presents the token separately from credential-free URLs. PostgreSQL integration passed (3 tests), focused web tests passed (2), and whitespace checks passed; see execution log.                                                                                                                                                                                                                                                                                               |
 
 ## Execution log
+
+### 2026-12-06 — task 057 started
+
+- Junie: task 057 IN_PROGRESS; dependency 054 is DONE. Counts: DONE 56 / 57, TODO 0, IN_PROGRESS 1, BLOCKED 0; current
+  task 057, next task none.
+- Scope: require exactly one `Authorization: Bearer <PAT>` header for IPv4/IPv6 feed access, reject all query-string
+  token credentials, and keep the one-time token separate from credential-free feed URLs in the admin UI. Preserve
+  feed-only authorization and token lifecycle; document that old query-token clients must migrate and exposed tokens
+  should be rotated.
+- Verification at task start: not run; implementation and focused checks are pending.
+
+### 2026-12-06 — task 057 completed
+
+- Junie: task 057 DONE; dependency 054 is DONE. Counts: DONE 57 / 57, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and
+  next task none.
+- Feed authentication now accepts only one well-formed `Authorization: Bearer <PAT>` header. Missing, malformed,
+  duplicate, query-only and header-plus-query token requests are rejected; the only supported feed query parameter is
+  `days`. The admin page shows the one-time PAT separately from credential-free IPv4/IPv6 URLs and clears it on
+  dismissal and page disposal. Updated the specification, README, development/deployment guidance and task 054 contract;
+  legacy query-token URLs are documented as unsupported, with rotation recommended for previously exposed tokens.
+- Environment: `java -version` reported OpenJDK 25.0.5.1; `mvn -version` reported Apache Maven 3.10.2 using Java
+  25.0.5.1; PostgreSQL 18.7 was available. `node --version` under NVM reported v26.14.0.
+- `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirewallFeedIT`: exit 0; all five reactor modules built
+  successfully, all 3 `FirewallFeedIT` integration tests passed with no failures/errors, and PostgreSQL 18.7 ran the
+  integration database. Non-failing logs reported unavailable optional GeoIP enrichment and Jersey providers ignored
+  because they do not implement applicable provider interfaces.
+- `node --test intruvia-web/src/test/admin-firewall-feeds.test.mjs`: exit 0; 2 tests passed, 0 failures.
+- `node --check intruvia-web/src/main/resources/META-INF/resources/js/pages/AdminPage.js` and
+  `node --check intruvia-web/src/main/resources/META-INF/resources/js/pages/admin/FirewallFeed.js`: exit 0 under Node
+  v26.14.0.
+- `git diff --check`: exit 0. No full web suite or browser E2E was run; the focused administration tests and real HTTP
+  integration cover the changed behavior.
+
+### 2026-12-06 — task 056 completed
+
+- Junie: task 056 DONE; dependency 055 is DONE. Counts: DONE 56 / 56, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and
+  next task none.
+- Added `StrolchTimingSummaryFilter` to the shipped console and rolling-file appenders. It denies only INFO messages from
+  `li.strolch.persistence.api.AbstractTransaction` matching the transaction-duration format and from
+  `li.strolch.agent.api.StrolchComponent` matching the service-duration format. Root INFO, other messages from both
+  loggers, warnings/errors and stack traces, unrelated framework INFO, and `XmlModelSaxReader` SAX INFO remain visible.
+  Updated development/deployment guidance; Strolch source was not modified.
+- Environment: `java -version` reported OpenJDK 25.0.5.1; `mvn -version` reported Apache Maven 3.10.2 using Java
+  25.0.5.1.
+- `mvn -pl intruvia-app -am -Dtest=OperationalLoggingTest -Dsurefire.failIfNoSpecifiedTests=false test`: exit 0; all five
+  reactor modules passed, 3 tests passed, 0 failures/errors/skips. Coverage includes filtering in both appenders,
+  pass-through cases, JUL forwarding, framework stack traces and bounded rollover.
+- Negative control: temporarily removed both filter declarations and ran
+  `mvn -pl intruvia-app -am -Dtest=OperationalLoggingTest#filtersOnlyStrolchTimingSummariesFromConsoleAndFile -Dsurefire.failIfNoSpecifiedTests=false test`;
+  exit 1 with the expected assertion failure because the timing summary appeared. Restored filters and reran the full
+  focused command successfully.
+- `git diff --check`: exit 0. Intermediate test iterations exposed a fixture-scope compile error and assertion mistakes;
+  these were corrected before the final passing run. One intermediate run also reported no rollover archive; the final
+  focused run passed the archive assertion.
+- Not run: deploying/restarting a live Intruvia instance; operators must deploy this build and restart for the shipped
+  Logback configuration to take effect.
+
+### 2026-12-06 — task 055 completed
+
+- Junie: task 055 DONE; dependency 054 is DONE. Counts: DONE 55 / 55, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and
+  next task none.
+- Startup now adds only the missing, exact `FirewallFeed` role through an atomic, additive edit to the existing
+  `PrivilegeRoles.xml`; other roles and compatible existing content remain untouched. Incompatible feed-role
+  definitions fail safely before the framework starts. Feed token issue/list/revoke failures use operation-specific
+  responses and log the same request ID with exception type and stack locations, while stripping exception messages.
+- SLF4J/Logback is explicitly packaged and configured at root `INFO` for console and a size/time-bounded file appender;
+  JUL is forwarded through SLF4J rather than disabled. Admin and framework logs share one appender chain. Deployment
+  guidance covers paths, log access, query-string redaction and safe role migration.
+- Environment: `java -version` reported OpenJDK 25.0.5.1; `mvn -version` reported Maven 3.10.2 using Java 25.0.5.1;
+  PostgreSQL 18.7 was available.
+- `mvn -pl intruvia-app -am -Dtest=OperationalLoggingTest,FirewallFeedRoleProvisionerTest,AdministrationLoggingTest -Dsurefire.failIfNoSpecifiedTests=false test`: exit 0; 7 selected tests passed, 0 failures/errors.
+- `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirewallFeedIT`: exit 0; all five reactor modules passed and all 3 `FirewallFeedIT` cases passed, including upgrade without the role, overlapping-token auth after restart, and request-ID/error-log redaction.
+- `git diff --check`: exit 0. No browser E2E run; no UI behavior changed.
+- Verification history: an initial request fixture lacked Origin/CSRF headers (403); after correction the role-locator and XML-format assertions exposed assumptions, which were fixed and rerun successfully. The rollover test's 2 KB segment bound was too small for one stack-trace event; it now allows that single event while still verifying archives and bounded rotation.
+
+### 2026-12-05 — task 054 completed
+
+- Junie: task 054 DONE. Dependencies 005, 013, 031 and 043 are DONE. Counts: DONE 54 / 54, TODO 0, IN_PROGRESS 0,
+  BLOCKED 0; current task none, next task none.
+- Implemented dynamic, retention-bounded IPv4/IPv6 feeds with default 7-day and maximum 30-day filtering, stable
+  deduplication, plain-text output and no-store headers. Strolch PATs have only `firewall-feed:read`, use an
+  application-managed identity/role, are created/listed/revoked through admin sessions, and are explicitly rejected at
+  ingestion and viewer boundaries. Admin UI reveals both family URLs only at issuance and supports overlap/revocation.
+- `java -version`: OpenJDK 25.0.5.1 LTS. `mvn -version`: Apache Maven 3.10.2 using Java 25.0.5.1.
+- `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirewallFeedIT`: exit 0; all five reactor modules
+  passed, `FirewallFeedIT` passed (1 test), and app unit tests passed (38 tests). PostgreSQL 18.7 was available.
+- `node --test intruvia-web/src/test/admin-firewall-feeds.test.mjs`: exit 0; 2 passed, 0 failed.
+- `node --test intruvia-web/src/test`: exit 1; 68 passed, 3 failed. Failures are existing CSS source-text assertions at
+  `dashboard-page.test.mjs:191` and `event-list-source.test.mjs:242,252`; they expect a selector and declaration on the
+  same line, while the unchanged `viewer.css` contains those rules across lines. The stylesheet and these tests were not
+  changed for task 054.
+- `git diff --check`: exit 0. No browser E2E run.
+
+### 2026-12-05 — task 054 started
+
+- Junie: task 054 set to IN_PROGRESS. Dependencies 005, 013, 031 and 043 are DONE. Counts: DONE 53 / 54, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 054, next task none.
+- Scope: add token-protected, dynamically generated plain-text IPv4/IPv6 feeds of retained observations with a default
+  7-day age and a 30-day maximum; administer multiple Strolch PATs through the existing admin UI. Update the product
+  contract and README, enforce feed-only authorization, and verify feed filtering, URL credentials, token lifecycle and
+  authorization isolation.
+- Verification at task start: not run; implementation and focused checks are pending.
+
+### 2026-12-05 — task 024 unified release Mastodon default follow-up
+
+- Junie: `scripts/release.sh` now generates a default announcement for the selected version with a GitHub release URL
+  derived from the configured upstream and tag. `MASTODON_TEXT_FILE` remains an optional custom-text override; the
+  source-only workflow still requires reviewed text. The existing approval gate is followed by a check that rejects a
+  changed GitHub repository before release actions continue.
+- Documentation: `docs/RELEASE.md` and `README.md` describe the generated default and optional override; task 024's
+  follow-up requirements and this ledger record the source-only exception.
+- Verification: `bash -n scripts/release.sh scripts/test-unified-release.sh` passed.
+  `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false bash
+  "$JUNIE_TMPDIR/release-test/scripts/test-unified-release.sh"` passed using a temporary adapted copy with fixture
+  cleanup guarded and its default config path redirected to `RELEASE_TEST_HOME`; the real `HOME` was not changed.
+  Generated version/repository URLs, exact preview and post, custom-file behavior, cancellation, invalid upstream and
+  changed repository after approval passed; the pre-fix run stopped because `MASTODON_TEXT_FILE` was required.
+- Environment: initial `java -version && mvn -version` stopped with `java: command not found`. After selecting SDKMAN
+  Temurin `25.0.5.1+2-tem`, `java -version` reported OpenJDK 25.0.5.1 and `mvn -version` reported Maven 3.10.2 using
+  Java 25.0.5.1.
+- Not run: Maven application build and external GitHub, registry, or Mastodon publication; no release was published.
+- Junie: task 024 follow-up recorded without changing its DONE status or task 054's existing IN_PROGRESS state.
 
 ### 2026-12-05 — task 053 completed
 

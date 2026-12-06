@@ -85,6 +85,9 @@
 	<Role name="Producer">
 		<Privilege name="event:ingest" policy="DefaultPrivilege"><Allow>event:ingest</Allow></Privilege>
 	</Role>
+	<Role name="FirewallFeed">
+		<Privilege name="firewall-feed:read" policy="DefaultPrivilege"><Allow>firewall-feed:read</Allow></Privilege>
+	</Role>
 	<Role name="Operator">
 		<Privilege name="runtime:diagnostics" policy="DefaultPrivilege"><AllAllowed>true</AllAllowed></Privilege>
 	</Role>

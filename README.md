@@ -43,9 +43,9 @@
 Map assets are bundled, so the viewer needs no external tile service, browser API key, or frontend CDN. The responsive
 interface pairs a live map and timeline with a compact snapshot summary.
 
-Administration provides searchable tables and focused dialogs for viewer accounts, reporting machines, tokens, and
-edits. It distinguishes people who can view Intruvia from servers that report events; tables adapt into cards on small
-screens.
+Administration provides searchable tables and focused dialogs for viewer accounts, reporting machines, tokens, firewall
+feeds, and alert settings. It distinguishes people who can view Intruvia from servers that report events; tables adapt
+into cards on small screens.
 
 The authenticated Dashboard summarizes retained events by source, IP, country, city, jail, scenario, server, GeoIP
 outcome, and hour. Use the header navigation to switch between the Dashboard and map.
@@ -68,8 +68,9 @@ the reporting instance ID, not an account username.
 
 ### Administration
 
-Manage viewer accounts, reporting machines and ingestion tokens, outbound alert endpoints, and local GeoIP database
-status from Administration. The GeoIP tab reports database availability, freshness, and lookup outcomes.
+Manage viewer accounts, reporting machines and ingestion tokens, firewall-feed clients, outbound alert endpoints, and
+local GeoIP database status from Administration. The GeoIP tab reports database availability, freshness, and lookup
+outcomes.
 
 <table>
   <tr>
@@ -103,6 +104,30 @@ status from Administration. The GeoIP tab reports database availability, freshne
 1. Fail2ban sends notifications on new bans, and CrowdSec's HTTP notification plugin can send IP-scoped alerts.
 2. Intruvia authenticates the reporting server, records the event, and attempts local IP geolocation.
 3. Signed-in viewers see the event and any available location details.
+
+### Firewall IP feeds
+
+Administrators can issue multiple named, independently revocable client tokens in **Administration → Firewall feeds**.
+Each new token is shown only once, separately from credential-free IPv4 and IPv6 feed URLs. Use the feeds in compatible
+firewalls that support a custom Bearer header, for example:
+
+```text
+GET https://intruvia.example.org/api/v1/firewall/ips/ipv4
+GET https://intruvia.example.org/api/v1/firewall/ips/ipv6?days=30
+Authorization: Bearer TOKEN_ID:TOKEN_VALUE
+```
+
+The endpoint returns uncached plain text, one unique address per line. `days` defaults to 7 and accepts 1–30 days; the
+feed selects by event occurrence time and includes Fail2ban and CrowdSec observations. It is not a current-ban list, and
+retention or record limits can remove events before the requested window. Issue a replacement token, update the firewall,
+then revoke the old token to rotate safely.
+
+Clients must support a custom `Authorization` header; feed URLs do not contain credentials. Use HTTPS, store the token
+like a password, and never log Authorization headers. The previous query-token format is no longer accepted; rotate any
+token previously used in a URL if it may have appeared in access logs. Feed credentials are restricted to feed reads and
+cannot be used to sign in or ingest events. On existing installations, add the `FirewallFeed` role to the runtime
+`PrivilegeRoles.xml` while Intruvia is stopped, then restart before issuing tokens; see the
+[advanced deployment guide](docs/ADVANCED_DEPLOYMENT.md#firewall-feed-role-for-existing-installations).
 
 ## Optional outbound alerts
 
@@ -153,7 +178,8 @@ and [CrowdSec integration guide](integrations/crowdsec/README.md) for manual pro
 database availability, network count, build and load times, freshness, update failures, and lookup outcomes.
 
 Administrators can also read the uncached `GET /api/v1/admin/geoip` status endpoint with their viewer session. Never
-replace the jail's existing firewall action or put a token in a command argument or URL.
+replace the jail's existing firewall action or put an ingestion token in a command argument or URL. Configure firewall
+feed credentials only through the `Authorization: Bearer` header and protect them as described above.
 
 ## Project links
 
@@ -162,5 +188,6 @@ replace the jail's existing firewall action or put a token in a command argument
 [License](LICENSE) — GNU Affero General Public License v3.0 only (`AGPL-3.0-only`)
 
 Release owners can configure the unified workflow with flags or environment variables; it automatically loads the trusted
-`${HOME}/.config/intruvia/release.env` file when present. See the [release guide](docs/RELEASE.md) for supported settings,
-precedence, token handling, and visibility options.
+`${HOME}/.config/intruvia/release.env` file when present. The workflow generates a versioned Mastodon announcement by
+default, with `MASTODON_TEXT_FILE` available as an optional override. See the [release guide](docs/RELEASE.md) for
+supported settings, precedence, token handling, and visibility options.

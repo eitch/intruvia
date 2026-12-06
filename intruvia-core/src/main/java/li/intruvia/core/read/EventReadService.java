@@ -13,6 +13,8 @@ import li.strolch.persistence.api.StrolchTransactionException;
 import li.strolch.service.api.AbstractService;
 import li.strolch.utils.concurrent.ElementLockingException;
 
+import java.util.concurrent.TimeUnit;
+
 import static li.intruvia.core.read.EventReadResult.Outcome.*;
 
 /**
@@ -43,7 +45,7 @@ public final class EventReadService extends AbstractService<EventReadArgument, E
 
 	@Override
 	protected EventReadResult internalDoService(EventReadArgument arg) {
-		try (var tx = openUserTx(true)) {
+		try (var tx = openUserTx(true).silentThreshold(15, TimeUnit.MILLISECONDS)) {
 			return readInTransaction(tx, arg);
 		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
 				 ElementLockingException e) {

@@ -45,9 +45,13 @@ final class ViewerHttp {
 		};
 	}
 
-	private static ViewerException failure(int status, String code, String message) {
+	static ViewerException failure(int status, String code, String message) {
+		return failure(status, code, message, li.intruvia.rest.ops.RequestIds.current());
+	}
+
+	static ViewerException failure(int status, String code, String message, String requestId) {
 		Response response = IngestHttp.json(status,
-				new ApiError(new ApiError.Error(code, message, li.intruvia.rest.ops.RequestIds.current())));
+				new ApiError(new ApiError.Error(code, message, requestId)));
 		return new ViewerException(response);
 	}
 }

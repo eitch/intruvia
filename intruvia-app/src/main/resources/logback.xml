@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Synchronous, size-bounded operational logs. Framework messages can contain DB URLs/model values. -->
+<!-- Synchronous, size-bounded operational logs. Restrict access; never enable request or SQL logging in production. -->
 <configuration>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <filter class="li.intruvia.app.StrolchTimingSummaryFilter"/>
         <encoder>
-            <pattern>%date %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%date %-5level %logger{36} requestId=%X{requestId} - %msg%n</pattern>
         </encoder>
     </appender>
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <filter class="li.intruvia.app.StrolchTimingSummaryFilter"/>
         <file>${intruvia.log.dir:-logs}/intruvia.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <fileNamePattern>${intruvia.log.dir:-logs}/intruvia.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
@@ -16,12 +18,11 @@
             <cleanHistoryOnStart>true</cleanHistoryOnStart>
         </rollingPolicy>
         <encoder>
-            <pattern>%date %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%date %-5level %logger{36} requestId=%X{requestId} - %msg%n</pattern>
         </encoder>
     </appender>
-    <logger name="li.intruvia" level="INFO" additivity="false">
+    <root level="INFO">
         <appender-ref ref="CONSOLE"/>
         <appender-ref ref="FILE"/>
-    </logger>
-    <root level="OFF"/>
+    </root>
 </configuration>

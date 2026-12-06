@@ -19,23 +19,35 @@ import static li.intruvia.core.model.ModelConstants.*;
  */
 final class EventReadSearch extends ResourceSearch {
 	private final boolean trusted;
+	private final String privilege;
 
 	EventReadSearch() {
-		this(false);
+		this(false, null);
 	}
 
 	EventReadSearch(boolean trusted) {
+		this(trusted, null);
+	}
+
+	EventReadSearch(String privilege) {
+		this(false, privilege);
+	}
+
+	private EventReadSearch(boolean trusted, String privilege) {
 		this.trusted = trusted;
+		this.privilege = privilege;
 	}
 
 	@Override
 	public String getPrivilegeName() {
-		return this.trusted ? super.getPrivilegeName() : EventReadService.READ_PRIVILEGE;
+		return this.privilege != null ? this.privilege :
+				this.trusted ? super.getPrivilegeName() : EventReadService.READ_PRIVILEGE;
 	}
 
 	@Override
 	public Object getPrivilegeValue() {
-		return this.trusted ? ResourceSearch.class.getName() : EventReadService.READ_PRIVILEGE;
+		return this.privilege != null ? this.privilege :
+				this.trusted ? ResourceSearch.class.getName() : EventReadService.READ_PRIVILEGE;
 	}
 
 	List<SecurityEvent> window(StrolchTransaction tx, long after, long through, int limit, boolean latest,

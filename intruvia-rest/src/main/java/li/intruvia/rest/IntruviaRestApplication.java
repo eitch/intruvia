@@ -3,6 +3,8 @@ package li.intruvia.rest;
 
 import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.rest.auth.MachineAuthenticationFilter;
+import li.intruvia.rest.firewall.FirewallFeedAuthenticationFilter;
+import li.intruvia.rest.firewall.FirewallFeedResource;
 import li.intruvia.rest.ingest.*;
 import li.intruvia.rest.read.EventsResource;
 import li.intruvia.rest.session.*;
@@ -39,6 +41,8 @@ public class IntruviaRestApplication extends ResourceConfig {
 		register(new Fail2banInstallResource());
 		register(new Fail2banSetupResource());
 		register(new EventsResource(services));
+		register(new FirewallFeedAuthenticationFilter(handler));
+		register(new FirewallFeedResource(services));
 		register(IngestExceptionMapper.class);
 	}
 

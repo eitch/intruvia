@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as api from '../api/viewer.js';
 import ConfirmDialog from '../components/ConfirmDialog.js';
+import {firewallFeedUrls, renderFirewallFeedTokens} from './admin/FirewallFeed.js';
 import GeoIpPanel from './admin/GeoIpPanel.js';
 import MachineDialog from './admin/MachineDialog.js';
 import MachineSetup from './admin/MachineSetup.js';
@@ -31,6 +32,16 @@ export default class AdminPage {
         this.detailDialog = root.querySelector('#admin-detail-dialog');
         this.confirmDialog = new ConfirmDialog(root);
         this.geoIpTab = root.querySelector('#geoip-tab');
+        this.firewallFeedsTab = root.querySelector('#firewall-feeds-tab');
+        this.firewallFeedPanel = root.querySelector('#firewall-feeds-panel');
+        this.firewallFeedStatus = root.querySelector('#firewall-feed-status');
+        this.firewallFeedForm = root.querySelector('#firewall-feed-form');
+        this.firewallFeedTokens = root.querySelector('#firewall-feed-tokens');
+        this.firewallFeedIssued = root.querySelector('#firewall-feed-issued');
+        this.firewallFeedToken = root.querySelector('#firewall-feed-token');
+        this.firewallFeedIpv4Url = root.querySelector('#firewall-feed-ipv4-url');
+        this.firewallFeedIpv6Url = root.querySelector('#firewall-feed-ipv6-url');
+        this.firewallFeedsLoaded = false;
         this.alertsTab = root.querySelector('#alerts-tab');
         this.alertingForm = root.querySelector('#alerting-form');
         this.alertingStatus = root.querySelector('#alerting-status');
@@ -41,7 +52,8 @@ export default class AdminPage {
         this.geoIpPanel = new GeoIpPanel(root.querySelector('#geoip-panel'));
         this.geoIpLoaded = false;
         this.geoIpLoading = false;
-        this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab'), this.alertsTab, this.geoIpTab];
+        this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab'), this.firewallFeedsTab,
+            this.alertsTab, this.geoIpTab];
         this.userData = [];
         this.machineData = [];
         this.machineSources = new Map();
@@ -54,6 +66,16 @@ export default class AdminPage {
         }
         this.geoIpRefresh.addEventListener('click', () => this.loadGeoIp(), {signal: this.controller.signal});
         this.alertingForm.addEventListener('submit', (event) => this.updateAlerting(event),
+            {signal: this.controller.signal});
+        this.firewallFeedForm.addEventListener('submit', (event) => this.createFirewallFeedToken(event),
+            {signal: this.controller.signal});
+        root.querySelector('#copy-firewall-feed-ipv4').addEventListener('click', () =>
+            this.copyFirewallFeedUrl(this.firewallFeedIpv4Url), {signal: this.controller.signal});
+        root.querySelector('#copy-firewall-feed-ipv6').addEventListener('click', () =>
+            this.copyFirewallFeedUrl(this.firewallFeedIpv6Url), {signal: this.controller.signal});
+        root.querySelector('#copy-firewall-feed-token').addEventListener('click', () =>
+            this.copyFirewallFeedToken(), {signal: this.controller.signal});
+        root.querySelector('#dismiss-firewall-feed').addEventListener('click', () => this.hideFirewallFeedSecret(),
             {signal: this.controller.signal});
         root.querySelector('#add-alerting-endpoint').addEventListener('click', () => this.openAlertingEditor(),
             {signal: this.controller.signal});
@@ -96,7 +118,109 @@ export default class AdminPage {
             this.root.querySelector(`#${tab.getAttribute('aria-controls')}`).hidden = !active;
         }
         if (focus) selected.focus();
+        if (selected === this.firewallFeedsTab && !this.firewallFeedsLoaded) this.loadFirewallFeedTokens();
         if (selected === this.geoIpTab && !this.geoIpLoaded) this.loadGeoIp();
+    }
+
+    async loadFirewallFeedTokens() {
+        this.firewallFeedStatus.textContent = 'Loading firewall feed tokens…';
+        try {
+            const result = await api.getFirewallFeedTokens(this.controller.signal);
+            if (this.controller.signal.aborted) return;
+            renderFirewallFeedTokens(this.firewallFeedTokens, result.tokens, (token, button) =>
+                this.revokeFirewallFeedToken(token, button));
+            this.firewallFeedsLoaded = true;
+            this.firewallFeedStatus.textContent = result.tokens.length === 0 ?
+                'No firewall feed tokens have been issued.' : `${result.tokens.length} firewall feed token(s) configured.`;
+        } catch (error) {
+            if (error.status === 401) this.sessionEnded();
+            else this.handleError(error);
+        }
+    }
+
+    async createFirewallFeedToken(event) {
+        event.preventDefault();
+        if (!this.firewallFeedIssued.hidden && !await this.confirmDialog.confirm({
+            title: 'Replace the firewall feed credentials shown?',
+            message: 'Issuing another token will hide the current token and URLs.',
+            details: 'Copy and securely store the current token and both feed URLs before continuing.',
+            confirmLabel: 'Issue another token',
+            danger: true
+        })) return;
+        const fields = new FormData(this.firewallFeedForm);
+        const button = this.firewallFeedForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+        this.firewallFeedStatus.textContent = 'Issuing firewall feed token…';
+        try {
+            const result = await api.createFirewallFeedToken({
+                name: fields.get('name').trim(), validDays: Number(fields.get('validDays'))
+            }, this.controller.signal);
+            if (this.controller.signal.aborted) return;
+            const urls = firewallFeedUrls();
+            this.firewallFeedToken.value = result.token;
+            this.firewallFeedIpv4Url.value = urls.ipv4;
+            this.firewallFeedIpv6Url.value = urls.ipv6;
+            this.firewallFeedIssued.hidden = false;
+            this.firewallFeedForm.reset();
+            await this.loadFirewallFeedTokens();
+            this.firewallFeedStatus.textContent = 'Token issued. Copy the token and configure it as a Bearer header; it cannot be retrieved again.';
+            this.firewallFeedToken.focus();
+            this.firewallFeedToken.select();
+        } catch (error) {
+            this.handleError(error);
+        } finally {
+            if (button.isConnected) button.disabled = false;
+        }
+    }
+
+    async revokeFirewallFeedToken(token, button) {
+        if (!await this.confirmDialog.confirm({
+            title: 'Revoke firewall feed token?',
+            message: `Revoke the token ${token.name}?`,
+            details: 'Both the IPv4 and IPv6 URLs stop working immediately.',
+            confirmLabel: 'Revoke token',
+            danger: true
+        }) || this.controller.signal.aborted) return;
+        button.disabled = true;
+        try {
+            await api.revokeFirewallFeedToken(token.tokenId, this.controller.signal);
+            this.firewallFeedsLoaded = false;
+            await this.loadFirewallFeedTokens();
+            this.firewallFeedStatus.textContent = `Token ${token.name} revoked.`;
+        } catch (error) {
+            this.handleError(error);
+        } finally {
+            if (button.isConnected) button.disabled = false;
+        }
+    }
+
+    async copyFirewallFeedUrl(field) {
+        try {
+            await navigator.clipboard.writeText(field.value);
+            this.firewallFeedStatus.textContent = 'Feed URL copied.';
+        } catch {
+            field.focus();
+            field.select();
+            this.firewallFeedStatus.textContent = 'Select and copy the feed URL.';
+        }
+    }
+
+    async copyFirewallFeedToken() {
+        try {
+            await navigator.clipboard.writeText(this.firewallFeedToken.value);
+            this.firewallFeedStatus.textContent = 'Bearer token copied. Store it securely; it cannot be shown again.';
+        } catch {
+            this.firewallFeedToken.focus();
+            this.firewallFeedToken.select();
+            this.firewallFeedStatus.textContent = 'Select and copy the token, then store it securely.';
+        }
+    }
+
+    hideFirewallFeedSecret() {
+        this.firewallFeedToken.value = '';
+        this.firewallFeedIpv4Url.value = '';
+        this.firewallFeedIpv6Url.value = '';
+        this.firewallFeedIssued.hidden = true;
     }
 
     tabKeydown(event) {
@@ -660,6 +784,7 @@ export default class AdminPage {
     destroy() {
         this.controller.abort();
         this.alertingForm.elements.authenticationHeaderValue.value = '';
+        this.hideFirewallFeedSecret();
         this.hideSecret();
         this.confirmDialog.destroy();
         this.root.hidden = true;

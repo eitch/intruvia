@@ -60,3 +60,9 @@ export const revokeMachineToken = (username, tokenId, signal) => request(
         method: 'DELETE',
         signal
     });
+export const getFirewallFeedTokens = (signal) => request('/api/v1/admin/firewall-feeds/tokens', {signal});
+export const createFirewallFeedToken = (token, signal) => request('/api/v1/admin/firewall-feeds/tokens', {
+    method: 'POST', body: token, signal
+});
+export const revokeFirewallFeedToken = (tokenId, signal) => request(
+    `/api/v1/admin/firewall-feeds/tokens/${encodeURIComponent(tokenId)}`, {method: 'DELETE', signal});

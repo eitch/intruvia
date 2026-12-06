@@ -1,6 +1,6 @@
 # Intruvia — numbered implementation backlog
 
-Version: 1.1 · Date: 2026-09-29
+Version: 1.5 · Date: 2026-12-06
 
 Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution
 ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
@@ -405,14 +405,20 @@ and next-SNAPSHOT transition, then asks once for release-gate approval using `[Y
 input and EOF stop without changing POMs or Git refs. Isolated tests cover snapshot/plain/major/minor versions,
 consecutive patches, Enter/yes approval, cancellation and preflight failures without external publication.
 
-**Unified release Mastodon follow-up:** The combined release workflow requires an HTTPS Mastodon origin, access token
-and reviewed UTF-8 announcement file from environment variables, validates and captures the message before displaying it
-in the existing approval plan, then posts that exact message once as the final action after the next-SNAPSHOT push. The
-token must reach `curl` through standard input configuration, never its arguments; invalid settings stop before release
-changes. Keep the existing single approval gate. If posting fails, report prior completed actions and direct the
-operator to inspect the account before any manual retry, since the server may already have accepted the post. Isolated
-release tests cover approval-plan visibility and exact text, publication order, invalid inputs, cancellation and post
-failures without real Mastodon publication.
+**Unified release Mastodon follow-up:** The combined release workflow requires an HTTPS Mastodon origin and access token.
+Unless `MASTODON_TEXT_FILE` supplies a reviewed UTF-8 override, it generates the default announcement from the selected
+version and configured GitHub upstream, including the `vVERSION` release URL. It validates and captures the message
+before displaying it in the existing approval plan, then posts that exact message once as the final action after the
+next-SNAPSHOT push.
+
+The token must reach `curl` through standard input configuration, never its arguments; invalid settings stop before
+release changes. Keep the existing single approval gate and reject a GitHub repository change after approval. If posting
+fails, report prior completed actions and direct the operator to inspect the account before any manual retry, since the
+server may already have accepted the post.
+
+The separate source-only workflow continues to require reviewed text. Isolated release tests cover generated and
+overridden text, release URL/version selection, publication order, invalid inputs, cancellation and post failures
+without real Mastodon publication.
 
 **Completion evidence:** Exact isolated test, syntax, whitespace and Maven verification commands/results; reviewed
 release instructions and explicitly listed unrun external publication checks.
@@ -1051,3 +1057,90 @@ record exact checks and unrun checks in the status ledger.
 
 **Completion evidence:** Exact shell syntax, unified release regression, documentation review, and whitespace results are
 recorded in the status ledger.
+
+## 054 — Publish administrator-managed firewall IP feeds
+
+**Dependencies:** 005, 013, 031, 043
+
+**Scope:** Add dynamically generated, plain-text IPv4 and IPv6 firewall feeds for retained recent security-event
+observations. Administrators issue, list and revoke multiple overlapping, narrowly scoped Strolch PATs and receive
+one-time client credentials and credential-free feed URLs. The feed age defaults to 7 days and is capped at 30 days.
+
+**Acceptance criteria:** Separate IPv4 and IPv6 `GET /api/v1/firewall/ips/{family}` paths accept a required PAT only in
+an `Authorization: Bearer` header; query-string credentials are rejected. Authenticate through Strolch and accept only a
+dedicated `firewall-feed:read` privilege. The PAT must not authenticate ingestion, viewer, WebSocket or administrator
+routes. Admin session routes issue/list/revoke tokens, allow multiple tokens concurrently and disclose a secret only
+once; the UI presents credential-free family URLs separately from the token and supports revocation. Feed tokens have
+no producer, viewer or administrator privileges, and privilege provisioning supports both fresh installs and existing
+installations without requiring a custom verifier or secret store.
+
+Every request re-reads retained events and selects by `occurredAt` at or after the UTC cutoff. `days` defaults to 7 and
+accepts only integers 1–30; invalid, duplicate or out-of-range values return `400`. Include Fail2ban and CrowdSec
+observations, canonicalize and deduplicate literal addresses, select only the requested family, sort deterministically,
+and return one address per line as uncached `text/plain`. Test age boundaries, duplicate addresses, family selection,
+invalid arguments, authentication/authorization isolation, concurrent token rotation and revocation. Do not claim that
+retained history is complete or that observations represent active bans. Document TLS, Authorization-header protection
+and the retention limit in the README and specification; record exact checks and any unrun checks in the status ledger.
+
+**Completion evidence:** Focused core and REST tests, authenticated runtime/HTTP integration for PAT authorization and
+lifecycle, web administration tests, JavaScript/build checks, README/specification review, and whitespace results are
+recorded in the status ledger.
+
+## 055 — Fix firewall feed token provisioning and operational logging
+
+**Dependencies:** 054
+
+**Scope:** Make firewall-feed token issuance work on existing installations without overwriting operator-owned
+privilege files. Replace misleading administration errors with a safe operation-specific response and log unexpected
+failures with request-ID correlation. Configure ordinary SLF4J/Logback INFO logging for the application and framework,
+including JUL output, while preserving bounded log rotation and protecting secrets.
+
+**Acceptance criteria:** Token issuance works when an upgraded runtime lacks the `FirewallFeed` role, creates or
+repairs only the required framework state without modifying unrelated roles, and remains correct across overlapping
+tokens and restart. Incompatible operator-defined role state fails safely and diagnostically. Unexpected administration
+exceptions are logged with the request ID and stack trace, without logging request bodies, tokens, URL queries, or
+credential-bearing exception data; the client receives a specific safe failure code/message that does not imply the
+whole application is unavailable. Shipped logging emits application and framework INFO/error output through SLF4J/
+Logback and captures JUL without globally disabling it; bounded rolling behavior remains covered. Document role
+migration/log access precautions and record exact tests, failures, and unrun checks.
+
+**Completion evidence:** PostgreSQL-backed existing-role-absent issuance/authentication/overlap/restart coverage,
+fresh-install regression, request-correlated failure/logging checks, Logback framework/JUL/rotation tests, Java 25/Maven
+verification, documentation review, and whitespace results are recorded in the status ledger.
+
+## 056 — Suppress repetitive Strolch timing summaries
+
+**Dependencies:** 055
+
+**Scope:** Keep application and framework logging at root `INFO`, but filter the repetitive successful transaction and
+service-duration summaries reported from Strolch's `AbstractTransaction` and `StrolchComponent` loggers. Do not modify
+the Strolch repository or suppress its SAX parser message.
+
+**Acceptance criteria:** The shipped console and rolling-file appenders suppress only the matching INFO timing-summary
+messages from the two exact Strolch loggers. Other messages from those loggers, warnings/errors and stack traces,
+unrelated framework INFO and the `XmlModelSaxReader` SAX INFO remain visible. Existing JUL forwarding, bounded
+rotation and root INFO behavior remain unchanged. Tests exercise filtering through the shipped Logback configuration,
+documentation describes the filter's scope and deployment/restart behavior, and exact Java/Maven and whitespace results
+are recorded in the status ledger.
+
+**Completion evidence:** Focused operational logging tests, Java 25/Maven verification, documentation review and
+whitespace results are recorded in the status ledger.
+
+## 057 — Require Bearer authorization for firewall feeds
+
+**Dependencies:** 054
+
+**Scope:** Replace query-string firewall-feed authentication with the standard `Authorization: Bearer <PAT>` header.
+Reject query-string credentials, present credential-free IPv4/IPv6 feed URLs in administration, and show the one-time
+token separately for client configuration.
+
+**Acceptance criteria:** Feed requests authenticate only from exactly one well-formed Bearer authorization header;
+missing, duplicate, malformed and query-only credentials are rejected. A token in any query string is rejected even
+when a valid header is also present. The existing feed-only PAT privilege, family routes, `days` validation, cache
+headers, overlap and revocation behavior remain intact. The UI shows the one-time PAT separately from plain feed URLs,
+clears the secret on dismissal, and explains that clients must support Authorization headers. Update the specification,
+README, deployment guidance and task status to explain that legacy query-token URLs stop working and exposed tokens
+should be rotated. Record focused web/PostgreSQL test results, Java/Maven versions, and whitespace results.
+
+**Completion evidence:** Focused Bearer-authenticated PostgreSQL runtime tests, web administration tests, documentation
+review and whitespace results are recorded in the status ledger.

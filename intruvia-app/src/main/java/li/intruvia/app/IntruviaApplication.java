@@ -24,6 +24,7 @@ import org.eclipse.jetty.server.ConnectionLimit;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.glassfish.jersey.servlet.ServletContainer;
+import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,6 +38,7 @@ import java.util.Properties;
  */
 public final class IntruviaApplication implements AutoCloseable {
 	private static final Logger logger = LoggerFactory.getLogger(IntruviaApplication.class);
+	private static boolean julBridgeInstalled;
 	private final StrolchAgent agent;
 	private final Server server;
 	private final ViewerSessions viewers;
@@ -56,9 +58,9 @@ public final class IntruviaApplication implements AutoCloseable {
 		if (port < 0 || port > 65535)
 			throw new IllegalArgumentException("Port must be between 0 and 65535");
 		this.bindAddress = BindAddress.parse(System.getenv("INTRUVIA_BIND_ADDRESS"));
-		java.util.logging.LogManager.getLogManager().reset();
-		java.util.logging.Logger.getLogger("").setLevel(java.util.logging.Level.OFF);
+		installJulLoggingBridge();
 		RuntimeConfiguration.validate(runtime);
+		FirewallFeedRoleProvisioner.ensure(runtime.resolve("config/PrivilegeRoles.xml"));
 		MachineIdentities identities;
 		IngestionLimits limits;
 		ViewerConfiguration viewer;
@@ -251,5 +253,13 @@ public final class IntruviaApplication implements AutoCloseable {
 			application.start();
 			application.server.join();
 		}
+	}
+
+	static synchronized void installJulLoggingBridge() {
+		if (julBridgeInstalled)
+			return;
+		SLF4JBridgeHandler.removeHandlersForRootLogger();
+		SLF4JBridgeHandler.install();
+		julBridgeInstalled = true;
 	}
 }

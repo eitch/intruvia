@@ -158,4 +158,9 @@
             <Allow>event:ingest</Allow>
         </Privilege>
     </Role>
+    <Role name="FirewallFeed">
+        <Privilege name="firewall-feed:read" policy="DefaultPrivilege">
+            <Allow>firewall-feed:read</Allow>
+        </Privilege>
+    </Role>
 </Roles>

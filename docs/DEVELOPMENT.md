@@ -434,11 +434,16 @@ See the [complete configuration and diagnostic contract](./architecture/runtime-
 pool timeout settings and shutdown behavior.
 
 Each API response carries a server-generated `X-Request-ID`; API error JSON uses the same ID. Incoming IDs are ignored.
-Default logs contain only fixed operational messages and at most one request-failure summary per second, with status/ID
-only.
+The application uses SLF4J with Logback at `INFO`, including framework INFO/errors, and forwards JUL through SLF4J. The
+configured `intruvia.log.dir` contains `intruvia.log` with bounded 10 MB/5-day/50 MB rotation; console output is also
+enabled for service managers. The shipped appenders filter only successful transaction/service timing summaries from
+Strolch's `AbstractTransaction` and `StrolchComponent` loggers; other messages from those loggers and the SAX parser's
+`XmlModelSaxReader` INFO output remain visible.
 
-Framework/Jersey logging is disabled because it can contain connection or model values. Replacing the logging
-configuration can re-enable sensitive framework logs; review it before use.
+Unexpected administration failures include the request ID, operation, exception class and stack trace, but not the
+exception message, request body or credential values. Logs can still contain operational details: restrict access, keep
+SQL/request logging disabled, and configure proxies not to log Authorization headers or firewall-feed PATs. Feed URLs
+contain no credentials; the old query-token format is rejected, so rotate previous tokens if they may have been logged.
 
 See the [advanced deployment guide](./ADVANCED_DEPLOYMENT.md) for log and service-manager configuration.
 

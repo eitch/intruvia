@@ -7,13 +7,17 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import li.intruvia.core.auth.MachineIdentities;
+import li.intruvia.core.read.FirewallIpFeedService;
 import li.intruvia.rest.auth.MachineAuthenticationFilter;
 import li.intruvia.rest.ingest.IngestHttp;
+import li.intruvia.rest.ops.RequestIds;
 import li.strolch.privilege.handler.PrivilegeHandler;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PersonalAccessTokenRep;
 import li.strolch.privilege.model.UserRep;
 import li.strolch.privilege.model.UserState;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.security.SecureRandom;
 import java.time.ZoneOffset;
@@ -24,12 +28,16 @@ import java.util.function.Supplier;
 @Path("admin")
 @ViewerRead
 public final class AdministrationResource {
+	private static final Logger logger = LoggerFactory.getLogger(AdministrationResource.class);
 	private static final String ADMIN = "intruvia:admin";
 	private static final String VIEWER = "Viewer";
 	private static final String ADMIN_ROLE = "Admin";
 	private static final String TOKEN_OPERATOR = "TokenOperator";
 	private static final String PRODUCER = "Producer";
 	private static final String INGEST = MachineAuthenticationFilter.INGEST;
+	private static final String FIREWALL_FEED_USER = "intruvia-firewall-feed";
+	private static final String FIREWALL_FEED_ROLE = "FirewallFeed";
+	private static final String FIREWALL_FEED_READ = FirewallIpFeedService.READ_PRIVILEGE;
 	private static final ZonedDateTime PRACTICAL_NON_EXPIRY = ZonedDateTime.of(9999, 12, 31, 23, 59, 59, 0,
 			ZoneOffset.UTC);
 	private static final SecureRandom RANDOM = new SecureRandom();
@@ -60,6 +68,7 @@ public final class AdministrationResource {
 		try {
 			return IngestHttp.json(200, Map.of("endpoints", this.alertingSettings.snapshots()));
 		} catch (RuntimeException e) {
+			logUnexpectedFailure("load alert settings", e);
 			throw ViewerHttp.failure(503);
 		}
 	}
@@ -77,6 +86,7 @@ public final class AdministrationResource {
 			return alertingFailure(400, "invalid_alert_settings",
 					safeMessage(e, "Check the endpoint, authentication settings, and numeric ranges."));
 		} catch (java.io.IOException e) {
+			logUnexpectedFailure("save alert settings", e);
 			return alertingFailure(503, "alert_settings_unavailable",
 					"The notification could not be saved. Check that the Intruvia runtime configuration directory is writable and protected.");
 		}
@@ -95,6 +105,7 @@ public final class AdministrationResource {
 			return alertingFailure(400, "invalid_alert_settings",
 					safeMessage(e, "Check the endpoint, authentication settings, and numeric ranges."));
 		} catch (java.io.IOException e) {
+			logUnexpectedFailure("update alert settings", e);
 			return alertingFailure(503, "alert_settings_unavailable",
 					"The notification could not be saved or applied. Check that the Intruvia runtime configuration directory is writable and protected; the previous settings were retained.");
 		}
@@ -114,6 +125,7 @@ public final class AdministrationResource {
 			return alertingFailure(404, "alert_endpoint_not_found",
 					safeMessage(e, "The notification endpoint no longer exists. Reload the page and retry."));
 		} catch (java.io.IOException e) {
+			logUnexpectedFailure("delete alert settings", e);
 			return alertingFailure(503, "alert_settings_unavailable",
 					"The notification could not be deleted. Check that the Intruvia runtime configuration directory is writable and protected.");
 		}
@@ -133,6 +145,7 @@ public final class AdministrationResource {
 			return alertingFailure(400, "invalid_alert_settings",
 					safeMessage(e, "Check the endpoint, authentication settings, and numeric ranges."));
 		} catch (java.io.IOException e) {
+			logUnexpectedFailure("test alert settings", e);
 			return alertingFailure(502, "alert_test_failed", safeMessage(e,
 					"No response was received. Check that the endpoint is reachable and its TLS certificate is valid."));
 		}
@@ -187,12 +200,14 @@ public final class AdministrationResource {
 					.get()
 					.getUsers(certificate)
 					.stream()
-					.filter(user -> user.getUserState() != UserState.SYSTEM && user.getUserState() != UserState.REMOTE)
+					.filter(user -> user.getUserState() != UserState.SYSTEM && user.getUserState() != UserState.REMOTE &&
+							!FIREWALL_FEED_USER.equals(user.getUsername()))
 					.sorted(Comparator.comparing(UserRep::getUsername))
 					.map(AdministrationResource::userView)
 					.toList();
 			return IngestHttp.json(200, Map.of("users", users));
 		} catch (RuntimeException e) {
+			logUnexpectedFailure("list users", e);
 			throw ViewerHttp.failure(503);
 		}
 	}
@@ -247,6 +262,7 @@ public final class AdministrationResource {
 			if (user == null
 					|| user.getUserState() == UserState.SYSTEM
 					|| user.getUserState() == UserState.REMOTE
+					|| FIREWALL_FEED_USER.equals(username)
 					|| user.getRoles().contains(PRODUCER))
 				throw ViewerHttp.failure(404);
 			return IngestHttp.json(200, userView(this.handlers.get().setUserPassword(certificate, username, password)));
@@ -277,6 +293,7 @@ public final class AdministrationResource {
 			if (user == null
 					|| user.getUserState() == UserState.SYSTEM
 					|| user.getUserState() == UserState.REMOTE
+					|| FIREWALL_FEED_USER.equals(username)
 					|| user.getRoles().contains(PRODUCER)
 					|| (certificate.getUsername().equals(username) && state == UserState.DISABLED))
 				throw ViewerHttp.failure(409);
@@ -308,7 +325,7 @@ public final class AdministrationResource {
 					.getRoles()
 					.contains(PRODUCER) || user.getRoles().contains(ADMIN_ROLE) || certificate
 					.getUsername()
-					.equals(username))
+					.equals(username) || FIREWALL_FEED_USER.equals(username))
 				throw ViewerHttp.failure(409);
 			handler.removeUser(certificate, username);
 			return Response.noContent().header("Cache-Control", "no-store").build();
@@ -350,6 +367,7 @@ public final class AdministrationResource {
 			}
 			return IngestHttp.json(200, Map.of("machines", machines));
 		} catch (RuntimeException e) {
+			logUnexpectedFailure("list machines", e);
 			throw ViewerHttp.failure(503);
 		}
 	}
@@ -376,6 +394,7 @@ public final class AdministrationResource {
 		} catch (ViewerException e) {
 			throw e;
 		} catch (RuntimeException e) {
+			logUnexpectedFailure("check machine user", e);
 			throw ViewerHttp.failure(503);
 		}
 		char[] machinePassword = randomPassword();
@@ -400,6 +419,7 @@ public final class AdministrationResource {
 			throw ViewerHttp.failure(409);
 		} catch (Exception e) {
 			rollbackMachine(handler, certificate, username, tokenId, userCreated);
+			logUnexpectedFailure("create machine and token", e);
 			throw ViewerHttp.failure(503);
 		} finally {
 			Arrays.fill(machinePassword, '\0');
@@ -424,6 +444,7 @@ public final class AdministrationResource {
 		} catch (IllegalArgumentException e) {
 			throw ViewerHttp.failure(409);
 		} catch (Exception e) {
+			logUnexpectedFailure("update machine identity", e);
 			throw ViewerHttp.failure(503);
 		}
 	}
@@ -446,6 +467,7 @@ public final class AdministrationResource {
 		} catch (IllegalArgumentException e) {
 			throw ViewerHttp.failure(409);
 		} catch (Exception e) {
+			logUnexpectedFailure("update machine producer", e);
 			throw ViewerHttp.failure(503);
 		}
 	}
@@ -470,6 +492,7 @@ public final class AdministrationResource {
 		} catch (ViewerException e) {
 			throw e;
 		} catch (Exception e) {
+			logUnexpectedFailure("delete machine", e);
 			throw ViewerHttp.failure(503);
 		}
 	}
@@ -491,6 +514,7 @@ public final class AdministrationResource {
 		} catch (ViewerException e) {
 			throw e;
 		} catch (RuntimeException e) {
+			logUnexpectedFailure("create machine token", e);
 			throw ViewerHttp.failure(503);
 		}
 	}
@@ -517,7 +541,95 @@ public final class AdministrationResource {
 		} catch (ViewerException e) {
 			throw e;
 		} catch (RuntimeException e) {
+			logUnexpectedFailure("revoke machine token", e);
 			throw ViewerHttp.failure(503);
+		}
+	}
+
+	@GET
+	@Path("firewall-feeds/tokens")
+	public Response firewallFeedTokens(@Context SecurityContext security) {
+		Certificate certificate = administrator(security);
+		try {
+			UserRep feedUser = this.handlers.get().getUser(certificate, FIREWALL_FEED_USER);
+			List<Map<String, Object>> tokens = feedUser == null ? List.of() : this.handlers
+					.get()
+					.getPersonalAccessTokens(certificate, FIREWALL_FEED_USER)
+					.stream()
+					.filter(token -> token.privileges().equals(Set.of(FIREWALL_FEED_READ)))
+					.sorted(Comparator.comparing(PersonalAccessTokenRep::name))
+					.map(AdministrationResource::tokenView)
+					.toList();
+			return IngestHttp.json(200, Map.of("tokens", tokens));
+		} catch (RuntimeException e) {
+			String requestId = logUnexpectedFailure("list firewall feed tokens", e);
+			throw ViewerHttp.failure(503, "firewall_feed_tokens_unavailable",
+					"Firewall feed tokens could not be loaded. Check application logs using the request ID.", requestId);
+		}
+	}
+
+	@POST
+	@Path("firewall-feeds/tokens")
+	public Response createFirewallFeedToken(@Context HttpHeaders headers, @Context SecurityContext security,
+			java.io.InputStream body) {
+		Certificate certificate = administrator(headers, security);
+		Map<String, String> fields = AdminRequest.read(headers, body, Set.of("name", "validDays"));
+		AdminRequest.requireFields(fields, Set.of("name", "validDays"));
+		String name = tokenName(fields.get("name"));
+		int validDays = AdminRequest.days(fields);
+		PrivilegeHandler handler = this.handlers.get();
+		boolean created = false;
+		String tokenId = null;
+		try {
+			UserRep feedUser = handler.getUser(certificate, FIREWALL_FEED_USER);
+			if (feedUser == null) {
+				createFirewallFeedUser(handler, certificate);
+				created = true;
+			} else {
+				requireFirewallFeedUser(feedUser);
+			}
+			IssuedToken issued = issueToken(handler, certificate, FIREWALL_FEED_USER, name, validDays,
+					Set.of(FIREWALL_FEED_ROLE), Set.of(FIREWALL_FEED_READ));
+			tokenId = issued.id();
+			return IngestHttp.json(201, Map.of("tokenId", issued.id(), "token", issued.value()));
+		} catch (ViewerException e) {
+			rollbackFirewallFeed(handler, certificate, tokenId, created);
+			throw e;
+		} catch (RuntimeException e) {
+			String requestId = logUnexpectedFailure("create firewall feed token", e);
+			rollbackFirewallFeed(handler, certificate, tokenId, created);
+			throw ViewerHttp.failure(503, "firewall_feed_token_unavailable",
+					"The firewall feed token could not be created. Check application logs using the request ID.", requestId);
+		}
+	}
+
+	@DELETE
+	@Path("firewall-feeds/tokens/{tokenId}")
+	public Response revokeFirewallFeedToken(@PathParam("tokenId") String tokenId, @Context HttpHeaders headers,
+			@Context SecurityContext security) {
+		Certificate certificate = administrator(headers, security);
+		if (tokenId == null || !tokenId.matches("[0-9a-fA-F-]{36}"))
+			throw ViewerHttp.failure(404);
+		try {
+			PrivilegeHandler handler = this.handlers.get();
+			UserRep feedUser = handler.getUser(certificate, FIREWALL_FEED_USER);
+			if (feedUser == null)
+				throw ViewerHttp.failure(404);
+			requireFirewallFeedUser(feedUser);
+			boolean exists = handler
+					.getPersonalAccessTokens(certificate, FIREWALL_FEED_USER)
+					.stream()
+					.anyMatch(token -> token.tokenId().equals(tokenId));
+			if (!exists)
+				throw ViewerHttp.failure(404);
+			handler.removePersonalAccessToken(certificate, tokenId);
+			return Response.noContent().header("Cache-Control", "no-store").build();
+		} catch (ViewerException e) {
+			throw e;
+		} catch (RuntimeException e) {
+			String requestId = logUnexpectedFailure("revoke firewall feed token", e);
+			throw ViewerHttp.failure(503, "firewall_feed_token_revoke_unavailable",
+					"The firewall feed token could not be revoked. Check application logs using the request ID.", requestId);
 		}
 	}
 
@@ -568,9 +680,63 @@ public final class AdministrationResource {
 			throw ViewerHttp.failure(409);
 	}
 
+	private static void createFirewallFeedUser(PrivilegeHandler handler, Certificate certificate) {
+		char[] password = randomPassword();
+		try {
+			UserRep user = new UserRep("", FIREWALL_FEED_USER, "Intruvia", "Firewall Feed", UserState.ENABLED,
+					Set.of(), Set.of(FIREWALL_FEED_ROLE), Locale.UK, Map.of(), null);
+			handler.addUser(certificate, user, password);
+		} finally {
+			Arrays.fill(password, '\0');
+		}
+	}
+
+	private static void requireFirewallFeedUser(UserRep user) {
+		if (user.getUserState() != UserState.ENABLED || !user.getRoles().equals(Set.of(FIREWALL_FEED_ROLE)))
+			throw ViewerHttp.failure(409);
+	}
+
+	private static void rollbackFirewallFeed(PrivilegeHandler handler, Certificate certificate, String tokenId,
+			boolean userCreated) {
+		if (tokenId != null) {
+			try {
+				handler.removePersonalAccessToken(certificate, tokenId);
+			} catch (RuntimeException ignored) {
+			}
+		}
+		if (userCreated) {
+			try {
+				handler.removeUser(certificate, FIREWALL_FEED_USER);
+			} catch (RuntimeException ignored) {
+			}
+		}
+	}
+
 	private static Map<String, Object> userView(UserRep user) {
 		return Map.of("username", user.getUsername(), "firstName", user.getFirstname(), "lastName", user.getLastname(),
 				"state", user.getUserState().name(), "roles", user.getRoles().stream().sorted().toList());
+	}
+
+	private static String logUnexpectedFailure(String operation, Throwable exception) {
+		String requestId = RequestIds.current();
+		logger.error("request_failed requestId={} operation={} exceptionType={}", requestId, operation,
+				exception.getClass().getName(), withoutExceptionMessages(exception));
+		return requestId;
+	}
+
+	static Throwable withoutExceptionMessages(Throwable exception) {
+		return withoutExceptionMessages(exception, Collections.newSetFromMap(new IdentityHashMap<>()), 0);
+	}
+
+	private static Throwable withoutExceptionMessages(Throwable exception, Set<Throwable> visited, int depth) {
+		if (depth >= 8 || !visited.add(exception))
+			return new Throwable("cause chain truncated");
+		var safe = new Throwable(exception.getClass().getName());
+		safe.setStackTrace(exception.getStackTrace());
+		Throwable cause = exception.getCause();
+		if (cause != null && !visited.contains(cause))
+			safe.initCause(withoutExceptionMessages(cause, visited, depth + 1));
+		return safe;
 	}
 
 	private static Map<String, Object> tokenView(PersonalAccessTokenRep token) {
@@ -617,9 +783,14 @@ public final class AdministrationResource {
 
 	private static IssuedToken issueToken(PrivilegeHandler handler, Certificate certificate, String username,
 			String name, int validDays) {
+		return issueToken(handler, certificate, username, name, validDays, Set.of(PRODUCER), Set.of(INGEST));
+	}
+
+	private static IssuedToken issueToken(PrivilegeHandler handler, Certificate certificate, String username,
+			String name, int validDays, Set<String> roles, Set<String> privileges) {
 		ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
 		String value = handler.createPersonalAccessToken(certificate, username, name, now.minusMinutes(1),
-				validDays == 0 ? PRACTICAL_NON_EXPIRY : now.plusDays(validDays), Set.of(PRODUCER), Set.of(INGEST));
+				validDays == 0 ? PRACTICAL_NON_EXPIRY : now.plusDays(validDays), roles, privileges);
 		String[] parts = value.split(":", 2);
 		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank())
 			throw ViewerHttp.failure(503);
