@@ -209,6 +209,46 @@ fi
 release_version=${versions%%$'\n'*}
 next_snapshot_version=${versions#*$'\n'}
 tag="v$release_version"
+
+parse_github_repository() {
+	python3 - "$1" <<'PY'
+import re
+import sys
+from urllib.parse import urlsplit
+
+remote = sys.argv[1]
+if "://" in remote:
+    parsed = urlsplit(remote)
+    if parsed.hostname != "github.com" or parsed.query or parsed.fragment:
+        raise SystemExit("Release remote must be a GitHub.com repository")
+    path = parsed.path.lstrip("/")
+else:
+    match = re.fullmatch(r"(?:[^@/]+@)?github\.com:(.*)", remote)
+    if match is None:
+        raise SystemExit("Release remote must be a GitHub.com repository")
+    path = match.group(1).lstrip("/")
+if path.endswith(".git"):
+    path = path[:-4]
+parts = path.split("/")
+if len(parts) != 2 or not all(re.fullmatch(r"[A-Za-z0-9_.-]+", part) for part in parts):
+    raise SystemExit("Release remote must identify exactly OWNER/REPOSITORY")
+print("/".join(parts))
+PY
+}
+
+approval_upstream_ref=$(git -C "$root" rev-parse --symbolic-full-name '@{upstream}' 2>/dev/null) ||
+	fail 'The current branch has no configured upstream'
+if [[ ! $approval_upstream_ref =~ ^refs/remotes/([^/]+)/(.+)$ ]]; then
+	fail 'The current branch upstream is not a remote branch'
+fi
+approval_remote_name=${BASH_REMATCH[1]}
+approval_remote_url=$(git -C "$root" remote get-url "$approval_remote_name") ||
+	fail "Unable to read remote URL for $approval_remote_name"
+if ! approval_github_repository=$(parse_github_repository "$approval_remote_url"); then
+	fail 'Unable to identify a GitHub repository from the configured upstream'
+fi
+release_url="https://github.com/$approval_github_repository/releases/tag/$tag"
+
 if ! source "$root/scripts/release-config.sh"; then
 	fail 'Unable to load the configured image repository'
 fi
@@ -242,36 +282,47 @@ mastodon_instance=${MASTODON_INSTANCE:-}
 mastodon_text_file=${MASTODON_TEXT_FILE:-}
 mastodon_visibility=${MASTODON_VISIBILITY-}
 [[ -n $mastodon_instance ]] || fail 'MASTODON_INSTANCE is not set'
-[[ -n $mastodon_text_file ]] || fail 'MASTODON_TEXT_FILE is not set'
 [[ -n ${MASTODON_ACCESS_TOKEN:-} ]] || fail 'MASTODON_ACCESS_TOKEN is not set'
 case $mastodon_visibility in
 	public|unlisted|private|direct) ;;
 	*) fail 'MASTODON_VISIBILITY must be one of public, unlisted, private, or direct' ;;
 esac
-[[ -f $mastodon_text_file && -r $mastodon_text_file && -s $mastodon_text_file ]] ||
-	fail 'Mastodon announcement file is missing, unreadable, or empty'
-if ! mastodon_text=$(python3 - "$mastodon_text_file" "$mastodon_instance" <<'PY'
+if [[ -n $mastodon_text_file ]]; then
+	[[ -f $mastodon_text_file && -r $mastodon_text_file && -s $mastodon_text_file ]] ||
+		fail 'Mastodon announcement file is missing, unreadable, or empty'
+fi
+if ! mastodon_text=$(python3 - "$mastodon_text_file" "$release_version" "$release_url" "$mastodon_instance" <<'PY'
 import os
 import sys
 from urllib.parse import urlsplit
 
-try:
-	with open(sys.argv[1], "rb") as file:
-		encoded = file.read(2001)
-except (OSError, UnicodeError) as error:
-	print(f"Invalid Mastodon announcement file: {error}", file=sys.stderr)
-	sys.exit(1)
+text_file = sys.argv[1]
+if text_file:
+	try:
+		with open(text_file, "rb") as file:
+			encoded = file.read(2001)
+	except (OSError, UnicodeError) as error:
+		print(f"Invalid Mastodon announcement file: {error}", file=sys.stderr)
+		sys.exit(1)
 
-if len(encoded) > 2000:
-	print("Mastodon announcement must contain 1–500 UTF-8 characters", file=sys.stderr)
-	sys.exit(1)
-try:
-	text = encoded.decode("utf-8")
-except UnicodeError as error:
-	print(f"Invalid Mastodon announcement file: {error}", file=sys.stderr)
-	sys.exit(1)
-
-message = text.strip()
+	if len(encoded) > 2000:
+		print("Mastodon announcement must contain 1–500 UTF-8 characters", file=sys.stderr)
+		sys.exit(1)
+	try:
+		text = encoded.decode("utf-8")
+	except UnicodeError as error:
+		print(f"Invalid Mastodon announcement file: {error}", file=sys.stderr)
+		sys.exit(1)
+	message = text.strip()
+else:
+	message = (
+		f"Intruvia {sys.argv[2]} has been released!\n\n"
+		"Intruvia is a self-hosted, read-only security-event viewer for Fail2ban and CrowdSec alerts.\n\n"
+		"📦 Release notes & downloads:\n"
+		f"{sys.argv[3]}\n\n"
+		"#Infrastructure #InfoSec #Java #Strolch #SelfHosting #HomeLab"
+	)
+encoded = message.encode("utf-8")
 if not message or len(message) > 500 or "\x00" in message:
 	print("Mastodon announcement must contain 1–500 UTF-8 characters", file=sys.stderr)
 	sys.exit(1)
@@ -281,7 +332,7 @@ if not token or len(token) > 8192 or any(ord(character) < 32 or ord(character) =
 	print("Mastodon access token is missing or unsafe", file=sys.stderr)
 	sys.exit(1)
 
-instance = sys.argv[2]
+instance = sys.argv[4]
 if any(character.isspace() or ord(character) == 127 for character in instance) or "\\" in instance:
 	print("Mastodon instance must be an HTTPS origin without a path, query or fragment", file=sys.stderr)
 	sys.exit(1)
@@ -346,37 +397,11 @@ remote_name=${BASH_REMATCH[1]}
 upstream_branch=${BASH_REMATCH[2]}
 [[ $branch == "$upstream_branch" ]] || fail 'The current branch name does not match its upstream branch'
 remote_url=$(git -C "$root" remote get-url "$remote_name") || fail "Unable to read remote URL for $remote_name"
-
-parse_github_repository() {
-	python3 - "$1" <<'PY'
-import re
-import sys
-from urllib.parse import urlsplit
-
-remote = sys.argv[1]
-if "://" in remote:
-    parsed = urlsplit(remote)
-    if parsed.hostname != "github.com" or parsed.query or parsed.fragment:
-        raise SystemExit("Release remote must be a GitHub.com repository")
-    path = parsed.path.lstrip("/")
-else:
-    match = re.fullmatch(r"(?:[^@/]+@)?github\.com:(.*)", remote)
-    if match is None:
-        raise SystemExit("Release remote must be a GitHub.com repository")
-    path = match.group(1).lstrip("/")
-if path.endswith(".git"):
-    path = path[:-4]
-parts = path.split("/")
-if len(parts) != 2 or not all(re.fullmatch(r"[A-Za-z0-9_.-]+", part) for part in parts):
-    raise SystemExit("Release remote must identify exactly OWNER/REPOSITORY")
-print("/".join(parts))
-PY
-
-}
-
 if ! github_repository=$(parse_github_repository "$remote_url"); then
-	fail 'Unable to identify the GitHub repository from the configured remote'
+	fail 'Unable to identify a GitHub repository from the configured upstream'
 fi
+[[ ${github_repository,,} == ${approval_github_repository,,} ]] ||
+	fail 'GitHub repository changed after release approval'
 push_urls=$(git -C "$root" remote get-url --push --all "$remote_name") ||
 	fail "Unable to read push URL for $remote_name"
 [[ -n $push_urls ]] || fail "No push URL is configured for $remote_name"

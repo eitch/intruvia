@@ -54,7 +54,7 @@ control, and protect it with owner-only permissions (for example, `chmod 600`). 
 | `MASTODON_INSTANCE`           | Required HTTPS origin, without path, query, or fragment.                   |
 | `MASTODON_ACCESS_TOKEN`       | Required token used only for the Mastodon request.                         |
 | `MASTODON_VISIBILITY`         | `public` by default; allowed values are `public`, `unlisted`, `private`, and `direct`. |
-| `MASTODON_TEXT_FILE`          | Required path to the reviewed announcement text.                           |
+| `MASTODON_TEXT_FILE`          | Optional path to override the generated default announcement.               |
 
 For example, create the automatically loaded file with shell assignments:
 
@@ -66,6 +66,7 @@ GITHUB_TOKEN='replace-with-github-token'
 MASTODON_INSTANCE='https://mastodon.example'
 MASTODON_ACCESS_TOKEN='replace-with-mastodon-token'
 MASTODON_VISIBILITY='unlisted'
+# Optional: replace the generated default announcement with reviewed UTF-8 text.
 MASTODON_TEXT_FILE='/secure/path/to/reviewed-mastodon-post.txt'
 EOF
 chmod 600 "$HOME/.config/intruvia/release.env"
@@ -77,16 +78,21 @@ The equivalent flags are `--github-token`, `--mastodon-instance`, `--mastodon-to
 in process arguments and shell history; prefer the protected file or environment when that exposure is not acceptable.
 The script does not print token values and does not pass the Mastodon token as a `curl` argument.
 
-Before running a release, set `MASTODON_INSTANCE` as the HTTPS origin (no path, query or fragment), provide
-`MASTODON_ACCESS_TOKEN`, and set `MASTODON_TEXT_FILE` to a reviewed UTF-8 text file containing 1–500 characters. The
-script validates and captures the text before displaying it, so changes to the file after approval do not change the
-post. If supplying the token through the environment instead of the protected file, read it without putting it in shell
-history or command arguments. Do not enable shell tracing while running the release script or while credentials are in
-scope; tracing can expose sourced file assignments and exported values:
+Before running a release, set `MASTODON_INSTANCE` as the HTTPS origin (no path, query or fragment) and provide
+`MASTODON_ACCESS_TOKEN`. Unless `MASTODON_TEXT_FILE` is set, the script generates a UTF-8 announcement from the selected
+release version and the configured GitHub upstream, including the tag-specific release URL.
+
+To use custom text instead, set `MASTODON_TEXT_FILE` to a reviewed UTF-8 file containing 1–500 characters. In either
+case, the script validates and captures the text before displaying it, so later file changes do not change the post.
+
+If supplying the token through the environment instead of the protected file, read it without putting it in shell history
+or command arguments. Do not enable shell tracing while running the release script or while credentials are in scope;
+tracing can expose sourced file assignments and exported values:
 
 ```bash
 export MASTODON_INSTANCE=https://mastodon.example
-export MASTODON_TEXT_FILE=/path/to/reviewed-mastodon-post.txt
+# Optional custom announcement override:
+# export MASTODON_TEXT_FILE=/path/to/reviewed-mastodon-post.txt
 read -r -s -p 'Mastodon access token: ' MASTODON_ACCESS_TOKEN
 printf '\n'
 export MASTODON_ACCESS_TOKEN

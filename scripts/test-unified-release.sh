@@ -22,6 +22,10 @@ test_extra_secrets=()
 release_test_unset_config_env=false
 expected_mastodon_text='Intruvia release review — ready: quote "ok" & track it.'
 mastodon_text_file="$work/mastodon.txt"
+use_generated_mastodon_text=false
+github_repository=owner/intruvia
+change_remote_after_approval=false
+changed_remote_url=https://github.com/changed/repository.git
 bin="$work/bin"
 mkdir -p "$bin"
 
@@ -36,6 +40,17 @@ done
 if [[ ${args[0]:-} == remote && ${args[1]:-} == get-url ]]; then
 	if [[ ${args[2]:-} == --push ]]; then
 		printf '%s\n' "${RELEASE_TEST_PUSH_URL:-$RELEASE_TEST_REMOTE_URL}"
+	elif [[ ${RELEASE_TEST_CHANGE_REMOTE_AFTER_APPROVAL:-} == true ]]; then
+		read_count_file="$RELEASE_TEST_LOG.remote-read-count"
+		read_count=0
+		[[ ! -f $read_count_file ]] || read_count=$(<"$read_count_file")
+		read_count=$((read_count + 1))
+		printf '%s\n' "$read_count" > "$read_count_file"
+		if ((read_count > 1)); then
+			printf '%s\n' "$RELEASE_TEST_CHANGED_REMOTE_URL"
+		else
+			printf '%s\n' "$RELEASE_TEST_REMOTE_URL"
+		fi
 	else
 		printf '%s\n' "$RELEASE_TEST_REMOTE_URL"
 	fi
@@ -90,8 +105,8 @@ case "${1:-} ${2:-}" in
 	'release view')
 		printf 'gh-view %s\n' "$3" >> "$RELEASE_TEST_LOG"
 		[[ ${RELEASE_TEST_FAIL:-} != github-view ]] || exit 44
-		printf '{"url":"https://github.com/owner/intruvia/releases/tag/%s","assets":[{"name":"intruvia-deployment-%s.tar.gz"},{"name":"intruvia-deployment-%s.tar.gz.sha256"}]}\n' \
-			"$3" "$RELEASE_TEST_VERSION" "$RELEASE_TEST_VERSION"
+		printf '{"url":"https://github.com/%s/releases/tag/%s","assets":[{"name":"intruvia-deployment-%s.tar.gz"},{"name":"intruvia-deployment-%s.tar.gz.sha256"}]}\n' \
+			"$RELEASE_TEST_GITHUB_REPOSITORY" "$3" "$RELEASE_TEST_VERSION" "$RELEASE_TEST_VERSION"
 		;;
 	*) exit 45 ;;
 esac
@@ -189,13 +204,15 @@ fail() {
 }
 
 setup_project() {
-	local name=$1 version=$2
+	local name=$1 version=$2 configured_remote=${3:-git@github.com:owner/intruvia.git}
+	local configured_repository=${4:-owner/intruvia}
 	case_root="$work/$name"
 	project="$case_root/project"
 	bare="$case_root/remote.git"
 	log="$case_root/commands.log"
 	output="$case_root/output.log"
-	remote_url='git@github.com:owner/intruvia.git'
+	remote_url=$configured_remote
+	github_repository=$configured_repository
 	push_url=
 	mkdir -p "$project/scripts"
 	"$real_git" init --quiet --bare "$bare"
@@ -297,6 +314,9 @@ invoke_release() (
 	export RELEASE_TEST_EXPECTED_GH_TOKEN="${expected_gh_token:-}"
 	export RELEASE_TEST_MASTODON_TEXT_FILE="$work/mastodon.txt"
 	export RELEASE_TEST_MUTATE_MASTODON_TEXT="${mutate_mastodon_text:-}"
+	export RELEASE_TEST_GITHUB_REPOSITORY="$github_repository"
+	export RELEASE_TEST_CHANGE_REMOTE_AFTER_APPROVAL="$change_remote_after_approval"
+	export RELEASE_TEST_CHANGED_REMOTE_URL="$changed_remote_url"
 	if [[ $release_test_unset_config_env == true ]]; then
 		unset GITHUB_TOKEN GH_TOKEN MASTODON_INSTANCE MASTODON_ACCESS_TOKEN MASTODON_VISIBILITY MASTODON_TEXT_FILE
 	else
@@ -318,6 +338,11 @@ invoke_release() (
 		else
 			unset GH_TOKEN
 		fi
+	fi
+	if [[ $use_generated_mastodon_text == true ]]; then
+		unset MASTODON_TEXT_FILE
+	else
+		export MASTODON_TEXT_FILE="$mastodon_text_file"
 	fi
  if [[ $release_confirmation_eof == true ]]; then
 		printf '%s\n' "$release_type" | "$project/scripts/release.sh" "${release_options[@]}"
@@ -439,6 +464,22 @@ release_confirmation=yes
 setup_project major 1.2.3
 assert_success 2.0.0 2.0.1-SNAPSHOT v2.0.0
 release_confirmation=
+
+release_type=patch
+expected_release=1.2.4
+expected_tag=v1.2.4
+expected_mastodon_text=$(printf 'Intruvia 1.2.4 has been released!\n\nIntruvia is a self-hosted, read-only security-event viewer for Fail2ban and CrowdSec alerts.\n\n📦 Release notes & downloads:\nhttps://github.com/acme/intruvia-fork/releases/tag/v1.2.4\n\n#Infrastructure #InfoSec #Java #Strolch #SelfHosting #HomeLab')
+use_generated_mastodon_text=true
+setup_project generated-default 1.2.3 https://github.com/acme/intruvia-fork.git acme/intruvia-fork
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+
+expected_release=2.3.4
+expected_tag=v2.3.4
+expected_mastodon_text=$(printf 'Intruvia 2.3.4 has been released!\n\nIntruvia is a self-hosted, read-only security-event viewer for Fail2ban and CrowdSec alerts.\n\n📦 Release notes & downloads:\nhttps://github.com/owner/other/releases/tag/v2.3.4\n\n#Infrastructure #InfoSec #Java #Strolch #SelfHosting #HomeLab')
+setup_project generated-snapshot 2.3.4-SNAPSHOT git@github.com:owner/other.git owner/other
+assert_success 2.3.4 2.3.5-SNAPSHOT v2.3.4
+use_generated_mastodon_text=false
+expected_mastodon_text='Intruvia release review — ready: quote "ok" & track it.'
 
 release_type=patch
 expected_release=1.2.4
@@ -614,10 +655,14 @@ expect_failure 'Working tree is not clean'
 [[ ! -s $log ]] || fail 'dirty worktree performed release actions'
 
 setup_project rejected-release 1.2.3
+use_generated_mastodon_text=true
+expected_mastodon_text=$(printf 'Intruvia 1.2.4 has been released!\n\nIntruvia is a self-hosted, read-only security-event viewer for Fail2ban and CrowdSec alerts.\n\n📦 Release notes & downloads:\nhttps://github.com/owner/intruvia/releases/tag/v1.2.4\n\n#Infrastructure #InfoSec #Java #Strolch #SelfHosting #HomeLab')
 release_confirmation=no
 expect_failure 'Release cancelled by user'
-[[ $(<"$output") == *"$expected_mastodon_text"* ]] || fail 'cancellation did not show the reviewed Mastodon text'
+[[ $(<"$output") == *"$expected_mastodon_text"* ]] || fail 'cancellation did not show the generated Mastodon text'
 assert_release_unchanged 1.2.3 v1.2.4
+use_generated_mastodon_text=false
+expected_mastodon_text='Intruvia release review — ready: quote "ok" & track it.'
 release_confirmation=invalid
 setup_project invalid-confirmation 1.2.3
 expect_failure 'Invalid release confirmation'
@@ -746,6 +791,17 @@ push_url='git@github.com:someone/other.git'
 expect_failure 'Git push URL targets a different repository'
 [[ ! -s $log ]] || fail 'mismatched push URL proceeded to build or publication'
 push_url=
+
+setup_project invalid-github-upstream 1.2.3 https://gitlab.com/owner/intruvia.git owner/intruvia
+expect_failure 'Unable to identify a GitHub repository from the configured upstream'
+[[ $(<"$output") != *'Release plan:'* ]] || fail 'invalid GitHub upstream passed into the approval preview'
+assert_release_unchanged 1.2.3 v1.2.4
+
+setup_project changed-github-upstream 1.2.3
+change_remote_after_approval=true
+expect_failure 'GitHub repository changed after release approval'
+assert_release_unchanged 1.2.3 v1.2.4
+change_remote_after_approval=false
 
 setup_project symlink-output 1.2.3
 mkdir -p "$project/target" "$case_root/outside"
