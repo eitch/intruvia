@@ -1,6 +1,6 @@
 # Intruvia — numbered implementation backlog
 
-Version: 1.7 · Date: 2026-12-07
+Version: 1.8 · Date: 2026-12-07
 
 Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution
 ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
@@ -1202,3 +1202,20 @@ tokens in the UI, README and specification; record exact Java/Maven versions, te
 **Completion evidence:** Focused PostgreSQL-backed issue/authentication/lifecycle tests, OPNsense-compatible token
 validation, web administration tests, documentation review, Java/Maven verification and whitespace results are recorded
 in the status ledger.
+
+## 061 — Keep firewall feed URLs available after token issuance
+
+**Dependencies:** 060
+
+**Scope:** Keep the credential-free IPv4 and IPv6 feed URLs visible and copyable in the administrator firewall-feeds tab,
+independently of the one-time display of a newly issued token. Generate the URLs from the current application origin;
+never persist or redisplay token secrets.
+
+**Acceptance criteria:** Both family URLs are available on every visit to the tab, before and after token creation or
+dismissal, including when there are no tokens. Dismissing a newly issued token clears only the secret; it does not hide
+or clear either URL. Token issuance confirmation and revocation wording accurately distinguishes a token from shared
+feed URLs. Tests cover URL initialization, copying, dismissal, later visits and one-time secret protection; update the
+specification and README and record exact Node/toolchain checks and whitespace results.
+
+**Completion evidence:** Focused and full web tests, JavaScript syntax checks, documentation review and whitespace
+results are recorded in the status ledger.

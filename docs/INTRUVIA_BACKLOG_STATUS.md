@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **60 / 60**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **61 / 61**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -95,8 +95,27 @@ summary counts, current/next task and update date whenever status changes.
 | 058  | Synchronize event model templates into Strolch realms                         | 004                | DONE   | Startup validates and synchronizes only the three packaged Intruvia templates before migrations; model creation reads transaction templates. Real-transaction mapper/parser tests and PostgreSQL restart repair, retained-data and migration-version checks pass; exact evidence follows.                                                                                                                                                                                                                                                                             |
 | 059  | Show map events in a configurable rolling time window                         | 012, 013, 015, 016, 017 | DONE   | Occurrence-time `since` history paging, 24-hour default and 7/30-day selector, complete fixed-head map bootstrap, rolling expiry and a 100-row recent list. PostgreSQL `EventReadIT` (8), full web suite (79), Java 25/Maven verification and whitespace checks pass; exact results below.                                                                                                                                                                                                                      |
 | 060  | Make firewall feed tokens compatible with OPNsense                             | 057                | DONE   | Newly issued feed PATs use canonical unpadded Base64URL and pass OPNsense's URL-safe 512-character token constraint; raw PAT Bearer compatibility, strict decoding, tamper rejection, feed isolation and lifecycle are verified. PostgreSQL integration (3), focused web tests (2), Node syntax and whitespace checks passed; no live OPNsense device test. See execution log.                                                                                                                                                            |
+| 061  | Keep firewall feed URLs available after token issuance                          | 060                | DONE   | Credential-free URLs initialize on each admin-page visit and remain visible/copyable outside the one-time token panel; dismissal clears only the secret, and confirmation/revocation wording distinguishes shared URLs from credentials. URL layout styling is preserved. Focused web tests (4) and full web suite (81) pass; JavaScript syntax and whitespace checks pass. See execution log.                                                                                                                                                                            |
 
 ## Execution log
+
+### 2026-12-07 — task 061 completed
+
+- Junie: task 061 IN_PROGRESS → DONE; dependencies 054–060 remain DONE. Counts: DONE 61 / 61, TODO 0, IN_PROGRESS 0,
+  BLOCKED 0; current and next task none.
+- Changes: the admin tab initializes and shows credential-free IPv4/IPv6 URLs independently of token issuance and
+  dismissal. Dismissal clears only the one-time secret; token replacement and revocation confirmations now explain
+  secret loss and shared URL availability accurately. Preserved the moved controls' grid layout and textarea styling;
+  README and specification document the behavior.
+- Toolchain: OpenJDK 25.0.5.1 (Azul Zulu), Maven 3.10.2, and Node.js 26.14.0.
+- `node --test intruvia-web/src/test/admin-firewall-feeds.test.mjs` — exit 0; 4 tests passed. The first focused run had
+  one stale text-regex assertion because the preserved Base64URL warning wraps across a line; the assertion was corrected
+  and the rerun passed.
+- `node --test intruvia-web/src/test` — exit 0; 81 tests passed, with no failures or skips.
+- `node --check intruvia-web/src/main/resources/META-INF/resources/js/pages/AdminPage.js` and
+  `node --check intruvia-web/src/main/resources/META-INF/resources/js/pages/admin/FirewallFeed.js` — exit 0.
+- `git diff --check` — exit 0. Maven and browser E2E were not run because this is a web UI/documentation change; no
+  backend behavior changed.
 
 ### 2026-12-07 — event reads moved from service to search
 

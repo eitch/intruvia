@@ -1699,18 +1699,24 @@ dialog::backdrop {
     border-radius: .65rem;
 }
 
-.dialog-form {
+.dialog-form, .firewall-feed-urls {
     display: grid;
     gap: .85rem;
     margin: 1rem 0;
 }
 
-.dialog-form label {
+.dialog-form label, .firewall-feed-urls label {
     display: grid;
     gap: .4rem;
     color: #bdcbd6;
     font-size: .86rem;
     font-weight: 650;
+}
+
+.firewall-feed-urls textarea {
+    display: block;
+    margin: .7rem 0;
+    overflow-wrap: anywhere;
 }
 
 .dialog-form input, .dialog-form select {

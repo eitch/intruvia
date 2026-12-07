@@ -374,6 +374,8 @@ identity has only the `FirewallFeed` role, is managed by the feed-token routes r
 and cannot authenticate browser sessions or event ingestion. Allow multiple overlapping tokens for independently
 configured clients; disclose each secret only at issuance, separately from credential-free IPv4/IPv6 URLs. The UI shows
 the Base64URL token for new clients; older raw PATs remain valid for compatible clients but OPNsense rejects their colon.
+Show both credential-free feed URLs on every visit to the administrator feed tab, independently of token issuance and
+dismissal; URLs can be used with any active feed token. Dismissing a newly issued token clears only its one-time secret.
 Clients must support a custom Authorization header. For OPNsense, choose Bearer authorization and paste the shown token
 exactly into its token field without a redundant `Bearer ` prefix; issue and verify a replacement before revoking an
 existing token.

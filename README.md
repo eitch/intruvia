@@ -110,8 +110,9 @@ outcomes.
 ### Firewall IP feeds
 
 Administrators can issue multiple named, independently revocable client tokens in **Administration → Firewall feeds**.
-Each new token is shown only once, separately from credential-free IPv4 and IPv6 feed URLs. Use the feeds in compatible
-firewalls that support a custom Bearer header, for example:
+The credential-free IPv4 and IPv6 feed URLs remain visible and copyable on every visit to that tab, including after a
+token is dismissed; use them with any active feed token. Each new token is shown only once and separately from those
+URLs. Use the feeds in compatible firewalls that support a custom Bearer header, for example:
 
 ```text
 GET https://intruvia.example.org/api/v1/firewall/ips/ipv4

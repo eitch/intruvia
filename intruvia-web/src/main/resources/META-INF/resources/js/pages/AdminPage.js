@@ -41,6 +41,7 @@ export default class AdminPage {
         this.firewallFeedToken = root.querySelector('#firewall-feed-token');
         this.firewallFeedIpv4Url = root.querySelector('#firewall-feed-ipv4-url');
         this.firewallFeedIpv6Url = root.querySelector('#firewall-feed-ipv6-url');
+        this.initializeFirewallFeedUrls();
         this.firewallFeedsLoaded = false;
         this.alertsTab = root.querySelector('#alerts-tab');
         this.alertingForm = root.querySelector('#alerting-form');
@@ -138,12 +139,20 @@ export default class AdminPage {
         }
     }
 
+    initializeFirewallFeedUrls(origin) {
+        const urls = firewallFeedUrls(origin);
+        this.firewallFeedIpv4Url.value = urls.ipv4;
+        this.firewallFeedIpv6Url.value = urls.ipv6;
+    }
+
     async createFirewallFeedToken(event) {
         event.preventDefault();
         if (!this.firewallFeedIssued.hidden && !await this.confirmDialog.confirm({
-            title: 'Replace the firewall feed credentials shown?',
-            message: 'Issuing another token will hide the current token and URLs.',
-            details: 'Copy and securely store the current token and both feed URLs before continuing.',
+            title: 'Issue another firewall feed token?',
+            message: 'The current one-time token will be cleared after the new token is issued; ' +
+                'the feed URLs remain available.',
+            details: 'Copy and securely store the current token before continuing. ' +
+                'Its secret cannot be retrieved after it is cleared.',
             confirmLabel: 'Issue another token',
             danger: true
         })) return;
@@ -156,10 +165,7 @@ export default class AdminPage {
                 name: fields.get('name').trim(), validDays: Number(fields.get('validDays'))
             }, this.controller.signal);
             if (this.controller.signal.aborted) return;
-            const urls = firewallFeedUrls();
             this.firewallFeedToken.value = result.token;
-            this.firewallFeedIpv4Url.value = urls.ipv4;
-            this.firewallFeedIpv6Url.value = urls.ipv6;
             this.firewallFeedIssued.hidden = false;
             this.firewallFeedForm.reset();
             await this.loadFirewallFeedTokens();
@@ -177,7 +183,7 @@ export default class AdminPage {
         if (!await this.confirmDialog.confirm({
             title: 'Revoke firewall feed token?',
             message: `Revoke the token ${token.name}?`,
-            details: 'Both the IPv4 and IPv6 URLs stop working immediately.',
+            details: 'This token stops working immediately. The feed URLs remain available and can be used with any other active token.',
             confirmLabel: 'Revoke token',
             danger: true
         }) || this.controller.signal.aborted) return;
@@ -218,8 +224,6 @@ export default class AdminPage {
 
     hideFirewallFeedSecret() {
         this.firewallFeedToken.value = '';
-        this.firewallFeedIpv4Url.value = '';
-        this.firewallFeedIpv6Url.value = '';
         this.firewallFeedIssued.hidden = true;
     }
 

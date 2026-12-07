@@ -480,6 +480,15 @@
                 if they may have been recorded in access logs.</p>
             <p id="firewall-feed-status" class="notice notice-info" role="status" aria-live="polite">Select this tab to
                 load firewall feed tokens.</p>
+            <section id="firewall-feed-urls" class="firewall-feed-urls" aria-labelledby="firewall-feed-urls-title">
+                <h4 id="firewall-feed-urls-title">Feed URLs</h4>
+                <p class="caption">These credential-free URLs are always available here, including after dismissing a
+                    one-time token. Use them with any active firewall feed token.</p>
+                <label>IPv4 feed URL<textarea id="firewall-feed-ipv4-url" readonly rows="3"></textarea></label>
+                <button id="copy-firewall-feed-ipv4" class="button-ghost" type="button">Copy IPv4 URL</button>
+                <label>IPv6 feed URL<textarea id="firewall-feed-ipv6-url" readonly rows="3"></textarea></label>
+                <button id="copy-firewall-feed-ipv6" class="button-ghost" type="button">Copy IPv6 URL</button>
+            </section>
             <form id="firewall-feed-form" class="dialog-form">
                 <h4>Issue a client token</h4>
                 <label>Client name<input name="name" required maxlength="64" autocomplete="off"></label>
@@ -491,18 +500,14 @@
                 <button class="button-primary" type="submit">Issue token</button>
             </form>
             <section id="firewall-feed-issued" class="issued-secret" hidden aria-labelledby="firewall-feed-issued-title">
-                <h4 id="firewall-feed-issued-title">New firewall feed token and URLs</h4>
+                <h4 id="firewall-feed-issued-title">New firewall feed token</h4>
                 <p>Copy the token exactly as shown and configure it as a Bearer credential (for OPNsense, paste it into
                     the token field without adding a <code>Bearer </code> prefix). The token is shown only once and
-                    cannot be retrieved again; the URLs below contain no credentials. Base64URL is encoding, not
-                    encryption, so protect this token like a password.</p>
+                    cannot be retrieved again; the credential-free feed URLs remain available above. Base64URL is
+                    encoding, not encryption, so protect this token like a password.</p>
                 <label>Firewall feed token<textarea id="firewall-feed-token" readonly rows="3"></textarea></label>
                 <button id="copy-firewall-feed-token" class="button-ghost" type="button">Copy token</button>
-                <label>IPv4 feed URL<textarea id="firewall-feed-ipv4-url" readonly rows="3"></textarea></label>
-                <button id="copy-firewall-feed-ipv4" class="button-ghost" type="button">Copy IPv4 URL</button>
-                <label>IPv6 feed URL<textarea id="firewall-feed-ipv6-url" readonly rows="3"></textarea></label>
-                <button id="copy-firewall-feed-ipv6" class="button-ghost" type="button">Copy IPv6 URL</button>
-                <button id="dismiss-firewall-feed" class="button-ghost" type="button">Done</button>
+                <button id="dismiss-firewall-feed" class="button-ghost" type="button">Dismiss token</button>
             </section>
             <div class="table-scroll">
                 <table class="admin-table">
