@@ -85,15 +85,21 @@ public final class EventsResource {
 		try {
 			var query = uri.getQueryParameters();
 			Set<String> allowed = snapshot ? Set.of("limit") :
-					search ? Set.of("ip", "machine", "after", "through", "limit") :
+					search ? Set.of("ip", "machine", "after", "through", "limit", "order", "cursor") :
 							Set.of("after", "through", "limit", "since");
 			if (!allowed.containsAll(query.keySet()) || query.values().stream().anyMatch(values -> values.size() != 1))
 				throw new IllegalArgumentException();
 			String ip = search ? query.getFirst("ip") : null;
 			String machineId = search ? query.getFirst("machine") : null;
+			String order = search ? query.getFirst("order") : null;
+			boolean newestFirst = "occurred-desc".equals(order);
 			if (search && (ip == null) == (machineId == null))
 				throw new IllegalArgumentException();
 			if (search && query.containsKey("after") != query.containsKey("through"))
+				throw new IllegalArgumentException();
+			if (search && order != null && !newestFirst
+					|| search && query.containsKey("cursor") && !newestFirst
+					|| newestFirst && (query.containsKey("after") || query.containsKey("through")))
 				throw new IllegalArgumentException();
 			int limit = query.containsKey("limit") ? Math.toIntExact(decimal(query.getFirst("limit"))) :
 					snapshot ? 1000 : 500;
@@ -102,7 +108,8 @@ public final class EventsResource {
 			long after = snapshot || search && !query.containsKey("after") ? 0 : decimal(query.getFirst("after"));
 			Long through = query.containsKey("through") ? decimal(query.getFirst("through")) : null;
 			Instant since = query.containsKey("since") ? instant(query.getFirst("since")) : null;
-			argument = new EventReadArgument(snapshot, after, through, limit, ip, machineId, since);
+			argument = new EventReadArgument(snapshot, after, through, limit, ip, machineId, since, newestFirst,
+					query.getFirst("cursor"));
 		} catch (IllegalArgumentException | ArithmeticException e) {
 			return invalid();
 		}

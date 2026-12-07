@@ -221,6 +221,60 @@ public class EventReadIT {
 	}
 
 	@Test(timeout = 60000)
+	public void newestFirstSearchUsesOccurrenceCursorFixedHeadAndRetentionFloor() throws Exception {
+		try (var database = ViewerSessionIT.database(ORIGIN); var app = new IntruviaApplication(database.runtime, 0);
+			 var client = HttpClient.newHttpClient()) {
+			app.start();
+			seedNewestSearchEvents(app);
+			String cookie = login(client, app, "viewer");
+
+			String ipSearch = "/events/search?ip=198.51.100.77&order=occurred-desc&limit=2";
+			JsonObject firstIpPage = get(client, app, cookie, ipSearch, 200);
+			assertEventSequencesInOrder(firstIpPage, 3, 2);
+			assertTrue(firstIpPage.get("hasMore").getAsBoolean());
+			String ipCursor = firstIpPage.get("nextCursor").getAsString();
+
+			seedNewestSearchEvent(app, 5, "2026-12-01T13:00:00Z");
+			JsonObject secondIpPage = get(client, app, cookie,
+					"/events/search?ip=198.51.100.77&order=occurred-desc&limit=2&cursor=" + ipCursor, 200);
+			assertEventSequencesInOrder(secondIpPage, 4, 1);
+			assertFalse(secondIpPage.get("hasMore").getAsBoolean());
+
+			String machineSearch = "/events/search?machine=edge-newest&order=occurred-desc&limit=2";
+			JsonObject firstMachinePage = get(client, app, cookie, machineSearch, 200);
+			assertEventSequencesInOrder(firstMachinePage, 5, 3);
+			String machineCursor = firstMachinePage.get("nextCursor").getAsString();
+			JsonObject secondMachinePage = get(client, app, cookie,
+					"/events/search?machine=edge-newest&order=occurred-desc&limit=2&cursor=" + machineCursor, 200);
+			assertEventSequencesInOrder(secondMachinePage, 2, 4);
+			assertTrue(secondMachinePage.get("hasMore").getAsBoolean());
+			JsonObject lastMachinePage = get(client, app, cookie,
+					"/events/search?machine=edge-newest&order=occurred-desc&limit=2&cursor=" +
+							secondMachinePage.get("nextCursor").getAsString(), 200);
+			assertEventSequencesInOrder(lastMachinePage, 1);
+			assertFalse(lastMachinePage.get("hasMore").getAsBoolean());
+
+			JsonObject empty = get(client, app, cookie,
+					"/events/search?machine=unknown-machine&order=occurred-desc", 200);
+			assertEquals(0, empty.getAsJsonArray("items").size());
+			assertFalse(empty.get("hasMore").getAsBoolean());
+			for (String path : List.of(
+					"/events/search?ip=198.51.100.77&order=occurred-desc&cursor=not-a-cursor",
+					"/events/search?machine=edge-newest&order=occurred-desc&cursor=" + ipCursor,
+					"/events/search?ip=198.51.100.77&order=occurred-desc&after=0&through=5"))
+				get(client, app, cookie, path, 400);
+
+			JsonObject expiryPage = get(client, app, cookie,
+					"/events/search?ip=198.51.100.77&order=occurred-desc&limit=1", 200);
+			prune(app, 1);
+			assertEquals("resync_required", get(client, app, cookie,
+					"/events/search?ip=198.51.100.77&order=occurred-desc&limit=1&cursor=" +
+							expiryPage.get("nextCursor").getAsString(), 410)
+					.getAsJsonObject("error").get("code").getAsString());
+		}
+	}
+
+	@Test(timeout = 60000)
 	public void exactMachineSearchUsesBothSourcesStableHeadAndRetentionExpiry() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var app = new IntruviaApplication(database.runtime, 0);
 			 var client = HttpClient.newHttpClient()) {
@@ -683,6 +737,46 @@ public class EventReadIT {
 		});
 	}
 
+	private static void seedNewestSearchEvents(IntruviaApplication app) throws Exception {
+		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
+			try (var tx = app.agent().openTx(ctx.getCertificate(), "NewestSearchFixture", false).rollbackOnFailure()) {
+				EventStreamLock.acquire(tx);
+				var repository = new EventRepository();
+				var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null,
+						null, null, null);
+				List<String> occurredAt = List.of("2026-12-01T09:00:00Z", "2026-12-01T12:00:00Z",
+						"2026-12-01T12:00:00Z", "2026-12-01T11:00:00Z");
+				for (int index = 0; index < occurredAt.size(); index++) {
+					long sequence = index + 1L;
+					var payload = new Fail2banEvent(UUID.randomUUID(), Instant.parse(occurredAt.get(index)),
+							"198.51.100.77", "sshd", 1);
+					repository.addEvent(tx,
+							payload.toEvent("edge-newest", UUID.randomUUID(), sequence, Instant.now(), geo));
+				}
+				repository.updateStreamState(tx, new EventStreamState("4", "0"));
+				tx.commitOnClose();
+			}
+		});
+	}
+
+	private static void seedNewestSearchEvent(IntruviaApplication app, long sequence, String occurredAt)
+			throws Exception {
+		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
+			try (var tx = app.agent().openTx(ctx.getCertificate(), "NewestSearchLaterEvent", false).rollbackOnFailure()) {
+				EventStreamLock.acquire(tx);
+				var repository = new EventRepository();
+				var state = repository.streamState(tx);
+				var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null,
+						null, null, null);
+				var payload = new Fail2banEvent(UUID.randomUUID(), Instant.parse(occurredAt), "198.51.100.77", "sshd", 1);
+				repository.addEvent(tx, payload.toEvent("edge-newest", UUID.randomUUID(), sequence, Instant.now(), geo));
+				repository.updateStreamState(tx,
+						new EventStreamState(Long.toString(sequence), state.minAfter()));
+				tx.commitOnClose();
+			}
+		});
+	}
+
 	private static void seedMachineSearch(IntruviaApplication app) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "MachineSearchFixture", false).rollbackOnFailure()) {
@@ -837,6 +931,13 @@ public class EventReadIT {
 			assertString(event, "sequence", Long.toString(first + i));
 			assertEquals("2001:db8::1", event.getAsJsonObject("subject").get("ip").getAsString());
 		}
+	}
+
+	private static void assertEventSequencesInOrder(JsonObject json, long... expected) {
+		var items = json.getAsJsonArray("items");
+		assertEquals(expected.length, items.size());
+		for (int index = 0; index < expected.length; index++)
+			assertString(items.get(index).getAsJsonObject(), "sequence", Long.toString(expected[index]));
 	}
 
 	private static void assertOccurrenceBound(JsonObject json, Instant since) {

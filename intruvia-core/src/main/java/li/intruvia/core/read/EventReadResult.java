@@ -27,6 +27,12 @@ public final class EventReadResult extends ServiceResult {
 		}
 	}
 
+	public record SearchPage(List<SecurityEvent> items, String nextCursor, boolean hasMore) {
+		public SearchPage {
+			items = List.copyOf(items);
+		}
+	}
+
 	private final Outcome outcome;
 	private final Object body;
 

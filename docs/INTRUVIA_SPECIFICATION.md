@@ -353,6 +353,15 @@ Default 500, max 1000. Malformed/duplicate/unknown parameters or invalid cursors
 later page cursor, return `410 resync_required` and require a new search. The endpoint does not resolve hostnames,
 accept CIDRs, or provide a general search/filter engine.
 
+Browser search requests may opt into `order=occurred-desc`. This returns each bounded page ordered by `occurredAt`
+descending, then sequence descending for equal timestamps, with `items` and `hasMore`; when another page is available,
+the response also includes `nextCursor`. The initial request omits `cursor`, `after` and `through`; subsequent requests
+repeat the same exact IP or machine filter and order and send the returned opaque `cursor`. The cursor binds that filter,
+the initial committed head and retention floor, and the last `(occurredAt, sequence)` key. Later writes above the captured
+head are excluded. Existing search requests without `order` keep their ascending sequence-based `after`/`through` contract.
+Malformed or filter-mismatched cursors and mixed cursor styles return `400`; if the retention floor advances before a
+later page, return `410 resync_required` so the client starts a fresh search rather than silently skipping retained data.
+
 In machine-search results, valid source IP literals are directly searchable through IP search and offer optional fixed
 CrowdSec CTI and Shodan links. These provider links are opened only by explicit user selection and disclose the IP to
 the selected provider; malformed or missing source IP values remain text-only.
@@ -465,6 +474,8 @@ Present exact-IP search results as a shared IP header and a semantic event table
 layout. The header includes safe CrowdSec CTI/Shodan links and the first matching event's GeoIP observation explicitly
 labeled as a reference; it is not a universal or current location.
 
+Display IP-search rows newest to oldest by event occurrence time, using descending sequence as a stable tie-breaker.
+
 Table rows show source, server, source-specific fields and occurred time; omit received time and do not repeat GeoIP
 observations in the table. Keep all event values as text, and preserve the search's bounded cursor paging, cancellation
 and retention-expiry behavior.
@@ -473,6 +484,7 @@ Provide a separate authenticated retained-event search by exact reporting machin
 distinct from IP search and machine account usernames. The machine view supports manual entry and bounded fixed-head
 paging, and presents the matched machine context with a semantic table of source IP, each event's location,
 source-specific details, server identity and occurred time; omit received time.
+Display machine-search rows newest to oldest by event occurrence time, using descending sequence as a stable tie-breaker.
 
 Show `Location unavailable` when an event has no location fields. Machine IDs in the map event stream, Dashboard server
 ranking and machine administration are accessible actions that open and immediately run this search; missing IDs remain

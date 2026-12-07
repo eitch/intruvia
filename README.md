@@ -57,13 +57,15 @@ Choose it in the header, or click an IP in the Dashboard's **Most active IPs** r
 open a prefilled search.
 
 Results show the IP, CrowdSec and Shodan links, and the first matching event's GeoIP observation, labeled as a
-reference. A paginated table shows each event's source details and occurred time without repeating GeoIP observations.
+reference. A paginated table shows each event's source details and occurred time without repeating GeoIP observations;
+results are ordered by occurrence time, newest first, with sequence breaking timestamp ties.
 
 **Machine search** finds retained events for an exact reporting machine instance ID. Choose it in the header, or click a
 machine ID in an event row, Dashboard server ranking, or machine administration to open a prefilled search.
 
-Machine results show source IP, per-event location, event details, server identity, and occurred time. Both search
-tables omit received time; start a new search if retention removes events while paging.
+Machine results show source IP, per-event location, event details, server identity, and occurred time, also newest first
+by occurrence time with sequence breaking timestamp ties. Both search tables omit received time; start a new search if
+retention removes events while paging.
 
 IP search accepts literal addresses only, not hostnames, CIDR ranges, or general text queries. Machine search matches
 the reporting instance ID, not an account username.

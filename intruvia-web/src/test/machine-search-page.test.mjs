@@ -75,8 +75,8 @@ function event(id, instanceId = 'edge.alpha_2-') {
     };
 }
 
-function page(items, nextAfter, hasMore, through = '500') {
-    return {items, nextAfter, hasMore, through};
+function page(items, nextCursor, hasMore) {
+    return {items, nextCursor, hasMore};
 }
 
 function jsonResponse(payload, status = 200) {
@@ -141,7 +141,7 @@ test('machine-search source IPs navigate and expose safe CrowdSec and Shodan lin
     crowdsec.subject.ip = '2001:db8::8';
     const later = event('later-ip');
     later.subject.ip = '2001:db8::10';
-    const replies = [page([fail2ban, crowdsec], '2', true), page([later], '3', false)];
+    const replies = [page([fail2ban, crowdsec], 'opaque-cursor', true), page([later], null, false)];
     const requests = [];
 
     await withBrowser(async () => {
@@ -180,6 +180,10 @@ test('machine-search source IPs navigate and expose safe CrowdSec and Shodan lin
         assert.deepEqual(selected, ['198.51.100.10', '2001:db8::8', '2001:db8::10']);
         assert.equal(requests.length, 2);
         assert.equal(requests.every((url) => url.origin === 'https://intruvia.example'), true);
+        assert.equal(requests[0].searchParams.get('order'), 'occurred-desc');
+        assert.equal(requests[0].searchParams.has('cursor'), false);
+        assert.equal(requests[1].searchParams.get('order'), 'occurred-desc');
+        assert.equal(requests[1].searchParams.get('cursor'), 'opaque-cursor');
         view.destroy();
     }, async (path) => {
         requests.push(new URL(path, 'https://intruvia.example'));
@@ -215,7 +219,10 @@ test('searches and pages exact machine events in a text-safe table', async () =>
     second.attributes = {crowdsec: {scenario: 'crowdsec/ssh-bf', alertId: 12}};
     second.geo = {city: '<img src=x onerror=alert(1)>', countryName: 'Example'};
     const third = event('third');
-    const replies = [page([first, second], '2', true), page([third], '3', false)];
+    first.occurredAt = '2026-01-03T00:00:00Z';
+    second.occurredAt = '2026-01-02T00:00:00Z';
+    third.occurredAt = '2026-01-01T00:00:00Z';
+    const replies = [page([first, second], 'opaque-cursor', true), page([third], null, false)];
     await withBrowser(async () => {
         const {page: view, elements} = createPage();
         await view.search(' edge.alpha_2- ');
@@ -223,6 +230,7 @@ test('searches and pages exact machine events in a text-safe table', async () =>
         const rows = elements.get('#machine-search-results-body');
         assert.equal(results.hidden, false);
         assert.equal(rows.children.length, 2);
+        assert.deepEqual(rows.children.map((row) => row.dataset.eventId), ['first', 'second']);
         assert.equal(rows.children[0].dataset.eventId, 'first');
         assert.equal(rows.children[0].children.length, 5);
         assert.deepEqual(rows.children[0].children.map((cell) => cell.attributes['data-label']),
@@ -240,6 +248,7 @@ test('searches and pages exact machine events in a text-safe table', async () =>
 
         await view.loadMore();
         assert.equal(rows.children.length, 3);
+        assert.deepEqual(rows.children.map((row) => row.dataset.eventId), ['first', 'second', 'third']);
         assert.equal(rows.children[2].dataset.eventId, 'third');
         assert.equal(textOf(rows.children[2].children[2]), 'Location unavailable');
         assert.deepEqual(rows.children[2].children.map((cell) => cell.attributes['data-label']),
@@ -248,9 +257,14 @@ test('searches and pages exact machine events in a text-safe table', async () =>
         assert.equal(requests.length, 2);
         assert.equal(requests[0].url.searchParams.get('machine'), 'edge.alpha_2-');
         assert.equal(requests[0].url.searchParams.get('limit'), '100');
-        assert.equal(requests[0].url.searchParams.get('after'), null);
-        assert.equal(requests[1].url.searchParams.get('after'), '2');
-        assert.equal(requests[1].url.searchParams.get('through'), '500');
+        assert.equal(requests[0].url.searchParams.get('order'), 'occurred-desc');
+        assert.equal(requests[0].url.searchParams.has('cursor'), false);
+        assert.equal(requests[0].url.searchParams.has('after'), false);
+        assert.equal(requests[0].url.searchParams.has('through'), false);
+        assert.equal(requests[1].url.searchParams.get('order'), 'occurred-desc');
+        assert.equal(requests[1].url.searchParams.get('cursor'), 'opaque-cursor');
+        assert.equal(requests[1].url.searchParams.has('after'), false);
+        assert.equal(requests[1].url.searchParams.has('through'), false);
         assert.equal(requests[1].url.searchParams.get('machine'), 'edge.alpha_2-');
         view.destroy();
     }, (path, options) => {

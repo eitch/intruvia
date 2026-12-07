@@ -102,7 +102,8 @@ export default class IpSearchPage {
             const searchEvents = this.machineSearch ? api.searchMachineEvents : api.searchEvents;
             const page = await searchEvents(this.searchTerm, {
                 limit: PAGE_SIZE,
-                ...(cursor ? {after: cursor.after, through: cursor.through} : {})
+                order: 'occurred-desc',
+                ...(cursor?.nextCursor ? {cursor: cursor.nextCursor} : {})
             }, controller.signal);
             if (controller.signal.aborted || generation !== this.generation || this.destroyed)
                 return;
@@ -113,7 +114,7 @@ export default class IpSearchPage {
             if (page.items.length > 0)
                 this.resultsTable.hidden = false;
             this.total += page.items.length;
-            this.page = {after: page.nextAfter, through: page.through, hasMore: page.hasMore};
+            this.page = {nextCursor: page.nextCursor, hasMore: page.hasMore};
             this.moreButton.hidden = !page.hasMore;
             this.empty.hidden = this.total > 0;
             if (this.total === 0) {

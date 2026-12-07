@@ -14,14 +14,18 @@ export const getEventPage = (after, through, since, signal) => {
     return request(`/api/v1/events?${query}`, {signal});
 };
 export const getMetrics = (signal) => request('/api/v1/events/metrics', {signal});
-export const searchEvents = (ip, {after, through, limit = 100}, signal) => {
+export const searchEvents = (ip, {after, through, order, cursor, limit = 100}, signal) => {
     const query = new URLSearchParams({ip, limit: String(limit)});
+    if (order != null) query.set('order', order);
+    if (cursor != null) query.set('cursor', cursor);
     if (after != null) query.set('after', String(after));
     if (through != null) query.set('through', String(through));
     return request(`/api/v1/events/search?${query}`, {signal});
 };
-export const searchMachineEvents = (machine, {after, through, limit = 100}, signal) => {
+export const searchMachineEvents = (machine, {after, through, order, cursor, limit = 100}, signal) => {
     const query = new URLSearchParams({machine, limit: String(limit)});
+    if (order != null) query.set('order', order);
+    if (cursor != null) query.set('cursor', cursor);
     if (after != null) query.set('after', String(after));
     if (through != null) query.set('through', String(through));
     return request(`/api/v1/events/search?${query}`, {signal});

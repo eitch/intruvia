@@ -1288,3 +1288,23 @@ and full web tests, syntax checks, and whitespace results in the status ledger.
 
 **Completion evidence:** Machine-search rendering/navigation regressions, focused and full web Node suites, JavaScript
 syntax checks, documentation review and whitespace results are recorded in the status ledger.
+
+## 066 — Show search results newest first
+
+**Dependencies:** 043, 048, 049
+
+**Scope:** Add opt-in occurrence-time-descending cursor pagination for exact-IP and machine searches, then use it in
+both search pages. Preserve the existing ascending sequence-based search behavior for other clients and history reads.
+
+**Acceptance criteria:** Initial and subsequent search pages return matching retained events ordered by `occurredAt`
+descending, with sequence descending as a deterministic tie-breaker. Pagination is bounded and fixes a committed head
+and retention floor on the initial request; cursors carry the head, floor and last occurrence-time/sequence key. Reject
+malformed or mismatched cursors, exclude events committed after the captured head, and return `410 resync_required` if
+the retention floor advances before a later page. Both IP and machine search pages request this order and append rows
+without reordering; existing ascending APIs remain unchanged. PostgreSQL-backed integration tests cover late/out-of-order
+occurrences, equal timestamps, fixed head, both filters, empty results, invalid cursors and retention expiry. Node tests
+cover newest-first requests, cursor paging and rendered ordering. Update the README and specification with the user-facing
+ordering and API contract, and record exact focused/full checks and unrun checks in the status ledger.
+
+**Completion evidence:** Exact PostgreSQL-backed `EventReadIT`, focused and full web Node tests, JavaScript syntax,
+Java/Maven verification, documentation review and whitespace results are recorded in the status ledger.

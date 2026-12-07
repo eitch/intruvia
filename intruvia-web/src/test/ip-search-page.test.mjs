@@ -94,8 +94,8 @@ function event(id, ip = '198.51.100.1') {
     };
 }
 
-function page(items, nextAfter, hasMore, through = '50') {
-    return {items, nextAfter, hasMore, through};
+function page(items, nextCursor, hasMore) {
+    return {items, nextCursor, hasMore};
 }
 
 function assertEventRowColumns(row) {
@@ -165,7 +165,10 @@ test('shows shared IP context and event-specific table details while paging reta
     crowdSec.attributes = {crowdsec: {scenario: 'crowdsec/ssh-bf', alertId: 87}};
     crowdSec.geo = {status: 'UNAVAILABLE'};
     const later = event('later', '2001:db8::1');
-    const replies = [page([first, crowdSec], '2', true), page([later], '3', false)];
+    first.occurredAt = '2026-01-03T00:00:00Z';
+    crowdSec.occurredAt = '2026-01-02T00:00:00Z';
+    later.occurredAt = '2026-01-01T00:00:00Z';
+    const replies = [page([first, crowdSec], 'opaque-cursor', true), page([later], null, false)];
     await withBrowser(async () => {
         const {page: view, elements} = createPage();
         await view.search(' 2001:0db8:0:0:0:0:0:1 ');
@@ -187,6 +190,7 @@ test('shows shared IP context and event-specific table details while paging reta
         const rows = elements.get('#ip-search-results-body').children;
         assert.equal(table.hidden, false);
         assert.equal(rows.length, 2);
+        assert.deepEqual(rows.map((row) => row.dataset.eventId), ['first', 'crowdsec']);
         for (const row of rows)
             assertEventRowColumns(row);
         assert.match(elements.get('#ip-search-status').textContent, /2 matching events loaded/);
@@ -197,8 +201,8 @@ test('shows shared IP context and event-specific table details while paging reta
         assert.match(textOf(fail2banRow.children[0]), /Fail2ban/);
         assert.ok(textOf(fail2banRow.children[1]).includes(HOSTILE_INSTANCE_ID));
         assert.match(textOf(fail2banRow.children[2]), /Jail: <script>alert\(1\)<\/script>/);
-        assert.match(textOf(fail2banRow.children[3]), /Jan 1, 2026/);
-        assert.match(textOf(fail2banRow.children[3]), /Jan 1, 2026/);
+        assert.match(textOf(fail2banRow.children[3]), /Jan 3, 2026/);
+        assert.match(textOf(crowdSecRow.children[3]), /Jan 2, 2026/);
         assert.doesNotMatch(textOf(fail2banRow), /Zurich|Switzerland|Mapped|Accuracy radius/);
         assert.match(textOf(crowdSecRow.children[0]), /CrowdSec/);
         assert.match(textOf(crowdSecRow.children[2]), /Scenario: crowdsec\/ssh-bf/);
@@ -207,6 +211,7 @@ test('shows shared IP context and event-specific table details while paging reta
         assert.equal(fail2banRow.children.flatMap((cell) => cell.children).some((child) => child.tagName === 'img'), false);
         await view.loadMore();
         assert.equal(rows.length, 3);
+        assert.deepEqual(rows.map((row) => row.dataset.eventId), ['first', 'crowdsec', 'later']);
         for (const row of rows)
             assertEventRowColumns(row);
         assert.equal(elements.get('#ip-search-overview-address').textContent, '2001:db8::1');
@@ -215,10 +220,14 @@ test('shows shared IP context and event-specific table details while paging reta
         assert.equal(elements.get('#ip-search-more').hidden, true);
         assert.equal(requests[0].url.searchParams.get('ip'), '2001:0db8:0:0:0:0:0:1');
         assert.equal(requests[0].url.searchParams.get('limit'), '100');
+        assert.equal(requests[0].url.searchParams.get('order'), 'occurred-desc');
+        assert.equal(requests[0].url.searchParams.has('cursor'), false);
         assert.equal(requests[0].url.searchParams.has('after'), false);
         assert.equal(requests[0].url.searchParams.has('through'), false);
-        assert.equal(requests[1].url.searchParams.get('after'), '2');
-        assert.equal(requests[1].url.searchParams.get('through'), '50');
+        assert.equal(requests[1].url.searchParams.get('order'), 'occurred-desc');
+        assert.equal(requests[1].url.searchParams.get('cursor'), 'opaque-cursor');
+        assert.equal(requests[1].url.searchParams.has('after'), false);
+        assert.equal(requests[1].url.searchParams.has('through'), false);
         view.destroy();
     }, async (path, options) => {
         requests.push({url: new URL(path, 'https://intruvia.example'), signal: options.signal});

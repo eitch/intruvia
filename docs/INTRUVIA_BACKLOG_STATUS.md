@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **65 / 65**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **66 / 66**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -100,8 +100,29 @@ summary counts, current/next task and update date whenever status changes.
 | 063  | Explain firewall feed window configuration                                   | 061                | DONE   | Admin UI, README and specification explain `?days=30`, decimal integer values 1–30, the 7-day default and independence from token validity; occurrence-time selection, retention limits and not-an-active-ban caveats remain clear. Reviewed against the REST validation contract; `git diff --check` passed. Automated tests skipped for text-only changes. See execution log.                                                                                                                                                                            |
 | 064  | Restore browser navigation between Intruvia views                            | 039, 044, 048      | DONE   | Same-URL browser history restores map, Dashboard, IP/machine searches and authorized administration; normalized/empty search, duplicate-state, brand-home hash prevention, login/logout, session/admin authorization, denied fallback and history-state isolation tests pass. Focused app-navigation 6/6 and full web suite 89/89; syntax and whitespace checks pass. Chromium loaded packaged modules and rendered login against the static server; authenticated E2E was unavailable without a backend and Playwright/Puppeteer. See execution log. |
 | 065  | Add IP actions to machine-search results                                    | 040, 048, 064      | DONE   | Valid IPv4/IPv6 source IPs in Fail2ban and CrowdSec rows navigate to retained IP search and expose fixed CrowdSec CTI/Shodan links; malformed/missing values remain text-only. Paging, safe target/rel, no-background-provider-request behavior and Back/Forward are covered. Focused web tests 15/15, full suite 92/92, JavaScript syntax checks and `git diff --check` pass. See execution log. |
+| 066  | Show search results newest first                                             | 043, 048, 049      | DONE   | IP and machine search pages use occurrence-descending bounded cursors with sequence-descending ties, fixed head/floor, filter binding and retention expiry. PostgreSQL `EventReadIT` 9/9, full web Node suite 92/92, syntax and whitespace checks pass. Full Maven verification has one unrelated `RuntimeOperationsIT` sensitive-log assertion failure, reproduced in isolation; see execution log. |
 
 ## Execution log
+
+### 2026-12-07 — task 066 completed
+
+- Junie: task 066 was set to IN_PROGRESS before implementation. Dependencies 043, 048 and 049 are DONE. Task 066 is now
+  DONE; counts: DONE 66 / 66, TODO 0, IN_PROGRESS 0, BLOCKED 0; no current or next task.
+- Added opt-in `order=occurred-desc` search paging, ordered by `occurredAt` descending and sequence descending for ties.
+  The opaque cursor binds the exact normalized filter, initial head/floor and last key; writes above the head are
+  excluded, floor advancement expires the cursor, and existing sequence-ascending search/history contracts remain.
+  Both IP and machine pages request this order and append server-ordered rows. README and specification updated.
+- Before implementation, focused `EventReadIT` ran 9 tests with the new case failing as expected (`400 invalid_request`)
+  while the 8 existing cases passed.
+- After implementation, `scripts/verify-postgresql.sh -Dit.test=EventReadIT` passed all 9 `EventReadIT` tests under
+  OpenJDK 25.0.5.1, Maven 3.10.2 and PostgreSQL 18.7. Focused IP/machine Node tests passed 15/15; full
+  `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test` passed 92/92. `node --check` passed
+  for `viewer.js`, `IpSearchPage.js` and both changed Node test files; `git diff --check` passed.
+- Full `scripts/verify-postgresql.sh` ran 66 application integration tests and failed 1 test:
+  `RuntimeOperationsIT.shutdownDrainsRealBlockedCommitRejectsNewWritesAndClosesReader` at `RuntimeOperationsIT.java:142`
+  (`Sensitive data in operational log`). Isolated `scripts/verify-postgresql.sh -Dit.test=RuntimeOperationsIT`
+  reproduced the same failure (5 tests, 1 failure). This test checks unrelated shutdown/log sanitization; it was not
+  changed. The Docker PostgreSQL container was removed after each run.
 
 ### 2026-12-07 — task 065 completed
 

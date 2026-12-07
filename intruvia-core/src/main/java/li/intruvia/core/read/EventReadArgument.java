@@ -16,6 +16,8 @@ public final class EventReadArgument extends ServiceArgument {
 	public final String searchIp;
 	public final String searchMachineId;
 	public final Instant since;
+	public final boolean newestFirst;
+	public final String searchCursor;
 
 	public EventReadArgument(boolean snapshot, long after, Long through, int limit) {
 		this(snapshot, after, through, limit, null, null, null);
@@ -32,6 +34,11 @@ public final class EventReadArgument extends ServiceArgument {
 
 	public EventReadArgument(boolean snapshot, long after, Long through, int limit, String searchIp,
 			String searchMachineId, Instant since) {
+		this(snapshot, after, through, limit, searchIp, searchMachineId, since, false, null);
+	}
+
+	public EventReadArgument(boolean snapshot, long after, Long through, int limit, String searchIp,
+			String searchMachineId, Instant since, boolean newestFirst, String searchCursor) {
 		this.snapshot = snapshot;
 		this.after = after;
 		this.through = through;
@@ -39,5 +46,7 @@ public final class EventReadArgument extends ServiceArgument {
 		this.searchIp = searchIp;
 		this.searchMachineId = searchMachineId;
 		this.since = since;
+		this.newestFirst = newestFirst;
+		this.searchCursor = searchCursor;
 	}
 }
