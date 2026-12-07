@@ -19,6 +19,7 @@ import li.strolch.privilege.model.UserState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -591,7 +592,11 @@ public final class AdministrationResource {
 			IssuedToken issued = issueToken(handler, certificate, FIREWALL_FEED_USER, name, validDays,
 					Set.of(FIREWALL_FEED_ROLE), Set.of(FIREWALL_FEED_READ));
 			tokenId = issued.id();
-			return IngestHttp.json(201, Map.of("tokenId", issued.id(), "token", issued.value()));
+			String token = Base64.getUrlEncoder().withoutPadding()
+					.encodeToString(issued.value().getBytes(StandardCharsets.UTF_8));
+			if (token.length() > 512)
+				throw ViewerHttp.failure(503);
+			return IngestHttp.json(201, Map.of("tokenId", issued.id(), "token", token));
 		} catch (ViewerException e) {
 			rollbackFirewallFeed(handler, certificate, tokenId, created);
 			throw e;

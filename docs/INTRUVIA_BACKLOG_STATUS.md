@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **59 / 59**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **60 / 60**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -94,6 +94,7 @@ summary counts, current/next task and update date whenever status changes.
 | 057  | Require Bearer authorization for firewall feeds                              | 054                | DONE   | Firewall feeds require one Bearer header and reject token query parameters; the UI presents the token separately from credential-free URLs. PostgreSQL integration passed (3 tests), focused web tests passed (2), and whitespace checks passed; see execution log.                                                                                                                                                                                                                                                                                               |
 | 058  | Synchronize event model templates into Strolch realms                         | 004                | DONE   | Startup validates and synchronizes only the three packaged Intruvia templates before migrations; model creation reads transaction templates. Real-transaction mapper/parser tests and PostgreSQL restart repair, retained-data and migration-version checks pass; exact evidence follows.                                                                                                                                                                                                                                                                             |
 | 059  | Show map events in a configurable rolling time window                         | 012, 013, 015, 016, 017 | DONE   | Occurrence-time `since` history paging, 24-hour default and 7/30-day selector, complete fixed-head map bootstrap, rolling expiry and a 100-row recent list. PostgreSQL `EventReadIT` (8), full web suite (79), Java 25/Maven verification and whitespace checks pass; exact results below.                                                                                                                                                                                                                      |
+| 060  | Make firewall feed tokens compatible with OPNsense                             | 057                | DONE   | Newly issued feed PATs use canonical unpadded Base64URL and pass OPNsense's URL-safe 512-character token constraint; raw PAT Bearer compatibility, strict decoding, tamper rejection, feed isolation and lifecycle are verified. PostgreSQL integration (3), focused web tests (2), Node syntax and whitespace checks passed; no live OPNsense device test. See execution log.                                                                                                                                                            |
 
 ## Execution log
 
@@ -127,8 +128,8 @@ summary counts, current/next task and update date whenever status changes.
 
 ### 2026-12-07 — task 059 resumed and completed
 
-- Junie: task 059 DONE after the user resumed the rolling-window plan. Task 060 was IN_PROGRESS in the working tree;
-  it is not included in this commit. This snapshot records 59 / 59 tasks DONE, with no current or next task.
+- Junie: task 059 DONE after the user resumed the rolling-window plan; task 060 remains IN_PROGRESS. Counts: DONE 59 / 60,
+  TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 060, next task none.
 - The authenticated event-history API accepts a validated UTC `since` lower bound. The map defaults to 24 hours and
   supports 7- and 30-day windows, loads matching retained events across fixed-head pages, advances live cursors for
   out-of-window events, removes observations as the cutoff advances, and keeps the detailed list to 100 rows while map
@@ -145,6 +146,34 @@ summary counts, current/next task and update date whenever status changes.
   incremental summary/expiry updates, and the 100-row list cap. The first full run had 3 pre-existing CSS-format assertion failures; equivalent declarations
   were reformatted without changing their values, and the full suite passed on rerun.
 - `git diff --check`: exit 0. No browser E2E was run. Existing unrelated working-tree changes were left untouched.
+
+### 2026-12-07 — task 060 started
+
+- Junie: task 060 IN_PROGRESS; dependency 057 is DONE. Counts: DONE 59 / 60, TODO 0, IN_PROGRESS 1, BLOCKED 0; current
+  task 060, next task none. Task 059 was already DONE and remains untouched.
+- Scope: issue OPNsense-compatible URL-safe firewall-feed Bearer credentials while preserving support for existing raw
+  Strolch PATs and the feed-only privilege boundary.
+- Verification at task start: not run; implementation and focused checks are pending.
+
+### 2026-12-07 — task 060 completed
+
+- Junie: task 060 DONE; dependency 057 is DONE. Counts: DONE 60 / 60, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and
+  next task none.
+- Newly issued firewall tokens are unpadded Base64URL encodings of the complete Strolch PAT, validated to be at most 512
+  characters. The feed filter strictly accepts canonical encodings and legacy raw PATs, then applies the same
+  feed-only Strolch authorization; query-string credentials remain rejected. The admin UI and operator docs explain
+  OPNsense configuration, legacy migration, safe rotation and that Base64URL is not encryption.
+- Environment: OpenJDK 25.0.5.1 LTS, Apache Maven 3.10.2 using Java 25.0.5.1, PostgreSQL 18.7 (Debian 18.7-1), and
+  Node.js 26.14.0.
+- Negative control: before implementation, `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirewallFeedIT`
+  failed at the new OPNsense token-character assertion because the issued raw PAT contains a colon.
+- `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirewallFeedIT`: exit 0; all five reactor modules built
+  successfully and all 3 `FirewallFeedIT` cases passed with no failures or errors against PostgreSQL 18.7.
+- `node --test intruvia-web/src/test/admin-firewall-feeds.test.mjs`: exit 0; 2 tests passed. `node --check` passed for
+  `AdminPage.js` and `FirewallFeed.js` under Node.js 26.14.0. The UI test was corrected to allow HTML line wrapping in
+  the Base64URL warning and then passed on rerun.
+- `git diff --check`: exit 0. No live OPNsense instance was available for a device-level test; the real HTTP integration
+  exercised issued credentials against the OPNsense-compatible character and length constraint.
 
 ### 2026-12-07 — task 059 started
 

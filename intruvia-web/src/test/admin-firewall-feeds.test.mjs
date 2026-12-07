@@ -26,6 +26,9 @@ test('firewall administration provides Bearer credentials separately from family
     assert.match(html, /IPv6 feed URL/);
     assert.match(html, /Firewall feed token/);
     assert.match(html, /Authorization: Bearer/);
+    assert.match(html, /URL-safe Base64URL encoding for OPNsense/);
+    assert.match(html, /do not add the <code>Bearer <\/code> prefix/);
+    assert.match(html, /Base64URL is encoding, not[\s\S]*encryption/);
     assert.match(html, /cannot be retrieved again/);
     assert.match(adminPage, /this\.firewallFeedToken\.value = ''/);
 
@@ -44,7 +47,7 @@ test('firewall feed administration uses only the admin token routes', async () =
     if (path === '/api/v1/admin/firewall-feeds/tokens' && options.method === 'POST') {
         assert.equal(options.headers['X-Intruvia-CSRF'], '1');
         assert.deepEqual(JSON.parse(options.body), {name: 'edge-firewall', validDays: 365});
-        return new Response('{"tokenId":"token-id","token":"token-id:secret"}', {status: 201});
+        return new Response('{"tokenId":"token-id","token":"dG9rZW4taWQ6c2VjcmV0"}', {status: 201});
     }
     if (path === '/api/v1/admin/firewall-feeds/tokens/token-id' && options.method === 'DELETE') {
         assert.equal(options.headers['X-Intruvia-CSRF'], '1');
@@ -54,6 +57,6 @@ test('firewall feed administration uses only the admin token routes', async () =
 }, async () => {
     assert.deepEqual(await getFirewallFeedTokens(), {tokens: []});
     assert.deepEqual(await createFirewallFeedToken({name: 'edge-firewall', validDays: 365}),
-        {tokenId: 'token-id', token: 'token-id:secret'});
+        {tokenId: 'token-id', token: 'dG9rZW4taWQ6c2VjcmV0'});
     assert.equal(await revokeFirewallFeedToken('token-id'), null);
 }));

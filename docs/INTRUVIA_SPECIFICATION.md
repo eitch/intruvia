@@ -350,11 +350,14 @@ accept CIDRs, or provide a general search/filter engine.
 ### Firewall IP feeds
 
 Expose `GET /api/v1/firewall/ips/ipv4[?days=7]` and the corresponding `ipv6` path for firewall pull clients. Authenticate
-only through exactly one `Authorization: Bearer <tokenId>:<tokenValue>` header. Reject missing, malformed, duplicate or
-non-Bearer authorization headers, and reject `token` query parameters even when a valid header is present. A token in a
-query string is never accepted. Authenticate the PAT through Strolch and require the sole `firewall-feed:read` privilege.
-These credentials must not authenticate ingestion, viewer, WebSocket, or administration routes. Require TLS, never log
-Authorization headers or token values, and return `Cache-Control: no-store` and `Pragma: no-cache`.
+only through exactly one `Authorization: Bearer <token>` header with a token no longer than 512 characters. Newly issued
+tokens are unpadded Base64URL encodings of the complete UTF-8 Strolch PAT (`tokenId:tokenValue`); accept only canonical
+Base64URL and strictly decode it before Strolch authentication. Continue accepting the legacy raw
+`<tokenId>:<tokenValue>` form for existing clients. Reject missing, malformed, duplicate or non-Bearer authorization
+headers, and reject `token` query parameters even when a valid header is present. A token in a query string is never
+accepted. Authenticate the underlying PAT through Strolch and require the sole `firewall-feed:read` privilege. These
+credentials must not authenticate ingestion, viewer, WebSocket, or administration routes. Base64URL is not encryption:
+require TLS, never log Authorization headers or token values, and return `Cache-Control: no-store` and `Pragma: no-cache`.
 
 `days` is optional, defaults to 7, and accepts only decimal integers from 1 through 30; malformed, duplicate, or
 out-of-range values return `400`. Recompute each response from retained events on every request, selecting observations
@@ -369,8 +372,11 @@ an empty body. Administrator-only session routes issue, list as metadata only, a
 the `firewall-feed:read` privilege and authenticates only as the dedicated `intruvia-firewall-feed` identity. The
 identity has only the `FirewallFeed` role, is managed by the feed-token routes rather than ordinary user administration,
 and cannot authenticate browser sessions or event ingestion. Allow multiple overlapping tokens for independently
-configured clients; disclose each secret only at issuance, separately from credential-free IPv4/IPv6 URLs. Clients must
-support a custom Authorization header.
+configured clients; disclose each secret only at issuance, separately from credential-free IPv4/IPv6 URLs. The UI shows
+the Base64URL token for new clients; older raw PATs remain valid for compatible clients but OPNsense rejects their colon.
+Clients must support a custom Authorization header. For OPNsense, choose Bearer authorization and paste the shown token
+exactly into its token field without a redundant `Bearer ` prefix; issue and verify a replacement before revoking an
+existing token.
 
 Provision the `FirewallFeed` role with only `firewall-feed:read` in the packaged privilege-role template. Existing
 installations must add the role to their runtime `PrivilegeRoles.xml` while stopped and restart before issuing tokens;

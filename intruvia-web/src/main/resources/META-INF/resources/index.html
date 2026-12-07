@@ -472,8 +472,10 @@
                 retained Fail2ban and CrowdSec observations; they do not represent active bans or guarantee history
                 completeness.</p>
             <p class="notice notice-warning">Feed requests require the <code>Authorization: Bearer &lt;token&gt;</code>
-                header. URLs contain no credentials, so use a client that supports a custom Authorization header and
-                always use HTTPS. Never log the header; anyone who obtains the token can download feeds until you revoke it.</p>
+                header. New tokens use URL-safe Base64URL encoding for OPNsense. Select Bearer authorization there and
+                paste the token exactly as shown into its token field; do not add the <code>Bearer </code> prefix when
+                the UI has a separate field. Use HTTPS and never log the header; anyone who obtains the token can
+                download feeds until you revoke it.</p>
             <p class="caption">The old query-token format is no longer accepted. Rotate tokens previously used in URLs
                 if they may have been recorded in access logs.</p>
             <p id="firewall-feed-status" class="notice notice-info" role="status" aria-live="polite">Select this tab to
@@ -490,10 +492,12 @@
             </form>
             <section id="firewall-feed-issued" class="issued-secret" hidden aria-labelledby="firewall-feed-issued-title">
                 <h4 id="firewall-feed-issued-title">New firewall feed token and URLs</h4>
-                <p>Copy the token and configure it as an Authorization Bearer header. The token is shown only once and
-                    cannot be retrieved again; the URLs below contain no credentials.</p>
+                <p>Copy the token exactly as shown and configure it as a Bearer credential (for OPNsense, paste it into
+                    the token field without adding a <code>Bearer </code> prefix). The token is shown only once and
+                    cannot be retrieved again; the URLs below contain no credentials. Base64URL is encoding, not
+                    encryption, so protect this token like a password.</p>
                 <label>Firewall feed token<textarea id="firewall-feed-token" readonly rows="3"></textarea></label>
-                <button id="copy-firewall-feed-token" class="button-ghost" type="button">Copy Bearer token</button>
+                <button id="copy-firewall-feed-token" class="button-ghost" type="button">Copy token</button>
                 <label>IPv4 feed URL<textarea id="firewall-feed-ipv4-url" readonly rows="3"></textarea></label>
                 <button id="copy-firewall-feed-ipv4" class="button-ghost" type="button">Copy IPv4 URL</button>
                 <label>IPv6 feed URL<textarea id="firewall-feed-ipv6-url" readonly rows="3"></textarea></label>

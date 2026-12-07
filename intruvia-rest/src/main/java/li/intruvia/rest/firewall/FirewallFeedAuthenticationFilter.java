@@ -15,7 +15,9 @@ import li.strolch.privilege.base.AccessDeniedException;
 import li.strolch.privilege.handler.PrivilegeHandler;
 import li.strolch.privilege.model.Certificate;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
+import java.util.Base64;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -25,6 +27,7 @@ public final class FirewallFeedAuthenticationFilter implements ContainerRequestF
 	private static final String TOKEN_QUERY = "token";
 	private static final String PRIVILEGE = FirewallIpFeedService.READ_PRIVILEGE;
 	private static final String FEED_IDENTITY = "intruvia-firewall-feed";
+	private static final int MAX_TOKEN_LENGTH = 512;
 	private final Supplier<PrivilegeHandler> handler;
 
 	public FirewallFeedAuthenticationFilter(Supplier<PrivilegeHandler> handler) {
@@ -39,9 +42,11 @@ public final class FirewallFeedAuthenticationFilter implements ContainerRequestF
 		}
 		var values = request.getHeaders().get("Authorization");
 		String header = values != null && values.size() == 1 ? values.getFirst() : null;
-		String token = header != null && header.length() <= 512 && header.regionMatches(true, 0, "Bearer ", 0, 7) ?
+		String encodedToken = header != null && header.regionMatches(true, 0, "Bearer ", 0, 7) ?
 				header.substring(7) : null;
-		if (token == null || !token.matches("[A-Za-z0-9-]+:[A-Za-z0-9_+/=-]+")) {
+		String token = encodedToken == null || encodedToken.length() > MAX_TOKEN_LENGTH ? null :
+				decodeToken(encodedToken);
+		if (token == null) {
 			request.abortWith(unauthorized());
 			return;
 		}
@@ -85,6 +90,23 @@ public final class FirewallFeedAuthenticationFilter implements ContainerRequestF
 				return "Bearer";
 			}
 		});
+	}
+
+	private static String decodeToken(String value) {
+		if (value.matches("[A-Za-z0-9-]+:[A-Za-z0-9_+/=-]+"))
+			return value;
+		if (!value.matches("[A-Za-z0-9_-]+"))
+			return null;
+		try {
+			byte[] decoded = Base64.getUrlDecoder().decode(value);
+			String token = new String(decoded, StandardCharsets.UTF_8);
+			if (!Base64.getUrlEncoder().withoutPadding().encodeToString(decoded).equals(value) ||
+					!token.matches("[A-Za-z0-9-]+:[A-Za-z0-9_+/=-]+"))
+				return null;
+			return token;
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
 	}
 
 	public record Identity(Certificate certificate) implements Principal {

@@ -116,7 +116,7 @@ firewalls that support a custom Bearer header, for example:
 ```text
 GET https://intruvia.example.org/api/v1/firewall/ips/ipv4
 GET https://intruvia.example.org/api/v1/firewall/ips/ipv6?days=30
-Authorization: Bearer TOKEN_ID:TOKEN_VALUE
+Authorization: Bearer URL_SAFE_TOKEN
 ```
 
 The endpoint returns uncached plain text, one unique address per line. `days` defaults to 7 and accepts 1–30 days; the
@@ -124,12 +124,16 @@ feed selects by event occurrence time and includes Fail2ban and CrowdSec observa
 retention or record limits can remove events before the requested window. Issue a replacement token, update the firewall,
 then revoke the old token to rotate safely.
 
-Clients must support a custom `Authorization` header; feed URLs do not contain credentials. Use HTTPS, store the token
-like a password, and never log Authorization headers. The previous query-token format is no longer accepted; rotate any
-token previously used in a URL if it may have appeared in access logs. Feed credentials are restricted to feed reads and
-cannot be used to sign in or ingest events. On existing installations, add the `FirewallFeed` role to the runtime
-`PrivilegeRoles.xml` while Intruvia is stopped, then restart before issuing tokens; see the
-[advanced deployment guide](docs/ADVANCED_DEPLOYMENT.md#firewall-feed-role-for-existing-installations).
+Newly issued firewall tokens are unpadded Base64URL encodings of the complete Strolch PAT, so their characters are
+accepted by OPNsense's Bearer-token field. In OPNsense, select Bearer authorization and paste the token exactly as
+shown; do not add a `Bearer ` prefix when the UI has a separate token field. Existing raw `id:secret` PATs remain
+accepted for clients such as `curl`, but OPNsense rejects their colon. To migrate, issue a replacement token, configure
+and verify it in OPNsense, then revoke the old token. Base64URL is an encoding, not encryption: protect the token like a
+password, use HTTPS, and never log Authorization headers. Feed URLs contain no credentials, and the previous query-token
+format is no longer accepted; rotate any token previously used in a URL if it may have appeared in access logs. Feed
+credentials are restricted to feed reads and cannot be used to sign in or ingest events. On existing installations, add
+the `FirewallFeed` role to the runtime `PrivilegeRoles.xml` while Intruvia is stopped, then restart before issuing tokens;
+see the [advanced deployment guide](docs/ADVANCED_DEPLOYMENT.md#firewall-feed-role-for-existing-installations).
 
 ## Optional outbound alerts
 

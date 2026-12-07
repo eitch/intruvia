@@ -1,6 +1,6 @@
 # Intruvia — numbered implementation backlog
 
-Version: 1.6 · Date: 2026-12-07
+Version: 1.7 · Date: 2026-12-07
 
 Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution
 ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
@@ -1183,3 +1183,22 @@ rolling expiry and retention expiry; record exact checks and unrun checks in the
 
 **Completion evidence:** Focused PostgreSQL-backed event-read integration, viewer Node tests, Java 25/Maven
 verification, documentation review and whitespace checks are recorded in the status ledger.
+
+## 060 — Make firewall feed tokens compatible with OPNsense
+
+**Dependencies:** 057
+
+**Scope:** Issue firewall-feed credentials in an OPNsense-compatible URL-safe Bearer-token representation while
+continuing to authenticate existing raw Strolch PATs. Keep feed tokens scoped to `firewall-feed:read` and never expose
+them in URLs or logs.
+
+**Acceptance criteria:** Newly issued firewall tokens contain only Base64URL-safe characters, are no longer than 512
+characters, and authenticate successfully for IPv4 and IPv6. The authentication boundary strictly decodes canonical
+unpadded Base64URL before authenticating the underlying PAT, while retaining the legacy raw `id:secret` Bearer form.
+Malformed, tampered, duplicate, query-string and non-Bearer credentials remain rejected; feed privilege isolation,
+overlap, restart and revocation behavior remain intact. Explain the token's OPNsense setup and safe rotation of existing
+tokens in the UI, README and specification; record exact Java/Maven versions, tests, limitations and whitespace results.
+
+**Completion evidence:** Focused PostgreSQL-backed issue/authentication/lifecycle tests, OPNsense-compatible token
+validation, web administration tests, documentation review, Java/Maven verification and whitespace results are recorded
+in the status ledger.

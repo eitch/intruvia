@@ -20,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -50,6 +51,10 @@ public class FirewallFeedIT {
 
 			String firstToken = issue(client, app, adminHeaders, "opnsense-edge-a");
 			String secondToken = issue(client, app, adminHeaders, "opnsense-edge-b");
+			assertTrue("Issued token must fit the OPNsense Bearer-token field",
+					firstToken.matches("[A-Za-z0-9._-]{1,512}"));
+			String firstRawToken = rawToken(firstToken);
+			assertTrue(firstRawToken.matches("[A-Za-z0-9-]+:[A-Za-z0-9_+/=-]+"));
 			var listing = ViewerSessionIT.check(ViewerSessionIT.adminSend(client, app, "GET",
 					"/admin/firewall-feeds/tokens", "", Map.of("Cookie", cookie)), 200);
 			var listedTokens = JsonParser.parseString(listing.body()).getAsJsonObject().getAsJsonArray("tokens");
@@ -71,7 +76,7 @@ public class FirewallFeedIT {
 			var firstCertificate = app.agent()
 					.getPrivilegeHandler()
 					.getPrivilegeHandler()
-					.authenticatePersonalAccessToken(firstToken, "intruvia-firewall-feed");
+					.authenticatePersonalAccessToken(firstRawToken, "intruvia-firewall-feed");
 			assertEquals(FIREWALL_USER, firstCertificate.getUsername());
 			assertEquals(Set.of(FIREWALL_PRIVILEGE),
 					app.agent().getPrivilegeHandler().validate(firstCertificate).getPrivileges().keySet());
@@ -80,6 +85,8 @@ public class FirewallFeedIT {
 					"198.51.100.10\n203.0.113.20\n");
 			assertFeed(feed(client, app, "ipv4", null, null,
 					Map.of("Authorization", "bEaReR " + firstToken)), "198.51.100.10\n203.0.113.20\n");
+			assertFeed(feed(client, app, "ipv4", firstRawToken, null, Map.of()),
+					"198.51.100.10\n203.0.113.20\n");
 			assertFeed(feed(client, app, "ipv6", firstToken, null, Map.of()), "2001:db8::5\n");
 			assertFeed(feed(client, app, "ipv4", firstToken, "days=30", Map.of()),
 					"192.0.2.77\n198.51.100.10\n203.0.113.20\n");
@@ -95,6 +102,10 @@ public class FirewallFeedIT {
 					Map.of("Authorization", "Basic " + firstToken)).statusCode());
 			assertEquals(401, feed(client, app, "ipv4", null, null,
 					Map.of("Authorization", "Bearer not-a-pat")).statusCode());
+			String tamperedToken = firstToken.substring(0, firstToken.length() - 1) +
+					(firstToken.endsWith("A") ? "B" : "A");
+			assertEquals(401, feed(client, app, "ipv4", tamperedToken, null, Map.of()).statusCode());
+			assertEquals(401, feed(client, app, "ipv4", firstToken + "=", null, Map.of()).statusCode());
 			var duplicateAuthorization = HttpRequest.newBuilder(URI.create(base(app) + "/firewall/ips/ipv4"))
 					.header("Authorization", "Bearer " + firstToken)
 					.header("Authorization", "Bearer " + secondToken)
@@ -161,7 +172,7 @@ public class FirewallFeedIT {
 				var certificate = app.agent()
 						.getPrivilegeHandler()
 						.getPrivilegeHandler()
-						.authenticatePersonalAccessToken(firstToken, FIREWALL_USER);
+						.authenticatePersonalAccessToken(rawToken(firstToken), FIREWALL_USER);
 				assertEquals(Set.of(FIREWALL_PRIVILEGE),
 						app.agent().getPrivilegeHandler().validate(certificate).getPrivileges().keySet());
 			}
@@ -257,7 +268,14 @@ public class FirewallFeedIT {
 	}
 
 	private static String tokenId(String token) {
-		return token.substring(0, token.indexOf(':'));
+		String raw = rawToken(token);
+		return raw.substring(0, raw.indexOf(':'));
+	}
+
+	private static String rawToken(String token) {
+		if (token.contains(":"))
+			return token;
+		return new String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8);
 	}
 
 	private static String encode(String value) {

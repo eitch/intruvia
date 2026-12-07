@@ -208,7 +208,7 @@ export default class AdminPage {
     async copyFirewallFeedToken() {
         try {
             await navigator.clipboard.writeText(this.firewallFeedToken.value);
-            this.firewallFeedStatus.textContent = 'Bearer token copied. Store it securely; it cannot be shown again.';
+            this.firewallFeedStatus.textContent = 'Token copied. Store it securely; it cannot be shown again.';
         } catch {
             this.firewallFeedToken.focus();
             this.firewallFeedToken.select();
