@@ -1270,3 +1270,21 @@ and whitespace results are recorded in the status ledger, with Chromium smoke re
 
 **Completion evidence:** Browser-history regression tests, full web Node suite, JavaScript syntax checks, documentation
 review and whitespace results are recorded in the status ledger, including any unavailable browser verification.
+
+## 065 — Add IP actions to machine-search results
+
+**Dependencies:** 040, 048, 064
+
+**Scope:** Make valid source IPs in machine-search result rows actionable: navigate to retained-event IP search and
+offer the existing CrowdSec CTI and Shodan reference links. Keep invalid or missing IP values as safe text.
+
+**Acceptance criteria:** IPv4 and IPv6 values in both Fail2ban and CrowdSec rows can be searched directly through the
+existing history-aware IP navigation. Valid literals show the fixed CrowdSec CTI and Shodan links, opening independently
+in a new tab with safe `rel` attributes; malformed or missing values remain text-only. Results remain safe text, paging
+continues to render actions for later rows, and no provider requests occur until a user clicks a link. Cover callback,
+provider URLs, target/rel, invalid/missing values, and pagination in Node tests; verify Back/Forward after machine-row IP
+navigation. Update the README and specification with the row actions and provider disclosure, and record exact focused
+and full web tests, syntax checks, and whitespace results in the status ledger.
+
+**Completion evidence:** Machine-search rendering/navigation regressions, focused and full web Node suites, JavaScript
+syntax checks, documentation review and whitespace results are recorded in the status ledger.

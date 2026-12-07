@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **64 / 64**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **65 / 65**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -99,8 +99,32 @@ summary counts, current/next task and update date whenever status changes.
 | 062  | Align the map-window label and dropdown                                     | 059                | DONE   | Shared label margin/full-width select overrides align the picker with Refresh map; desktop and 320px Chromium geometry, selector options, focused viewer-window tests (8), syntax and whitespace checks pass. Full fixture browser run was blocked before build by missing Playwright; see execution log.                                                                                                                                                                                                                                                                                         |
 | 063  | Explain firewall feed window configuration                                   | 061                | DONE   | Admin UI, README and specification explain `?days=30`, decimal integer values 1–30, the 7-day default and independence from token validity; occurrence-time selection, retention limits and not-an-active-ban caveats remain clear. Reviewed against the REST validation contract; `git diff --check` passed. Automated tests skipped for text-only changes. See execution log.                                                                                                                                                                            |
 | 064  | Restore browser navigation between Intruvia views                            | 039, 044, 048      | DONE   | Same-URL browser history restores map, Dashboard, IP/machine searches and authorized administration; normalized/empty search, duplicate-state, brand-home hash prevention, login/logout, session/admin authorization, denied fallback and history-state isolation tests pass. Focused app-navigation 6/6 and full web suite 89/89; syntax and whitespace checks pass. Chromium loaded packaged modules and rendered login against the static server; authenticated E2E was unavailable without a backend and Playwright/Puppeteer. See execution log. |
+| 065  | Add IP actions to machine-search results                                    | 040, 048, 064      | DONE   | Valid IPv4/IPv6 source IPs in Fail2ban and CrowdSec rows navigate to retained IP search and expose fixed CrowdSec CTI/Shodan links; malformed/missing values remain text-only. Paging, safe target/rel, no-background-provider-request behavior and Back/Forward are covered. Focused web tests 15/15, full suite 92/92, JavaScript syntax checks and `git diff --check` pass. See execution log. |
 
 ## Execution log
+
+### 2026-12-07 — task 065 completed
+
+- Junie: task 065 IN_PROGRESS → DONE after all acceptance criteria and checks passed. Dependencies 040, 048 and 064 remain
+  DONE. Counts: DONE 65 / 65, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Changes: valid source IPs in machine-search rows are accessible buttons to history-aware IP search and offer fixed
+  CrowdSec CTI/Shodan links in a new tab with `noopener noreferrer`. Invalid/missing values remain safe text; both
+  producers and later pages use the same path. README and specification disclose that provider links share the selected
+  IP only on explicit click.
+- Regression checks: focused machine-search/navigation suite — 15/15 passed; full web Node suite — 92/92 passed. Coverage
+  includes IPv4/IPv6, Fail2ban/CrowdSec, safe external link targets, invalid/missing values, pagination, no provider
+  background requests, and Back/Forward restoration.
+- Quality/toolchain: Node 26.14.0 JavaScript syntax checks and `git diff --check` passed. SDKMAN-selected `java -version`
+  reported OpenJDK 25.0.5.1; `mvn -version` reported Maven 3.10.2 using that JDK. Maven build/tests and live provider
+  requests were not run; changes are browser-only and provider interaction is opt-in.
+
+### 2026-12-07 — task 065 started
+
+- Junie: task 065 moved to IN_PROGRESS after confirming dependencies 040, 048 and 064 are DONE. Counts: DONE 64 / 65,
+  TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 065, no next task while active.
+- Scope: add accessible navigation from valid machine-result source IPs to retained IP search and show the existing
+  validated CrowdSec CTI and Shodan links. Invalid/missing values remain safe text; implementation and verification are
+  pending.
 
 ### 2026-12-07 — task 064 completed after same-URL review
 

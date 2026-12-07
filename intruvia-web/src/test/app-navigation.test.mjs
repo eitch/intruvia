@@ -181,8 +181,10 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
     }
 
     class MachineSearchPage extends FakeSearchPage {
-        constructor(...args) {
-            super(...args);
+        constructor(root, onSessionEnded, onSearchSubmitted, onIpSelected) {
+            super(root, onSessionEnded, onSearchSubmitted);
+            this.onIpSelected = onIpSelected;
+            this.selectIp = (ip) => this.onIpSelected?.(ip);
             instances.machineSearch.push(this);
         }
     }
@@ -244,6 +246,24 @@ test('Back and Forward restore views and distinct IP and machine searches withou
     assert.deepEqual(instances.machineSearch[0].searches.slice(-1), ['']);
     history.forward();
     assert.deepEqual(instances.machineSearch[0].searches.slice(-1), ['edge-one']);
+});
+
+test('machine-result IP navigation restores machine search and IP search with Back and Forward', async () => {
+    const {elements, history, instances} = createApp();
+    await settle();
+
+    elements.get('#nav-machine-search').click();
+    instances.machineSearch[0].selectIp('2001:db8::8');
+    assert.equal(viewState(history)?.view, 'ip-search');
+    assert.equal(viewState(history)?.searchTerm, '2001:db8::8');
+    assert.deepEqual(instances.ipSearch[0].searches.slice(-1), ['2001:db8::8']);
+
+    history.back();
+    assert.equal(viewState(history)?.view, 'machine-search');
+    assert.deepEqual(instances.machineSearch[0].searches.slice(-1), ['']);
+    history.forward();
+    assert.equal(viewState(history)?.view, 'ip-search');
+    assert.deepEqual(instances.ipSearch[0].searches.slice(-1), ['2001:db8::8']);
 });
 
 test('duplicate view and empty-search states do not add redundant history entries', async () => {

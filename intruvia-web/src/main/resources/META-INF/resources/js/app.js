@@ -197,7 +197,8 @@ function showViewer(session, restoreHistory = false) {
         onSearchSubmitted: (searchTerm) => navigateTo('ip-search', searchTerm, false)
     });
     machineSearchPage = new MachineSearchPage(machineSearchRoot, () => showLogin('Your session ended. Please sign in.'),
-        (searchTerm) => navigateTo('machine-search', searchTerm, false));
+        (searchTerm) => navigateTo('machine-search', searchTerm, false),
+        (ip) => navigateTo('ip-search', ip));
     page.load();
     const savedState = readNavigationState(pendingNavigationState ?? window.history.state);
     pendingNavigationState = null;

@@ -353,6 +353,10 @@ Default 500, max 1000. Malformed/duplicate/unknown parameters or invalid cursors
 later page cursor, return `410 resync_required` and require a new search. The endpoint does not resolve hostnames,
 accept CIDRs, or provide a general search/filter engine.
 
+In machine-search results, valid source IP literals are directly searchable through IP search and offer optional fixed
+CrowdSec CTI and Shodan links. These provider links are opened only by explicit user selection and disclose the IP to
+the selected provider; malformed or missing source IP values remain text-only.
+
 ### Firewall IP feeds
 
 Expose `GET /api/v1/firewall/ips/ipv4[?days=7]` and the corresponding `ipv6` path for firewall pull clients. Authenticate

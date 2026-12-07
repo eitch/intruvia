@@ -935,7 +935,8 @@ input:focus, select:focus, textarea:focus {
 
 #events .event-machine-link:focus-visible { outline: 2px solid #b8fff5; outline-offset: 3px; }
 
-.machine-search-link {
+.machine-search-link,
+.machine-search-ip-link {
     margin: 0;
     padding: 0;
     color: #86dcd2;
@@ -949,13 +950,38 @@ input:focus, select:focus, textarea:focus {
     cursor: pointer;
 }
 
-.machine-search-link:hover:not(:disabled) {
+.machine-search-link:hover:not(:disabled),
+.machine-search-ip-link:hover:not(:disabled) {
     color: #b8fff5;
     background: transparent;
     transform: none;
 }
 
-.machine-search-link:focus-visible {
+.machine-search-link:focus-visible,
+.machine-search-ip-link:focus-visible {
+    outline: 2px solid #b8fff5;
+    outline-offset: 3px;
+}
+
+.machine-search-ip-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .3rem .6rem;
+}
+
+.machine-search-ip-threat-link {
+    color: #a9bac8;
+    font-size: .75rem;
+    text-underline-offset: .15em;
+    overflow-wrap: anywhere;
+}
+
+.machine-search-ip-threat-link:hover {
+    color: #d5e0e9;
+}
+
+.machine-search-ip-threat-link:focus-visible {
     outline: 2px solid #b8fff5;
     outline-offset: 3px;
 }

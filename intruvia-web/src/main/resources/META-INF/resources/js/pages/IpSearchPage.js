@@ -7,11 +7,13 @@ const PAGE_SIZE = 100;
 
 export default class IpSearchPage {
     constructor(root, onSessionEnded, {machineSearch = false, onSearchSubmitted = () => {
+    }, onIpSelected = () => {
     }} = {}) {
         this.root = root;
         this.onSessionEnded = onSessionEnded;
         this.machineSearch = machineSearch;
         this.onSearchSubmitted = onSearchSubmitted;
+        this.onIpSelected = onIpSelected;
         const prefix = machineSearch ? '#machine-search' : '#ip-search';
         this.form = root.querySelector(`${prefix}-form`);
         this.input = root.querySelector(`${prefix}-${machineSearch ? 'instance-id' : 'address'}`);
@@ -184,7 +186,7 @@ export default class IpSearchPage {
             source.classList.add(`source-${event.source.type}`);
         source.textContent = eventSourceName(event);
         sourceCell.append(source);
-        const identityCell = this.machineSearch ? textCell('Source IP', event.subject?.ip || 'Unknown IP') :
+        const identityCell = this.machineSearch ? this.machineIpCell(event.subject?.ip) :
             textCell('Server', event.source?.instanceId || 'Unknown server');
         const details = document.createElement('div');
         details.className = 'ip-search-event-details';
@@ -199,6 +201,29 @@ export default class IpSearchPage {
         else
             row.append(sourceCell, identityCell, detailsCell, occurredCell);
         return row;
+    }
+
+    machineIpCell(ip) {
+        const cell = document.createElement('td');
+        cell.setAttribute('data-label', 'Source IP');
+        const links = ipThreatLinks(ip);
+        if (links.length === 0) {
+            cell.textContent = ip || 'Unknown IP';
+            return cell;
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'machine-search-ip-actions';
+        const search = document.createElement('button');
+        search.type = 'button';
+        search.className = 'machine-search-ip-link';
+        search.textContent = ip;
+        search.setAttribute('aria-label', `Search retained events for ${ip}`);
+        search.addEventListener('click', () => this.onIpSelected(ip));
+        for (const link of links) link.className = 'machine-search-ip-threat-link';
+        actions.append(search, ...links);
+        cell.append(actions);
+        return cell;
     }
 
     destroy() {

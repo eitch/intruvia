@@ -68,6 +68,10 @@ tables omit received time; start a new search if retention removes events while 
 IP search accepts literal addresses only, not hostnames, CIDR ranges, or general text queries. Machine search matches
 the reporting instance ID, not an account username.
 
+Machine-search results make valid source IPs directly searchable and provide optional CrowdSec CTI and Shodan links.
+Those links open only when selected and disclose the IP address to the chosen provider; malformed or missing addresses
+remain plain text.
+
 Use the browser's Back and Forward controls to revisit the map, Dashboard, previous IP and machine searches, and
 authorized administration while signed in. Intruvia keeps view and search state in same-URL browser history entries,
 not in URLs; signing out or losing the session returns to sign-in instead of restoring a protected view.

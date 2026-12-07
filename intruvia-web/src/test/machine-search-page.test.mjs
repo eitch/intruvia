@@ -56,11 +56,12 @@ const SEARCH_FIELDS = [
 
 function createPage(onSessionEnded = () => {
 }, onSearchSubmitted = () => {
+}, onIpSelected = () => {
 }) {
     const elements = new Map(SEARCH_FIELDS.map((selector) => [selector,
         new FakeElement(selector.includes('results-body') ? 'tbody' : selector.includes('results') ? 'table' : 'div')]));
     const root = {hidden: false, querySelector: (selector) => elements.get(selector)};
-    return {page: new MachineSearchPage(root, onSessionEnded, onSearchSubmitted), elements, root};
+    return {page: new MachineSearchPage(root, onSessionEnded, onSearchSubmitted, onIpSelected), elements, root};
 }
 
 function event(id, instanceId = 'edge.alpha_2-') {
@@ -130,6 +131,78 @@ test('machine-search form reports normalized and empty submissions for browser h
     assert.deepEqual(submitted, ['edge-one', '']);
     assert.deepEqual(searched, ['edge-one', '']);
     page.destroy();
+});
+
+test('machine-search source IPs navigate and expose safe CrowdSec and Shodan links across pages', async () => {
+    const selected = [];
+    const fail2ban = event('fail2ban-ip');
+    const crowdsec = event('crowdsec-ip');
+    crowdsec.source.type = 'crowdsec';
+    crowdsec.subject.ip = '2001:db8::8';
+    const later = event('later-ip');
+    later.subject.ip = '2001:db8::10';
+    const replies = [page([fail2ban, crowdsec], '2', true), page([later], '3', false)];
+    const requests = [];
+
+    await withBrowser(async () => {
+        const {page: view, elements} = createPage(() => {
+        }, () => {
+        }, (ip) => selected.push(ip));
+        await view.search('edge.alpha_2-');
+        const rows = elements.get('#machine-search-results-body');
+
+        for (const [row, ip] of [[rows.children[0], '198.51.100.10'], [rows.children[1], '2001:db8::8']]) {
+            const ipCell = row.children[1];
+            const actions = ipCell.children[0];
+            const [search, crowdsecLink, shodanLink] = actions.children;
+            assert.equal(actions.className, 'machine-search-ip-actions');
+            assert.equal(search.tagName, 'button');
+            assert.equal(search.textContent, ip);
+            assert.equal(search.attributes['aria-label'], `Search retained events for ${ip}`);
+            assert.equal(crowdsecLink.textContent, 'CrowdSec CTI');
+            assert.equal(crowdsecLink.href, `https://app.crowdsec.net/cti/${encodeURIComponent(ip)}`);
+            assert.equal(shodanLink.textContent, 'Shodan');
+            assert.equal(shodanLink.href, `https://shodan.io/host/${encodeURIComponent(ip)}`);
+            for (const link of [crowdsecLink, shodanLink]) {
+                assert.equal(link.target, '_blank');
+                assert.equal(link.rel, 'noopener noreferrer');
+            }
+            search.listeners.get('click')({preventDefault() {
+            }});
+        }
+        assert.deepEqual(selected, ['198.51.100.10', '2001:db8::8']);
+
+        await view.loadMore();
+        const laterActions = rows.children[2].children[1].children[0];
+        assert.equal(laterActions.children[0].textContent, '2001:db8::10');
+        laterActions.children[0].listeners.get('click')({preventDefault() {
+        }});
+        assert.deepEqual(selected, ['198.51.100.10', '2001:db8::8', '2001:db8::10']);
+        assert.equal(requests.length, 2);
+        assert.equal(requests.every((url) => url.origin === 'https://intruvia.example'), true);
+        view.destroy();
+    }, async (path) => {
+        requests.push(new URL(path, 'https://intruvia.example'));
+        return jsonResponse(replies.shift());
+    });
+});
+
+test('machine-search malformed and missing source IPs remain text-only', async () => {
+    const malformed = event('malformed-ip');
+    malformed.subject.ip = '198.51.100.999<script>';
+    const missing = event('missing-ip');
+    delete missing.subject.ip;
+    await withBrowser(async () => {
+        const {page: view, elements} = createPage();
+        await view.search('edge.alpha_2-');
+        const rows = elements.get('#machine-search-results-body');
+        assert.equal(rows.children[0].children[1].textContent, '198.51.100.999<script>');
+        assert.equal(rows.children[0].children[1].children.length, 0);
+        assert.equal(rows.children[1].children[1].textContent, 'Unknown IP');
+        assert.equal(rows.children[1].children[1].children.length, 0);
+        assert.equal(rows.children.some((row) => row.children[1].children.some((child) => child.tagName === 'a')), false);
+        view.destroy();
+    }, responseFor(page([malformed, missing], '2', false)));
 });
 
 test('searches and pages exact machine events in a text-safe table', async () => {
