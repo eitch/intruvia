@@ -101,7 +101,7 @@ public final class IntruviaApplication implements AutoCloseable {
 				java.util.EnumSet.of(jakarta.servlet.DispatcherType.REQUEST));
 		var admission = new TokenBucket(limits.globalPerSecond(), limits.globalBurst());
 		var api = new IntruviaRestApplication(() -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities,
-				() -> this.agent.getContainer().getComponent(ServiceHandler.class), limits, admission);
+				() -> this.agent.getContainer().getComponent(ServiceHandler.class), () -> this.agent, limits, admission);
 		this.viewers = new ViewerSessions(() -> this.agent.getContainer().getComponent(StrolchSessionHandler.class),
 				viewer, clock);
 		api.viewers(this.viewers, () -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities,

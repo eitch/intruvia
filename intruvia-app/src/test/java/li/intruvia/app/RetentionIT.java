@@ -10,7 +10,7 @@ import li.intruvia.core.persistence.EventRepository;
 import li.intruvia.core.persistence.EventStreamLock;
 import li.intruvia.core.read.EventReadArgument;
 import li.intruvia.core.read.EventReadResult;
-import li.intruvia.core.read.EventReadService;
+import li.intruvia.core.read.EventReadSearch;
 import li.intruvia.core.retention.RetentionComponent;
 import li.intruvia.core.retention.RetentionPolicy;
 import li.intruvia.core.retention.RetentionService;
@@ -197,13 +197,11 @@ public class RetentionIT {
 				});
 				var snapshot = executor.submit(() -> {
 					barrier.await();
-					return services(app).doService(viewer, new EventReadService(),
-							new EventReadArgument(true, 0, null, 1000));
+					return read(app, viewer, new EventReadArgument(true, 0, null, 1000));
 				});
 				var history = executor.submit(() -> {
 					barrier.await();
-					return services(app).doService(viewer, new EventReadService(),
-							new EventReadArgument(false, 0, null, 1000));
+					return read(app, viewer, new EventReadArgument(false, 0, null, 1000));
 				});
 				assertEquals(CREATED, write.get(10, TimeUnit.SECONDS).outcome());
 				var result = snapshot.get(10, TimeUnit.SECONDS);
@@ -294,6 +292,12 @@ public class RetentionIT {
 
 	private static ServiceHandler services(IntruviaApplication app) {
 		return app.agent().getContainer().getComponent(ServiceHandler.class);
+	}
+
+	private static EventReadResult read(IntruviaApplication app, Certificate certificate, EventReadArgument argument) {
+		try (var tx = app.agent().openTx(certificate, "Retention event read", true).rollbackOnFailure()) {
+			return new EventReadSearch().read(tx, argument);
+		}
 	}
 
 	private static Fail2banEvent payload(Instant now) {

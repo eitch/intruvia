@@ -213,7 +213,7 @@ public class MachineAuthenticationTest {
 		server.addConnector(connector);
 		var context = new ServletContextHandler();
 		context.setContextPath("/");
-		var app = new IntruviaRestApplication(() -> this.handler, mapping, () -> null,
+		var app = new IntruviaRestApplication(() -> this.handler, mapping, () -> null, () -> null,
 				IngestionLimits.load(this.runtime.resolve("missing-limits.properties")));
 		context.addServlet(new ServletHolder(new ServletContainer(app)), "/*");
 		server.setHandler(context);

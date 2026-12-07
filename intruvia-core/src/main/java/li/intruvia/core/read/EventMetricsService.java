@@ -15,12 +15,12 @@ import static li.intruvia.core.read.EventReadResult.Outcome.*;
 public final class EventMetricsService extends AbstractService<EventReadArgument, EventReadResult> {
 	@Override
 	public String getPrivilegeName() {
-		return EventReadService.READ_PRIVILEGE;
+		return EventReadSearch.READ_PRIVILEGE;
 	}
 
 	@Override
 	public String getPrivilegeValue() {
-		return EventReadService.READ_PRIVILEGE;
+		return EventReadSearch.READ_PRIVILEGE;
 	}
 
 	@Override

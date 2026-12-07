@@ -6,7 +6,7 @@ import li.intruvia.core.ingest.IpLiteral;
 import li.intruvia.core.model.SecurityEvent;
 import li.intruvia.core.read.EventReadArgument;
 import li.intruvia.core.read.EventReadResult;
-import li.intruvia.core.read.EventReadService;
+import li.intruvia.core.read.EventReadSearch;
 import li.strolch.agent.api.StrolchAgent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,7 +44,7 @@ public final class AlertingWorker implements AutoCloseable {
 		EventReader reader = (snapshot, after, through) -> agent.getPrivilegeHandler().runAsAgentWithResult(ctx -> {
 			synchronized (EVENT_READ_LOCK) {
 				try (var tx = agent.openTx(ctx.getCertificate(), "Alerting event read", true).rollbackOnFailure()) {
-					return new EventReadService().readTrusted(tx,
+					return new EventReadSearch(true).read(tx,
 							new EventReadArgument(snapshot, after, through, PAGE_SIZE));
 				}
 			}

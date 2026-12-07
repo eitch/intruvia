@@ -8,6 +8,7 @@ import li.intruvia.rest.firewall.FirewallFeedResource;
 import li.intruvia.rest.ingest.*;
 import li.intruvia.rest.read.EventsResource;
 import li.intruvia.rest.session.*;
+import li.strolch.agent.api.StrolchAgent;
 import li.strolch.privilege.handler.PrivilegeHandler;
 import li.strolch.service.api.ServiceHandler;
 import org.glassfish.jersey.server.ResourceConfig;
@@ -25,13 +26,13 @@ public class IntruviaRestApplication extends ResourceConfig {
 	}
 
 	public IntruviaRestApplication(Supplier<PrivilegeHandler> handler, MachineIdentities identities,
-			Supplier<ServiceHandler> services, IngestionLimits limits) {
-		this(handler, identities, services, limits,
+			Supplier<ServiceHandler> services, Supplier<StrolchAgent> agents, IngestionLimits limits) {
+		this(handler, identities, services, agents, limits,
 				new li.intruvia.rest.ingest.TokenBucket(limits.globalPerSecond(), limits.globalBurst()));
 	}
 
 	public IntruviaRestApplication(Supplier<PrivilegeHandler> handler, MachineIdentities identities,
-			Supplier<ServiceHandler> services, IngestionLimits limits,
+			Supplier<ServiceHandler> services, Supplier<StrolchAgent> agents, IngestionLimits limits,
 			li.intruvia.rest.ingest.TokenBucket globalAdmission) {
 		this(handler, identities);
 		register(new GlobalAdmissionFilter(globalAdmission));
@@ -40,7 +41,7 @@ public class IntruviaRestApplication extends ResourceConfig {
 		register(new CrowdSecResource(services, identities, limits, admission));
 		register(new Fail2banInstallResource());
 		register(new Fail2banSetupResource());
-		register(new EventsResource(services));
+		register(new EventsResource(services, agents));
 		register(new FirewallFeedAuthenticationFilter(handler));
 		register(new FirewallFeedResource(services));
 		register(IngestExceptionMapper.class);

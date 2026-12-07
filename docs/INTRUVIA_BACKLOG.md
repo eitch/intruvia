@@ -731,7 +731,7 @@ administration UI for these settings.
 **Acceptance criteria:** Alerting is disabled by default and existing runtimes remain valid without new files. When
 enabled, configuration validates an HTTP(S) endpoint, optional safe authentication header, independent push/summary
 switches, title/priority and a 1–720 hour summary interval. A lifecycle-managed background worker polls committed event
-pages through the existing locked trusted `EventReadService` path; no operator-managed agent privilege is required.
+pages through the existing locked trusted `EventReadSearch` path; no operator-managed agent privilege is required.
 First activation starts at the current head, so old retained events are not replayed. Gotify-compatible JSON contains
 `title`, `message` and numeric `priority`. HTTP uses bounded timeouts, does not follow redirects, never logs
 URL/credentials/response bodies/event details, and failures never block ingestion. Persist cursor and summary checkpoint

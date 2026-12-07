@@ -33,7 +33,7 @@ public final class EventRepository {
 	}
 
 	/**
-	 * Internal fixture/search boundary; viewer windows use the locked EventReadService.
+	 * Internal fixture/search boundary; viewer windows use the locked EventReadSearch.
 	 */
 	public List<SecurityEvent> events(StrolchTransaction tx, int limit) {
 		if (limit < 1 || limit > 1000)

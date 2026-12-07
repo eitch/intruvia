@@ -9,12 +9,19 @@ import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 import li.intruvia.core.read.EventMetricsService;
 import li.intruvia.core.read.EventReadArgument;
-import li.intruvia.core.read.EventReadService;
+import li.intruvia.core.read.EventReadResult;
+import li.intruvia.core.read.EventReadSearch;
 import li.intruvia.rest.ingest.IngestHttp;
 import li.intruvia.rest.session.ViewerAuthenticationFilter.Identity;
 import li.intruvia.rest.session.ViewerRead;
+import li.strolch.agent.api.StrolchAgent;
+import li.strolch.exception.StrolchException;
+import li.strolch.persistence.api.StrolchPersistenceException;
+import li.strolch.persistence.api.StrolchTransactionException;
+import li.strolch.privilege.base.AccessDeniedException;
 import li.strolch.service.api.ServiceHandler;
 import li.strolch.service.api.ServiceResultState;
+import li.strolch.utils.concurrent.ElementLockingException;
 
 import java.util.Set;
 import java.util.function.Supplier;
@@ -23,9 +30,11 @@ import java.util.function.Supplier;
 @ViewerRead
 public final class EventsResource {
 	private final Supplier<ServiceHandler> services;
+	private final Supplier<StrolchAgent> agents;
 
-	public EventsResource(Supplier<ServiceHandler> services) {
+	public EventsResource(Supplier<ServiceHandler> services, Supplier<StrolchAgent> agents) {
 		this.services = services;
+		this.agents = agents;
 	}
 
 	@GET
@@ -94,9 +103,18 @@ public final class EventsResource {
 			return invalid();
 		}
 		var identity = (Identity) security.getUserPrincipal();
-		var result = this.services.get().doService(identity.certificate(), new EventReadService(), argument);
-		if (result.getState() == ServiceResultState.ACCESS_DENIED)
+		EventReadResult result;
+		try (var tx = this.agents
+				.get()
+				.openTx(identity.certificate(), "Event read", true)
+				.rollbackOnFailure()) {
+			result = new EventReadSearch().read(tx, argument);
+		} catch (AccessDeniedException e) {
 			return IngestHttp.error(403, "viewer_access_denied", "Event read permission required");
+		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
+				 ElementLockingException e) {
+			result = new EventReadResult(EventReadResult.Outcome.UNAVAILABLE, null);
+		}
 		return switch (result.outcome()) {
 			case OK -> IngestHttp.json(200, result.body());
 			case INVALID -> invalid();

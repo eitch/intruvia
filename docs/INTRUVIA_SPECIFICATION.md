@@ -595,7 +595,7 @@ The supported settings are:
 | `pollIntervalSeconds`                   | `5`                      | Worker poll period; 1–300 seconds                                                                 |
 
 The lifecycle-managed worker polls committed ordered event pages using the existing
-locked `EventReadService` path as a trusted internal reader; it needs no
+locked `EventReadSearch` path as a trusted internal reader; it needs no
 operator-managed agent privilege. First activation, and re-enabling after a disabled
 period, starts at the current event head, avoiding historical or disabled-period
 replay. Subsequent pages contain only committed events, and the cursor plus summary

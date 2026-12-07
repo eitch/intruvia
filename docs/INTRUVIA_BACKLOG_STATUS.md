@@ -96,6 +96,34 @@ summary counts, current/next task and update date whenever status changes.
 
 ## Execution log
 
+### 2026-12-07 — event reads moved from service to search
+
+- Scope: replace the service-based event query with `EventReadSearch`, a transaction-scoped `ResourceSearch`; no
+  numbered task status or summary count changed. Existing rolling-window and other working-tree changes were preserved.
+- Changes: the search checks `event:read` before argument validation or stream-state access, retains the transaction-held
+  stream lock and bounded snapshot/history behavior, and preserves trusted `ResourceSearch` privilege semantics for
+  alert polling. REST, WebSocket, metrics, and integration-test callers now use read-only transactions; the obsolete
+  event-read service and its documentation references were removed.
+- Toolchain: OpenJDK 25.0.5.1 LTS, Maven 3.10.2, and PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5).
+- `mvn -B -pl intruvia-app -am -Dtest=OperationalLoggingTest -Dsurefire.failIfNoSpecifiedTests=false test` — exit 0;
+  all five reactor modules succeeded and `OperationalLoggingTest` passed 3 tests.
+- `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=EventReadIT,RetentionIT,EventStreamIT,AlertingIT` — exit 0;
+  all five reactor modules succeeded and the selected PostgreSQL-backed integration tests passed (23 tests, no failures,
+  errors, or skips).
+- Before committing, the same PostgreSQL command passed against an isolated refactor-only snapshot (22 tests). An initial
+  attempt stopped before running tests because SDKMAN initialization encountered an unset variable under `set -u`; the
+  retry initialized SDKMAN without `set -u` and passed.
+- Verification history: an initial test compilation found the isolated `MachineAuthenticationTest` fixture missing the
+  new agent supplier; the fixture now supplies a null agent because it does not exercise event reads. The first
+  PostgreSQL invocation used `-Dit.it` instead of Failsafe's `-Dit.test`, so it ran the broad integration suite and
+  failed (65 tests, 2 failures, 28 errors), including missing packaged-artifact errors. A corrected follow-up run of
+  `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=FirstStartProvisionerIT,RuntimeOperationsIT` also exited
+  1 (8 tests, 1 failure, 0 errors): `RuntimeOperationsIT.shutdownDrainsRealBlockedCommitRejectsNewWritesAndClosesReader`
+  found the configured JDBC URL in the application log, which Strolch's `DbConnectionBuilder` emits during startup.
+  This logging assertion does not exercise the event-search path and was not changed; the other initial broad-suite
+  failure did not reproduce. The corrected event-read/retention/stream/alert invocation above passed. `git diff --check`
+  passed, and a source/docs scan found no remaining stale service-name references.
+
 ### 2026-12-07 — task 058 started
 
 - Junie: task 058 IN_PROGRESS; dependency 004 is DONE. Counts: DONE 57 / 58, TODO 0, IN_PROGRESS 1, BLOCKED 0; current
@@ -682,7 +710,7 @@ summary counts, current/next task and update date whenever status changes.
   Counts: DONE 37 / 37, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task none.
 - Changes: added disabled-by-default operator configuration for independent event pushes and rolling summaries,
   Gotify-compatible JSON/authentication, strict protected-file validation, bounded redirect-disabled HTTP delivery and
-  atomic cursor/summary state. The lifecycle-managed poller uses committed pages through `EventReadService` as the
+  atomic cursor/summary state. The lifecycle-managed poller uses committed pages through `EventReadSearch` as the
   application agent; the supplied agent role gains `event:read`. Existing operator-owned privilege files are not changed
   and require that additive grant if missing. README, deployment guide, specification and task acceptance criteria
   document modes, backup/state handling, failure semantics and non-replay/resynchronization behavior.

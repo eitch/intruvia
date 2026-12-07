@@ -96,8 +96,8 @@ public class OperationalLoggingTest {
 		var context = new LoggerContext();
 		context.setMDCAdapter(new ch.qos.logback.classic.util.LogbackMDCAdapter());
 		String transactionSummary = "TX user=admin, realm=defaultRealm, took=2ms, action=" +
-				"li.intruvia.core.read.EventReadService";
-		String serviceSummary = "User admin: Service li.intruvia.core.read.EventReadService took 3ms";
+				"li.intruvia.core.read.EventReadSearch";
+		String serviceSummary = "User admin: Service li.intruvia.core.read.EventMetricsService took 3ms";
 		String transactionWarningSummary = transactionSummary.replace("took=2ms", "took=4ms");
 		String serviceWarningSummary = serviceSummary.replace("took 3ms", "took 4ms");
 		String otherTransactionSummary = transactionSummary.replace("user=admin", "user=other");

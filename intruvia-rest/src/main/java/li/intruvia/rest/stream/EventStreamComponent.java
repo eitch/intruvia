@@ -7,12 +7,11 @@ import li.intruvia.core.model.SecurityEvent;
 import li.intruvia.core.persistence.EventStreamNotifications;
 import li.intruvia.core.read.EventReadArgument;
 import li.intruvia.core.read.EventReadResult;
-import li.intruvia.core.read.EventReadService;
+import li.intruvia.core.read.EventReadSearch;
 import li.intruvia.rest.session.ViewerException;
 import li.intruvia.rest.session.ViewerSessions;
 import li.strolch.agent.api.ComponentContainer;
 import li.strolch.agent.api.StrolchComponent;
-import li.strolch.service.api.ServiceHandler;
 
 import java.util.Set;
 import java.util.concurrent.*;
@@ -118,11 +117,9 @@ public final class EventStreamComponent extends StrolchComponent {
 			connection.close(1008, "Viewer session ended");
 			return;
 		}
-		var services = getComponent(ServiceHandler.class);
 		if (!connection.hello) {
-			var result = services.doService(certificate, new EventReadService(),
-					new EventReadArgument(true, 0, null, 1));
-			if (!result.isOk()) {
+			var result = read(certificate, new EventReadArgument(true, 0, null, 1));
+			if (result.outcome() != EventReadResult.Outcome.OK) {
 				connection.finish(frame("error", "events_unavailable"), 1011);
 				return;
 			}
@@ -130,8 +127,7 @@ public final class EventStreamComponent extends StrolchComponent {
 			connection.offer(EventJson.write(new Hello(1, "hello", snapshot.cursor(), snapshot.minAfter())));
 			connection.hello = true;
 		}
-		var result = services.doService(certificate, new EventReadService(),
-				new EventReadArgument(false, connection.after, null, 1000));
+		var result = read(certificate, new EventReadArgument(false, connection.after, null, 1000));
 		switch (result.outcome()) {
 			case EXPIRED, INVALID -> connection.finish(frame("resync_required", "resync_required"), 1008);
 			case UNAVAILABLE -> connection.finish(frame("error", "events_unavailable"), 1011);
@@ -146,6 +142,12 @@ public final class EventStreamComponent extends StrolchComponent {
 				if (page.hasMore() && connection.active())
 					wakeup();
 			}
+		}
+	}
+
+	private EventReadResult read(li.strolch.privilege.model.Certificate certificate, EventReadArgument argument) {
+		try (var tx = getAgent().openTx(certificate, "Event stream read", true).rollbackOnFailure()) {
+			return new EventReadSearch().read(tx, argument);
 		}
 	}
 

@@ -12,7 +12,8 @@ import li.intruvia.core.persistence.EventRepository;
 import li.intruvia.core.persistence.EventStreamLock;
 import li.intruvia.core.read.EventReadArgument;
 import li.intruvia.core.read.EventReadResult;
-import li.intruvia.core.read.EventReadService;
+import li.intruvia.core.read.EventReadSearch;
+import li.strolch.privilege.base.AccessDeniedException;
 import li.strolch.service.api.ServiceHandler;
 import org.junit.Test;
 
@@ -93,6 +94,13 @@ public class EventReadIT {
 			assertSequences(retained, 501, 1010);
 			assertString(retained, "minAfter", "500");
 			assertFalse(retained.get("truncated").getAsBoolean());
+			var handler = app.agent().getPrivilegeHandler().getPrivilegeHandler();
+			var denied = handler.authenticate("denied", "viewer-test-password".toCharArray(), "intruvia-viewer",
+					li.strolch.privilege.model.Usage.ANY, false);
+			assertThrows(AccessDeniedException.class,
+					() -> readResult(app, denied, new EventReadArgument(false, -1, null, 1)));
+			assertThrows(AccessDeniedException.class,
+					() -> readResult(app, denied, new EventReadArgument(false, 499, 1005L, 1)));
 			prune(app, 1010);
 			JsonObject removed = get(client, app, cookie, "/events/snapshot", 200);
 			assertString(removed, "cursor", "1010");
@@ -329,7 +337,7 @@ public class EventReadIT {
 			});
 			try {
 				assertTrue(captured.await(20, TimeUnit.SECONDS));
-				var first = (EventReadResult.Page) read(services, certificate, false, 0, null, 7).body();
+				var first = (EventReadResult.Page) read(app, certificate, false, 0, null, 7).body();
 				assertEquals("40", first.through());
 				finish.countDown();
 				List<String> seen = new ArrayList<>();
@@ -338,7 +346,7 @@ public class EventReadIT {
 					seen.addAll(page.items().stream().map(SecurityEvent::sequence).toList());
 					if (!page.hasMore())
 						break;
-					page = (EventReadResult.Page) read(services, certificate, false, Long.parseLong(page.nextAfter()),
+					page = (EventReadResult.Page) read(app, certificate, false, Long.parseLong(page.nextAfter()),
 							40L, 7).body();
 				} while (true);
 				assertEquals(40, seen.size());
@@ -346,7 +354,7 @@ public class EventReadIT {
 					assertEquals(Integer.toString(i + 1), seen.get(i));
 				for (int i = 0; i < 40; i++) {
 					await(racing);
-					var snapshot = (EventReadResult.Snapshot) read(services, certificate, true, 0, null, 11).body();
+					var snapshot = (EventReadResult.Snapshot) read(app, certificate, true, 0, null, 11).body();
 					long head = Long.parseLong(snapshot.cursor());
 					assertTrue(head == 40 + i || head == 41 + i);
 					assertEquals(11, snapshot.items().size());
@@ -356,7 +364,7 @@ public class EventReadIT {
 					await(racing);
 				}
 				writer.get(20, TimeUnit.SECONDS);
-				var tail = (EventReadResult.Page) read(services, certificate, false, 40, null, 1000).body();
+				var tail = (EventReadResult.Page) read(app, certificate, false, 40, null, 1000).body();
 				assertEquals(40, tail.items().size());
 				assertEquals("80", tail.through());
 				assertFalse(tail.hasMore());
@@ -427,7 +435,11 @@ public class EventReadIT {
 			var realm = new EventReadArgument(true, 0, null, 1);
 			realm.realm = "defaultRealm";
 			assertEquals(EventReadResult.Outcome.INVALID, readResult(app, certificate, realm).outcome());
-			assertFalse(readResult(app, denied, new EventReadArgument(true, 0, null, 1)).isOk());
+			prune(app, 1);
+			assertThrows(AccessDeniedException.class,
+					() -> readResult(app, denied, new EventReadArgument(true, 0, null, 0)));
+			assertThrows(AccessDeniedException.class,
+					() -> readResult(app, denied, new EventReadArgument(false, 0, 3L, 1)));
 			Thread.currentThread().interrupt();
 			try {
 				assertEquals(EventReadResult.Outcome.UNAVAILABLE,
@@ -531,17 +543,14 @@ public class EventReadIT {
 
 	private static EventReadResult readResult(IntruviaApplication app,
 			li.strolch.privilege.model.Certificate certificate, EventReadArgument argument) {
-		return app
-				.agent()
-				.getContainer()
-				.getComponent(ServiceHandler.class)
-				.doService(certificate, new EventReadService(), argument);
+		try (var tx = app.agent().openTx(certificate, "EventReadIT", true).rollbackOnFailure()) {
+			return new EventReadSearch().read(tx, argument);
+		}
 	}
 
-	private static EventReadResult read(ServiceHandler services, li.strolch.privilege.model.Certificate certificate,
+	private static EventReadResult read(IntruviaApplication app, li.strolch.privilege.model.Certificate certificate,
 			boolean snapshot, long after, Long through, int limit) {
-		var result = services.doService(certificate, new EventReadService(),
-				new EventReadArgument(snapshot, after, through, limit));
+		var result = readResult(app, certificate, new EventReadArgument(snapshot, after, through, limit));
 		assertEquals(result.getMessage(), EventReadResult.Outcome.OK, result.outcome());
 		return result;
 	}
