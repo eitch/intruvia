@@ -4,7 +4,7 @@
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <filter class="li.intruvia.app.StrolchTimingSummaryFilter"/>
         <encoder>
-            <pattern>%date %-5level %logger{36} requestId=%X{requestId} - %msg%n</pattern>
+            <pattern>%replace(%date %-5level %logger{36} requestId=%X{requestId} - %msg%n%ex){'jdbc:postgresql:\S+','[REDACTED JDBC URL]'}%nopex</pattern>
         </encoder>
     </appender>
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
@@ -18,7 +18,7 @@
             <cleanHistoryOnStart>true</cleanHistoryOnStart>
         </rollingPolicy>
         <encoder>
-            <pattern>%date %-5level %logger{36} requestId=%X{requestId} - %msg%n</pattern>
+            <pattern>%replace(%date %-5level %logger{36} requestId=%X{requestId} - %msg%n%ex){'jdbc:postgresql:\S+','[REDACTED JDBC URL]'}%nopex</pattern>
         </encoder>
     </appender>
     <root level="INFO">

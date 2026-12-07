@@ -1308,3 +1308,20 @@ ordering and API contract, and record exact focused/full checks and unrun checks
 
 **Completion evidence:** Exact PostgreSQL-backed `EventReadIT`, focused and full web Node tests, JavaScript syntax,
 Java/Maven verification, documentation review and whitespace results are recorded in the status ledger.
+
+## 067 — Redact database URLs in operational logs
+
+**Dependencies:** 055, 056
+
+**Scope:** Prevent PostgreSQL JDBC URLs from appearing in console and rolling-file operational output, including
+formatted log messages and exception traces. Preserve useful non-URL diagnostics and the existing Strolch timing filters.
+
+**Acceptance criteria:** Exercise the shipped Logback configuration with plain and credential/query-bearing PostgreSQL
+JDBC URLs in formatted messages and nested exception messages. Neither console nor file output may contain those URLs;
+unrelated INFO messages, warnings, exception text and stack traces remain visible. Keep the existing runtime sensitive-log
+assertion unchanged. Update developer and advanced deployment guidance to describe the redaction scope, existing log
+protection precautions and the fact that previously written/archived logs are not rewritten; record exact checks and any
+unrun checks in the status ledger.
+
+**Completion evidence:** Focused operational-logging tests, isolated and full PostgreSQL-backed verification, Java/Maven
+versions, documentation review and whitespace checks are recorded in the status ledger.

@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **66 / 66**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **67 / 67**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -101,8 +101,39 @@ summary counts, current/next task and update date whenever status changes.
 | 064  | Restore browser navigation between Intruvia views                            | 039, 044, 048      | DONE   | Same-URL browser history restores map, Dashboard, IP/machine searches and authorized administration; normalized/empty search, duplicate-state, brand-home hash prevention, login/logout, session/admin authorization, denied fallback and history-state isolation tests pass. Focused app-navigation 6/6 and full web suite 89/89; syntax and whitespace checks pass. Chromium loaded packaged modules and rendered login against the static server; authenticated E2E was unavailable without a backend and Playwright/Puppeteer. See execution log. |
 | 065  | Add IP actions to machine-search results                                    | 040, 048, 064      | DONE   | Valid IPv4/IPv6 source IPs in Fail2ban and CrowdSec rows navigate to retained IP search and expose fixed CrowdSec CTI/Shodan links; malformed/missing values remain text-only. Paging, safe target/rel, no-background-provider-request behavior and Back/Forward are covered. Focused web tests 15/15, full suite 92/92, JavaScript syntax checks and `git diff --check` pass. See execution log. |
 | 066  | Show search results newest first                                             | 043, 048, 049      | DONE   | IP and machine search pages use occurrence-descending bounded cursors with sequence-descending ties, fixed head/floor, filter binding and retention expiry. PostgreSQL `EventReadIT` 9/9, full web Node suite 92/92, syntax and whitespace checks pass. Full Maven verification has one unrelated `RuntimeOperationsIT` sensitive-log assertion failure, reproduced in isolation; see execution log. |
+| 067  | Redact database URLs in operational logs                                     | 055, 056           | DONE   | Shipped console/file formatters redact JDBC URLs in messages and exception traces without weakening sensitive-log assertions. Focused logging tests 4/4, isolated `RuntimeOperationsIT` 5/5, full PostgreSQL verification 66/66, documentation and whitespace checks passed; see execution log. |
 
 ## Execution log
+
+### 2026-12-07 — task 067 completed
+
+- Junie: task 067 IN_PROGRESS → DONE; dependencies 055 and 056 remain DONE. Counts: DONE 67 / 67, TODO 0,
+  IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- Both shipped Logback appenders replace whitespace-delimited tokens beginning `jdbc:postgresql:` with
+  `[REDACTED JDBC URL]` across the complete formatted event and throwable trace. Exception text/stack traces and the
+  existing timing filters remain active; the `RuntimeOperationsIT` sensitive-log assertion was not changed. Added
+  regression coverage for plain URLs, credentials/query parameters and nested exception messages in console and file
+  output. Developer and advanced deployment docs explain scope, existing log precautions and that old/archived logs are
+  not rewritten.
+- Red-before-fix check: `mvn -B -pl intruvia-app -am
+  -Dtest=OperationalLoggingTest#redactsPostgresJdbcUrlsFromConsoleAndFile
+  -Dsurefire.failIfNoSpecifiedTests=false test` failed as expected at `OperationalLoggingTest.java:192`, detecting the
+  unredacted URL. With the redacting patterns restored, the same command passed (1 test). Focused
+  `mvn -B -pl intruvia-app -am -Dtest=OperationalLoggingTest -Dsurefire.failIfNoSpecifiedTests=false test` passed all
+  4 tests.
+- `scripts/verify-postgresql.sh -Dit.test=RuntimeOperationsIT` passed all 5 integration tests. Full
+  `scripts/verify-postgresql.sh` passed all 66 application integration tests; all five Maven modules succeeded using
+  PostgreSQL 18.7. `java -version`: OpenJDK 25.0.5.1; `mvn -version`: Maven 3.10.2 using that JDK.
+- Documentation review and `git diff --check` passed. No planned acceptance checks remain unrun.
+
+### 2026-12-07 — task 067 started
+
+- Junie: task 067 moved to IN_PROGRESS after confirming dependencies 055 and 056 are DONE. Counts: DONE 66 / 67,
+  TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 067, no next task while active.
+- Scope: redact PostgreSQL JDBC URLs from formatted messages and throwable output in console and rolling-file logs;
+  retain non-URL diagnostics and the existing Strolch timing filters. Add shipped-configuration tests and document
+  limitations, including that existing logs are not rewritten.
+- Implementation and verification are pending.
 
 ### 2026-12-07 — task 066 completed
 

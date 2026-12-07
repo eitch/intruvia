@@ -440,6 +440,10 @@ enabled for service managers. The shipped appenders filter only successful trans
 Strolch's `AbstractTransaction` and `StrolchComponent` loggers; other messages from those loggers and the SAX parser's
 `XmlModelSaxReader` INFO output remain visible.
 
+The shipped formatter replaces whitespace-delimited tokens beginning `jdbc:postgresql:` with `[REDACTED JDBC URL]` in
+formatted messages and exception traces. It does not sanitize arbitrary credentials in other text or rewrite existing
+and archived logs.
+
 Unexpected administration failures include the request ID, operation, exception class and stack trace, but not the
 exception message, request body or credential values. Logs can still contain operational details: restrict access, keep
 SQL/request logging disabled, and configure proxies not to log Authorization headers or firewall-feed PATs. Feed URLs

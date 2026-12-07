@@ -153,6 +153,57 @@ public class OperationalLoggingTest {
 	}
 
 	@Test
+	public void redactsPostgresJdbcUrlsFromConsoleAndFile() throws Exception {
+		Path folder = Files.createTempDirectory(Path.of("target"), "redacted-logs-").toAbsolutePath();
+		ByteArrayOutputStream consoleOutput = new ByteArrayOutputStream();
+		PrintStream originalOut = System.out;
+		PrintStream capturedOut = new PrintStream(consoleOutput, true, StandardCharsets.UTF_8);
+		var context = new LoggerContext();
+		context.setMDCAdapter(new ch.qos.logback.classic.util.LogbackMDCAdapter());
+		String plainUrl = "jdbc:postgresql://127.0.0.1:5432/intruvia_test";
+		String credentialUrl = "jdbc:postgresql://user:password@db.example:5432/intruvia" +
+				"?user=intruvia&password=secret%40value&sslmode=require";
+		String nestedExceptionUrl = "jdbc:postgresql://nested.example:5432/runtime" +
+				"?user=nested&password=nested-secret";
+		try {
+			System.setOut(capturedOut);
+			context.putProperty("intruvia.log.dir", folder.toString());
+			var configurator = new JoranConfigurator();
+			configurator.setContext(context);
+			String xml = Files.readString(Path.of("src/main/resources/logback.xml"));
+			configurator.doConfigure(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+
+			var logger = context.getLogger("li.intruvia.app.DatabaseConnection");
+			logger.info("Opening plain connection {}", plainUrl);
+			logger.warn("Connection options {}", credentialUrl);
+			var cause = new IllegalArgumentException("Driver URL rejected: " + nestedExceptionUrl);
+			logger.error("Nested connection failure", new IllegalStateException("Database startup failed", cause));
+			logger.info("Unrelated database diagnostic retained");
+			logger.warn("Unrelated database warning retained");
+		} finally {
+			context.stop();
+			System.setOut(originalOut);
+			capturedOut.close();
+		}
+
+		String console = consoleOutput.toString(StandardCharsets.UTF_8);
+		String file = Files.readString(folder.resolve("intruvia.log"));
+		for (String output : new String[]{console, file}) {
+			Assert.assertFalse(output.contains(plainUrl));
+			Assert.assertFalse(output.contains(credentialUrl));
+			Assert.assertFalse(output.contains(nestedExceptionUrl));
+			Assert.assertFalse(output.contains("jdbc:postgresql://"));
+			assertTrue(output.contains("[REDACTED JDBC URL]"));
+			assertTrue(output.contains("Unrelated database diagnostic retained"));
+			assertTrue(output.contains("Unrelated database warning retained"));
+			assertTrue(output.contains("Database startup failed"));
+			assertTrue(output.contains("Driver URL rejected"));
+			assertTrue(output.contains("java.lang.IllegalArgumentException"));
+			assertTrue(output.contains("\tat "));
+		}
+	}
+
+	@Test
 	public void forwardsJulIntoSlf4j() {
 		var logger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger("li.strolch.jul.bridge.test");
 		var appender = new ListAppender<ILoggingEvent>();

@@ -685,9 +685,11 @@ Before enabling the [systemd example](deployment/intruvia.service.example):
   `intruvia.log.dir` (`/var/lib/intruvia/logs/intruvia.log` in the systemd example); it rotates at 10 MB, five days, or
   50 MB total. Docker uses `/var/log/intruvia/intruvia.log`. Restrict access to both destinations, do not enable SQL or
   request logging, and never log Authorization headers or feed PATs. Feed requests authenticate with a Bearer header,
-  not a URL token. The shipped appenders suppress only the successful transaction/service timing summaries from
-  Strolch's `AbstractTransaction` and `StrolchComponent` loggers; they do not suppress SAX parser INFO output. Deploy
-  the updated application and restart Intruvia to apply this filter.
+  not a URL token. The shipped formatter replaces whitespace-delimited `jdbc:postgresql:` URL tokens in current
+  messages and exception traces with `[REDACTED JDBC URL]`; it does not sanitize arbitrary secrets in other log text or
+  rewrite existing or archived logs. Appender filters suppress only successful transaction/service timing summaries
+  from Strolch's `AbstractTransaction` and `StrolchComponent` loggers; SAX parser INFO output and other messages remain
+  visible. Deploy the updated application and restart Intruvia to apply this behavior.
 
 After the first-start checks pass, enable the unit:
 
