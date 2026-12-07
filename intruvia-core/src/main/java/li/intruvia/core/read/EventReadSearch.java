@@ -16,6 +16,7 @@ import li.strolch.persistence.api.StrolchTransactionException;
 import li.strolch.search.ResourceSearch;
 import li.strolch.utils.concurrent.ElementLockingException;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -97,6 +98,7 @@ public final class EventReadSearch extends ResourceSearch {
 				|| arg.snapshot && (
 				arg.after != 0
 						|| arg.through != null
+						|| arg.since != null
 						|| searchIp != null
 						|| searchMachineId != null))
 			return new EventReadResult(INVALID, null);
@@ -114,7 +116,7 @@ public final class EventReadSearch extends ResourceSearch {
 		else if (!arg.snapshot && after < minimum)
 			return new EventReadResult(EXPIRED, null);
 		var items = window(tx, arg.snapshot ? minimum : after, through, arg.limit + 1, arg.snapshot,
-				searchIp, searchMachineId);
+				searchIp, searchMachineId, arg.since);
 		boolean more = items.size() > arg.limit;
 		if (arg.snapshot) {
 			if (more)
@@ -129,12 +131,13 @@ public final class EventReadSearch extends ResourceSearch {
 	}
 
 	List<SecurityEvent> window(StrolchTransaction tx, long after, long through, int limit, boolean latest,
-			String searchIp, String searchMachineId) {
+			String searchIp, String searchMachineId, Instant since) {
 		types(TYPE_SECURITY_EVENT);
 		where(resource -> sequence(resource) > after && sequence(resource) <= through && (
 				searchIp == null
 						|| searchIp.equals(resource.getString(BAG_SUBJECT, PARAM_IP))) && (
-				searchMachineId == null || searchMachineId.equals(resource.getString(BAG_SOURCE, PARAM_INSTANCE_ID))));
+				searchMachineId == null || searchMachineId.equals(resource.getString(BAG_SOURCE, PARAM_INSTANCE_ID))) && (
+				since == null || !Instant.parse(resource.getString(BAG_ENVELOPE, PARAM_OCCURRED_AT)).isBefore(since)));
 		Comparator<Resource> order = Comparator.comparingLong(EventReadSearch::sequence);
 		// Keep only limit candidates while scanning the cached realm, rather than sorting all retained resources.
 		var candidates = new PriorityQueue<>(limit, latest ? order : order.reversed());

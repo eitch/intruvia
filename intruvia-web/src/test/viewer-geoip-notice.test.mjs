@@ -119,10 +119,13 @@ function makeViewer(items) {
     });
     const page = Object.create(ViewerPage.prototype);
     page.root = root;
-    page.model = {items, cursor: String(items.length), truncated: false};
+    page.model = {items, cursor: String(items.length), truncated: false, windowDays: 1,
+        since: '2025-12-31T00:00:00Z'};
     page.map = {
         apply() {
         }
+    };
+    page.scheduleExpiry = () => {
     };
     page.list = list;
     page.renderSummary();
@@ -166,8 +169,10 @@ test('live degraded events remain visible and counted without a map-wide notice'
         appliedEvent = event;
     };
     const liveEvent = makeEvent('2', {status: 'UNAVAILABLE'});
-    page.receive({version: 1, type: 'event.created', sequence: '2', event: liveEvent});
+    const originalNow = Date.now;
+    Date.now = () => Date.parse('2026-01-01T00:00:02Z');
     try {
+        page.receive({version: 1, type: 'event.created', sequence: '2', event: liveEvent});
         assert.equal(appliedEvent, liveEvent);
         assert.equal(page.model.items.length, 2);
         assert.equal(elements.get('#stat-events').textContent, '2');
@@ -176,6 +181,7 @@ test('live degraded events remain visible and counted without a map-wide notice'
         assert.equal(page.root.querySelector('#geo-notice'), null);
         assertUnmappedReason(listRoot.children[0], 'GeoIP database unavailable');
     } finally {
+        Date.now = originalNow;
         list.destroy();
     }
 }));

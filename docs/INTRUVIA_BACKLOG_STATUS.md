@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **58 / 58**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **59 / 59**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -93,6 +93,7 @@ summary counts, current/next task and update date whenever status changes.
 | 056  | Suppress repetitive Strolch timing summaries                                 | 055                | DONE   | Appender-level filtering suppresses only matching INFO timing summaries from `AbstractTransaction` and `StrolchComponent`; console/file regression tests retain unrelated INFO, warnings/errors and SAX output. Java 25/Maven focused suite (3 tests), negative control and whitespace check passed; see execution log.                                                                                                                                                                                                                                      |
 | 057  | Require Bearer authorization for firewall feeds                              | 054                | DONE   | Firewall feeds require one Bearer header and reject token query parameters; the UI presents the token separately from credential-free URLs. PostgreSQL integration passed (3 tests), focused web tests passed (2), and whitespace checks passed; see execution log.                                                                                                                                                                                                                                                                                               |
 | 058  | Synchronize event model templates into Strolch realms                         | 004                | DONE   | Startup validates and synchronizes only the three packaged Intruvia templates before migrations; model creation reads transaction templates. Real-transaction mapper/parser tests and PostgreSQL restart repair, retained-data and migration-version checks pass; exact evidence follows.                                                                                                                                                                                                                                                                             |
+| 059  | Show map events in a configurable rolling time window                         | 012, 013, 015, 016, 017 | DONE   | Occurrence-time `since` history paging, 24-hour default and 7/30-day selector, complete fixed-head map bootstrap, rolling expiry and a 100-row recent list. PostgreSQL `EventReadIT` (8), full web suite (79), Java 25/Maven verification and whitespace checks pass; exact results below.                                                                                                                                                                                                                      |
 
 ## Execution log
 
@@ -123,6 +124,36 @@ summary counts, current/next task and update date whenever status changes.
   This logging assertion does not exercise the event-search path and was not changed; the other initial broad-suite
   failure did not reproduce. The corrected event-read/retention/stream/alert invocation above passed. `git diff --check`
   passed, and a source/docs scan found no remaining stale service-name references.
+
+### 2026-12-07 — task 059 resumed and completed
+
+- Junie: task 059 DONE after the user resumed the rolling-window plan. Task 060 was IN_PROGRESS in the working tree;
+  it is not included in this commit. This snapshot records 59 / 59 tasks DONE, with no current or next task.
+- The authenticated event-history API accepts a validated UTC `since` lower bound. The map defaults to 24 hours and
+  supports 7- and 30-day windows, loads matching retained events across fixed-head pages, advances live cursors for
+  out-of-window events, removes observations as the cutoff advances, and keeps the detailed list to 100 rows while map
+  counts include the full retained window. README and specification now describe the window choices and retention limits.
+- Environment: OpenJDK 25.0.5.1, Maven 3.10.2, PostgreSQL 18.7 (image digest
+  `sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1`), Node.js 26.14.0. Node v10.24.1 did not
+  support `--test`; Node 26.14.0 was selected through NVM.
+- `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=EventReadIT`: final exit 0; the five-module Maven reactor
+  passed and all 8 `EventReadIT` tests passed. The initial attempt stopped at test compilation because
+  `MachineAuthenticationTest` omitted the current `StrolchAgent` supplier; the fixture was updated to match the existing
+  five-argument constructor, and the verification then passed. Non-failing logs included expected GeoIP warnings.
+- `node --test` across all 20 files in `intruvia-web/src/test`: exit 0, 79 tests passed, 0 failures. Focused viewer tests
+  cover multi-page loading of 1,505 events, selected cutoffs, stale-request protection, live filtering, rolling expiry,
+  incremental summary/expiry updates, and the 100-row list cap. The first full run had 3 pre-existing CSS-format assertion failures; equivalent declarations
+  were reformatted without changing their values, and the full suite passed on rerun.
+- `git diff --check`: exit 0. No browser E2E was run. Existing unrelated working-tree changes were left untouched.
+
+### 2026-12-07 — task 059 started
+
+- Junie: task 059 IN_PROGRESS; dependencies 012, 013, 015, 016 and 017 are DONE. Counts: DONE 58 / 59, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 059, next task none.
+- Scope: add an optional UTC occurrence-time lower bound for fixed-head history pages; load all retained events in the
+  selected 24-hour/7-day/30-day rolling map window (default 24 hours), while keeping the recent-event list bounded and
+  preserving live recovery and retention-expiry behavior.
+- Verification at task start: not run; implementation and focused checks are pending.
 
 ### 2026-12-07 — task 058 started
 

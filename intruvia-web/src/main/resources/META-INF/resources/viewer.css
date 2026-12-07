@@ -418,6 +418,31 @@ h4 {
     gap: 1rem;
 }
 
+.toolbar-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .75rem;
+}
+
+.window-picker {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    color: var(--muted);
+    font-size: .85rem;
+    font-weight: 650;
+}
+
+.window-picker select {
+    min-height: 2.65rem;
+    border: 1px solid var(--border-strong);
+    border-radius: .65rem;
+    padding: .55rem .75rem;
+    color: var(--text);
+    background: var(--surface-raised);
+}
+
 .page-heading {
     margin: 2rem 0 1.35rem;
 }
@@ -714,10 +739,7 @@ input:focus, select:focus, textarea:focus {
     transform: none;
 }
 
-.dashboard-ip-link:focus-visible, .dashboard-machine-link:focus-visible {
-    outline: 2px solid #b8fff5;
-    outline-offset: 3px;
-}
+.dashboard-ip-link:focus-visible, .dashboard-machine-link:focus-visible { outline: 2px solid #b8fff5; outline-offset: 3px; }
 
 .ranking-count, .geo-status-list strong {
     flex: 0 0 auto;
@@ -792,23 +814,13 @@ input:focus, select:focus, textarea:focus {
     border-radius: 50%;
 }
 
-.map-source-swatch.source-fail2ban {
-    background: #42d4c2;
-    border-color: #b8fff5;
-}
+.map-source-swatch.source-fail2ban { background: #42d4c2; border-color: #b8fff5; }
 
-.map-source-swatch.source-crowdsec {
-    background: #ec8b43;
-    border-color: #ffe0ae;
-}
+.map-source-swatch.source-crowdsec { background: #ec8b43; border-color: #ffe0ae; }
 
-.event-source.source-fail2ban {
-    color: #42d4c2;
-}
+.event-source.source-fail2ban { color: #42d4c2; }
 
-.event-source.source-crowdsec {
-    color: #ec8b43;
-}
+.event-source.source-crowdsec { color: #ec8b43; }
 
 .caption {
     color: #91a4b4;
@@ -897,10 +909,7 @@ input:focus, select:focus, textarea:focus {
     transform: none;
 }
 
-#events .event-ip-link:focus-visible {
-    outline: 2px solid #b8fff5;
-    outline-offset: 3px;
-}
+#events .event-ip-link:focus-visible { outline: 2px solid #b8fff5; outline-offset: 3px; }
 
 #events .event-machine-link {
     margin: 0;
@@ -920,10 +929,7 @@ input:focus, select:focus, textarea:focus {
     transform: none;
 }
 
-#events .event-machine-link:focus-visible {
-    outline: 2px solid #b8fff5;
-    outline-offset: 3px;
-}
+#events .event-machine-link:focus-visible { outline: 2px solid #b8fff5; outline-offset: 3px; }
 
 .machine-search-link {
     margin: 0;
@@ -2014,6 +2020,16 @@ dialog::backdrop {
     .page-heading {
         align-items: flex-start;
         margin: 1.5rem 0 1rem;
+    }
+
+    .toolbar.page-heading {
+        flex-wrap: wrap;
+    }
+
+    .toolbar-actions {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
     }
 
     .page-heading > button {

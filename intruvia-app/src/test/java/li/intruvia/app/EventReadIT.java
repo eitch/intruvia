@@ -112,6 +112,42 @@ public class EventReadIT {
 	}
 
 	@Test(timeout = 60000)
+	public void occurrenceBoundHistoryPagesAllMatchingEventsThroughFixedHead() throws Exception {
+		try (var database = ViewerSessionIT.database(ORIGIN); var app = new IntruviaApplication(database.runtime, 0);
+			 var client = HttpClient.newHttpClient()) {
+			app.start();
+			seedOccurrenceWindow(app, 1, 1505);
+			String cookie = login(client, app, "viewer");
+			String since = "2026-12-01T00:00:00Z";
+			String query = "&since=" + since + "&limit=1000";
+
+			JsonObject first = get(client, app, cookie, "/events?after=0&through=1505" + query, 200);
+			assertEquals(1000, first.getAsJsonArray("items").size());
+			assertTrue(first.get("hasMore").getAsBoolean());
+			assertString(first, "through", "1505");
+			assertOccurrenceBound(first, Instant.parse(since));
+			String nextAfter = first.get("nextAfter").getAsString();
+
+			seed(app, 1506, 1506, 0);
+			JsonObject second = get(client, app, cookie,
+					"/events?after=" + nextAfter + "&through=1505" + query, 200);
+			assertEquals(204, second.getAsJsonArray("items").size());
+			assertFalse(second.get("hasMore").getAsBoolean());
+			assertString(second, "through", "1505");
+			assertString(second, "nextAfter", "1504");
+			assertOccurrenceBound(second, Instant.parse(since));
+
+			for (String invalid : List.of("", "not-a-time", "2026-12-01T00:00:00+00:00", "2026-02-30T00:00:00Z"))
+				get(client, app, cookie, "/events?after=0&through=1505&since=" + invalid, 400);
+			get(client, app, cookie, "/events?after=0&through=1505&since=" + since + "&since=" + since, 400);
+			get(client, app, cookie, "/events/snapshot?since=" + since, 400);
+
+			prune(app, 1504);
+			get(client, app, cookie, "/events?after=" + nextAfter + "&through=1505" + query, 410);
+		}
+	}
+
+	@Test(timeout = 60000)
 	public void exactIpSearchUsesRetainedHistoryStableHeadAndRetentionExpiry() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var app = new IntruviaApplication(database.runtime, 0);
 			 var client = HttpClient.newHttpClient()) {
@@ -601,6 +637,28 @@ public class EventReadIT {
 		});
 	}
 
+	private static void seedOccurrenceWindow(IntruviaApplication app, long first, long last) throws Exception {
+		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
+			try (var tx = app.agent().openTx(ctx.getCertificate(), "OccurrenceWindowFixture", false).rollbackOnFailure()) {
+				EventStreamLock.acquire(tx);
+				var repository = new EventRepository();
+				var cutoff = Instant.parse("2026-12-01T00:00:00Z");
+				var geo = new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null,
+						null, null, null);
+				for (long sequence = first; ; sequence++) {
+					Instant occurredAt = sequence == 1 ? cutoff : sequence % 5 == 0 ? cutoff.minusNanos(1) :
+							cutoff.plusSeconds(sequence % 2 == 0 ? 10800 : 172800);
+					var payload = new Fail2banEvent(UUID.randomUUID(), occurredAt, "2001:db8::1", "sshd", 1);
+					repository.addEvent(tx, payload.toEvent("server-a", UUID.randomUUID(), sequence, Instant.now(), geo));
+					if (sequence == last)
+						break;
+				}
+				repository.updateStreamState(tx, new EventStreamState(Long.toString(last), "0"));
+				tx.commitOnClose();
+			}
+		});
+	}
+
 	private static void seedIpSearch(IntruviaApplication app) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "IpSearchFixture", false).rollbackOnFailure()) {
@@ -779,5 +837,10 @@ public class EventReadIT {
 			assertString(event, "sequence", Long.toString(first + i));
 			assertEquals("2001:db8::1", event.getAsJsonObject("subject").get("ip").getAsString());
 		}
+	}
+
+	private static void assertOccurrenceBound(JsonObject json, Instant since) {
+		for (var item : json.getAsJsonArray("items"))
+			assertFalse(Instant.parse(item.getAsJsonObject().get("occurredAt").getAsString()).isBefore(since));
 	}
 }

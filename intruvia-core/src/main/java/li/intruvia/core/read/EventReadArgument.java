@@ -3,6 +3,8 @@ package li.intruvia.core.read;
 
 import li.strolch.service.api.ServiceArgument;
 
+import java.time.Instant;
+
 /**
  * Trusted parsed cursors; null through captures the current head. No caller-selected realm.
  */
@@ -13,22 +15,29 @@ public final class EventReadArgument extends ServiceArgument {
 	public final int limit;
 	public final String searchIp;
 	public final String searchMachineId;
+	public final Instant since;
 
 	public EventReadArgument(boolean snapshot, long after, Long through, int limit) {
-		this(snapshot, after, through, limit, null);
+		this(snapshot, after, through, limit, null, null, null);
 	}
 
 	public EventReadArgument(boolean snapshot, long after, Long through, int limit, String searchIp) {
-		this(snapshot, after, through, limit, searchIp, null);
+		this(snapshot, after, through, limit, searchIp, null, null);
 	}
 
 	public EventReadArgument(boolean snapshot, long after, Long through, int limit, String searchIp,
 			String searchMachineId) {
+		this(snapshot, after, through, limit, searchIp, searchMachineId, null);
+	}
+
+	public EventReadArgument(boolean snapshot, long after, Long through, int limit, String searchIp,
+			String searchMachineId, Instant since) {
 		this.snapshot = snapshot;
 		this.after = after;
 		this.through = through;
 		this.limit = limit;
 		this.searchIp = searchIp;
 		this.searchMachineId = searchMachineId;
+		this.since = since;
 	}
 }

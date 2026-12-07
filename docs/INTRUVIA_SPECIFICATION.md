@@ -324,11 +324,12 @@ at snapshot), `minAfter`, and `truncated`. Default/max limit is 1000; bounds and
 ingestion/retention lock. Each event uses the canonical DTO above.
 
 Snapshot cursor is a high-water mark even when older events were omitted. `minAfter` is the lowest accepted exclusive
-replay cursor; it is `0` before anything is removed. This endpoint is the initial map bootstrap, not a full-history
-download.
+replay cursor; it is `0` before anything is removed. The map uses this endpoint to capture a head and retention floor,
+then requests all matching history pages through that head.
 
 `GET /api/v1/events?after=<sequence>&limit=500` returns ascending `items`, `nextAfter`, `hasMore`, and fixed `through`
-high-water mark. Subsequent pages include `through` to finish the same catch-up window.
+high-water mark. Subsequent pages include `through` to finish the same catch-up window. An optional `since` query value
+is an inclusive UTC RFC 3339 lower bound on `occurredAt`; sequence cursors still advance independently of event time.
 
 Default 500, max 1000. `after` is exclusive; no offsets. Beyond-current or malformed cursors return `400`; a cursor
 below `minAfter` returns `410 resync_required`.
@@ -398,9 +399,11 @@ Use transport ping/pong and close dead connections; reconnect with jittered expo
 default per-connection outbound queue is 1000 frames, message cap is 64 KiB, and send timeout is 10 seconds. Disconnect
 a slow consumer instead of dropping individual events silently or blocking ingestion.
 
-Bootstrap: load the snapshot, render it without new-event animation, retain its cursor, then open the stream after that
-cursor. The server replays retained events after the cursor and continues tailing the same ordered durable log; never
-subscribe only to future transient notifications.
+Bootstrap: capture the snapshot cursor and retention floor, load matching map history pages through that fixed cursor,
+render them without new-event animation, then open the stream after the captured cursor. The map uses an inclusive UTC
+`since` bound on `occurredAt`; if pruning overtakes a history page, restart from a fresh snapshot. The server replays
+retained events after the cursor and continues tailing the same ordered durable log; never subscribe only to future
+transient notifications.
 
 Capture/retention and replay reads coordinate so deleted ranges produce an explicit resync, not silent gaps. A reconnect
 resumes after the last fully applied sequence. Deduplicate by sequence/event ID.
@@ -421,8 +424,9 @@ world-boundary GeoJSON layer as the default basemap, avoiding mandatory third-pa
 Retain provenance and attribution for the chosen boundary dataset. No map build service is required.
 
 Show a full-world map, recent-event list, logged-in state, live/reconnecting/offline indicator, and unmapped count for
-the bounded event window. Keep each event's GeoIP result and unmapped reason visible in its list entry and details; do
-not infer current GeoIP health from historical event results.
+the bounded event window. Default the rolling window to the previous 24 hours and offer 7-day and 30-day choices; use
+`occurredAt` UTC, not sequence order, to decide whether an event is in the window. Keep each event's GeoIP result and
+unmapped reason visible in its list entry and details; do not infer current GeoIP health from historical event results.
 
 Show current GeoIP health in the administrator diagnostics panel. Distinguish Fail2ban and CrowdSec events visually and
 with text labels/legend; each marker popup safely renders IP, server, source, jail or scenario, occurred/received time,
@@ -470,10 +474,13 @@ Do not recenter the user's map on every event. Off-screen arrivals get an immedi
 action. Under prefers-reduced-motion, use a three-second high-contrast static halo instead of animation.
 
 Unmapped events enter the list immediately with a reason and increment the unmapped count; never manufacture a map
-point. Map counts describe the current visible window only.
+point. Map counts include every matching retained observation in the selected rolling window; retention may remove
+observations before the cutoff, and capacity is bounded by the configured event limit.
 
-Keep at most 1000 recent events/markers and evict the oldest by sequence. Snapshot and live paths use the same render
-model. Show an explicit rolling-window label.
+Render all matching retained events on the map, including events loaded through bounded fixed-head history pages; live
+events outside the selected window still advance the sequence cursor but are not rendered. Keep the detailed recent-event
+list to the latest 100 events by sequence, independently of map counts. Age events out as the rolling cutoff advances,
+and show an explicit rolling-window label. Snapshot and live paths use the same occurrence-time predicate.
 
 At visible foreground baseline load, target receipt-to-highlight <=100 ms at p95 and commit-to-highlight <=1 second at
 p95; these are acceptance targets, not measured claims.

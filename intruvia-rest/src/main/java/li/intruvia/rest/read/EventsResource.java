@@ -23,6 +23,8 @@ import li.strolch.service.api.ServiceHandler;
 import li.strolch.service.api.ServiceResultState;
 import li.strolch.utils.concurrent.ElementLockingException;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -83,7 +85,8 @@ public final class EventsResource {
 		try {
 			var query = uri.getQueryParameters();
 			Set<String> allowed = snapshot ? Set.of("limit") :
-					search ? Set.of("ip", "machine", "after", "through", "limit") : Set.of("after", "through", "limit");
+					search ? Set.of("ip", "machine", "after", "through", "limit") :
+							Set.of("after", "through", "limit", "since");
 			if (!allowed.containsAll(query.keySet()) || query.values().stream().anyMatch(values -> values.size() != 1))
 				throw new IllegalArgumentException();
 			String ip = search ? query.getFirst("ip") : null;
@@ -98,7 +101,8 @@ public final class EventsResource {
 				throw new IllegalArgumentException();
 			long after = snapshot || search && !query.containsKey("after") ? 0 : decimal(query.getFirst("after"));
 			Long through = query.containsKey("through") ? decimal(query.getFirst("through")) : null;
-			argument = new EventReadArgument(snapshot, after, through, limit, ip, machineId);
+			Instant since = query.containsKey("since") ? instant(query.getFirst("since")) : null;
+			argument = new EventReadArgument(snapshot, after, through, limit, ip, machineId, since);
 		} catch (IllegalArgumentException | ArithmeticException e) {
 			return invalid();
 		}
@@ -131,7 +135,17 @@ public final class EventsResource {
 		return Long.parseLong(value);
 	}
 
+	private static Instant instant(String value) {
+		if (value == null || value.length() > 40 || !value.endsWith("Z"))
+			throw new IllegalArgumentException();
+		try {
+			return Instant.parse(value);
+		} catch (DateTimeParseException e) {
+			throw new IllegalArgumentException(e);
+		}
+	}
+
 	private static Response invalid() {
-		return IngestHttp.error(400, "invalid_request", "Invalid event limit or cursor");
+		return IngestHttp.error(400, "invalid_request", "Invalid event bound, limit, or cursor");
 	}
 }

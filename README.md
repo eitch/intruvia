@@ -22,9 +22,9 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>Map · recent-event snapshot</strong><br><br>
+      <strong>Map · rolling time window</strong><br><br>
       <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="Map view with recent event counts, geolocated events, and the latest activity list" width="100%"></a><br><br>
-      <sub>Follow newly received, geolocated events alongside the bounded recent-event list.</sub>
+      <sub>Explore the selected event window alongside the bounded recent-event list.</sub>
     </td>
     <td width="50%" valign="top">
       <strong>Dashboard · retained history</strong><br><br>
@@ -41,7 +41,9 @@
 | See new ban notifications on a world map and in a recent-events list. | Bring reporting servers together in one authenticated viewer. | Store history in PostgreSQL and optionally enrich IPs with a locally supplied MaxMind City database. |
 
 Map assets are bundled, so the viewer needs no external tile service, browser API key, or frontend CDN. The responsive
-interface pairs a live map and timeline with a compact snapshot summary.
+map defaults to the previous 24 hours and can show 7 or 30 days, using event occurrence time. Map counts include all
+matching retained observations; the recent list shows the latest 100 events by sequence, and retention is limited to 30
+days and 100,000 records, whichever comes first.
 
 Administration provides searchable tables and focused dialogs for viewer accounts, reporting machines, tokens, firewall
 feeds, and alert settings. It distinguishes people who can view Intruvia from servers that report events; tables adapt
@@ -50,7 +52,7 @@ into cards on small screens.
 The authenticated Dashboard summarizes retained events by source, IP, country, city, jail, scenario, server, GeoIP
 outcome, and hour. Use the header navigation to switch between the Dashboard and map.
 
-**IP search** finds retained events for an exact IPv4 or IPv6 address, including events older than the map snapshot.
+**IP search** finds retained events for an exact IPv4 or IPv6 address, including events outside the selected map window.
 Choose it in the header, or click an IP in the Dashboard's **Most active IPs** ranking or the map's recent-event list to
 open a prefilled search.
 

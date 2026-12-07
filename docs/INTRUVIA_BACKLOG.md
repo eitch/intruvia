@@ -1162,3 +1162,24 @@ malformed packaged templates fail startup. Record exact Java/Maven versions, che
 
 **Completion evidence:** Real-transaction mapping tests, PostgreSQL startup/restart template-repair and retained-data
 coverage, documentation review, Java/Maven verification and whitespace results are recorded in the status ledger.
+
+## 059 — Show map events in a configurable rolling time window
+
+**Dependencies:** 012, 013, 015, 016, 017
+
+**Scope:** Replace the map's implicit latest-1,000-event view with a rolling occurrence-time window. Default to 24 hours
+and let viewers choose 7 or 30 days. Bootstrap every matching retained event through one captured sequence head using
+bounded fixed-head pages; keep the detailed recent-event list independently bounded.
+
+**Acceptance criteria:** The history API accepts an optional validated UTC `since` bound and preserves stable
+sequence-based pagination, cursor validation and `410 resync_required` behavior. The viewer captures snapshot cursor and
+retention floor, loads all matching retained events through that fixed head, then streams from the captured cursor.
+Window changes and overlapping requests cannot display stale data; live events outside the selected occurrence-time
+window are not counted, and events age out as the rolling cutoff advances. Events are matched by `occurredAt`, not
+sequence/time ordering. The map summary counts all matching retained events even when the recent-event list is capped.
+Update specification and README to explain the 24-hour default, 7/30-day choices, and retention/capacity limitations.
+Test more than 1,000 events, selection changes, pagination and invalid bounds, stable cursor progression, live events,
+rolling expiry and retention expiry; record exact checks and unrun checks in the status ledger.
+
+**Completion evidence:** Focused PostgreSQL-backed event-read integration, viewer Node tests, Java 25/Maven
+verification, documentation review and whitespace checks are recorded in the status ledger.

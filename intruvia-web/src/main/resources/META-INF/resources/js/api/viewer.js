@@ -8,7 +8,11 @@ export const login = (username, password, signal) => request('/api/v1/session', 
     signal
 });
 export const logout = (signal) => request('/api/v1/session', {method: 'DELETE', signal});
-export const getSnapshot = (signal) => request('/api/v1/events/snapshot?limit=1000', {signal});
+export const getSnapshot = (signal) => request('/api/v1/events/snapshot?limit=1', {signal});
+export const getEventPage = (after, through, since, signal) => {
+    const query = new URLSearchParams({after: String(after), through: String(through), since, limit: '1000'});
+    return request(`/api/v1/events?${query}`, {signal});
+};
 export const getMetrics = (signal) => request('/api/v1/events/metrics', {signal});
 export const searchEvents = (ip, {after, through, limit = 100}, signal) => {
     const query = new URLSearchParams({ip, limit: String(limit)});

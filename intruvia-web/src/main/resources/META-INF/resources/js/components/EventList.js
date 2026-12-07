@@ -2,6 +2,8 @@
 import {formatTime, hasCoordinates, locationText, unmappedReason} from '../utils/format.js';
 import {eventDetails, eventSourceName} from './eventDetails.js';
 
+const MAX_RECENT_EVENTS = 100;
+
 export default class EventList {
     constructor(root, showOnMap, searchIp, searchMachine) {
         this.root = root;
@@ -10,15 +12,18 @@ export default class EventList {
         this.searchMachine = searchMachine;
         this.rows = new Map();
         this.timers = new Map();
+        this.order = [];
     }
 
     render(events) {
         this.destroy();
         const fragment = document.createDocumentFragment();
-        for (const event of [...events].reverse()) {
+        const recent = events.slice(-MAX_RECENT_EVENTS);
+        for (const event of [...recent].reverse()) {
             const row = this.createRow(event);
             fragment.append(row);
         }
+        this.order = recent.map((event) => event.id);
         this.root.replaceChildren(fragment);
     }
 
@@ -88,12 +93,21 @@ export default class EventList {
         if (evicted) {
             this.rows.get(evicted.id)?.remove();
             this.rows.delete(evicted.id);
+            this.order = this.order.filter((id) => id !== evicted.id);
             clearTimeout(this.timers.get(evicted.id));
             this.timers.delete(evicted.id);
         }
         const row = this.createRow(event);
+        this.order.push(event.id);
         row.classList.add('event-new');
         this.root.prepend(row);
+        if (this.order.length > MAX_RECENT_EVENTS) {
+            const oldestId = this.order.shift();
+            this.rows.get(oldestId)?.remove();
+            this.rows.delete(oldestId);
+            clearTimeout(this.timers.get(oldestId));
+            this.timers.delete(oldestId);
+        }
         this.timers.set(event.id, setTimeout(() => {
             row.classList.remove('event-new');
             this.timers.delete(event.id);
@@ -104,6 +118,7 @@ export default class EventList {
         for (const timer of this.timers.values()) clearTimeout(timer);
         this.timers.clear();
         this.rows.clear();
+        this.order = [];
         this.root.replaceChildren();
     }
 }

@@ -69,18 +69,27 @@
             <button class="button-primary" type="submit">Sign in</button>
         </form>
     </section>
-    <section id="viewer" hidden aria-label="Event snapshot">
+    <section id="viewer" hidden aria-label="Event map and rolling window">
         <div class="toolbar page-heading">
             <div><p class="eyebrow">LIVE SECURITY OVERVIEW</p>
                 <h2>Recent observations</h2></div>
-            <button id="refresh" class="button-ghost" type="button">Refresh snapshot</button>
+            <div class="toolbar-actions">
+                <label class="window-picker" for="window-days">Map window
+                    <select id="window-days" aria-label="Map time window">
+                        <option value="1" selected>24 hours</option>
+                        <option value="7">7 days</option>
+                        <option value="30">30 days</option>
+                    </select>
+                </label>
+                <button id="refresh" class="button-ghost" type="button">Refresh map</button>
+            </div>
         </div>
         <p id="recovery-notice" class="notice notice-warning" role="status"></p>
         <p id="away-notice" class="notice notice-info" role="status"></p>
-        <section class="stats-grid" aria-label="Snapshot summary">
+        <section class="stats-grid" aria-label="Rolling window summary">
             <div class="stat-card"><span class="stat-label">Events</span><strong id="stat-events"
                                                                                  class="stat-value">0</strong><span
-                    class="stat-detail">in this snapshot</span></div>
+                    class="stat-detail">in selected window</span></div>
             <div class="stat-card"><span class="stat-label">Mapped</span><strong id="stat-mapped"
                                                                                  class="stat-value">0</strong><span
                     class="stat-detail">with GeoIP coordinates</span></div>
@@ -111,7 +120,9 @@
                         <p class="eyebrow">LATEST ACTIVITY</p>
                         <h3 id="recent-title">Recent events</h3></div>
                 </div>
-                <p id="empty" class="empty-state" hidden>No events in this snapshot.</p>
+                <p id="empty" class="empty-state" hidden>No retained events in this window.</p>
+                <p class="caption">Showing the latest 100 events by sequence. The map and counts include all retained
+                    events in the selected window.</p>
                 <ol id="events"></ol>
             </section>
         </div>

@@ -4,7 +4,7 @@ import Recovery from './viewer/Recovery.js';
 import {applyFrame} from '../utils/live.js';
 import EventMap from '../components/EventMap.js';
 import EventList from '../components/EventList.js';
-import {snapshotModel} from '../utils/snapshot.js';
+import {snapshotModel, windowCutoff} from '../utils/snapshot.js';
 import {formatNumber, hasCoordinates} from '../utils/format.js';
 
 export default class ViewerPage {
@@ -21,6 +21,9 @@ export default class ViewerPage {
         this.model = null;
         this.recovery = null;
         this.retry = null;
+        this.expiry = null;
+        this.expiryAt = null;
+        this.summary = null;
         this.loadAttempt = 0;
         this.destroyed = false;
         this.hiddenCount = 0;
@@ -34,8 +37,18 @@ export default class ViewerPage {
         document.addEventListener('visibilitychange', this.visibility);
         this.list = new EventList(root.querySelector('#events'), (event) => this.map?.show(event), this.searchIp, this.searchMachine);
         this.refreshButton = root.querySelector('#refresh');
+        this.windowSelector = root.querySelector('#window-days');
+        this.windowDays = Number(this.windowSelector?.value) || 1;
+        this.windowChanged = () => {
+            const days = Number(this.windowSelector.value);
+            if ([1, 7, 30].includes(days)) {
+                this.windowDays = days;
+                void this.load();
+            }
+        };
         this.refresh = () => this.load();
         this.refreshButton.addEventListener('click', this.refresh);
+        this.windowSelector?.addEventListener('change', this.windowChanged);
     }
 
     async load(isRecovery = false) {
@@ -51,19 +64,45 @@ export default class ViewerPage {
         const deadline = setTimeout(() => {
             timedOut = true;
             controller.abort();
-        }, 10000);
+        }, 60000);
         this.refreshButton.disabled = true;
-        this.status.textContent = 'Loading snapshot…';
+        const days = this.windowDays;
+        const since = windowCutoff(days);
+        const throughPattern = /^(0|[1-9][0-9]*)$/;
+        this.status.textContent = 'Loading events in the selected window…';
         try {
             const [snapshot, boundaries] = await Promise.all([
                 api.getSnapshot(controller.signal), this.map ? null : api.getWorldBoundaries(controller.signal)
             ]);
             if (controller.signal.aborted) return;
-            this.model = snapshotModel(snapshot);
+            if (!throughPattern.test(snapshot.cursor) || !throughPattern.test(snapshot.minAfter) ||
+                BigInt(snapshot.minAfter) > BigInt(snapshot.cursor)) throw new Error('Unsupported snapshot bounds.');
+            const items = [];
+            let after = snapshot.minAfter;
+            let page;
+            do {
+                page = await api.getEventPage(after, snapshot.cursor, since, controller.signal);
+                if (controller.signal.aborted) return;
+                if (!Array.isArray(page.items) || typeof page.hasMore !== 'boolean' ||
+                    !throughPattern.test(page.nextAfter) || page.through !== snapshot.cursor) {
+                    throw new Error('Unsupported history page.');
+                }
+                items.push(...page.items);
+                if (page.hasMore) {
+                    if (page.items.length === 0 || BigInt(page.nextAfter) <= BigInt(after) ||
+                        BigInt(page.nextAfter) > BigInt(snapshot.cursor)) throw new Error('History cursor did not advance.');
+                    after = page.nextAfter;
+                }
+            } while (page.hasMore);
+            clearTimeout(this.expiry);
+            this.expiry = null;
+            this.expiryAt = null;
+            this.model = snapshotModel({...snapshot, items}, since, days);
             if (!this.map) this.map = new EventMap(this.root.querySelector('#map'), boundaries);
             this.map.render(this.model.items);
             this.list.render(this.model.items);
             this.renderSummary();
+            this.scheduleExpiry();
             this.status.textContent = 'Connecting live updates…';
             this.loadAttempt = 0;
             this.recovery = new Recovery({
@@ -84,9 +123,19 @@ export default class ViewerPage {
                 this.onSessionEnded();
                 return;
             }
+            if (error.status === 410) {
+                this.status.textContent = 'History changed while loading · Reloading retained events.';
+                this.notice.textContent = 'Some history expired during loading. Reloading from the latest retained events.';
+                this.retry = setTimeout(() => this.load(true), 1000 + Math.random() * 1000);
+                return;
+            }
             const message = timedOut ? 'The event request timed out. Check the connection and try again.' :
                 this.model ? 'Refresh failed. Showing the previous snapshot. Try again.' :
                     'Unable to load the snapshot or local map. Check the connection and try again.';
+            if (this.model) {
+                this.windowDays = this.model.windowDays;
+                if (this.windowSelector) this.windowSelector.value = String(this.windowDays);
+            }
             this.status.textContent = message;
             if (!isRecovery) this.showError(message, 'Events could not be loaded');
             if (isRecovery) {
@@ -102,44 +151,96 @@ export default class ViewerPage {
 
     receive(frame) {
         if (frame.type !== 'event.created') throw new Error('Stream requires a new snapshot.');
-        const change = applyFrame(this.model, frame);
+        const since = windowCutoff(this.model.windowDays);
+        const change = applyFrame(this.model, frame, since);
         if (!change) return;
+        this.model = change.model;
+        if (!change.event) return;
         this.map.apply(change.event, change.evicted);
         this.list.apply(change.event, change.evicted);
-        this.model = change.model;
         if (document.hidden) this.hiddenCount++;
-        this.renderSummary();
+        this.renderSummary(change.event);
+        this.scheduleExpiry(change.event);
     }
 
-    renderSummary() {
-        let mapped = 0;
-        const ips = new Set();
-        const servers = new Set();
-        for (const event of this.model.items) {
-            if (hasCoordinates(event)) mapped++;
-            if (event.subject?.ip) ips.add(event.subject.ip);
-            if (event.source?.instanceId) servers.add(event.source.instanceId);
+    scheduleExpiry(event = null) {
+        if (this.destroyed) return;
+        if (!this.model?.items.length) {
+            clearTimeout(this.expiry);
+            this.expiry = null;
+            this.expiryAt = null;
+            return;
         }
+        const duration = this.model.windowDays * 24 * 60 * 60 * 1000;
+        const next = event ? Date.parse(event.occurredAt) + duration + 10 :
+            this.expiryAt ?? this.model.items.reduce((expiry, item) =>
+                Math.min(expiry, Date.parse(item.occurredAt) + duration + 10), Infinity);
+        if (this.expiry != null && next >= this.expiryAt) return;
+        clearTimeout(this.expiry);
+        this.expiryAt = next;
+        this.expiry = setTimeout(() => {
+            this.expiry = null;
+            this.expiryAt = null;
+            this.expireWindow();
+        }, Math.max(0, Math.min(next - Date.now(), 2147483647)));
+    }
+
+    expireWindow() {
+        if (!this.model || this.destroyed) return;
+        const since = windowCutoff(this.model.windowDays);
+        const cutoff = Date.parse(since);
+        const items = this.model.items.filter((event) => Date.parse(event.occurredAt) >= cutoff);
+        const expired = items.length !== this.model.items.length;
+        this.model = {...this.model, items, since};
+        if (expired) {
+            this.map.render(items);
+            this.list.render(items);
+            this.renderSummary();
+        }
+        this.scheduleExpiry();
+    }
+
+    renderSummary(event = null) {
+        if (event && this.summary) {
+            if (hasCoordinates(event)) this.summary.mapped++;
+            if (event.subject?.ip) this.summary.ips.add(event.subject.ip);
+            if (event.source?.instanceId) this.summary.servers.add(event.source.instanceId);
+        } else {
+            const summary = {mapped: 0, ips: new Set(), servers: new Set()};
+            for (const item of this.model.items) {
+                if (hasCoordinates(item)) summary.mapped++;
+                if (item.subject?.ip) summary.ips.add(item.subject.ip);
+                if (item.source?.instanceId) summary.servers.add(item.source.instanceId);
+            }
+            this.summary = summary;
+        }
+        const {mapped, ips, servers} = this.summary;
         this.root.querySelector('#stat-events').textContent = formatNumber(this.model.items.length);
         this.root.querySelector('#stat-mapped').textContent = formatNumber(mapped);
         this.root.querySelector('#stat-ips').textContent = formatNumber(ips.size);
         this.root.querySelector('#stat-servers').textContent = formatNumber(servers.size);
         const unmapped = this.model.items.length - mapped;
+        const days = this.model.windowDays || this.windowDays;
+        const label = days === 1 ? '24 hours' : `${days} days`;
         this.root.querySelector('#window').textContent =
-            `Rolling window: ${formatNumber(this.model.items.length)} of at most ${formatNumber(1000)} recent events · ` +
-            `${formatNumber(unmapped)} unmapped. ${this.model.truncated ? 'Older events omitted. ' : ''}Counts describe this window only.`;
+            `Rolling window · ${label} · ${formatNumber(this.model.items.length)} retained events · ` +
+            `${formatNumber(unmapped)} unmapped. Counts include retained observations only.`;
         this.root.querySelector('#empty').hidden = this.model.items.length !== 0;
     }
 
     destroy() {
         this.destroyed = true;
         clearTimeout(this.retry);
+        clearTimeout(this.expiry);
+        this.expiry = null;
+        this.expiryAt = null;
         this.recovery?.stop();
         document.removeEventListener('visibilitychange', this.visibility);
         this.notice.textContent = '';
         this.root.querySelector('#away-notice').textContent = '';
         this.controller?.abort();
         this.refreshButton.removeEventListener('click', this.refresh);
+        this.windowSelector?.removeEventListener('change', this.windowChanged);
         this.map?.destroy();
         this.list.destroy();
         this.root.hidden = true;
