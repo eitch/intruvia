@@ -1,6 +1,6 @@
 # Intruvia — numbered implementation backlog
 
-Version: 1.5 · Date: 2026-12-06
+Version: 1.6 · Date: 2026-12-07
 
 Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution
 ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
@@ -1144,3 +1144,21 @@ should be rotated. Record focused web/PostgreSQL test results, Java/Maven versio
 
 **Completion evidence:** Focused Bearer-authenticated PostgreSQL runtime tests, web administration tests, documentation
 review and whitespace results are recorded in the status ledger.
+
+## 058 — Synchronize event model templates into Strolch realms
+
+**Dependencies:** 004
+
+**Scope:** Keep the current packaged event model templates in every Strolch realm before versioned migrations run. Use
+the active transaction's template API for all event model resource creation instead of parsing the XML in each mapper.
+
+**Acceptance criteria:** Validate the packaged template set and synchronize only the three Intruvia-owned templates on
+every startup, including when the initial migration has already run. Repeated startup repairs missing or stale managed
+templates without replacing unrelated templates, events, receipts, stream state, or migration versions. The initial
+migration creates its stream state from the transaction template. Mapper construction and read mapping do not load or
+parse packaged template XML; resource creation uses transaction templates. Tests exercise mapping with real Strolch
+transactions and PostgreSQL restart/upgrade behavior, including retained model data and migration version. Missing or
+malformed packaged templates fail startup. Record exact Java/Maven versions, checks, failures and unrun checks.
+
+**Completion evidence:** Real-transaction mapping tests, PostgreSQL startup/restart template-repair and retained-data
+coverage, documentation review, Java/Maven verification and whitespace results are recorded in the status ledger.

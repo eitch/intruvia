@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <StrolchModel xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="https://strolch.li/schema/StrolchModel.xsd"
               xsi:schemaLocation="https://strolch.li/schema/StrolchModel.xsd https://strolch.li/schema/StrolchModel.xsd">
-    <Resource Id="SecurityEvent" Name="SecurityEvent" Type="SecurityEvent">
+    <Resource Id="SecurityEvent" Name="SecurityEvent" Type="Template">
         <ParameterBag Id="envelope" Name="envelope" Type="envelope">
             <Parameter Id="schemaVersion" Name="schemaVersion" Type="Integer" Value="0"/>
             <Parameter Id="sequence" Name="sequence" Type="Long" Value="0"/>
@@ -44,7 +44,7 @@
             <Parameter Id="lookedUpAt" Name="lookedUpAt" Type="String" Value=""/>
         </ParameterBag>
     </Resource>
-    <Resource Id="IngestReceipt" Name="IngestReceipt" Type="IngestReceipt">
+    <Resource Id="IngestReceipt" Name="IngestReceipt" Type="Template">
         <ParameterBag Id="parameters" Name="parameters" Type="parameters">
             <Parameter Id="instanceId" Name="instanceId" Type="String" Value=""/>
             <Parameter Id="sourceEventId" Name="sourceEventId" Type="String" Value=""/>
@@ -54,7 +54,7 @@
             <Parameter Id="expiresAt" Name="expiresAt" Type="String" Value=""/>
         </ParameterBag>
     </Resource>
-    <Resource Id="EventStreamState" Name="EventStreamState" Type="EventStreamState">
+    <Resource Id="EventStreamState" Name="EventStreamState" Type="Template">
         <ParameterBag Id="parameters" Name="parameters" Type="parameters">
             <Parameter Id="lastCommittedSequence" Name="lastCommittedSequence" Type="Long" Value="0"/>
             <Parameter Id="minAfter" Name="minAfter" Type="Long" Value="0"/>

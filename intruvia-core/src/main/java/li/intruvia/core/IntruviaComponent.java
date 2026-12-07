@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.core;
 
+import li.intruvia.core.persistence.EventModelTemplateSynchronizer;
 import li.intruvia.core.persistence.EventRepository;
 import li.intruvia.core.persistence.InitialModelMigration;
 import li.strolch.agent.api.ComponentContainer;
@@ -20,6 +21,7 @@ public class IntruviaComponent extends StrolchComponent {
 	@Override
 	public void start() throws Exception {
 		getContainer().getPrivilegeHandler().runAsAgent(ctx -> {
+			new EventModelTemplateSynchronizer().synchronize(getContainer(), ctx.getCertificate());
 			MapOfLists<String, CodeMigration> migrations = new MapOfLists<>();
 			for (String realm : getContainer().getRealmNames())
 				migrations.addElement(realm, new InitialModelMigration(realm));

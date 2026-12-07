@@ -2,11 +2,8 @@
 package li.intruvia.core.model;
 
 import li.strolch.model.Resource;
-import li.strolch.model.StrolchRootElement;
-import li.strolch.model.xml.StrolchXmlHelper;
+import li.strolch.persistence.api.StrolchTransaction;
 
-import java.io.IOException;
-import java.util.Map;
 import java.util.UUID;
 
 import static li.intruvia.core.model.ModelConstants.*;
@@ -15,20 +12,9 @@ import static li.intruvia.core.model.ModelConstants.*;
  * Detached mapping only; persistence and locking belong to Strolch transactions.
  */
 public final class EventModelMapper {
-	private final Map<String, StrolchRootElement> templates;
-
-	public EventModelMapper() {
-		try (var stream = EventModelMapper.class.getResourceAsStream("/model/templates.xml")) {
-			if (stream == null)
-				throw new IllegalStateException("Missing event model templates");
-			this.templates = StrolchXmlHelper.parseToMap(stream, "UTF-8");
-		} catch (IOException e) {
-			throw new IllegalStateException("Cannot read event model templates", e);
-		}
-	}
-
-	private Resource create(String type, String id) {
-		Resource resource = ((Resource) this.templates.get(type)).getClone();
+	private Resource create(StrolchTransaction tx, String type, String id) {
+		Resource resource = tx.getResourceTemplate(type, true);
+		resource.setType(type);
 		resource.setId(id);
 		return resource;
 	}
@@ -38,8 +24,8 @@ public final class EventModelMapper {
 			throw new IllegalArgumentException("Unexpected model type: " + resource.getType());
 	}
 
-	public Resource toResource(SecurityEvent value) {
-		Resource resource = create(TYPE_SECURITY_EVENT, value.id().toString());
+	public Resource toResource(StrolchTransaction tx, SecurityEvent value) {
+		Resource resource = create(tx, TYPE_SECURITY_EVENT, value.id().toString());
 		resource.setInteger(BAG_ENVELOPE, PARAM_SCHEMA_VERSION, value.schemaVersion());
 		resource.setLong(BAG_ENVELOPE, PARAM_SEQUENCE, Long.parseLong(value.sequence()));
 		resource.setString(BAG_ENVELOPE, PARAM_CATEGORY, value.category());
@@ -160,8 +146,8 @@ public final class EventModelMapper {
 								resource.getString(BAG_GEO, PARAM_LOOKED_UP_AT) : null));
 	}
 
-	public Resource toResource(IngestReceipt value) {
-		Resource resource = create(TYPE_INGEST_RECEIPT, value.id());
+	public Resource toResource(StrolchTransaction tx, IngestReceipt value) {
+		Resource resource = create(tx, TYPE_INGEST_RECEIPT, value.id());
 		resource.setString(BAG_PARAMETERS, PARAM_INSTANCE_ID, value.instanceId());
 		resource.setString(BAG_PARAMETERS, PARAM_SOURCE_EVENT_ID, value.sourceEventId().toString());
 		resource.setString(BAG_PARAMETERS, PARAM_PAYLOAD_DIGEST, value.payloadDigest());
@@ -181,8 +167,8 @@ public final class EventModelMapper {
 				resource.getString(BAG_PARAMETERS, PARAM_EXPIRES_AT));
 	}
 
-	public Resource toResource(EventStreamState value) {
-		Resource resource = create(TYPE_EVENT_STREAM_STATE, STREAM_ID);
+	public Resource toResource(StrolchTransaction tx, EventStreamState value) {
+		Resource resource = create(tx, TYPE_EVENT_STREAM_STATE, STREAM_ID);
 		resource.setLong(BAG_PARAMETERS, PARAM_LAST_COMMITTED_SEQUENCE, Long.parseLong(value.lastCommittedSequence()));
 		resource.setLong(BAG_PARAMETERS, PARAM_MIN_AFTER, Long.parseLong(value.minAfter()));
 		return resource;

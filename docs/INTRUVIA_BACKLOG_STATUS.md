@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-06 · Generated verification outputs removed after production deployment
+Updated: 2026-12-07 · Generated verification outputs removed after production deployment
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **57 / 57**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **58 / 58**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -92,8 +92,42 @@ summary counts, current/next task and update date whenever status changes.
 | 055  | Fix firewall feed token provisioning and operational logging                 | 054                | DONE   | Existing runtimes add only the missing feed-only role without replacing unrelated XML; incompatible roles fail safely. Token creation returns a feed-specific error and logs request-correlated, message-sanitized stack traces. SLF4J/Logback INFO, JUL forwarding, bounded rotation and operator guidance are covered by focused Maven and PostgreSQL integration checks; see execution log.                                                                                                                                                                            |
 | 056  | Suppress repetitive Strolch timing summaries                                 | 055                | DONE   | Appender-level filtering suppresses only matching INFO timing summaries from `AbstractTransaction` and `StrolchComponent`; console/file regression tests retain unrelated INFO, warnings/errors and SAX output. Java 25/Maven focused suite (3 tests), negative control and whitespace check passed; see execution log.                                                                                                                                                                                                                                      |
 | 057  | Require Bearer authorization for firewall feeds                              | 054                | DONE   | Firewall feeds require one Bearer header and reject token query parameters; the UI presents the token separately from credential-free URLs. PostgreSQL integration passed (3 tests), focused web tests passed (2), and whitespace checks passed; see execution log.                                                                                                                                                                                                                                                                                               |
+| 058  | Synchronize event model templates into Strolch realms                         | 004                | DONE   | Startup validates and synchronizes only the three packaged Intruvia templates before migrations; model creation reads transaction templates. Real-transaction mapper/parser tests and PostgreSQL restart repair, retained-data and migration-version checks pass; exact evidence follows.                                                                                                                                                                                                                                                                             |
 
 ## Execution log
+
+### 2026-12-07 — task 058 started
+
+- Junie: task 058 IN_PROGRESS; dependency 004 is DONE. Counts: DONE 57 / 58, TODO 0, IN_PROGRESS 1, BLOCKED 0; current
+  task 058, next task none.
+- Scope: validate and synchronize only the three packaged Intruvia event templates into each realm before migrations
+  on every startup; obtain model resource templates from active transactions; preserve existing events, receipts, stream
+  state, migration version and unrelated realm data.
+- Verification at task start: not run; implementation and focused checks are pending.
+
+### 2026-12-07 — task 058 completed
+
+- Junie: task 058 DONE; dependency 004 is DONE. Counts: DONE 58 / 58, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and
+  next task none.
+- Startup now validates the packaged `SecurityEvent`, `IngestReceipt` and `EventStreamState` template definitions,
+  synchronizes only those owned `Template` resources into each realm before migrations, and repairs stale or missing
+  definitions on later startups. `EventModelMapper` no longer reads XML; it creates resources from transaction templates.
+  The initial stream-state migration also uses the transaction template API.
+- Environment: `java -version` reported OpenJDK 25.0.5.1 LTS; `mvn -version` reported Apache Maven 3.10.2 using Java
+  25.0.5.1; PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5) was available.
+- `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=PersistenceIT`: final exit 0; all five reactor modules
+  succeeded. `EventModelTest` passed (6 tests), `EventModelTemplateSynchronizerTest` passed (2 tests), and
+  `PersistenceIT` passed (2 tests, no failures/errors/skips), including fresh startup, stale/missing template repair,
+  and retained events, receipt, stream state, unrelated template and migration version across restart.
+- Negative control: temporarily omitted the synchronizer call in `IntruviaComponent` and ran the same PostgreSQL
+  command; exit 1 as expected because `InitialModelMigration` could not find the `EventStreamState` template. Restored
+  the call and reran the command successfully. Intermediate test-fixture attempts exposed a missing transient
+  `dataStoreFile`, then path and system-action permission setup issues; these were corrected. An initial integration
+  assertion inspected the creation copy's type instead of the stored `Template` and was corrected to query the stored
+  resource.
+- `git diff --check`: exit 0. Non-failing logs included unavailable optional GeoIP enrichment and Jersey warnings about
+  resource classes ignored as providers. Not run: the complete PostgreSQL `*IT` suite or a deployment/live-runtime
+  smoke test; the targeted persistence integration was used for this task.
 
 ### 2026-12-06 — task 057 started
 

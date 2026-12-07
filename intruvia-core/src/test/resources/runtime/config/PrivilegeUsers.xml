@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<Users>
+    <User userId="1" username="agent">
+        <State>SYSTEM</State>
+        <Roles>
+            <Role>agent</Role>
+        </Roles>
+    </User>
+</Users>

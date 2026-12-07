@@ -6,6 +6,8 @@ import li.intruvia.core.model.GeoStatus;
 import li.intruvia.core.model.IngestReceipt;
 import li.intruvia.core.model.SecurityEvent;
 import li.intruvia.core.persistence.EventRepository;
+import li.strolch.model.Resource;
+import li.strolch.model.StrolchModelConstants;
 import li.strolch.persistence.api.StrolchTransactionException;
 import li.strolch.persistence.postgresql.PostgreSqlStrolchTransaction;
 import org.junit.Test;
@@ -30,10 +32,20 @@ public class PersistenceIT {
 				app.agent().getContainer().getPrivilegeHandler().runAsAgent(ctx -> {
 					try (var tx = app.agent().openTx(ctx.getCertificate(), "Fixture", false).rollbackOnFailure()) {
 						assertTrue(tx instanceof PostgreSqlStrolchTransaction);
+						for (String type : java.util.List.of("SecurityEvent", "IngestReceipt", "EventStreamState")) {
+							var template = tx.getResourceBy(StrolchModelConstants.TEMPLATE, type, true);
+							assertNotNull("Missing template " + type, template);
+							assertEquals(StrolchModelConstants.TEMPLATE, template.getType());
+						}
 						assertEquals(new EventStreamState("0", "0"), this.repository.streamState(tx));
 						this.repository.addEvent(tx, this.event);
 						this.repository.addReceipt(tx, this.receipt);
 						this.repository.updateStreamState(tx, new EventStreamState("1", "0"));
+						var staleTemplate = tx.getResourceBy(StrolchModelConstants.TEMPLATE, "SecurityEvent", true);
+						staleTemplate.setString("envelope", "category", "stale");
+						tx.update(staleTemplate);
+						tx.remove(tx.getResourceBy(StrolchModelConstants.TEMPLATE, "IngestReceipt", true));
+						tx.add(new Resource("OperatorTemplate", "OperatorTemplate", StrolchModelConstants.TEMPLATE));
 						tx.commitOnClose();
 					}
 				});
@@ -78,6 +90,11 @@ public class PersistenceIT {
 				assertEquals(new EventStreamState("1", "0"), this.repository.streamState(tx));
 				assertEquals(java.util.List.of(this.event), this.repository.events(tx, 1000));
 				assertTrue(this.repository.receipt(tx, "rolled-back").isEmpty());
+				var securityEventTemplate = tx.getResourceBy(StrolchModelConstants.TEMPLATE, "SecurityEvent", true);
+				assertEquals("", securityEventTemplate.getString("envelope", "category"));
+				for (String type : java.util.List.of("SecurityEvent", "IngestReceipt", "EventStreamState"))
+					assertNotNull(tx.getResourceBy(StrolchModelConstants.TEMPLATE, type, true));
+				assertNotNull(tx.getResourceBy(StrolchModelConstants.TEMPLATE, "OperatorTemplate", true));
 				assertEquals("0.0.1",
 						tx.getResourceBy("Migrations", "migrations", true).getString("currentCodeVersion"));
 			}

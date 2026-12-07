@@ -50,11 +50,11 @@ public final class EventRepository {
 	}
 
 	public void addEvent(StrolchTransaction tx, SecurityEvent event) {
-		tx.add(this.mapper.toResource(event));
+		tx.add(this.mapper.toResource(tx, event));
 	}
 
 	public void addReceipt(StrolchTransaction tx, IngestReceipt receipt) {
-		tx.add(this.mapper.toResource(receipt));
+		tx.add(this.mapper.toResource(tx, receipt));
 	}
 
 	public void updateStreamState(StrolchTransaction tx, EventStreamState state) {

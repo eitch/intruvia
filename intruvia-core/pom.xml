@@ -26,5 +26,10 @@
             <artifactId>junit</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>li.strolch</groupId>
+            <artifactId>strolch-test-base</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

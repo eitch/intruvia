@@ -1,6 +1,6 @@
 # Intruvia — implementation specification
 
-Version: 1.4 · Date: 2026-12-06 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
+Version: 1.5 · Date: 2026-12-07 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
 
 ## 1. Purpose and MVP boundary
 
@@ -73,6 +73,10 @@ Prefer the user's existing Strolch bootstrap, session, privilege and packaging c
 
 Strolch owns component lifecycle and persistence access. REST resources delegate to services; commands perform mutations
 inside transactions; searches provide reads.
+
+Before migrations on every startup, validate and synchronize the packaged event model templates into each realm. Keep
+only the application-owned templates current; do not reset event, receipt, stream-state, migration-version, or unrelated
+realm data. Model object creation must obtain templates from the active Strolch transaction, not parse packaged XML.
 
 Map `SecurityEvent`, `EventStreamState`, and `IngestReceipt` to Strolch Resources with typed parameter bags. Keep
 serialization DTOs separate from mutable model elements. Use the supported Strolch PostgreSQL persistence implementation

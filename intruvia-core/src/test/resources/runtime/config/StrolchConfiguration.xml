@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<StrolchConfiguration>
+    <env id="dev">
+        <Runtime>
+            <applicationName>Intruvia event model tests</applicationName>
+        </Runtime>
+        <Component>
+            <name>PrivilegeHandler</name>
+            <api>li.strolch.runtime.privilege.PrivilegeHandler</api>
+            <impl>li.strolch.runtime.privilege.DefaultStrolchPrivilegeHandler</impl>
+            <Properties>
+                <privilegeConfigFile>PrivilegeConfig.xml</privilegeConfigFile>
+            </Properties>
+        </Component>
+        <Component>
+            <name>RealmHandler</name>
+            <api>li.strolch.agent.api.RealmHandler</api>
+            <impl>li.strolch.agent.impl.DefaultRealmHandler</impl>
+            <depends>PrivilegeHandler</depends>
+            <Properties>
+                <realms>defaultRealm</realms>
+                <dataStoreMode>TRANSIENT</dataStoreMode>
+                <dataStoreFile>defaultRealm.xml</dataStoreFile>
+            </Properties>
+        </Component>
+    </env>
+</StrolchConfiguration>

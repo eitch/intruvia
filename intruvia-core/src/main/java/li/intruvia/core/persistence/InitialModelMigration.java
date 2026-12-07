@@ -28,7 +28,7 @@ public final class InitialModelMigration extends CodeMigration {
 			if (tx.getResourceBy(TYPE_EVENT_STREAM_STATE, STREAM_ID) != null)
 				throw new IllegalStateException(
 						"Stream state exists without its initial migration; restore consistent storage");
-			tx.add(new EventModelMapper().toResource(new EventStreamState("0", "0")));
+			tx.add(new EventModelMapper().toResource(tx, new EventStreamState("0", "0")));
 			buildMigrationVersionChangeCommand(tx);
 			tx.commitOnClose();
 		}
