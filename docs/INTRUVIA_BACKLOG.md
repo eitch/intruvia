@@ -1219,3 +1219,19 @@ specification and README and record exact Node/toolchain checks and whitespace r
 
 **Completion evidence:** Focused and full web tests, JavaScript syntax checks, documentation review and whitespace
 results are recorded in the status ledger.
+
+## 062 — Align the map-window label and dropdown
+
+**Dependencies:** 059
+
+**Scope:** Correct the map-window picker layout so its label and dropdown sit neatly together beside the Refresh map
+button without conflicting with the shared form-label styles.
+
+**Acceptance criteria:** The map-window label and dropdown are aligned with each other and the Refresh map button on
+desktop. At a 320px viewport, the picker and button remain visible without horizontal overflow, even if the toolbar wraps;
+the label does not break awkwardly and the window selector remains usable. Preserve the existing semantic label and
+selector options. Add real-browser geometry and selection checks, and record exact results and unrun checks in the status
+ledger.
+
+**Completion evidence:** Focused Chromium viewer-browser checks for desktop and 320px layouts, selection behavior,
+JavaScript/style verification where applicable, and `git diff --check` results are recorded in the status ledger.

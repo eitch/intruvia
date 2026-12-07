@@ -55,6 +55,31 @@ async function withFixture(mainClass, pattern, visit) {
     }
 }
 
+async function windowPickerGeometry(page) {
+    return page.evaluate(() => {
+        const picker = document.querySelector('.window-picker');
+        const labelNode = picker.firstChild;
+        const labelRange = document.createRange();
+        const labelEnd = labelNode.textContent.indexOf('\n');
+        labelRange.setStart(labelNode, 0);
+        labelRange.setEnd(labelNode, labelEnd < 0 ? labelNode.textContent.trimEnd().length : labelEnd);
+        const bounds = (element) => {
+            const rect = element.getBoundingClientRect();
+            return {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+                width: rect.width, height: rect.height};
+        };
+        return {
+            viewportWidth: innerWidth,
+            documentWidth: document.documentElement.scrollWidth,
+            actions: bounds(document.querySelector('.toolbar-actions')),
+            picker: bounds(picker), label: bounds(labelRange),
+            labelLines: labelRange.getClientRects().length,
+            select: bounds(picker.querySelector('select')),
+            refresh: bounds(document.querySelector('#refresh'))
+        };
+    });
+}
+
 (async () => {
     const screenshots = [];
     const errors = [];
@@ -71,6 +96,15 @@ async function withFixture(mainClass, pattern, visit) {
             await page.getByRole('button', {name: 'Sign in', exact: true}).click();
             await page.getByText('Live · Showing recent events.', {exact: true}).waitFor();
             await page.waitForFunction(() => document.querySelectorAll('#events > li').length === 1000);
+            const desktopWindowPicker = await windowPickerGeometry(page);
+            assert.ok(Math.abs((desktopWindowPicker.label.top + desktopWindowPicker.label.bottom) / 2
+                - (desktopWindowPicker.select.top + desktopWindowPicker.select.bottom) / 2) <= 3,
+                JSON.stringify(desktopWindowPicker));
+            assert.ok(Math.abs((desktopWindowPicker.select.top + desktopWindowPicker.select.bottom) / 2
+                - (desktopWindowPicker.refresh.top + desktopWindowPicker.refresh.bottom) / 2) <= 1,
+                JSON.stringify(desktopWindowPicker));
+            assert.ok(desktopWindowPicker.select.left >= desktopWindowPicker.label.right,
+                JSON.stringify(desktopWindowPicker));
             assert.deepEqual(await page.locator('#stat-events, #stat-mapped, #stat-ips, #stat-servers').allTextContents(),
                 ['1,000', '167', '1', '1']);
             assert.equal(await page.locator('#nav-map').isVisible(), true);
@@ -129,6 +163,20 @@ async function withFixture(mainClass, pattern, visit) {
             assert.equal(await page.locator('#account-actions').getAttribute('open'), null);
             await page.locator('#nav-map').click();
             await page.locator('#nav-map[aria-current="page"]').waitFor();
+            const mobileWindowPicker = await windowPickerGeometry(page);
+            assert.ok(mobileWindowPicker.documentWidth <= mobileWindowPicker.viewportWidth
+                && mobileWindowPicker.picker.left >= 0 && mobileWindowPicker.select.right <= mobileWindowPicker.viewportWidth
+                && mobileWindowPicker.refresh.left >= 0
+                && mobileWindowPicker.refresh.right <= mobileWindowPicker.viewportWidth
+                && mobileWindowPicker.labelLines === 1,
+                JSON.stringify(mobileWindowPicker));
+            const centerX = (bounds) => (bounds.left + bounds.right) / 2;
+            const actionsCenter = centerX(mobileWindowPicker.actions);
+            assert.ok(Math.abs(centerX(mobileWindowPicker.picker) - actionsCenter) <= 1
+                && Math.abs(centerX(mobileWindowPicker.refresh) - actionsCenter) <= 1,
+                JSON.stringify(mobileWindowPicker));
+            await page.locator('#window-days').selectOption('7');
+            await page.waitForFunction(() => document.querySelector('#window')?.textContent.includes('7 days'));
             assert.equal(await page.locator('.workspace').evaluate((element) =>
                 getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length), 1);
             assert.equal(await page.locator('#viewer .stats-grid').evaluate((element) =>
@@ -163,6 +211,7 @@ async function withFixture(mainClass, pattern, visit) {
         result: 'PASS', browser: 'Chromium', screenshots,
         checks: ['login, populated viewer, and access administration rendered', 'account menu authorization, outside dismissal, Escape focus restoration, navigation dismissal, and active administration state',
             'long usernames and account dropdown fit a 320px viewport', 'rolling snapshot metrics match fixture',
+            'map-window label, dropdown, and refresh control align on desktop and fit independently at 320px; selection remains usable',
             'mobile viewer uses a single workspace column and two-column metrics',
             'user/machine details selector hooks remain intact', 'no browser JavaScript errors']
     }, null, 2));

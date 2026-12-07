@@ -146,7 +146,9 @@ public final class EventStreamComponent extends StrolchComponent {
 	}
 
 	private EventReadResult read(li.strolch.privilege.model.Certificate certificate, EventReadArgument argument) {
-		try (var tx = getAgent().openTx(certificate, "Event stream read", true).rollbackOnFailure()) {
+		try (var tx = getAgent()
+				.openTx(certificate, "Event stream read", true)
+				.silentThreshold(20, TimeUnit.MILLISECONDS)) {
 			return new EventReadSearch().read(tx, argument);
 		}
 	}

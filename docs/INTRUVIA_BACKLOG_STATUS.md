@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **61 / 61**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **62 / 62**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -96,8 +96,36 @@ summary counts, current/next task and update date whenever status changes.
 | 059  | Show map events in a configurable rolling time window                         | 012, 013, 015, 016, 017 | DONE   | Occurrence-time `since` history paging, 24-hour default and 7/30-day selector, complete fixed-head map bootstrap, rolling expiry and a 100-row recent list. PostgreSQL `EventReadIT` (8), full web suite (79), Java 25/Maven verification and whitespace checks pass; exact results below.                                                                                                                                                                                                                      |
 | 060  | Make firewall feed tokens compatible with OPNsense                             | 057                | DONE   | Newly issued feed PATs use canonical unpadded Base64URL and pass OPNsense's URL-safe 512-character token constraint; raw PAT Bearer compatibility, strict decoding, tamper rejection, feed isolation and lifecycle are verified. PostgreSQL integration (3), focused web tests (2), Node syntax and whitespace checks passed; no live OPNsense device test. See execution log.                                                                                                                                                            |
 | 061  | Keep firewall feed URLs available after token issuance                          | 060                | DONE   | Credential-free URLs initialize on each admin-page visit and remain visible/copyable outside the one-time token panel; dismissal clears only the secret, and confirmation/revocation wording distinguishes shared URLs from credentials. URL layout styling is preserved. Focused web tests (4) and full web suite (81) pass; JavaScript syntax and whitespace checks pass. See execution log.                                                                                                                                                                            |
+| 062  | Align the map-window label and dropdown                                     | 059                | DONE   | Shared label margin/full-width select overrides align the picker with Refresh map; desktop and 320px Chromium geometry, selector options, focused viewer-window tests (8), syntax and whitespace checks pass. Full fixture browser run was blocked before build by missing Playwright; see execution log.                                                                                                                                                                                                                                                                                         |
 
 ## Execution log
+
+### 2026-12-07 — task 062 completed
+
+- Junie: task 062 IN_PROGRESS → DONE; dependency 059 remains DONE. Counts: DONE 62 / 62, TODO 0, IN_PROGRESS 0,
+  BLOCKED 0; current and next task none.
+- Changes: reset the picker label's inherited bottom margin, let its select use intrinsic width, and keep the label on one
+  line. Narrow toolbar rows center the picker and Refresh map control independently; the existing semantic label and
+  24-hour/7-day/30-day options remain unchanged.
+- Toolchain: OpenJDK 25.0.5.0+8-tem, Maven 3.10.2, Node.js 26.14.0, and system Chromium. Java/Maven versions were
+  verified; Maven was not run for this web-only change.
+- `node --test intruvia-web/src/test/viewer-window.test.mjs` — exit 0; all 8 tests passed, including selector support for
+  24-hour, 7-day and 30-day windows. `node --check docs/verification/viewer-ui-browser.cjs` — exit 0.
+- Chromium source-page layout check — pass at 1440px and 320px. Desktop label, select and Refresh map centers align within
+  1px; at 320px the label remains on one line, the picker/button center independently, and document width is 320px.
+  The native selector retains values 1, 7 and 30 and accepts value 7.
+- `git diff --check` — exit 0. `NODE=/home/eitch/.nvm/versions/node/v26.14.0/bin/node bash
+  docs/verification/run-browser-regressions.sh viewer-ui` — exit 1 during prerequisite checks because `playwright` is
+  missing; no fixture browser suite or Maven package ran. Its fixture-backed `selectOption('7')` assertion remains
+  unrun; no application/backend code changed.
+
+### 2026-12-07 — task 062 started
+
+- Junie: task 062 IN_PROGRESS; dependency 059 is DONE. Counts: DONE 61 / 62, TODO 0, IN_PROGRESS 1, BLOCKED 0; current
+  task 062, next task none.
+- Scope: align the map-window label and dropdown with the Refresh map button while preserving the semantic control,
+  selection options, and a contained, usable 320px layout.
+- Verification at task start: not run; implementation and focused browser checks are pending.
 
 ### 2026-12-07 — task 061 completed
 

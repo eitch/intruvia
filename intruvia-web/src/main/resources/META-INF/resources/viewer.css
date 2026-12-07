@@ -429,12 +429,16 @@ h4 {
     display: flex;
     align-items: center;
     gap: .55rem;
+    margin: 0;
     color: var(--muted);
     font-size: .85rem;
     font-weight: 650;
+    white-space: nowrap;
 }
 
 .window-picker select {
+    width: auto;
+    flex: 0 0 auto;
     min-height: 2.65rem;
     border: 1px solid var(--border-strong);
     border-radius: .65rem;
@@ -2034,7 +2038,7 @@ dialog::backdrop {
 
     .toolbar-actions {
         width: 100%;
-        justify-content: space-between;
+        justify-content: center;
         flex-wrap: wrap;
     }
 
