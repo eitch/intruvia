@@ -120,10 +120,12 @@ GET https://intruvia.example.org/api/v1/firewall/ips/ipv6?days=30
 Authorization: Bearer URL_SAFE_TOKEN
 ```
 
-The endpoint returns uncached plain text, one unique address per line. `days` defaults to 7 and accepts 1–30 days; the
-feed selects by event occurrence time and includes Fail2ban and CrowdSec observations. It is not a current-ban list, and
-retention or record limits can remove events before the requested window. Issue a replacement token, update the firewall,
-then revoke the old token to rotate safely.
+The endpoint returns uncached plain text, one unique address per line. To change the window, append `?days=30` to either
+feed URL; `days` accepts a decimal whole number from 1 to 30 and defaults to 7 when omitted. This controls the age of
+observations included in the feed, not the token's separate validity period. The feed selects by event occurrence time
+and includes Fail2ban and CrowdSec observations. It is not a current-ban list, and retention or record limits can remove
+events before the requested window. Issue a replacement token, update the firewall, then revoke the old token to rotate
+safely.
 
 Newly issued firewall tokens are unpadded Base64URL encodings of the complete Strolch PAT, so their characters are
 accepted by OPNsense's Bearer-token field. In OPNsense, select Bearer authorization and paste the token exactly as

@@ -1,6 +1,6 @@
 # Intruvia — numbered implementation backlog
 
-Version: 1.8 · Date: 2026-12-07
+Version: 1.9 · Date: 2026-12-07
 
 Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution
 ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
@@ -1235,3 +1235,18 @@ ledger.
 
 **Completion evidence:** Focused Chromium viewer-browser checks for desktop and 320px layouts, selection behavior,
 JavaScript/style verification where applicable, and `git diff --check` results are recorded in the status ledger.
+
+## 063 — Explain firewall feed window configuration
+
+**Dependencies:** 061
+
+**Scope:** Explain how firewall clients can select the age window for either IPv4 or IPv6 feed by adding the `days`
+query parameter to its URL.
+
+**Acceptance criteria:** The administrator feed UI shows an explicit example such as `?days=30`, states that decimal
+integer values 1–30 are accepted and that the default is 7, and clarifies that feed-window days are independent of
+token validity. README and specification explain the same URL contract while retaining the occurrence-time, retention,
+and not-an-active-ban caveats. Record documentation review, checks run, and unrun checks in the status ledger.
+
+**Completion evidence:** UI and documentation review and `git diff --check` results are recorded in the status ledger;
+automated tests may be skipped for this text-only change.

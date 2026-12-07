@@ -484,6 +484,10 @@
                 <h4 id="firewall-feed-urls-title">Feed URLs</h4>
                 <p class="caption">These credential-free URLs are always available here, including after dismissing a
                     one-time token. Use them with any active firewall feed token.</p>
+                <p class="caption">To change the feed window, append <code>?days=30</code> to either URL (for example,
+                    <code>/api/v1/firewall/ips/ipv4?days=30</code>). Use a decimal whole number from 1 to 30; omit
+                    <code>days</code> for the 7-day default. This changes how old observations can be, not how long the
+                    token remains valid; token validity is selected separately below.</p>
                 <label>IPv4 feed URL<textarea id="firewall-feed-ipv4-url" readonly rows="3"></textarea></label>
                 <button id="copy-firewall-feed-ipv4" class="button-ghost" type="button">Copy IPv4 URL</button>
                 <label>IPv6 feed URL<textarea id="firewall-feed-ipv6-url" readonly rows="3"></textarea></label>

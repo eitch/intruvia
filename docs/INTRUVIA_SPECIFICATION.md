@@ -360,11 +360,12 @@ credentials must not authenticate ingestion, viewer, WebSocket, or administratio
 require TLS, never log Authorization headers or token values, and return `Cache-Control: no-store` and `Pragma: no-cache`.
 
 `days` is optional, defaults to 7, and accepts only decimal integers from 1 through 30; malformed, duplicate, or
-out-of-range values return `400`. Recompute each response from retained events on every request, selecting observations
-whose `occurredAt` is at or after the UTC cutoff `now - days`. Include Fail2ban and CrowdSec observations; this is not an
-active-ban list or a guarantee of delivery completeness. Existing event retention and capacity limits may remove older
-observations before the requested cutoff. Other query parameters, including `token`, are invalid; `days` is the only
-supported query parameter.
+out-of-range values return `400`. Clients select a longer window by appending a query such as `?days=30` to either
+family URL. This feed look-back is independent of the PAT's validity period. Recompute each response from retained events
+on every request, selecting observations whose `occurredAt` is at or after the UTC cutoff `now - days`. Include Fail2ban
+and CrowdSec observations; this is not an active-ban list or a guarantee of delivery completeness. Existing event
+retention and capacity limits may remove older observations before the requested cutoff. Other query parameters,
+including `token`, are invalid; `days` is the only supported query parameter.
 
 Classify the canonical subject IP by address family, deduplicate identical IPs, sort the literal addresses in a stable
 ascending order, and return `text/plain` with one address per line and a final newline when nonempty. An empty feed is

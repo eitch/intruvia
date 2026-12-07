@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **62 / 62**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **63 / 63**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -97,8 +97,28 @@ summary counts, current/next task and update date whenever status changes.
 | 060  | Make firewall feed tokens compatible with OPNsense                             | 057                | DONE   | Newly issued feed PATs use canonical unpadded Base64URL and pass OPNsense's URL-safe 512-character token constraint; raw PAT Bearer compatibility, strict decoding, tamper rejection, feed isolation and lifecycle are verified. PostgreSQL integration (3), focused web tests (2), Node syntax and whitespace checks passed; no live OPNsense device test. See execution log.                                                                                                                                                            |
 | 061  | Keep firewall feed URLs available after token issuance                          | 060                | DONE   | Credential-free URLs initialize on each admin-page visit and remain visible/copyable outside the one-time token panel; dismissal clears only the secret, and confirmation/revocation wording distinguishes shared URLs from credentials. URL layout styling is preserved. Focused web tests (4) and full web suite (81) pass; JavaScript syntax and whitespace checks pass. See execution log.                                                                                                                                                                            |
 | 062  | Align the map-window label and dropdown                                     | 059                | DONE   | Shared label margin/full-width select overrides align the picker with Refresh map; desktop and 320px Chromium geometry, selector options, focused viewer-window tests (8), syntax and whitespace checks pass. Full fixture browser run was blocked before build by missing Playwright; see execution log.                                                                                                                                                                                                                                                                                         |
+| 063  | Explain firewall feed window configuration                                   | 061                | DONE   | Admin UI, README and specification explain `?days=30`, decimal integer values 1–30, the 7-day default and independence from token validity; occurrence-time selection, retention limits and not-an-active-ban caveats remain clear. Reviewed against the REST validation contract; `git diff --check` passed. Automated tests skipped for text-only changes. See execution log.                                                                                                                                                                            |
 
 ## Execution log
+
+### 2026-12-07 — task 063 completed
+
+- Junie: task 063 IN_PROGRESS → DONE; dependency 061 remains DONE. Counts: DONE 63 / 63, TODO 0, IN_PROGRESS 0,
+  BLOCKED 0; current and next task none.
+- Changes: the administrator UI explains how to append `?days=30` to either family URL, the decimal integer range 1–30,
+  the 7-day default, and the difference between feed look-back and token validity. README and specification use the same
+  contract and retain the occurrence-time, retention, and not-an-active-ban caveats.
+- Reviewed the wording against `FirewallFeedResource` query parsing and defaults.
+- `git diff --check` — exit 0.
+- Automated tests were not run because this is a text-only UI/documentation change.
+
+### 2026-12-07 — task 063 started
+
+- Junie: task 063 TODO → IN_PROGRESS; dependency 061 remains DONE. Counts: DONE 62 / 63, TODO 0, IN_PROGRESS 1,
+  BLOCKED 0; current task 063, next task none.
+- Scope: explain the optional `days` query parameter next to both firewall feed URLs and distinguish the event-age
+  window from the separate token-validity setting; align the README and specification wording.
+- Verification is pending; this is a text-only UI/documentation change, so automated tests are not planned.
 
 ### 2026-12-07 — task 062 completed
 
