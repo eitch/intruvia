@@ -319,6 +319,12 @@ The authenticated browser administration UI allows administrators to create/upda
 machine identities and manage scoped PATs; viewer-only accounts cannot access these operations. Session expiry/logout
 closes active sockets and returns the UI to login.
 
+Record authenticated map, Dashboard, IP-search, machine-search, and authorized administration transitions in same-URL
+browser history state so Back and Forward restore the selected view and search term without adding a public deep-link
+contract or exposing search terms in URLs. Restoring any view requires an active viewer session; restoring administration
+must wait for the current administrator privilege check and fall back safely if access is denied. Logout and session
+expiry return to login and must not reveal a prior authenticated view. Do not put one-time secrets in history state.
+
 `GET /api/v1/events/snapshot?limit=1000` returns latest events ascending by sequence, `cursor` (last committed sequence
 at snapshot), `minAfter`, and `truncated`. Default/max limit is 1000; bounds and capture are consistent under the
 ingestion/retention lock. Each event uses the canonical DTO above.

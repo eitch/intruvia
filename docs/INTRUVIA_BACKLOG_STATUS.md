@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **63 / 63**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **64 / 64**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -98,8 +98,56 @@ summary counts, current/next task and update date whenever status changes.
 | 061  | Keep firewall feed URLs available after token issuance                          | 060                | DONE   | Credential-free URLs initialize on each admin-page visit and remain visible/copyable outside the one-time token panel; dismissal clears only the secret, and confirmation/revocation wording distinguishes shared URLs from credentials. URL layout styling is preserved. Focused web tests (4) and full web suite (81) pass; JavaScript syntax and whitespace checks pass. See execution log.                                                                                                                                                                            |
 | 062  | Align the map-window label and dropdown                                     | 059                | DONE   | Shared label margin/full-width select overrides align the picker with Refresh map; desktop and 320px Chromium geometry, selector options, focused viewer-window tests (8), syntax and whitespace checks pass. Full fixture browser run was blocked before build by missing Playwright; see execution log.                                                                                                                                                                                                                                                                                         |
 | 063  | Explain firewall feed window configuration                                   | 061                | DONE   | Admin UI, README and specification explain `?days=30`, decimal integer values 1–30, the 7-day default and independence from token validity; occurrence-time selection, retention limits and not-an-active-ban caveats remain clear. Reviewed against the REST validation contract; `git diff --check` passed. Automated tests skipped for text-only changes. See execution log.                                                                                                                                                                            |
+| 064  | Restore browser navigation between Intruvia views                            | 039, 044, 048      | DONE   | Same-URL browser history restores map, Dashboard, IP/machine searches and authorized administration; normalized/empty search, duplicate-state, brand-home hash prevention, login/logout, session/admin authorization, denied fallback and history-state isolation tests pass. Focused app-navigation 6/6 and full web suite 89/89; syntax and whitespace checks pass. Chromium loaded packaged modules and rendered login against the static server; authenticated E2E was unavailable without a backend and Playwright/Puppeteer. See execution log. |
 
 ## Execution log
+
+### 2026-12-07 — task 064 completed after same-URL review
+
+- Junie: brand-home click now prevents its `#map` link from changing the URL while recording the map view. The specific
+  regression passes; task 064 is DONE. Counts: DONE 64 / 64, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task
+  are None.
+- Final verification: focused app navigation test file, 6/6 passed; full web Node suite via
+  `node --test intruvia-web/src/test/*.test.mjs`, 89/89 passed. `node --check` on all changed JavaScript and test files
+  and `git diff --check` passed.
+- The authenticated browser E2E limitation remains unchanged: Chromium smoke loaded the packaged modules and rendered
+  login, but no backend, Playwright, or Puppeteer was available to exercise an authenticated browser session.
+
+### 2026-12-07 — task 064 reopened
+
+- Junie: final review found that the brand-home anchor's default `#map` navigation was not prevented by the new
+  history-aware wrapper. Task 064 reopened before fixing it; counts returned to DONE 63 / 64, TODO 0, IN_PROGRESS 1,
+  BLOCKED 0. Final same-URL regression and verification are pending.
+
+### 2026-12-07 — task 064 completed
+
+- Junie: task 064 marked DONE after acceptance criteria passed. Counts: DONE 64 / 64, TODO 0, IN_PROGRESS 0,
+  BLOCKED 0; current and next task are None. Dependencies 039, 044 and 048 remain DONE.
+- Implemented same-URL History API state for map, Dashboard, IP search, machine search and admin views. Back/Forward
+  restores each view and exact submitted search term, including empty searches; identical states do not add entries.
+  Search terms are not put in URLs; the app replaces unknown/external history state instead of copying possible secrets.
+  Session validation precedes restoration, admin restoration waits for privilege resolution, denied access falls back to
+  map, and logout/session expiry cannot reveal a previous authenticated view.
+- Updated README and specification with the Back/Forward behavior and same-URL/session/admin security contract. Added
+  browser-like app history tests and actual IP/machine form-submission callback tests; updated two older source-pattern
+  assertions for the history-aware navigation callbacks.
+- Environment: Node `v26.14.0`; SDKMAN Java `25.0.5.1+2-zulu`; Maven `3.10.2`. The plain shell initially lacked
+  Java/Maven on `PATH`; SDKMAN initialization and version verification succeeded.
+- Checks: focused browser-history and search tests, 18/18 passed; full web Node suite via
+  `node --test intruvia-web/src/test/*.test.mjs`, 88/88 passed; `node --check` on all changed JavaScript and test files
+  and `git diff --check` passed. The first full-suite run was 86/88 because two existing source-pattern assertions
+  expected direct callbacks; those assertions were updated to verify `navigateTo` wiring and the rerun passed.
+- Chromium smoke: `/usr/bin/chromium` loaded the packaged UI modules and rendered login against the local static server;
+  the missing backend session endpoint returned 404 as expected. Authenticated browser E2E was not run: no backend,
+  Playwright, or Puppeteer is available. No Maven build was run because this change is browser-only.
+
+### 2026-12-07 — task 064 started
+
+- Junie: task 064 set to IN_PROGRESS. Dependencies 039, 044 and 048 remain DONE. Counts: DONE 63 / 64, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 064, no next task while active.
+- Scope: record view transitions in same-URL browser history state and restore view/search state on Back and Forward;
+  preserve session and admin authorization checks and do not expose search terms in URLs.
+- Implementation and verification are pending.
 
 ### 2026-12-07 — task 063 completed
 

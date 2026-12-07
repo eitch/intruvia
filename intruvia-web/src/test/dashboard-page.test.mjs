@@ -185,8 +185,8 @@ test('dashboard server rankings search original machine IDs with safe accessible
 });
 
 test('app passes IP and machine search navigation into the dashboard with visible keyboard focus', () => {
-    assert.match(app, /new DashboardPage\(dashboardRoot,[\s\S]*?showIpSearch, showMachineSearch\)/);
+    assert.match(app, /new DashboardPage\(dashboardRoot,[\s\S]*?\(ip\) => navigateTo\('ip-search', ip\), \(machine\) => navigateTo\('machine-search', machine\)\)/);
     assert.match(app, /function showIpSearch\(ip\)/);
-    assert.match(app, /ipSearchRoot\.hidden = false;[\s\S]*?void ipSearchPage\.search\(ip\)/);
+    assert.match(app, /ipSearchRoot\.hidden = false;[\s\S]*?void ipSearchPage\.search\(typeof ip === 'string' \? ip : ''\)/);
     assert.match(css, /\.dashboard-ip-link:focus-visible, \.dashboard-machine-link:focus-visible \{ outline:/);
 });

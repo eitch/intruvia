@@ -52,6 +52,7 @@ class FakeElement {
 }
 
 function createPage(onSessionEnded = () => {
+}, onSearchSubmitted = () => {
 }) {
     const elements = new Map([
         ['#ip-search-form', new FakeElement('form')],
@@ -67,7 +68,7 @@ function createPage(onSessionEnded = () => {
         ['#ip-search-more', new FakeElement('button')]
     ]);
     const root = {hidden: false, querySelector: (selector) => elements.get(selector)};
-    return {page: new IpSearchPage(root, onSessionEnded), elements, root};
+    return {page: new IpSearchPage(root, onSessionEnded, {onSearchSubmitted}), elements, root};
 }
 
 function textOf(element) {
@@ -111,6 +112,27 @@ function jsonResponse(payload, status = 200) {
         }
     };
 }
+
+test('IP-search form reports normalized and empty submissions for browser history', () => {
+    const submitted = [];
+    const searched = [];
+    const {page, elements} = createPage(() => {
+    }, (term) => submitted.push(term));
+    page.search = (term) => searched.push(term);
+    const form = elements.get('#ip-search-form');
+    const input = elements.get('#ip-search-address');
+
+    input.value = '  198.51.100.8  ';
+    form.listeners.get('submit')({preventDefault() {
+    }});
+    input.value = '';
+    form.listeners.get('submit')({preventDefault() {
+    }});
+
+    assert.deepEqual(submitted, ['198.51.100.8', '']);
+    assert.deepEqual(searched, ['198.51.100.8', '']);
+    page.destroy();
+});
 
 async function withBrowser(action, fetch) {
     const previousDocument = globalThis.document;

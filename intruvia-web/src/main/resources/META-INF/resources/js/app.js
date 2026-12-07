@@ -34,6 +34,14 @@ let ipSearchPage = null;
 let machineSearchPage = null;
 let adminPage = null;
 let loginAttempt = 0;
+let sessionReady = false;
+let authenticated = false;
+let adminAccessResolved = false;
+let pendingNavigationState = null;
+
+const NAVIGATION_KEY = 'intruvia';
+const SEARCH_VIEWS = new Set(['ip-search', 'machine-search']);
+const NAVIGATION_VIEWS = new Set(['login', 'map', 'dashboard', 'ip-search', 'machine-search', 'admin']);
 
 function activateNavigation(selected) {
     for (const item of [mapNavigation, dashboardNavigation, ipSearchNavigation, machineSearchNavigation]) {
@@ -43,8 +51,95 @@ function activateNavigation(selected) {
     accountMenu.setActive(!selected && !adminRoot.hidden);
 }
 
+function readNavigationState(state = window.history.state) {
+    const navigation = state?.[NAVIGATION_KEY];
+    if (!navigation || navigation.version !== 1 || !NAVIGATION_VIEWS.has(navigation.view)) return null;
+    if (SEARCH_VIEWS.has(navigation.view) && typeof navigation.searchTerm !== 'string') return null;
+    if (!SEARCH_VIEWS.has(navigation.view) && navigation.searchTerm !== undefined) return null;
+    return navigation;
+}
+
+function sameNavigationState(first, second) {
+    return first?.view === second.view &&
+        (SEARCH_VIEWS.has(second.view) ? first.searchTerm === second.searchTerm : true);
+}
+
+function writeNavigationState(view, searchTerm = '', replace = false) {
+    const current = readNavigationState();
+    const next = {version: 1, view};
+    if (SEARCH_VIEWS.has(view)) next.searchTerm = searchTerm;
+    if (!replace && sameNavigationState(current, next)) return current;
+
+    const nextHistoryState = {[NAVIGATION_KEY]: next};
+    if (replace) window.history.replaceState(nextHistoryState, '');
+    else window.history.pushState(nextHistoryState, '');
+    return next;
+}
+
+function renderNavigationState(navigation) {
+    if (!authenticated) return;
+    switch (navigation.view) {
+        case 'map':
+            showEvents();
+            break;
+        case 'dashboard':
+            showDashboard();
+            break;
+        case 'ip-search':
+            showIpSearch(navigation.searchTerm);
+            break;
+        case 'machine-search':
+            showMachineSearch(navigation.searchTerm);
+            break;
+        case 'admin':
+            if (!adminAccessResolved) return;
+            if (adminPage) showAdministration();
+            else {
+                writeNavigationState('map', '', true);
+                showEvents();
+            }
+            break;
+    }
+}
+
+function navigateTo(view, searchTerm = '', render = true) {
+    if (!authenticated || view === 'admin' && (!adminAccessResolved || !adminPage)) return;
+    const navigation = writeNavigationState(view, searchTerm);
+    if (render) renderNavigationState(navigation);
+}
+
+function restoreNavigation(event) {
+    if (!sessionReady) {
+        pendingNavigationState = event.state;
+        return;
+    }
+    if (!authenticated) {
+        showLogin('Please sign in to continue.');
+        return;
+    }
+
+    const navigation = readNavigationState(event.state);
+    if (!navigation || navigation.view === 'login') {
+        const fallback = writeNavigationState('map', '', true);
+        renderNavigationState(fallback);
+        return;
+    }
+    renderNavigationState(navigation);
+}
+
+function showUnauthorizedAdminFallback() {
+    const navigation = readNavigationState();
+    if (navigation?.view !== 'admin') return;
+    const fallback = writeNavigationState('map', '', true);
+    renderNavigationState(fallback);
+}
+
 function showLogin(message) {
     loginAttempt++;
+    sessionReady = true;
+    authenticated = false;
+    adminAccessResolved = false;
+    pendingNavigationState = null;
     accountMenu.close();
     page?.destroy();
     page = null;
@@ -67,10 +162,14 @@ function showLogin(message) {
     loginPanel.hidden = false;
     status.textContent = message;
     form.elements.username.focus();
+    writeNavigationState('login', '', true);
 }
 
-function showViewer(session) {
+function showViewer(session, restoreHistory = false) {
     const attempt = ++loginAttempt;
+    sessionReady = true;
+    authenticated = true;
+    adminAccessResolved = false;
     accountMenu.close();
     page?.destroy();
     dashboardPage?.destroy();
@@ -90,20 +189,39 @@ function showViewer(session) {
     account.hidden = false;
     activateNavigation(mapNavigation);
     document.querySelector('#username').textContent = session.username;
-    page = new ViewerPage(viewerRoot, status, () => showLogin('Your session ended. Please sign in.'), showError, showIpSearch, showMachineSearch);
-    dashboardPage = new DashboardPage(dashboardRoot, () => showLogin('Your session ended. Please sign in.'), showError, showIpSearch, showMachineSearch);
-    ipSearchPage = new IpSearchPage(ipSearchRoot, () => showLogin('Your session ended. Please sign in.'));
-    machineSearchPage = new MachineSearchPage(machineSearchRoot, () => showLogin('Your session ended. Please sign in.'));
+    page = new ViewerPage(viewerRoot, status, () => showLogin('Your session ended. Please sign in.'), showError,
+        (ip) => navigateTo('ip-search', ip), (machine) => navigateTo('machine-search', machine));
+    dashboardPage = new DashboardPage(dashboardRoot, () => showLogin('Your session ended. Please sign in.'), showError,
+        (ip) => navigateTo('ip-search', ip), (machine) => navigateTo('machine-search', machine));
+    ipSearchPage = new IpSearchPage(ipSearchRoot, () => showLogin('Your session ended. Please sign in.'), {
+        onSearchSubmitted: (searchTerm) => navigateTo('ip-search', searchTerm, false)
+    });
+    machineSearchPage = new MachineSearchPage(machineSearchRoot, () => showLogin('Your session ended. Please sign in.'),
+        (searchTerm) => navigateTo('machine-search', searchTerm, false));
     page.load();
+    const savedState = readNavigationState(pendingNavigationState ?? window.history.state);
+    pendingNavigationState = null;
+    const initialNavigation = restoreHistory && savedState && savedState.view !== 'login' ? savedState :
+        writeNavigationState('map', '', true);
+    if (initialNavigation.view === 'admin') showEvents();
+    else renderNavigationState(initialNavigation);
     api.getUsers(controller.signal).then(() => {
         if (attempt !== loginAttempt) return;
+        adminAccessResolved = true;
         manageButton.hidden = false;
-        adminPage = new AdminPage(adminRoot, session.username, () => showLogin('Your session ended. Please sign in.'), showError, showMachineSearch);
+        adminPage = new AdminPage(adminRoot, session.username, () => showLogin('Your session ended. Please sign in.'),
+            showError, (machine) => navigateTo('machine-search', machine));
+        const currentNavigation = readNavigationState();
+        if (currentNavigation?.view === 'admin') renderNavigationState(currentNavigation);
     }).catch((error) => {
         if (attempt !== loginAttempt || error.name === 'AbortError') return;
         if (error.status === 401) showLogin('Your session ended. Please sign in.');
-        else if (error.status !== 403) showError(error.message ||
-            'Intruvia could not load administration access. Check the connection and try again.', 'Administration access unavailable');
+        else {
+            adminAccessResolved = true;
+            showUnauthorizedAdminFallback();
+            if (error.status !== 403) showError(error.message ||
+                'Intruvia could not load administration access. Check the connection and try again.', 'Administration access unavailable');
+        }
     });
 }
 
@@ -147,7 +265,7 @@ async function signOut() {
 
 async function start() {
     try {
-        showViewer(await api.getSession(controller.signal));
+        showViewer(await api.getSession(controller.signal), true);
     } catch (error) {
         if (error.name !== 'AbortError') {
             const message = error.status === 401 ? 'Sign in with your viewer account.' :
@@ -205,7 +323,7 @@ function showIpSearch(ip) {
     dashboardRoot.hidden = true;
     ipSearchRoot.hidden = false;
     activateNavigation(ipSearchNavigation);
-    if (typeof ip === 'string' && ip) void ipSearchPage.search(ip);
+    void ipSearchPage.search(typeof ip === 'string' ? ip : '');
 }
 
 function showMachineSearch(machine) {
@@ -218,18 +336,22 @@ function showMachineSearch(machine) {
     ipSearchRoot.hidden = true;
     machineSearchRoot.hidden = false;
     activateNavigation(machineSearchNavigation);
-    if (typeof machine === 'string' && machine) void machineSearchPage.search(machine);
+    void machineSearchPage.search(typeof machine === 'string' ? machine : '');
 }
 
 form.addEventListener('submit', signIn);
 logoutButton.addEventListener('click', signOut);
-manageButton.addEventListener('click', showAdministration);
-document.querySelector('#back-to-events').addEventListener('click', showEvents);
-brandHome.addEventListener('click', showEvents);
-mapNavigation.addEventListener('click', showEvents);
-dashboardNavigation.addEventListener('click', showDashboard);
-ipSearchNavigation.addEventListener('click', () => showIpSearch());
-machineSearchNavigation.addEventListener('click', () => showMachineSearch());
+manageButton.addEventListener('click', () => navigateTo('admin'));
+document.querySelector('#back-to-events').addEventListener('click', () => navigateTo('map'));
+brandHome.addEventListener('click', (event) => {
+    event.preventDefault();
+    navigateTo('map');
+});
+mapNavigation.addEventListener('click', () => navigateTo('map'));
+dashboardNavigation.addEventListener('click', () => navigateTo('dashboard'));
+ipSearchNavigation.addEventListener('click', () => navigateTo('ip-search'));
+machineSearchNavigation.addEventListener('click', () => navigateTo('machine-search'));
+window.addEventListener('popstate', restoreNavigation);
 window.addEventListener('pagehide', () => {
     controller.abort();
     accountMenu.destroy();

@@ -6,10 +6,12 @@ import {formatNumber, formatTime, hasCoordinates, locationText, unmappedReason} 
 const PAGE_SIZE = 100;
 
 export default class IpSearchPage {
-    constructor(root, onSessionEnded, {machineSearch = false} = {}) {
+    constructor(root, onSessionEnded, {machineSearch = false, onSearchSubmitted = () => {
+    }} = {}) {
         this.root = root;
         this.onSessionEnded = onSessionEnded;
         this.machineSearch = machineSearch;
+        this.onSearchSubmitted = onSearchSubmitted;
         const prefix = machineSearch ? '#machine-search' : '#ip-search';
         this.form = root.querySelector(`${prefix}-form`);
         this.input = root.querySelector(`${prefix}-${machineSearch ? 'instance-id' : 'address'}`);
@@ -30,7 +32,9 @@ export default class IpSearchPage {
         this.destroyed = false;
         this.submit = (event) => {
             event.preventDefault();
-            void this.search(this.input.value);
+            const searchTerm = String(this.input.value ?? '').trim();
+            this.onSearchSubmitted(searchTerm);
+            void this.search(searchTerm);
         };
         this.more = () => this.loadMore();
         this.form.addEventListener('submit', this.submit);

@@ -55,11 +55,12 @@ const SEARCH_FIELDS = [
 ];
 
 function createPage(onSessionEnded = () => {
+}, onSearchSubmitted = () => {
 }) {
     const elements = new Map(SEARCH_FIELDS.map((selector) => [selector,
         new FakeElement(selector.includes('results-body') ? 'tbody' : selector.includes('results') ? 'table' : 'div')]));
     const root = {hidden: false, querySelector: (selector) => elements.get(selector)};
-    return {page: new MachineSearchPage(root, onSessionEnded), elements, root};
+    return {page: new MachineSearchPage(root, onSessionEnded, onSearchSubmitted), elements, root};
 }
 
 function event(id, instanceId = 'edge.alpha_2-') {
@@ -109,6 +110,27 @@ function textOf(element) {
 function responseFor(payload, status = 200) {
     return async () => jsonResponse(payload, status);
 }
+
+test('machine-search form reports normalized and empty submissions for browser history', () => {
+    const submitted = [];
+    const searched = [];
+    const {page, elements} = createPage(() => {
+    }, (term) => submitted.push(term));
+    page.search = (term) => searched.push(term);
+    const form = elements.get('#machine-search-form');
+    const input = elements.get('#machine-search-instance-id');
+
+    input.value = '  edge-one  ';
+    form.listeners.get('submit')({preventDefault() {
+    }});
+    input.value = '';
+    form.listeners.get('submit')({preventDefault() {
+    }});
+
+    assert.deepEqual(submitted, ['edge-one', '']);
+    assert.deepEqual(searched, ['edge-one', '']);
+    page.destroy();
+});
 
 test('searches and pages exact machine events in a text-safe table', async () => {
     const requests = [];

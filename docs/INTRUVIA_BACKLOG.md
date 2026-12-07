@@ -1250,3 +1250,23 @@ and not-an-active-ban caveats. Record documentation review, checks run, and unru
 
 **Completion evidence:** UI and documentation review and `git diff --check` results are recorded in the status ledger;
 automated tests may be skipped for this text-only change.
+
+## 064 — Restore browser navigation between Intruvia views
+
+**Dependencies:** 039, 044, 048
+
+**Scope:** Record authenticated view transitions in the browser's same-URL history state and restore them on Back and
+Forward, including IP and machine search terms. Keep search terms out of URLs and retain existing session and admin
+authorization boundaries.
+
+**Acceptance criteria:** Map, Dashboard, IP search, machine search and authorized administration transitions can be
+traversed with browser Back and Forward. Search submissions, including empty searches and distinct terms, create
+restorable entries; duplicate states do not create redundant entries. Restoring a protected or search view must wait for
+the active session and required admin privilege checks, denied admin state falls back safely, and logout/session expiry
+must never reveal a previous authenticated view. Initial state and browser navigation do not rewrite the application
+URL or expose search terms or one-time secrets in URLs/history state. Focused Node coverage exercises view/search
+restoration, duplicate/empty states, initial state, login/logout and admin authorization; full web tests, syntax checks,
+and whitespace results are recorded in the status ledger, with Chromium smoke results or limitations noted.
+
+**Completion evidence:** Browser-history regression tests, full web Node suite, JavaScript syntax checks, documentation
+review and whitespace results are recorded in the status ledger, including any unavailable browser verification.

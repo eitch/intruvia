@@ -230,13 +230,13 @@ test('snapshot and live machine actions search original instance IDs and leave m
 
 test('viewer and app wire event IP actions to navigation and an immediate retained search', () => {
     assert.match(viewerPage, /new EventList\(root\.querySelector\('#events'\), \(event\) => this\.map\?\.show\(event\), this\.searchIp, this\.searchMachine\)/);
-    assert.match(app, /new ViewerPage\(viewerRoot, status, [\s\S]*?showIpSearch, showMachineSearch\)/);
-    assert.match(app, /new DashboardPage\(dashboardRoot, [\s\S]*?showIpSearch, showMachineSearch\)/);
+    assert.match(app, /new ViewerPage\(viewerRoot, status, [\s\S]*?\(ip\) => navigateTo\('ip-search', ip\), \(machine\) => navigateTo\('machine-search', machine\)\)/);
+    assert.match(app, /new DashboardPage\(dashboardRoot, [\s\S]*?\(ip\) => navigateTo\('ip-search', ip\), \(machine\) => navigateTo\('machine-search', machine\)\)/);
     assert.match(app, /function showIpSearch\(ip\)/);
-    assert.match(app, /ipSearchRoot\.hidden = false;[\s\S]*?void ipSearchPage\.search\(ip\)/);
-    assert.match(app, /ipSearchNavigation\.addEventListener\('click', \(\) => showIpSearch\(\)\)/);
+    assert.match(app, /ipSearchRoot\.hidden = false;[\s\S]*?void ipSearchPage\.search\(typeof ip === 'string' \? ip : ''\)/);
+    assert.match(app, /ipSearchNavigation\.addEventListener\('click', \(\) => navigateTo\('ip-search'\)\)/);
     assert.match(app, /function showMachineSearch\(machine\)/);
-    assert.match(app, /machineSearchRoot\.hidden = false;[\s\S]*?void machineSearchPage\.search\(machine\)/);
+    assert.match(app, /machineSearchRoot\.hidden = false;[\s\S]*?void machineSearchPage\.search\(typeof machine === 'string' \? machine : ''\)/);
     assert.match(app, /viewerRoot\.hidden = false;/);
     assert.doesNotMatch(viewerPage, /this\.root\.hidden = false;/);
     assert.match(css, /#events \.event-ip-link:focus-visible \{ outline:/);
