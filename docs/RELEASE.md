@@ -19,6 +19,19 @@ Before starting a release, the release owner must review the proposed release co
 notes, product behavior and deployment requirements, and resolve any release blockers. The script's Maven packaging or
 verification does not grant approval to release or replace environment-specific checks.
 
+Before approving or starting a release, run these checks. All must pass before image tagging or publication:
+
+```bash
+for script in scripts/build-deployment-tarball.sh scripts/test-deployment-tarball.sh \
+	scripts/release.sh scripts/test-unified-release.sh; do bash -n "$script"; done
+bash scripts/test-deployment-tarball.sh
+bash scripts/test-unified-release.sh
+```
+
+The bundle builder pins the exact bytes of each packaged runtime template, including comments. If it rejects a template,
+review the complete diff, confirm the role grants and configuration contain no unintended permissions or secrets, and
+update only that template's baseline after review; never automatically accept a newly computed hash.
+
 Use a release checkout on the intended branch with its configured upstream. The working tree must be clean, and the
 local
 branch must exactly match the remote branch.
@@ -170,6 +183,11 @@ older release is published, so serialize releases and inspect the registry befor
 Git, the container registry and GitHub cannot participate in one transaction. The workflow stops at its first failed
 operation, reports completed steps and leaves local state for inspection; it does not roll back, retry, force-push or
 overwrite a version. Do not restart the command blindly after a failure.
+
+Before any retry after a partial failure, inspect all five POM versions, local and remote branch/tag refs, local Docker
+image tags and registry tags (including mutable aliases), and the GitHub release, tag and asset names. Match each existing
+artifact to the intended source commit and release version. If a full-version image tag or GitHub release/asset already
+exists, do not overwrite or republish it; manually complete only verified missing steps without force-pushing.
 
 | Failure point                                 | Before another attempt                                                                                                                                                                                                                                     |
 |-----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|

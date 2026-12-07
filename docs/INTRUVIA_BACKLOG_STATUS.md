@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **67 / 67**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **68 / 68**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -102,8 +102,42 @@ summary counts, current/next task and update date whenever status changes.
 | 065  | Add IP actions to machine-search results                                    | 040, 048, 064      | DONE   | Valid IPv4/IPv6 source IPs in Fail2ban and CrowdSec rows navigate to retained IP search and expose fixed CrowdSec CTI/Shodan links; malformed/missing values remain text-only. Paging, safe target/rel, no-background-provider-request behavior and Back/Forward are covered. Focused web tests 15/15, full suite 92/92, JavaScript syntax checks and `git diff --check` pass. See execution log. |
 | 066  | Show search results newest first                                             | 043, 048, 049      | DONE   | IP and machine search pages use occurrence-descending bounded cursors with sequence-descending ties, fixed head/floor, filter binding and retention expiry. PostgreSQL `EventReadIT` 9/9, full web Node suite 92/92, syntax and whitespace checks pass. Full Maven verification has one unrelated `RuntimeOperationsIT` sensitive-log assertion failure, reproduced in isolation; see execution log. |
 | 067  | Redact database URLs in operational logs                                     | 055, 056           | DONE   | Shipped console/file formatters redact JDBC URLs in messages and exception traces without weakening sensitive-log assertions. Focused logging tests 4/4, isolated `RuntimeOperationsIT` 5/5, full PostgreSQL verification 66/66, documentation and whitespace checks passed; see execution log. |
+| 068  | Restore reviewed administrator bundle packaging                              | 024, 051           | DONE   | Reviewed feed-only template baseline, package-role assertion, release gate and recovery procedure; tarball and unified release regressions, shell syntax and whitespace checks pass. No POMs or release artifacts changed. See execution log. |
 
 ## Execution log
+
+### 2026-12-07 — task 068 completed
+
+- Junie: task 068 IN_PROGRESS → DONE after the acceptance criteria passed. Dependencies 024 and 051 remain DONE. Counts:
+  DONE 68 / 68, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- The stale baseline was the cause of the failed bundle build. Reviewed commit `ffcd7eea905dcf8367bbf14fce95cabb3a94764d`
+  adds only the three-line `FirewallFeed` role granting `firewall-feed:read`; the pre-change SHA-256 matched the old
+  baseline. Updated only that exact-byte baseline to `aff0c6d825834d5c523c46eeb9b8bc92305728eb76e68680fa9144e393d74c57`
+  and added a regression assertion that the packaged role contains only that privilege.
+- `bash scripts/test-deployment-tarball.sh` failed before the fix with the expected
+  `Unreviewed runtime template: PrivilegeRoles.xml.example`; after the fix it passed, including archive allowlisting,
+  checksum, exact-copy, template-mutation rejection, existing-artifact refusal and secret-canary checks.
+- `bash scripts/test-unified-release.sh` passed. The Bash syntax loop for `build-deployment-tarball.sh`,
+  `test-deployment-tarball.sh`, `release.sh` and `test-unified-release.sh` passed. `git diff --check` passed.
+- SDKMAN-selected `java -version`: OpenJDK 25.0.5.1; `mvn -version`: Maven 3.10.2 using that JDK. Maven compilation
+  and tests were not run because this task changes release scripts and documentation only.
+- Recovery inspection: branch `develop` at `0db8b43`, synchronized with `origin/develop` before these edits; no local or
+  remote `v0.2.0` Git tag and GitHub reports no `v0.2.0` release. The five POMs were all `0.1.1-SNAPSHOT`, unchanged.
+  Local Docker tags `0.2.0`, `0.2`, `0`, and `latest` point to image ID
+  `sha256:a5d8d624a0f835ee06dfb1bcc13bf5f7f340adf41d83ce69d32ccb65da71351f`; registry manifests for `0.2.0` and `0.2`
+  are absent, while `0` and `latest` are present. No release retry or publication was attempted and no image/ref was
+  changed.
+- An initial final-check shell invocation used `set -u`, which stopped in SDKMAN initialization on an unset
+  `ZSH_VERSION` before running checks; rerunning without nounset completed successfully.
+
+### 2026-12-07 — task 068 started
+
+- Junie: task 068 moved to IN_PROGRESS after confirming dependencies 024 and 051 are DONE. Counts: DONE 67 / 68,
+  TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 068, no next task while active.
+- The release failure is the expected fail-closed rejection of `PrivilegeRoles.xml.example`: commit
+  `ffcd7eea905dcf8367bbf14fce95cabb3a94764d` adds only the `FirewallFeed` role granting `firewall-feed:read`; the
+  previous template hash matches the existing baseline and the current exact-byte hash is
+  `aff0c6d825834d5c523c46eeb9b8bc92305728eb76e68680fa9144e393d74c57`. Implementation and checks are pending.
 
 ### 2026-12-07 — task 067 completed
 

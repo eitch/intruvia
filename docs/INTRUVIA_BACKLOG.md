@@ -1,6 +1,6 @@
 # Intruvia — numbered implementation backlog
 
-Version: 1.9 · Date: 2026-12-07
+Version: 2.0 · Date: 2026-12-07
 
 Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution
 ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
@@ -1325,3 +1325,22 @@ unrun checks in the status ledger.
 
 **Completion evidence:** Focused operational-logging tests, isolated and full PostgreSQL-backed verification, Java/Maven
 versions, documentation review and whitespace checks are recorded in the status ledger.
+
+## 068 — Restore reviewed administrator bundle packaging
+
+**Dependencies:** 024, 051
+
+**Scope:** Refresh the exact-byte baseline for the reviewed `PrivilegeRoles.xml.example` change that adds the narrowly
+scoped `FirewallFeed` role, and keep administrator bundle verification ahead of release publication. Document safe
+baseline review and partial-release recovery without weakening the fail-closed template guard.
+
+**Acceptance criteria:** The baseline update is limited to the reviewed feed-only role and does not auto-accept future
+template edits. The packaged role grants only `firewall-feed:read`; the tarball regression continues to verify archive
+allowlisting, exact copies, checksums, secret canaries, and rejection of modified templates. Release guidance requires
+the bundle regression before release and explains reviewing all changed template bytes before updating a hash. Failure
+recovery directs operators to inspect all five POMs, local/remote Git refs, local/registry image tags and GitHub release
+assets before a retry, and forbids overwriting a published version. Record exact checks and any unrun checks in the
+status ledger.
+
+**Completion evidence:** Targeted tarball regression, unified release regression, shell syntax and whitespace checks,
+safe-release-state inspection, and toolchain versions are recorded in the status ledger.

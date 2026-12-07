@@ -159,7 +159,7 @@ for file in StrolchConfiguration.xml PrivilegeConfig.xml.example PrivilegeRoles.
 	case $file in
 		StrolchConfiguration.xml) baseline=392212b1229866f11e91dc9e637b045382c1aee59da21b6a217e0a840b66e020 ;;
 		PrivilegeConfig.xml.example) baseline=72cfa0dd65530171272f17bfbfc3c438d06078ad1281e54615b5cb945fadf9c2 ;;
-		PrivilegeRoles.xml.example) baseline=2cb6a8764ed0c3411ffa775db7d381ee1351c153b3da13154777c370ac6fbeb2 ;;
+		PrivilegeRoles.xml.example) baseline=aff0c6d825834d5c523c46eeb9b8bc92305728eb76e68680fa9144e393d74c57 ;;
 		PrivilegeUsers.xml.example) baseline=3b76ded939ac3a624f0b9fef65c9f66d031c597e23a4455923e017bf51bc20f5 ;;
 		ingestion.properties.example) baseline=567c91635a6dee400719e5e1a1c4c558e8375ec87f9f83774661c96987a5c958 ;;
 		*) printf 'Missing reviewed runtime template baseline: %s\n' "$file" >&2; exit 1 ;;

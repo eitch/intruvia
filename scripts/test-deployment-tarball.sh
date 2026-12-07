@@ -107,6 +107,24 @@ for file in StrolchConfiguration.xml PrivilegeConfig.xml.example PrivilegeRoles.
 		ingestion.properties.example; do
 	compare_file "intruvia-app/src/main/runtime/config/$file" "runtime-templates/config/$file"
 done
+awk '
+	$0 == "\t<Role name=\"FirewallFeed\">" {
+		if (seen_role++) exit 1
+		in_role = 1
+		next
+	}
+	in_role && $0 == "\t</Role>" {
+		in_role = 0
+		next
+	}
+	in_role {
+		if ($0 != "\t\t<Privilege name=\"firewall-feed:read\" policy=\"DefaultPrivilege\"><Allow>firewall-feed:read</Allow></Privilege>") exit 1
+		privilege_count++
+	}
+	END {
+		if (seen_role != 1 || in_role || privilege_count != 1) exit 1
+	}
+' "$bundle/runtime-templates/config/PrivilegeRoles.xml.example" || fail 'FirewallFeed role is not limited to firewall-feed:read'
 for file in README.md install.py intruvia.py intruvia_notify.py jail.local.example; do
 	compare_file "integrations/fail2ban/$file" "integrations/fail2ban/$file"
 done
