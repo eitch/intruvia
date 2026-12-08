@@ -325,6 +325,7 @@ function showIpSearch(ip) {
     viewerRoot.hidden = true;
     dashboardRoot.hidden = true;
     ipSearchRoot.hidden = false;
+    machineSearchRoot.hidden = true;
     activateNavigation(ipSearchNavigation);
     void ipSearchPage.search(typeof ip === 'string' ? ip : '');
 }

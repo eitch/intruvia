@@ -53,4 +53,6 @@ public final class ModelConstants {
 	public static final String PARAM_COMMENT = "comment";
 	public static final String PARAM_REMOVED = "removed";
 	public static final String PARAM_ALLOWLISTED = "allowlisted";
+	public static final String PARAM_ALLOWLISTED_AT = "allowlistedAt";
+	public static final String PARAM_ALLOWLISTED_BY = "allowlistedBy";
 }

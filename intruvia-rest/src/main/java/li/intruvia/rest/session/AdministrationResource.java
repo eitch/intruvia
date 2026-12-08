@@ -13,6 +13,7 @@ import li.intruvia.core.model.IpManagementState;
 import li.intruvia.core.persistence.EventStreamLock;
 import li.intruvia.core.persistence.EventStreamNotifications;
 import li.intruvia.core.persistence.IpManagementRepository;
+import li.intruvia.core.read.EventReadSearch;
 import li.intruvia.core.read.FirewallIpFeedService;
 import li.intruvia.rest.auth.MachineAuthenticationFilter;
 import li.intruvia.rest.ingest.IngestHttp;
@@ -100,6 +101,24 @@ public final class AdministrationResource {
 		return IngestHttp.json(200, state);
 	}
 
+	@GET
+	@Path("ip-state/allowlisted")
+	public Response allowlistedIpStates(@Context SecurityContext security) {
+		Certificate certificate = administrator(security);
+		StrolchAgent agent = requireAgent();
+		List<IpManagementState> states;
+		try (var tx = agent.openTx(certificate, "ReadAllowlistedIpStates", true).rollbackOnFailure()) {
+			EventStreamLock.acquire(tx);
+			states = new IpManagementRepository().allowlistedStates(tx, EventReadSearch.READ_PRIVILEGE,
+					EventReadSearch.READ_PRIVILEGE);
+		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
+				 ElementLockingException e) {
+			logUnexpectedFailure("read allowlisted IP states", e);
+			throw ViewerHttp.failure(503);
+		}
+		return IngestHttp.json(200, Map.of("items", states));
+	}
+
 	@PUT
 	@Path("ip-state")
 	public Response updateIpState(@Context HttpHeaders headers, @Context SecurityContext security,
@@ -121,7 +140,8 @@ public final class AdministrationResource {
 		IpManagementState state;
 		try (var tx = agent.openTx(certificate, "UpdateIpManagementState", false).rollbackOnFailure()) {
 			EventStreamLock.acquire(tx);
-			state = new IpManagementRepository().update(tx, ip, comment, removed, allowlisted);
+			state = new IpManagementRepository().update(tx, ip, comment, removed, allowlisted,
+					certificate.getUsername());
 			tx.commitOnClose();
 		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
 				 ElementLockingException e) {

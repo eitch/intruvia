@@ -46,8 +46,9 @@ matching retained observations; the recent list shows the latest 100 events by s
 days and 100,000 records, whichever comes first.
 
 Administration provides searchable tables and focused dialogs for viewer accounts, reporting machines, tokens, firewall
-feeds, and alert settings. It distinguishes people who can view Intruvia from servers that report events; tables adapt
-into cards on small screens.
+feeds, the current allowlist, and alert settings. The allowlist view shows each active address's current comment and
+when and by whom that allowlist entry was created; older entries without attribution show it as unknown. It distinguishes
+people who can view Intruvia from servers that report events; tables adapt into cards on small screens.
 
 The authenticated Dashboard summarizes retained events by source, IP, country, city, jail, scenario, server, GeoIP
 outcome, and hour. Use the header navigation to switch between the Dashboard and map.
@@ -65,7 +66,8 @@ machine ID in an event row, Dashboard server ranking, or machine administration 
 
 Machine results show source IP, per-event location, event details, server identity, and occurred time, also newest first
 by occurrence time with sequence breaking timestamp ties. Both search tables omit received time; start a new search if
-retention removes events while paging.
+retention removes events while paging. Only one search table is shown at a time; switching between IP and machine search
+replaces the visible search view.
 
 IP search accepts literal addresses only, not hostnames, CIDR ranges, or general text queries. Machine search matches
 the reporting instance ID, not an account username.

@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **70 / 70**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **71 / 71**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -105,8 +105,37 @@ summary counts, current/next task and update date whenever status changes.
 | 068  | Restore reviewed administrator bundle packaging                              | 024, 051           | DONE   | Reviewed feed-only template baseline, package-role assertion, release gate and recovery procedure; tarball and unified release regressions, shell syntax and whitespace checks pass. No POMs or release artifacts changed. See execution log. |
 | 069  | Update Jetty for reported security advisories                               | —                  | DONE   | Root and runtime-baseline manifests now pin Jetty 12.0.42; both complete runtime trees resolve all Jetty modules at 12.0.42. PostgreSQL reactor verification passed 66/66. The probe's API/classpath test passed; REST/WebSocket/lifecycle setup is blocked by its pre-existing non-empty fixed destination and is recorded in the execution log. `git diff --check` passed. |
 | 070  | Manage removed and allowlisted IP addresses                                   | 054, 057, 059, 064, 066 | DONE   | Persistent canonical-IP state, required comments, independent reversible map removal/feed allowlisting, administrator API/UI, resync, retention/search preservation, and docs are verified. Full PostgreSQL reactor 69/69 and full web suite 93/93 pass; exact history and toolchain evidence follows. |
+| 071  | Review allowlisted IPs and keep search views exclusive                        | 070                | DONE   | Active allowlist entries show the current comment and transition time/administrator; legacy records remain unknown, and IP/machine search views are exclusive. PostgreSQL `IpManagementIT` 1/1, full web suite 96/96, JavaScript syntax, and whitespace checks pass; exact evidence follows. |
 
 ## Execution log
+
+### 2026-12-08 — task 071 started
+
+- Junie: task 071 moved to IN_PROGRESS after confirming task 070 is DONE. Counts: DONE 70 / 71, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 071, no next task while active.
+- Scope: expose currently allowlisted IPs with their current comment and allowlist-transition time/administrator, while
+  keeping IP and machine search tables mutually exclusive. Missing attribution on legacy records must remain unknown.
+- Implementation and verification are pending.
+
+### 2026-12-08 — task 071 completed
+
+- Junie: task 071 IN_PROGRESS → DONE after confirming dependency 070 and passing all feasible acceptance checks. Counts:
+  DONE 71 / 71, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- Added persistent UTC allowlist-transition time and authenticated administrator username to IP state. Comment/removal
+  edits preserve attribution while allowlisting remains enabled; disabling clears it and re-allowlisting records a new
+  transition. Legacy records without audit parameters remain readable with unknown attribution. The administrator-only
+  uncached list endpoint returns current comments and attribution in lexicographic canonical-IP order; the admin tab
+  renders values safely and supports refresh, loading, empty, and error states.
+- IP and machine search navigation now hides the inactive search table; Back/Forward restores the selected search.
+  README, specification, numbered backlog, and this ledger document the behavior and compatibility contract.
+- Initial expanded PostgreSQL test run failed only because the test expected IPv4 before IPv6; the endpoint's lexical
+  canonical-string ordering was confirmed and the expectation corrected. Final
+  `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=IpManagementIT` passed: all five Maven modules built and
+  `IpManagementIT` passed 1/1 against PostgreSQL 18.7. Coverage includes access control, sorting, comment edits,
+  legacy missing audit parameters, clear/re-add, and attribution persistence after application restart.
+- Full web suite `node --test intruvia-web/src/test/*.test.mjs` passed 96/96. `node --check` passed for `AdminPage.js`,
+  `AllowlistedIps.js`, `app.js`, and `viewer.js`. Toolchain: OpenJDK 25.0.5.1, Maven 3.10.2, and Node v26.14.0.
+- `git diff --check` and `git diff --cached --check` passed. Browser E2E was not run.
 
 ### 2026-12-08 — task 070 started
 

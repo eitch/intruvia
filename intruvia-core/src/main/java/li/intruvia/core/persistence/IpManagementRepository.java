@@ -4,12 +4,17 @@ package li.intruvia.core.persistence;
 import li.intruvia.core.ingest.IpLiteral;
 import li.intruvia.core.model.IpManagementState;
 import li.strolch.model.Resource;
+import li.strolch.model.parameter.StringParameter;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.search.ResourceSearch;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static li.intruvia.core.model.ModelConstants.*;
@@ -23,7 +28,7 @@ public final class IpManagementRepository {
 	public IpManagementState state(StrolchTransaction tx, String ip) {
 		String canonicalIp = IpLiteral.normalize(ip);
 		Resource resource = tx.getResourceBy(TYPE_IP_MANAGEMENT_STATE, resourceId(canonicalIp));
-		return resource == null ? new IpManagementState(canonicalIp, "", false, false) : toState(resource);
+		return resource == null ? new IpManagementState(canonicalIp, "", false, false, null, null) : toState(resource);
 	}
 
 	public Set<String> removedIps(StrolchTransaction tx, String privilege) {
@@ -38,8 +43,23 @@ public final class IpManagementRepository {
 		return ipsWithFlag(tx, PARAM_ALLOWLISTED, privilege, privilege);
 	}
 
+	public List<IpManagementState> allowlistedStates(StrolchTransaction tx, String privilegeName,
+			Object privilegeValue) {
+		var result = new ArrayList<IpManagementState>();
+		new IpManagementSearch(privilegeName, privilegeValue).types(TYPE_IP_MANAGEMENT_STATE)
+				.where(resource -> resource.is(BAG_PARAMETERS, PARAM_ALLOWLISTED))
+				.search(tx)
+				.forEach(resource -> result.add(toState(resource)));
+		return result.stream().sorted(Comparator.comparing(IpManagementState::ip)).toList();
+	}
+
 	public IpManagementState update(StrolchTransaction tx, String ip, String comment, boolean removed,
 			boolean allowlisted) {
+		return update(tx, ip, comment, removed, allowlisted, null);
+	}
+
+	public IpManagementState update(StrolchTransaction tx, String ip, String comment, boolean removed,
+			boolean allowlisted, String administrator) {
 		String canonicalIp = IpLiteral.normalize(ip);
 		String checkedComment = validateComment(comment);
 		String id = resourceId(canonicalIp);
@@ -52,15 +72,27 @@ public final class IpManagementRepository {
 		} else {
 			resource = tx.readLock(resource);
 		}
+		IpManagementState previous = create ? null : toState(resource);
+		String allowlistedAt = previous == null ? null : previous.allowlistedAt();
+		String allowlistedBy = previous == null ? null : previous.allowlistedBy();
+		if (!allowlisted) {
+			allowlistedAt = null;
+			allowlistedBy = null;
+		} else if (previous == null || !previous.allowlisted()) {
+			allowlistedAt = Instant.now().toString();
+			allowlistedBy = administrator;
+		}
 		resource.setString(BAG_PARAMETERS, PARAM_IP, canonicalIp);
 		resource.setString(BAG_PARAMETERS, PARAM_COMMENT, checkedComment);
 		resource.setBoolean(BAG_PARAMETERS, PARAM_REMOVED, removed);
 		resource.setBoolean(BAG_PARAMETERS, PARAM_ALLOWLISTED, allowlisted);
+		setString(resource, PARAM_ALLOWLISTED_AT, allowlistedAt);
+		setString(resource, PARAM_ALLOWLISTED_BY, allowlistedBy);
 		if (create)
 			tx.add(resource);
 		else
 			tx.update(resource);
-		return new IpManagementState(canonicalIp, checkedComment, removed, allowlisted);
+		return new IpManagementState(canonicalIp, checkedComment, removed, allowlisted, allowlistedAt, allowlistedBy);
 	}
 
 	public static String validateComment(String comment) {
@@ -87,7 +119,25 @@ public final class IpManagementRepository {
 	private static IpManagementState toState(Resource resource) {
 		return new IpManagementState(resource.getString(BAG_PARAMETERS, PARAM_IP),
 				resource.getString(BAG_PARAMETERS, PARAM_COMMENT), resource.is(BAG_PARAMETERS, PARAM_REMOVED),
-				resource.is(BAG_PARAMETERS, PARAM_ALLOWLISTED));
+				resource.is(BAG_PARAMETERS, PARAM_ALLOWLISTED), optionalString(resource, PARAM_ALLOWLISTED_AT),
+				optionalString(resource, PARAM_ALLOWLISTED_BY));
+	}
+
+	private static String optionalString(Resource resource, String parameter) {
+		if (!resource.hasParameter(BAG_PARAMETERS, parameter))
+			return null;
+		String value = resource.getString(BAG_PARAMETERS, parameter);
+		return value.isEmpty() ? null : value;
+	}
+
+	private static void setString(Resource resource, String parameter, String value) {
+		String normalized = value == null ? "" : value;
+		if (resource.hasParameter(BAG_PARAMETERS, parameter)) {
+			resource.setString(BAG_PARAMETERS, parameter, normalized);
+			return;
+		}
+		resource.getParameterBag(BAG_PARAMETERS, true)
+				.addParameter(new StringParameter(parameter, parameter, normalized));
 	}
 
 	private static String resourceId(String ip) {

@@ -266,6 +266,19 @@ test('machine-result IP navigation restores machine search and IP search with Ba
     assert.deepEqual(instances.ipSearch[0].searches.slice(-1), ['2001:db8::8']);
 });
 
+test('IP and machine search tables are mutually exclusive', async () => {
+    const {elements} = createApp();
+    await settle();
+
+    elements.get('#nav-machine-search').click();
+    assert.equal(elements.get('#machine-search').hidden, false);
+    assert.equal(elements.get('#ip-search').hidden, true);
+
+    elements.get('#nav-ip-search').click();
+    assert.equal(elements.get('#ip-search').hidden, false);
+    assert.equal(elements.get('#machine-search').hidden, true);
+});
+
 test('duplicate view and empty-search states do not add redundant history entries', async () => {
     const {elements, history, instances} = createApp();
     await settle();

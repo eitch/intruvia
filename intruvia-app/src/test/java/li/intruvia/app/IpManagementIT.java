@@ -10,6 +10,7 @@ import li.intruvia.core.persistence.EventRepository;
 import li.intruvia.core.persistence.EventStreamLock;
 import li.intruvia.core.persistence.IpManagementRepository;
 import li.intruvia.core.read.EventReadSearch;
+import li.strolch.model.Resource;
 import org.junit.Test;
 
 import java.net.URLEncoder;
@@ -17,12 +18,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.Assert.*;
+import static li.intruvia.core.model.ModelConstants.*;
 
 public class IpManagementIT {
 	private static final String ORIGIN = "https://intruvia.example.org";
@@ -31,6 +34,7 @@ public class IpManagementIT {
 	public void administratorIpStateIsCanonicalPersistentAndFilteredOnlyFromMapReads() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient()) {
 			ViewerSessionIT.addAdministrator(database);
+			String reallowedAt;
 			try (var app = new IntruviaApplication(database.runtime, 0)) {
 				app.start();
 				seed(app);
@@ -47,6 +51,8 @@ public class IpManagementIT {
 				}
 
 				assertEquals(403, state(client, app, viewerCookie, "203.0.113.1").statusCode());
+				assertEquals(403, ViewerSessionIT.adminSend(client, app, "GET", "/admin/ip-state/allowlisted", "",
+						Map.of("Cookie", viewerCookie)).statusCode());
 				assertEquals(403, update(client, app, "203.0.113.1", "not allowed", true, false,
 						ViewerSessionIT.headers("Cookie", viewerCookie)).statusCode());
 				var missingCsrf = new HashMap<>(adminHeaders);
@@ -66,7 +72,8 @@ public class IpManagementIT {
 
 				JsonObject ipv4 = JsonParser.parseString(update(client, app, "203.0.113.1", "Known scanner noise", true,
 						false, adminHeaders).body()).getAsJsonObject();
-				assertEquals(Set.of("ip", "comment", "removed", "allowlisted"), ipv4.keySet());
+				assertEquals(Set.of("ip", "comment", "removed", "allowlisted", "allowlistedAt", "allowlistedBy"),
+						ipv4.keySet());
 				assertEquals("203.0.113.1", ipv4.get("ip").getAsString());
 				assertTrue(ipv4.get("removed").getAsBoolean());
 				app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
@@ -85,6 +92,50 @@ public class IpManagementIT {
 				assertEquals("2001:db8::1", ipv6.get("ip").getAsString());
 				assertFalse(ipv6.get("removed").getAsBoolean());
 				assertTrue(ipv6.get("allowlisted").getAsBoolean());
+				String firstAllowlistedAt = ipv6.get("allowlistedAt").getAsString();
+				assertEquals("admin", ipv6.get("allowlistedBy").getAsString());
+				java.time.Instant.parse(firstAllowlistedAt);
+				update(client, app, "203.0.113.1", "Known scanner noise", true, true, adminHeaders);
+				JsonObject allowlist = get(client, app, adminCookie, "/admin/ip-state/allowlisted", 200);
+				assertEquals(2, allowlist.getAsJsonArray("items").size());
+				assertEquals("2001:db8::1", allowlist.getAsJsonArray("items").get(0).getAsJsonObject()
+						.get("ip").getAsString());
+				assertEquals("203.0.113.1", allowlist.getAsJsonArray("items").get(1).getAsJsonObject()
+						.get("ip").getAsString());
+				JsonObject listed = allowlist.getAsJsonArray("items").get(0).getAsJsonObject();
+				assertEquals("2001:db8::1", listed.get("ip").getAsString());
+				assertEquals("Threat feed exception", listed.get("comment").getAsString());
+				assertEquals(firstAllowlistedAt, listed.get("allowlistedAt").getAsString());
+				assertEquals("admin", listed.get("allowlistedBy").getAsString());
+				JsonObject edited = JsonParser.parseString(update(client, app, "2001:db8::1", "Still approved", false,
+						true, adminHeaders).body()).getAsJsonObject();
+				assertEquals("Still approved", edited.get("comment").getAsString());
+				assertEquals(firstAllowlistedAt, edited.get("allowlistedAt").getAsString());
+				assertEquals("admin", edited.get("allowlistedBy").getAsString());
+				app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
+					try (var tx = app.agent().openTx(ctx.getCertificate(), "RemoveLegacyIpAuditFields", false)
+							.rollbackOnFailure()) {
+						EventStreamLock.acquire(tx);
+						Resource resource = tx.getResourceBy(TYPE_IP_MANAGEMENT_STATE, resourceId("2001:db8::1"));
+						resource = tx.readLock(resource);
+						var parameters = resource.getParameterBag(BAG_PARAMETERS, false);
+						parameters.removeParameter(PARAM_ALLOWLISTED_AT);
+						parameters.removeParameter(PARAM_ALLOWLISTED_BY);
+						tx.update(resource);
+						tx.commitOnClose();
+					}
+				});
+				JsonObject legacy = readState(client, app, adminCookie, "2001:db8::1");
+				assertUnknown(legacy, "allowlistedAt");
+				assertUnknown(legacy, "allowlistedBy");
+				JsonObject legacyListed = get(client, app, adminCookie, "/admin/ip-state/allowlisted", 200)
+						.getAsJsonArray("items").get(0).getAsJsonObject();
+				assertUnknown(legacyListed, "allowlistedAt");
+				assertUnknown(legacyListed, "allowlistedBy");
+				JsonObject legacyEdited = JsonParser.parseString(update(client, app, "2001:db8::1", "Legacy review",
+						false, true, adminHeaders).body()).getAsJsonObject();
+				assertUnknown(legacyEdited, "allowlistedAt");
+				assertUnknown(legacyEdited, "allowlistedBy");
 				assertEquals("192.0.2.1", JsonParser.parseString(update(client, app, "::ffff:192.0.2.1",
 						"Mapped IPv4 form", false, false, adminHeaders).body()).getAsJsonObject().get("ip").getAsString());
 				assertEquals("2001:db8::1", readState(client, app, adminCookie, "2001:db8::1").get("ip")
@@ -115,6 +166,13 @@ public class IpManagementIT {
 				update(client, app, "203.0.113.1", "Restore map visibility", false, false, adminHeaders);
 				update(client, app, "2001:db8::1", "Restore all visibility", false, false, adminHeaders);
 				assertEquals(2, get(client, app, viewerCookie, "/events/snapshot", 200).getAsJsonArray("items").size());
+				assertTrue(get(client, app, adminCookie, "/admin/ip-state/allowlisted", 200)
+						.getAsJsonArray("items").isEmpty());
+				JsonObject reallowed = JsonParser.parseString(update(client, app, "2001:db8::1", "Reapproved", false,
+						true, adminHeaders).body()).getAsJsonObject();
+				reallowedAt = reallowed.get("allowlistedAt").getAsString();
+				assertNotEquals(firstAllowlistedAt, reallowedAt);
+				assertEquals("admin", reallowed.get("allowlistedBy").getAsString());
 			}
 
 			try (var app = new IntruviaApplication(database.runtime, 0)) {
@@ -123,6 +181,10 @@ public class IpManagementIT {
 				JsonObject persisted = readState(client, app, adminCookie, "203.0.113.1");
 				assertEquals("Restore map visibility", persisted.get("comment").getAsString());
 				assertFalse(persisted.get("removed").getAsBoolean());
+				JsonObject persistedAllowlist = readState(client, app, adminCookie, "2001:db8::1");
+				assertTrue(persistedAllowlist.get("allowlisted").getAsBoolean());
+				assertEquals(reallowedAt, persistedAllowlist.get("allowlistedAt").getAsString());
+				assertEquals("admin", persistedAllowlist.get("allowlistedBy").getAsString());
 			}
 		}
 	}
@@ -148,6 +210,14 @@ public class IpManagementIT {
 				new SecurityEvent.Attributes(new SecurityEvent.Fail2ban("sshd", 1)),
 				new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null, null, null,
 						null));
+	}
+
+	private static String resourceId(String ip) {
+		return "ip-" + Base64.getUrlEncoder().withoutPadding().encodeToString(ip.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private static void assertUnknown(JsonObject object, String field) {
+		assertTrue(!object.has(field) || object.get(field).isJsonNull() || object.get(field).getAsString().isBlank());
 	}
 
 	private static String login(HttpClient client, IntruviaApplication app, String username, String password)

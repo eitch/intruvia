@@ -8,6 +8,7 @@ import MachineSetup from './admin/MachineSetup.js';
 import {renderMachineTable} from './admin/MachineTable.js';
 import UserDialog from './admin/UserDialog.js';
 import {renderUserTable} from './admin/UserTable.js';
+import {renderAllowlistedIps} from './admin/AllowlistedIps.js';
 
 export default class AdminPage {
     constructor(root, username, sessionEnded, showError = () => {
@@ -33,6 +34,9 @@ export default class AdminPage {
         this.confirmDialog = new ConfirmDialog(root);
         this.geoIpTab = root.querySelector('#geoip-tab');
         this.firewallFeedsTab = root.querySelector('#firewall-feeds-tab');
+        this.allowlistTab = root.querySelector('#allowlist-tab');
+        this.allowlistStatus = root.querySelector('#allowlist-status');
+        this.allowlistedIps = root.querySelector('#allowlisted-ips');
         this.firewallFeedPanel = root.querySelector('#firewall-feeds-panel');
         this.firewallFeedStatus = root.querySelector('#firewall-feed-status');
         this.firewallFeedForm = root.querySelector('#firewall-feed-form');
@@ -54,7 +58,7 @@ export default class AdminPage {
         this.geoIpLoaded = false;
         this.geoIpLoading = false;
         this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab'), this.firewallFeedsTab,
-            this.alertsTab, this.geoIpTab];
+            this.allowlistTab, this.alertsTab, this.geoIpTab];
         this.userData = [];
         this.machineData = [];
         this.machineSources = new Map();
@@ -66,6 +70,8 @@ export default class AdminPage {
             tab.addEventListener('keydown', (event) => this.tabKeydown(event), {signal: this.controller.signal});
         }
         this.geoIpRefresh.addEventListener('click', () => this.loadGeoIp(), {signal: this.controller.signal});
+        root.querySelector('#refresh-allowlist').addEventListener('click', () => this.loadAllowlistedIps(),
+            {signal: this.controller.signal});
         this.alertingForm.addEventListener('submit', (event) => this.updateAlerting(event),
             {signal: this.controller.signal});
         this.firewallFeedForm.addEventListener('submit', (event) => this.createFirewallFeedToken(event),
@@ -120,7 +126,27 @@ export default class AdminPage {
         }
         if (focus) selected.focus();
         if (selected === this.firewallFeedsTab && !this.firewallFeedsLoaded) this.loadFirewallFeedTokens();
+        if (selected === this.allowlistTab) this.loadAllowlistedIps();
         if (selected === this.geoIpTab && !this.geoIpLoaded) this.loadGeoIp();
+    }
+
+    async loadAllowlistedIps() {
+        this.allowlistStatus.textContent = 'Loading allowlisted IPs…';
+        try {
+            const result = await api.getAllowlistedIpStates(this.controller.signal);
+            if (this.controller.signal.aborted) return;
+            renderAllowlistedIps(this.allowlistedIps, result.items);
+            this.allowlistStatus.textContent = result.items.length === 0 ? 'No IP addresses are currently allowlisted.' :
+                `${result.items.length} IP address${result.items.length === 1 ? ' is' : 'es are'} currently allowlisted.`;
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            if (error.status === 401) this.sessionEnded();
+            else {
+                this.allowlistStatus.textContent = error.status === 403 ? 'Administrator access is required.' :
+                    error.message || 'The allowlist could not be loaded. Refresh to try again.';
+                this.handleError(error);
+            }
+        }
     }
 
     async loadFirewallFeedTokens() {

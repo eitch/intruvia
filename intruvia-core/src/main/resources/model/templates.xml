@@ -66,6 +66,8 @@
             <Parameter Id="comment" Name="comment" Type="String" Value=""/>
             <Parameter Id="removed" Name="removed" Type="Boolean" Value="false"/>
             <Parameter Id="allowlisted" Name="allowlisted" Type="Boolean" Value="false"/>
+            <Parameter Id="allowlistedAt" Name="allowlistedAt" Type="String" Value=""/>
+            <Parameter Id="allowlistedBy" Name="allowlistedBy" Type="String" Value=""/>
         </ParameterBag>
     </Resource>
 </StrolchModel>

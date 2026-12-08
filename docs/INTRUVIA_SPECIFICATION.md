@@ -1,6 +1,6 @@
 # Intruvia — implementation specification
 
-Version: 1.6 · Date: 2026-12-08 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
+Version: 1.7 · Date: 2026-12-08 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
 
 ## 1. Purpose and MVP boundary
 
@@ -376,6 +376,13 @@ returns the address, administrator comment, `removed` flag, and `allowlisted` fl
 those same values as JSON and requires a nonblank comment of at most 500 Unicode code points with no control characters.
 Require an authenticated administrator session, exact Origin validation, and CSRF protection for the mutation.
 
+`GET /api/v1/admin/ip-state/allowlisted` returns `{"items":[...]}` for currently allowlisted addresses in lexicographic
+order of canonical IP strings. Each item includes its current comment and the UTC timestamp and authenticated
+administrator username recorded when its current allowlist entry began. Editing the comment or changing the independent
+removal flag does not change that attribution; disabling and later re-enabling allowlisting records a new transition.
+Existing records without these audit fields remain valid and expose unknown attribution rather than an invented
+timestamp or actor. The authenticated administration UI presents this list separately from IP search.
+
 The two flags are independent and reversible. A removed address is omitted from map snapshots/history and subsequent
 live event delivery, but its retained events remain available in exact-IP and machine searches. Removal does not delete
 events or receipts, change stream sequence allocation/retention cursors, or alter event metrics. Filtered-only stream
@@ -387,6 +394,8 @@ the requested feed window. Allowlisting does not remove observations from the ma
 Neither flag unbans an address from Fail2ban, CrowdSec, or another firewall; feed consumers apply allowlisting only when
 they next refresh their feed. Persist administrator-managed state in the Strolch model and serialize mutations with
 event/feed reads using the stream-state lock; persistence errors fail closed for affected reads and updates.
+The web application shows either the IP-search table or the machine-search table at a time; navigating between them
+replaces the visible search view while browser Back and Forward restore the selected search.
 
 In machine-search results, valid source IP literals are directly searchable through IP search and offer optional fixed
 CrowdSec CTI and Shodan links. These provider links are opened only by explicit user selection and disclose the IP to

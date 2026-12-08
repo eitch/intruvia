@@ -335,8 +335,8 @@
         <div class="toolbar page-heading">
             <div><p class="eyebrow">ADMINISTRATION</p>
                 <h2 id="admin-title">Administration</h2>
-                <p class="admin-intro">Manage viewer access, reporting machines, firewall feed tokens, alert delivery,
-                    and GeoIP database status.</p></div>
+                <p class="admin-intro">Manage viewer access, reporting machines, firewall feeds, allowlisted IPs,
+                    alert delivery, and GeoIP database status.</p></div>
             <button id="back-to-events" class="button-ghost" type="button">Back to events</button>
         </div>
         <p id="admin-status" class="notice notice-info" role="status" aria-live="polite"></p>
@@ -348,6 +348,9 @@
             </button>
             <button id="firewall-feeds-tab" type="button" role="tab" aria-selected="false"
                     aria-controls="firewall-feeds-panel" tabindex="-1">Firewall feeds
+            </button>
+            <button id="allowlist-tab" type="button" role="tab" aria-selected="false"
+                    aria-controls="allowlist-panel" tabindex="-1">Allowlist
             </button>
             <button id="alerts-tab" type="button" role="tab" aria-selected="false" aria-controls="alerts-panel"
                     tabindex="-1">Alerts
@@ -477,6 +480,32 @@
                     </div>
                 </form>
             </dialog>
+        </section>
+        <section id="allowlist-panel" class="admin-card" role="tabpanel" aria-labelledby="allowlist-tab" tabindex="0"
+                 hidden>
+            <div class="admin-panel-heading">
+                <div><p class="eyebrow">FIREWALL FEED EXCEPTIONS</p>
+                    <h3 id="allowlist-title">Allowlisted IPs</h3>
+                    <p class="caption">These addresses are omitted from both firewall feeds. The comment shows the
+                        current administrator note; time and administrator identify when the current allowlist entry
+                        began.</p></div>
+                <button id="refresh-allowlist" class="button-ghost" type="button">Refresh</button>
+            </div>
+            <p id="allowlist-status" class="notice notice-info" role="status" aria-live="polite">Select Refresh to
+                load the allowlist.</p>
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">IP address</th>
+                        <th scope="col">Comment</th>
+                        <th scope="col">Allowlisted at (UTC)</th>
+                        <th scope="col">Administrator</th>
+                    </tr>
+                    </thead>
+                    <tbody id="allowlisted-ips"></tbody>
+                </table>
+            </div>
         </section>
         <section id="firewall-feeds-panel" class="admin-card" role="tabpanel" aria-labelledby="firewall-feeds-tab"
                  tabindex="0" hidden>

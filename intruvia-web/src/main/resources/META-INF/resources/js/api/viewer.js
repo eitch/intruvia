@@ -69,6 +69,7 @@ export const revokeMachineToken = (username, tokenId, signal) => request(
         signal
     });
 export const getFirewallFeedTokens = (signal) => request('/api/v1/admin/firewall-feeds/tokens', {signal});
+export const getAllowlistedIpStates = (signal) => request('/api/v1/admin/ip-state/allowlisted', {signal});
 export const getIpManagementState = (ip, signal) => request(
     `/api/v1/admin/ip-state?ip=${encodeURIComponent(ip)}`, {signal});
 export const setIpManagementState = (state, signal) => request('/api/v1/admin/ip-state', {

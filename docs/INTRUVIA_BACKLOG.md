@@ -1386,3 +1386,26 @@ tests, JavaScript syntax, Java 25/Maven verification and whitespace checks are r
 
 **Completion evidence:** State model/service/REST/UI coverage, exact targeted and broader test results, toolchain versions,
 documentation review, and `git diff --check` are recorded in the status ledger.
+
+## 071 — Review allowlisted IPs and keep search views exclusive
+
+**Dependencies:** 070
+
+**Scope:** Give administrators a dedicated view of currently allowlisted IP addresses with each current comment and
+the timestamp and administrator responsible for the active allowlist entry. Ensure IP search and machine search tables
+cannot remain visible together when navigating between views.
+
+**Acceptance criteria:** Persist the UTC time and authenticated administrator username when an address transitions into
+the allowlist. Preserve attribution when the comment or removal flag changes while allowlisting remains enabled; clear
+attribution when disabled and record a new transition on re-allowlisting. Older state records without audit fields remain
+readable and show unknown attribution without fabricated values. Add an administrator-only, uncached endpoint returning
+the active allowlist in lexicographic order of canonical IP strings, with IP, current comment, transition time, and actor;
+require no CSRF for this read endpoint. The administration UI has an accessible allowlist tab,
+refresh/loading/empty/error states, and safe text rendering of all returned values. IP and machine search navigation hides the inactive search table while browser
+Back/Forward continues to restore the requested search. Integration tests cover authorization, attribution, comment
+edits, clear/re-add transitions, persistence and legacy records; web tests cover rendering, empty/error states, safe
+output and navigation. README and specification describe the list and attribution contract. Record exact checks and any
+unrun checks in the status ledger.
+
+**Completion evidence:** Targeted PostgreSQL integration, full web tests, syntax/toolchain and whitespace results, and
+documentation review are recorded in the status ledger.
