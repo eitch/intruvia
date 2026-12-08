@@ -4,8 +4,11 @@ import {eventDetails} from './eventDetails.js';
 
 export default class EventMap {
     constructor(root, boundaries) {
+        this.root = root;
         this.map = L.map(root, {minZoom: 0, maxZoom: 12, zoomSnap: .25, worldCopyJump: false});
-        this.map.fitBounds([[-60, -180], [85, 180]]);
+        this.worldBounds = [[-60, -180], [85, 180]];
+        this.initialFitPending = !this.hasSize();
+        if (!this.initialFitPending) this.map.fitBounds(this.worldBounds);
         L.geoJSON(boundaries, {
             interactive: false,
             style: {color: '#3b5669', weight: 1, fillColor: '#172a39', fillOpacity: 1}
@@ -19,7 +22,18 @@ export default class EventMap {
     render(events) {
         this.clear();
         for (const event of events) this.add(event);
+        this.refreshLayout();
+    }
+
+    hasSize() {
+        return this.root.clientWidth > 0 && this.root.clientHeight > 0;
+    }
+
+    refreshLayout() {
         this.map.invalidateSize();
+        if (!this.initialFitPending || !this.hasSize()) return;
+        this.map.fitBounds(this.worldBounds);
+        this.initialFitPending = false;
     }
 
     add(event) {

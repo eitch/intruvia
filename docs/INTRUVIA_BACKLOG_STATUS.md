@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **71 / 71**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **72 / 72**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -106,8 +106,28 @@ summary counts, current/next task and update date whenever status changes.
 | 069  | Update Jetty for reported security advisories                               | —                  | DONE   | Root and runtime-baseline manifests now pin Jetty 12.0.42; both complete runtime trees resolve all Jetty modules at 12.0.42. PostgreSQL reactor verification passed 66/66. The probe's API/classpath test passed; REST/WebSocket/lifecycle setup is blocked by its pre-existing non-empty fixed destination and is recorded in the execution log. `git diff --check` passed. |
 | 070  | Manage removed and allowlisted IP addresses                                   | 054, 057, 059, 064, 066 | DONE   | Persistent canonical-IP state, required comments, independent reversible map removal/feed allowlisting, administrator API/UI, resync, retention/search preservation, and docs are verified. Full PostgreSQL reactor 69/69 and full web suite 93/93 pass; exact history and toolchain evidence follows. |
 | 071  | Review allowlisted IPs and keep search views exclusive                        | 070                | DONE   | Active allowlist entries show the current comment and transition time/administrator; legacy records remain unknown, and IP/machine search views are exclusive. PostgreSQL `IpManagementIT` 1/1, full web suite 96/96, JavaScript syntax, and whitespace checks pass; exact evidence follows. |
+| 072  | Recover map layout when returning to the map                                  | 015, 064           | DONE   | Map layout invalidates on navigation/history/admin fallback; deferred initial fit handles hidden construction without resetting later viewport. Focused 12/12 and full web 100/100 pass; JavaScript syntax and whitespace checks pass. Browser E2E unavailable because Playwright/Puppeteer are absent. See execution log. |
 
 ## Execution log
+
+### 2026-12-08 — task 072 completed
+
+- Junie: task 072 IN_PROGRESS → DONE after confirming dependencies 015 and 064 are DONE and the web acceptance checks
+  passed. Counts: DONE 72 / 72, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- `showEvents()` now notifies `ViewerPage` after revealing the map root, so direct navigation, Back/Forward, and denied
+  administrator fallback all invalidate the Leaflet layout without reloading event data. `EventMap` defers its initial
+  world fit when constructed at zero dimensions, completes it after the first visible layout, and does not refit after
+  that, preserving subsequent user pan/zoom.
+- Regression baseline before implementation: the focused navigation/map suite failed 4 checks as expected (missing
+  layout notification, hidden initialization fitting immediately, and absent layout-refresh method). After the fix,
+  `~/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/app-navigation.test.mjs
+  intruvia-web/src/test/event-map-layout.test.mjs` passed 12/12. The first attempt used system Node v10.24.1 and failed
+  because it does not support `--test`; all Node verification was rerun with Node v26.13.0.
+- Full web suite `~/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/*.test.mjs` passed 100/100.
+  `node --check` passed for `app.js`, `ViewerPage.js`, `EventMap.js`, `app-navigation.test.mjs`, and
+  `event-map-layout.test.mjs`; `git diff --check` and `git diff --cached --check` passed.
+- `/usr/bin/chromium` is present, but Playwright and Puppeteer are unavailable; no browser E2E/smoke test was run.
+  Changes are JavaScript and backlog/status documentation only; Maven verification was not applicable.
 
 ### 2026-12-08 — task 071 started
 

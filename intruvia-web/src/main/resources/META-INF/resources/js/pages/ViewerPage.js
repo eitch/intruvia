@@ -163,6 +163,10 @@ export default class ViewerPage {
         this.scheduleExpiry(change.event);
     }
 
+    refreshMapLayout() {
+        this.map?.refreshLayout();
+    }
+
     scheduleExpiry(event = null) {
         if (this.destroyed) return;
         if (!this.model?.items.length) {

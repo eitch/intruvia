@@ -104,7 +104,7 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
             if (type === 'popstate') history.onPopState = (state) => listener({state});
         }
     };
-    const instances = {ipSearch: [], machineSearch: []};
+    const instances = {ipSearch: [], machineSearch: [], viewer: []};
     const api = {
         getSession,
         getUsers,
@@ -113,11 +113,19 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
     };
 
     class FakeViewerPage {
-        constructor() {
+        constructor(root) {
             this.destroyed = false;
+            this.loadCount = 0;
+            this.layoutRefreshCount = 0;
+            if (root === elements.get('#viewer')) instances.viewer.push(this);
         }
 
         load() {
+            this.loadCount++;
+        }
+
+        refreshMapLayout() {
+            this.layoutRefreshCount++;
         }
 
         destroy() {
@@ -277,6 +285,37 @@ test('IP and machine search tables are mutually exclusive', async () => {
     elements.get('#nav-ip-search').click();
     assert.equal(elements.get('#ip-search').hidden, false);
     assert.equal(elements.get('#machine-search').hidden, true);
+});
+
+test('map navigation and history refresh layout without reloading the viewer', async () => {
+    const {elements, history, instances} = createApp();
+    await settle();
+
+    const viewer = instances.viewer[0];
+    assert.equal(viewer.layoutRefreshCount, 1);
+    assert.equal(viewer.loadCount, 1);
+
+    elements.get('#nav-dashboard').click();
+    history.back();
+    assert.equal(viewer.layoutRefreshCount, 2);
+
+    elements.get('#nav-dashboard').click();
+    elements.get('#nav-map').click();
+    assert.equal(viewer.layoutRefreshCount, 3);
+    assert.equal(viewer.loadCount, 1);
+});
+
+test('denied administrator history fallback refreshes the map layout', async () => {
+    const denied = Object.assign(new Error('Forbidden'), {status: 403});
+    const {history, instances} = createApp({getUsers: () => Promise.reject(denied)});
+    await settle();
+
+    const viewer = instances.viewer[0];
+    history.replaceState({intruvia: {version: 1, id: 'denied-admin', view: 'admin'}}, '');
+    history.onPopState?.(history.state);
+
+    assert.equal(viewState(history)?.view, 'map');
+    assert.equal(viewer.layoutRefreshCount, 2);
 });
 
 test('duplicate view and empty-search states do not add redundant history entries', async () => {

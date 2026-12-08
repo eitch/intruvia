@@ -1409,3 +1409,20 @@ unrun checks in the status ledger.
 
 **Completion evidence:** Targeted PostgreSQL integration, full web tests, syntax/toolchain and whitespace results, and
 documentation review are recorded in the status ledger.
+
+## 072 — Recover map layout when returning to the map
+
+**Dependencies:** 015, 064
+
+**Scope:** Refocus the Leaflet map layout whenever navigation makes the map view visible, including browser history and
+administrator fallback navigation. If the map was initialized while hidden, complete its initial world fit once it has
+a measurable size; preserve the user's viewport on later returns.
+
+**Acceptance criteria:** Every transition to the visible map view invalidates Leaflet's size without reloading event
+data or resetting an established map position. A map constructed with zero dimensions completes its initial world fit
+on the first visible layout, whether map data loads before or after navigation. Navigation, Back/Forward, hidden
+initialization and viewport preservation have regression coverage; JavaScript syntax and whitespace checks pass, and
+browser smoke availability and any unrun checks are recorded in the status ledger.
+
+**Completion evidence:** Focused map/navigation tests, full web suite, JavaScript syntax, browser smoke availability,
+and whitespace results are recorded in the status ledger.

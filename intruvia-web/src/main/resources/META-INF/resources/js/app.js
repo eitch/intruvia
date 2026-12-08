@@ -302,6 +302,7 @@ function showEvents(event) {
     activateNavigation(mapNavigation);
     ipSearchRoot.hidden = true;
     machineSearchRoot.hidden = true;
+    page.refreshMapLayout();
 }
 
 function showDashboard() {
