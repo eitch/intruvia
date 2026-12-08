@@ -486,9 +486,9 @@
             <div class="admin-panel-heading">
                 <div><p class="eyebrow">FIREWALL FEED EXCEPTIONS</p>
                     <h3 id="allowlist-title">Allowlisted IPs</h3>
-                    <p class="caption">These addresses are omitted from both firewall feeds. The comment shows the
-                        current administrator note; time and administrator identify when the current allowlist entry
-                        began.</p></div>
+                    <p class="caption">These addresses are omitted from both firewall feeds. Remove an entry to make
+                        it eligible for both feeds on their next client refresh. The comment shows the current
+                        administrator note; time and administrator identify when the current allowlist entry began.</p></div>
                 <button id="refresh-allowlist" class="button-ghost" type="button">Refresh</button>
             </div>
             <p id="allowlist-status" class="notice notice-info" role="status" aria-live="polite">Select Refresh to
@@ -501,6 +501,7 @@
                         <th scope="col">Comment</th>
                         <th scope="col">Allowlisted at (UTC)</th>
                         <th scope="col">Administrator</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
                     </tr>
                     </thead>
                     <tbody id="allowlisted-ips"></tbody>

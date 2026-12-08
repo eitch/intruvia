@@ -70,6 +70,10 @@ export const revokeMachineToken = (username, tokenId, signal) => request(
     });
 export const getFirewallFeedTokens = (signal) => request('/api/v1/admin/firewall-feeds/tokens', {signal});
 export const getAllowlistedIpStates = (signal) => request('/api/v1/admin/ip-state/allowlisted', {signal});
+export const removeAllowlistedIp = (ip, signal) => {
+    const query = new URLSearchParams({ip});
+    return request(`/api/v1/admin/ip-state/allowlisted?${query}`, {method: 'DELETE', signal});
+};
 export const getIpManagementState = (ip, signal) => request(
     `/api/v1/admin/ip-state?ip=${encodeURIComponent(ip)}`, {signal});
 export const setIpManagementState = (state, signal) => request('/api/v1/admin/ip-state', {

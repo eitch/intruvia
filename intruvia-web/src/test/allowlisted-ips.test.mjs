@@ -9,11 +9,27 @@ class FakeElement {
         this.tagName = tagName;
         this.children = [];
         this.dataset = {};
+        this.attributes = {};
+        this.listeners = {};
+        this.disabled = false;
+        this.isConnected = true;
         this.textContent = '';
     }
 
     append(child) {
         this.children.push(child);
+    }
+
+    setAttribute(name, value) {
+        this.attributes[name] = value;
+    }
+
+    addEventListener(type, listener) {
+        this.listeners[type] = listener;
+    }
+
+    click() {
+        return this.listeners.click?.({currentTarget: this});
     }
 
     replaceChildren(...children) {
@@ -44,23 +60,31 @@ async function withFetch(fetchImpl, action) {
 
 test('allowlisted IP table renders empty state and safely displays attribution', async () => withFakeDocument(() => {
     const body = new FakeElement('tbody');
-    renderAllowlistedIps(body, []);
+    renderAllowlistedIps(body, [], () => {});
     assert.equal(body.children[0].children[0].textContent, 'No IP addresses are currently allowlisted.');
-    assert.equal(body.children[0].children[0].colSpan, 4);
+    assert.equal(body.children[0].children[0].colSpan, 5);
 
     const hostileText = '<img src=x onerror=alert(1)>';
-    renderAllowlistedIps(body, [{
+    const actions = [];
+    const item = {
         ip: '203.0.113.10', comment: hostileText, allowlistedAt: '2026-12-08T08:12:00Z', allowlistedBy: 'admin'
-    }]);
-    assert.deepEqual(body.children[0].children.map((cell) => cell.textContent), [
+    };
+    renderAllowlistedIps(body, [item], (entry, button) => actions.push({entry, button}));
+    const row = body.children[0];
+    assert.deepEqual(row.children.slice(0, 4).map((cell) => cell.textContent), [
         '203.0.113.10', hostileText, '2026-12-08T08:12:00.000Z', 'admin'
     ]);
-    assert.deepEqual(body.children[0].children.map((cell) => cell.dataset.label), [
+    assert.deepEqual(row.children.map((cell) => cell.dataset.label), [
         'IP address', 'Comment', 'Allowlisted at (UTC)', 'Administrator'
-    ]);
+    ].concat('Actions'));
+    const removeButton = row.children[4].children[0];
+    assert.equal(removeButton.textContent, 'Remove');
+    assert.equal(removeButton.attributes['aria-label'], 'Remove 203.0.113.10 from allowlist');
+    removeButton.click();
+    assert.deepEqual(actions, [{entry: item, button: removeButton}]);
 
     renderAllowlistedIps(body, [{ip: '2001:db8::1', comment: '', allowlistedAt: null, allowlistedBy: null}]);
-    assert.deepEqual(body.children[0].children.map((cell) => cell.textContent), [
+    assert.deepEqual(body.children[0].children.slice(0, 4).map((cell) => cell.textContent), [
         '2001:db8::1', '—', 'Unknown', 'Unknown'
     ]);
 }));
@@ -88,5 +112,83 @@ test('allowlist panel loads current entries and reports request failures', async
     assert.equal(page.allowlistStatus.textContent,
         'Intruvia is temporarily unable to complete this request. Try again later.');
     assert.equal(errors.length, 1);
+    page.controller.abort();
+}));
+
+test('allowlist removal confirms, sends a protected request, and refreshes the list', async () => withFakeDocument(async () => {
+    const page = Object.create(AdminPage.prototype);
+    page.allowlistStatus = new FakeElement();
+    page.allowlistedIps = new FakeElement('tbody');
+    page.controller = new AbortController();
+    page.sessionEnded = () => assert.fail('Unexpected session end');
+    page.handleError = (error) => assert.fail(error.message);
+    const confirmations = [];
+    page.confirmDialog = {confirm: async (options) => {
+        confirmations.push(options);
+        return true;
+    }};
+    let listRequests = 0;
+    const requests = [];
+    const item = {ip: '2001:db8::1', comment: 'Reviewed', allowlistedAt: null, allowlistedBy: null};
+
+    await withFetch(async (path, options) => {
+        requests.push({path, options});
+        if (options.method === 'DELETE') return new Response(null, {status: 204});
+        listRequests++;
+        const items = listRequests === 1 ? [item] : [];
+        return new Response(JSON.stringify({items}), {status: 200});
+    }, async () => {
+        await page.loadAllowlistedIps();
+        const button = page.allowlistedIps.children[0].children[4].children[0];
+        await button.click();
+    });
+
+    assert.equal(confirmations.length, 1);
+    assert.match(confirmations[0].message, /2001:db8::1/);
+    assert.equal(confirmations[0].danger, true);
+    assert.deepEqual(requests.map(({options}) => options.method), ['GET', 'DELETE', 'GET']);
+    assert.equal(requests[1].path, '/api/v1/admin/ip-state/allowlisted?ip=2001%3Adb8%3A%3A1');
+    assert.equal(requests[1].options.headers['X-Intruvia-CSRF'], '1');
+    assert.equal(page.allowlistedIps.children[0].children[0].textContent,
+        'No IP addresses are currently allowlisted.');
+    assert.match(page.allowlistStatus.textContent, /removed from the allowlist/);
+    assert.match(page.allowlistStatus.textContent, /next refresh/);
+    page.controller.abort();
+}));
+
+test('allowlist removal cancellation skips the request and failures remain actionable', async () => withFakeDocument(async () => {
+    const item = {ip: '203.0.113.10', comment: 'Reviewed', allowlistedAt: null, allowlistedBy: null};
+    const button = new FakeElement('button');
+    let requests = 0;
+    const page = Object.create(AdminPage.prototype);
+    page.allowlistStatus = new FakeElement();
+    page.allowlistedIps = new FakeElement('tbody');
+    page.controller = new AbortController();
+    page.sessionEnded = () => assert.fail('Unexpected session end');
+    const errors = [];
+    page.handleError = (error) => errors.push(error);
+    page.confirmDialog = {confirm: async () => false};
+
+    await withFetch(async () => {
+        requests++;
+        return new Response(null, {status: 204});
+    }, async () => {
+        await page.removeAllowlistedIp(item, button);
+        assert.equal(requests, 0);
+
+        page.confirmDialog = {confirm: async () => true};
+        globalThis.fetch = async (path, options) => {
+            requests++;
+            if (options.method === 'DELETE') return new Response(null, {status: 503});
+            return new Response(JSON.stringify({items: [item]}), {status: 200});
+        };
+        await page.loadAllowlistedIps();
+        await page.removeAllowlistedIp(item, button);
+    });
+
+    assert.equal(requests, 2);
+    assert.equal(button.disabled, false);
+    assert.equal(errors.length, 1);
+    assert.match(page.allowlistStatus.textContent, /temporarily unable/);
     page.controller.abort();
 }));

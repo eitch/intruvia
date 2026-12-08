@@ -134,18 +134,51 @@ export default class AdminPage {
         this.allowlistStatus.textContent = 'Loading allowlisted IPs…';
         try {
             const result = await api.getAllowlistedIpStates(this.controller.signal);
-            if (this.controller.signal.aborted) return;
-            renderAllowlistedIps(this.allowlistedIps, result.items);
+            if (this.controller.signal.aborted) return false;
+            renderAllowlistedIps(this.allowlistedIps, result.items, (item, button) =>
+                this.removeAllowlistedIp(item, button));
             this.allowlistStatus.textContent = result.items.length === 0 ? 'No IP addresses are currently allowlisted.' :
                 `${result.items.length} IP address${result.items.length === 1 ? ' is' : 'es are'} currently allowlisted.`;
+            return true;
         } catch (error) {
-            if (error.name === 'AbortError') return;
+            if (error.name === 'AbortError') return false;
             if (error.status === 401) this.sessionEnded();
             else {
                 this.allowlistStatus.textContent = error.status === 403 ? 'Administrator access is required.' :
                     error.message || 'The allowlist could not be loaded. Refresh to try again.';
                 this.handleError(error);
             }
+            return false;
+        }
+    }
+
+    async removeAllowlistedIp(item, button) {
+        if (!await this.confirmDialog.confirm({
+            title: 'Remove IP from allowlist?',
+            message: `Remove ${item.ip} from the allowlist?`,
+            details: 'Both firewall feeds will include this address on their next refresh. This does not change its ' +
+                'map visibility setting or unban it from an external firewall.',
+            confirmLabel: 'Remove from allowlist',
+            danger: true
+        }) || this.controller.signal.aborted) return;
+        button.disabled = true;
+        this.allowlistStatus.textContent = `Removing ${item.ip} from the allowlist…`;
+        try {
+            await api.removeAllowlistedIp(item.ip, this.controller.signal);
+            if (this.controller.signal.aborted) return;
+            if (!await this.loadAllowlistedIps()) return;
+            this.allowlistStatus.textContent = `${item.ip} removed from the allowlist. Firewall feeds update when ` +
+                'clients next refresh.';
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            if (error.status === 401) this.sessionEnded();
+            else {
+                this.allowlistStatus.textContent = error.status === 403 ? 'Administrator access is required.' :
+                    error.message || `Could not remove ${item.ip} from the allowlist. Refresh to try again.`;
+                this.handleError(error);
+            }
+        } finally {
+            if (button.isConnected) button.disabled = false;
         }
     }
 

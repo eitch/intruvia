@@ -1426,3 +1426,23 @@ browser smoke availability and any unrun checks are recorded in the status ledge
 
 **Completion evidence:** Focused map/navigation tests, full web suite, JavaScript syntax, browser smoke availability,
 and whitespace results are recorded in the status ledger.
+
+## 073 — Remove IPs from the allowlist
+
+**Dependencies:** 070, 071
+
+**Scope:** Let administrators remove an IP from the active allowlist directly from the allowlist view, so both firewall
+feed families include it on their next refresh. Preserve its IP-management record, comment, independent map-removal
+flag, and retained event history.
+
+**Acceptance criteria:** Add an administrator-only endpoint protected by exact Origin and CSRF that atomically disables
+only allowlisting and clears allowlist attribution under the existing stream lock. Normalize IPv4/IPv6 literals, make
+repeated removal safe, and do not create a state record for an address that does not exist. The allowlist view exposes
+an accessible per-address removal action with confirmation, cancellation, loading/error handling, and refresh after
+success. PostgreSQL integration covers authorization, CSRF, canonical addresses, independent removed state, repeated
+removal, legacy attribution and feed eligibility; web tests cover action behavior. README and specification explain
+that removal affects feed output on the next client refresh and does not modify external ban state. Record exact checks,
+toolchain versions, and any unrun checks in the status ledger.
+
+**Completion evidence:** Targeted PostgreSQL integration and firewall-feed tests, focused/full web tests, syntax,
+toolchain and whitespace results, and documentation review are recorded in the status ledger.

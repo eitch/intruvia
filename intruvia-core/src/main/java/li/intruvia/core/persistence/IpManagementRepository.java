@@ -95,6 +95,22 @@ public final class IpManagementRepository {
 		return new IpManagementState(canonicalIp, checkedComment, removed, allowlisted, allowlistedAt, allowlistedBy);
 	}
 
+	public IpManagementState removeFromAllowlist(StrolchTransaction tx, String ip) {
+		String canonicalIp = IpLiteral.normalize(ip);
+		Resource resource = tx.getResourceBy(TYPE_IP_MANAGEMENT_STATE, resourceId(canonicalIp));
+		if (resource == null)
+			return null;
+		resource = tx.readLock(resource);
+		IpManagementState previous = toState(resource);
+		if (!previous.allowlisted() && previous.allowlistedAt() == null && previous.allowlistedBy() == null)
+			return previous;
+		resource.setBoolean(BAG_PARAMETERS, PARAM_ALLOWLISTED, false);
+		setString(resource, PARAM_ALLOWLISTED_AT, null);
+		setString(resource, PARAM_ALLOWLISTED_BY, null);
+		tx.update(resource);
+		return new IpManagementState(canonicalIp, previous.comment(), previous.removed(), false, null, null);
+	}
+
 	public static String validateComment(String comment) {
 		if (comment == null)
 			throw new IllegalArgumentException("An administrator comment is required");

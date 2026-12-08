@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **72 / 72**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **73 / 73**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -107,8 +107,36 @@ summary counts, current/next task and update date whenever status changes.
 | 070  | Manage removed and allowlisted IP addresses                                   | 054, 057, 059, 064, 066 | DONE   | Persistent canonical-IP state, required comments, independent reversible map removal/feed allowlisting, administrator API/UI, resync, retention/search preservation, and docs are verified. Full PostgreSQL reactor 69/69 and full web suite 93/93 pass; exact history and toolchain evidence follows. |
 | 071  | Review allowlisted IPs and keep search views exclusive                        | 070                | DONE   | Active allowlist entries show the current comment and transition time/administrator; legacy records remain unknown, and IP/machine search views are exclusive. PostgreSQL `IpManagementIT` 1/1, full web suite 96/96, JavaScript syntax, and whitespace checks pass; exact evidence follows. |
 | 072  | Recover map layout when returning to the map                                  | 015, 064           | DONE   | Map layout invalidates on navigation/history/admin fallback; deferred initial fit handles hidden construction without resetting later viewport. Focused 12/12 and full web 100/100 pass; JavaScript syntax and whitespace checks pass. Browser E2E unavailable because Playwright/Puppeteer are absent. See execution log. |
+| 073  | Remove IPs from the allowlist                                                | 070, 071           | DONE   | Administrator-only, exact-Origin/CSRF-protected removal clears allowlisting and attribution while preserving comments, independent removal, and events. PostgreSQL checks 3/3, web suite 102/102, focused web 4/4, syntax and whitespace pass; exact results and initial failures are recorded below. |
 
 ## Execution log
+
+### 2026-12-08 — task 073 completed
+
+- Junie: task 073 IN_PROGRESS → DONE after confirming dependencies 070 and 071 are DONE and all acceptance criteria
+  passed. Counts: DONE 73 / 73, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- Added `DELETE /api/v1/admin/ip-state/allowlisted?ip=<literal>` with exact single-query validation, canonical IPv4/IPv6
+  normalization, administrator session + Origin/CSRF checks, the event stream lock, idempotent 204/no-store response,
+  and no state creation for unknown addresses. The repository clears only the allowlist flag and attribution while
+  retaining the comment, independent `removed` flag, and existing event history. The accessible allowlist table now
+  offers a confirmation-gated remove action, refreshes after success, and explains next-refresh feed behavior.
+- README and specification describe the API and behavior. PostgreSQL coverage includes viewer denial, missing CSRF,
+  wrong Origin, invalid literals, canonical IPv6, repeated deletion, legacy attribution clearing, missing-state
+  non-creation, event-search retention, persistence after restart, and both IPv4/IPv6 feed eligibility.
+- Initial expected-red web run: focused allowlist tests had 3 failures exposing the missing action column and handler.
+  First PostgreSQL verification attempt stopped before Failsafe because `OperationalLoggingTest.productionPolicyEmitsFrameworkValuesAndActuallyRollsFiles`
+  failed its file-rollover assertion (44/45 app unit tests passed). The next integration run exposed two errors because
+  the new 204 omitted the required `Cache-Control: no-store`; this was corrected. Final
+  `scripts/verify-postgresql.sh -pl intruvia-app -am
+  -Dit.test=IpManagementIT,FirewallFeedIT#allowlistedAddressesAreOmittedFromBothFeedFamiliesAndCanBeRestored` passed:
+  all five reactor modules succeeded and the selected PostgreSQL 18.7 integration tests passed 3/3 with no failures,
+  errors, or skips.
+- Focused web allowlist tests passed 4/4; full Node suite `~/.nvm/versions/node/v26.14.0/bin/node --test
+  intruvia-web/src/test/*.test.mjs` passed 102/102. `node --check` passed for `AdminPage.js`, `AllowlistedIps.js`,
+  `viewer.js`, and `allowlisted-ips.test.mjs`; `git diff --check` passed.
+- Java was initially absent from `PATH`; SDKMAN selected Temurin OpenJDK 25.0.5.1+2-tem, and Maven 3.10.2 reported
+  using that JDK. Node v26.14.0 was used. Full PostgreSQL Failsafe suite and browser E2E were not run; the selected
+  PostgreSQL integration cases and complete web Node suite were run instead.
 
 ### 2026-12-08 — task 072 completed
 

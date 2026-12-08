@@ -239,15 +239,15 @@ public class FirewallFeedIT {
 				var adminHeaders = ViewerSessionIT.headers("Cookie", cookie);
 				String token = issue(client, app, adminHeaders, "allowlist-test");
 
-				setIpState(client, app, adminHeaders, "198.51.100.10", false, true);
+				setIpState(client, app, adminHeaders, "198.51.100.10", true, true);
 				setIpState(client, app, adminHeaders, "2001:db8::5", false, true);
 				setIpState(client, app, adminHeaders, "192.0.2.77", false, true);
 				assertFeed(feed(client, app, "ipv4", token, null, Map.of()), "203.0.113.20\n");
 				assertFeed(feed(client, app, "ipv4", token, "days=30", Map.of()), "203.0.113.20\n");
 				assertFeed(feed(client, app, "ipv6", token, "days=30", Map.of()), "");
 
-				setIpState(client, app, adminHeaders, "2001:db8::5", false, false);
-				setIpState(client, app, adminHeaders, "198.51.100.10", true, false);
+				removeAllowlisted(client, app, adminHeaders, "2001:db8::5");
+				removeAllowlisted(client, app, adminHeaders, "198.51.100.10");
 				assertFeed(feed(client, app, "ipv6", token, null, Map.of()), "2001:db8::5\n");
 				assertFeed(feed(client, app, "ipv4", token, null, Map.of()), "198.51.100.10\n203.0.113.20\n");
 			}
@@ -263,6 +263,12 @@ public class FirewallFeedIT {
 		body.addProperty("allowlisted", allowlisted);
 		ViewerSessionIT.check(ViewerSessionIT.adminSend(client, app, "PUT", "/admin/ip-state", body.toString(), headers),
 				200);
+	}
+
+	private static void removeAllowlisted(HttpClient client, IntruviaApplication app, Map<String, String> headers,
+			String ip) throws Exception {
+		String path = "/admin/ip-state/allowlisted?ip=" + encode(ip);
+		ViewerSessionIT.check(ViewerSessionIT.adminSend(client, app, "DELETE", path, "", headers), 204);
 	}
 
 	private static String issue(HttpClient client, IntruviaApplication app, Map<String, String> headers, String name)

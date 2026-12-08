@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-export function renderAllowlistedIps(body, items) {
+export function renderAllowlistedIps(body, items, onRemove = () => {}) {
     body.replaceChildren();
     if (items.length === 0) {
         const row = document.createElement('tr');
         const empty = document.createElement('td');
-        empty.colSpan = 4;
+        empty.colSpan = 5;
         empty.className = 'table-empty';
         empty.textContent = 'No IP addresses are currently allowlisted.';
         row.append(empty);
@@ -17,6 +17,16 @@ export function renderAllowlistedIps(body, items) {
         cell(row, 'Comment', item.comment || '—');
         cell(row, 'Allowlisted at (UTC)', formatTimestamp(item.allowlistedAt));
         cell(row, 'Administrator', item.allowlistedBy || 'Unknown');
+        const actions = document.createElement('td');
+        actions.dataset.label = 'Actions';
+        const remove = document.createElement('button');
+        remove.className = 'button-ghost';
+        remove.type = 'button';
+        remove.textContent = 'Remove';
+        remove.setAttribute('aria-label', `Remove ${item.ip} from allowlist`);
+        remove.addEventListener('click', () => onRemove(item, remove));
+        actions.append(remove);
+        row.append(actions);
         body.append(row);
     }
 }

@@ -381,7 +381,12 @@ order of canonical IP strings. Each item includes its current comment and the UT
 administrator username recorded when its current allowlist entry began. Editing the comment or changing the independent
 removal flag does not change that attribution; disabling and later re-enabling allowlisting records a new transition.
 Existing records without these audit fields remain valid and expose unknown attribution rather than an invented
-timestamp or actor. The authenticated administration UI presents this list separately from IP search.
+timestamp or actor. The authenticated administration UI presents this list separately from IP search. An administrator
+may remove an address with `DELETE /api/v1/admin/ip-state/allowlisted?ip=<literal>`; require exactly one canonicalizable
+IPv4 or IPv6 literal, an administrator session, exact Origin validation, and CSRF protection. This clears allowlist
+attribution but preserves the state record, comment, independent removal flag, and retained events. Repeating the
+operation is safe, and an address with no prior state remains absent. Both feed families become eligible to include the
+address on their next client refresh.
 
 The two flags are independent and reversible. A removed address is omitted from map snapshots/history and subsequent
 live event delivery, but its retained events remain available in exact-IP and machine searches. Removal does not delete

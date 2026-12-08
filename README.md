@@ -157,8 +157,10 @@ independently toggle **Hide from map and live view** and **Exclude from firewall
 and persist across restarts. Removal affects map snapshots/history and live delivery only: events, receipts, and stored
 stream history are retained, and exact-IP or machine searches and dashboard metrics continue to include them.
 Allowlisting omits the address from both IPv4 and IPv6 firewall feeds regardless of the requested feed window; clients
-see the change when they next refresh the feed. These controls do not unban an address or modify Fail2ban, CrowdSec, or
-any external firewall.
+see the change when they next refresh the feed. Administrators can remove an address from the allowlist in the
+**Administration → Allowlisted IPs** tab; it becomes eligible for both feeds on their next client refresh, without
+changing its comment, map-removal setting, or retained events. These controls do not unban an address or modify
+Fail2ban, CrowdSec, or any external firewall.
 
 ## Optional outbound alerts
 

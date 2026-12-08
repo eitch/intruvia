@@ -189,6 +189,77 @@ public class IpManagementIT {
 		}
 	}
 
+	@Test(timeout = 60000)
+	public void administratorCanRemoveAllowlistWithoutChangingOtherIpState() throws Exception {
+		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient()) {
+			ViewerSessionIT.addAdministrator(database);
+			try (var app = new IntruviaApplication(database.runtime, 0)) {
+				app.start();
+				seed(app);
+				String adminCookie = login(client, app, "admin", "admin-test-password");
+				String viewerCookie = login(client, app, "viewer", "viewer-test-password");
+				var adminHeaders = ViewerSessionIT.headers("Cookie", adminCookie);
+				String ip = "2001:db8::1";
+				update(client, app, "2001:0db8:0:0:0:0:0:1", "Keep this note", true, true, adminHeaders);
+				app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
+					try (var tx = app.agent().openTx(ctx.getCertificate(), "RemoveIpAuditMetadata", false)
+							.rollbackOnFailure()) {
+						EventStreamLock.acquire(tx);
+						Resource resource = tx.getResourceBy(TYPE_IP_MANAGEMENT_STATE, resourceId(ip));
+						resource = tx.readLock(resource);
+						var parameters = resource.getParameterBag(BAG_PARAMETERS, false);
+						parameters.removeParameter(PARAM_ALLOWLISTED_AT);
+						parameters.removeParameter(PARAM_ALLOWLISTED_BY);
+						tx.update(resource);
+						tx.commitOnClose();
+					}
+				});
+
+				assertEquals(403, removeAllowlisted(client, app, ip, Map.of("Cookie", viewerCookie)).statusCode());
+				var missingCsrf = new HashMap<>(adminHeaders);
+				missingCsrf.remove("X-Intruvia-CSRF");
+				assertEquals(403, removeAllowlisted(client, app, ip, missingCsrf).statusCode());
+				assertEquals(403, removeAllowlisted(client, app, ip,
+						ViewerSessionIT.headers("Cookie", adminCookie, "Origin", "https://evil.example")).statusCode());
+				ViewerSessionIT.check(removeAllowlisted(client, app, "host.example", adminHeaders), 400);
+
+				ViewerSessionIT.check(removeAllowlisted(client, app, "2001:0db8:0:0:0:0:0:1", adminHeaders), 204);
+				ViewerSessionIT.check(removeAllowlisted(client, app, ip, adminHeaders), 204);
+				JsonObject state = readState(client, app, adminCookie, ip);
+				assertEquals("Keep this note", state.get("comment").getAsString());
+				assertTrue(state.get("removed").getAsBoolean());
+				assertFalse(state.get("allowlisted").getAsBoolean());
+				assertUnknown(state, "allowlistedAt");
+				assertUnknown(state, "allowlistedBy");
+				assertTrue(get(client, app, adminCookie, "/admin/ip-state/allowlisted", 200)
+						.getAsJsonArray("items").isEmpty());
+				assertEquals(1, get(client, app, viewerCookie,
+						"/events/search?ip=" + URLEncoder.encode(ip, StandardCharsets.UTF_8) + "&limit=100", 200)
+						.getAsJsonArray("items").size());
+
+				String missingIp = "198.51.100.250";
+				ViewerSessionIT.check(removeAllowlisted(client, app, missingIp, adminHeaders), 204);
+				app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
+					try (var tx = app.agent().openTx(ctx.getCertificate(), "CheckMissingIpNotCreated", true)
+							.rollbackOnFailure()) {
+						assertNull(tx.getResourceBy(TYPE_IP_MANAGEMENT_STATE, resourceId(missingIp)));
+					}
+				});
+			}
+
+			try (var app = new IntruviaApplication(database.runtime, 0)) {
+				app.start();
+				String adminCookie = login(client, app, "admin", "admin-test-password");
+				JsonObject persisted = readState(client, app, adminCookie, "2001:db8::1");
+				assertEquals("Keep this note", persisted.get("comment").getAsString());
+				assertTrue(persisted.get("removed").getAsBoolean());
+				assertFalse(persisted.get("allowlisted").getAsBoolean());
+				assertUnknown(persisted, "allowlistedAt");
+				assertUnknown(persisted, "allowlistedBy");
+			}
+		}
+	}
+
 	private static void seed(IntruviaApplication app) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "IpManagementFixture", false).rollbackOnFailure()) {
@@ -248,6 +319,12 @@ public class IpManagementIT {
 		body.addProperty("removed", removed);
 		body.addProperty("allowlisted", allowlisted);
 		return ViewerSessionIT.adminSend(client, app, "PUT", "/admin/ip-state", body.toString(), headers);
+	}
+
+	private static HttpResponse<String> removeAllowlisted(HttpClient client, IntruviaApplication app, String ip,
+			Map<String, String> headers) throws Exception {
+		String path = "/admin/ip-state/allowlisted?ip=" + URLEncoder.encode(ip, StandardCharsets.UTF_8);
+		return ViewerSessionIT.adminSend(client, app, "DELETE", path, "", headers);
 	}
 
 	private static JsonObject get(HttpClient client, IntruviaApplication app, String cookie, String path, int status)

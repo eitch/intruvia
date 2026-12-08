@@ -119,6 +119,29 @@ public final class AdministrationResource {
 		return IngestHttp.json(200, Map.of("items", states));
 	}
 
+	@DELETE
+	@Path("ip-state/allowlisted")
+	public Response removeAllowlistedIp(@Context HttpHeaders headers, @Context UriInfo uri,
+			@Context SecurityContext security) {
+		Certificate certificate = administrator(headers, security);
+		var query = uri.getQueryParameters();
+		List<String> values = query.get("ip");
+		if (!query.keySet().equals(Set.of("ip")) || values == null || values.size() != 1)
+			throw ViewerHttp.failure(400, "Provide exactly one IPv4 or IPv6 literal in the ip query parameter.");
+		String ip = normalizeIp(values.getFirst());
+		StrolchAgent agent = requireAgent();
+		try (var tx = agent.openTx(certificate, "RemoveAllowlistedIp", false).rollbackOnFailure()) {
+			EventStreamLock.acquire(tx);
+			new IpManagementRepository().removeFromAllowlist(tx, ip);
+			tx.commitOnClose();
+		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
+				 ElementLockingException e) {
+			logUnexpectedFailure("remove IP from allowlist", e);
+			throw ViewerHttp.failure(503);
+		}
+		return Response.noContent().header("Cache-Control", "no-store").build();
+	}
+
 	@PUT
 	@Path("ip-state")
 	public Response updateIpState(@Context HttpHeaders headers, @Context SecurityContext security,
