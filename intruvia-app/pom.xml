@@ -210,6 +210,7 @@
                 <configuration>
                     <systemPropertyVariables>
                         <intruvia.application.version>${project.version}</intruvia.application.version>
+                        <strolch.framework.version>${strolch.version}</strolch.framework.version>
                     </systemPropertyVariables>
                 </configuration>
                 <executions>

@@ -1,6 +1,6 @@
 # Intruvia — implementation specification
 
-Version: 1.7 · Date: 2026-12-08 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
+Version: 1.8 · Date: 2026-12-08 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
 
 ## 1. Purpose and MVP boundary
 
@@ -321,6 +321,11 @@ URLs.
 The authenticated browser administration UI allows administrators to create/update/delete viewer users, provision
 machine identities and manage scoped PATs; viewer-only accounts cannot access these operations. Session expiry/logout
 closes active sockets and returns the UI to login.
+
+The authenticated account menu offers an About dialog to both viewers and administrators. It displays the packaged
+Intruvia and Strolch versions, product description, `AGPL-3.0-only` license, and project source link. Keep this static
+build metadata free of host configuration and private operational details; opening and closing About does not change
+browser navigation history, and session loss closes the dialog.
 
 Record authenticated map, Dashboard, IP-search, machine-search, and authorized administration transitions in same-URL
 browser history state so Back and Forward restore the selected view and search term without adding a public deep-link

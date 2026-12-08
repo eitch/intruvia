@@ -1699,6 +1699,10 @@ dialog::backdrop {
     width: min(66rem, calc(100vw - 2rem));
 }
 
+.about-dialog {
+    width: min(36rem, calc(100vw - 2rem));
+}
+
 .dialog-content, .admin-dialog:not(.admin-detail-dialog), .confirm-dialog {
     padding: clamp(1.2rem, 3vw, 2rem);
 }

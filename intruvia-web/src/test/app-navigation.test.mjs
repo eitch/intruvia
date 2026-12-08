@@ -16,6 +16,8 @@ class FakeElement {
         this.textContent = '';
         this.attributes = {};
         this.listeners = new Map();
+        this.focused = false;
+        this.open = false;
     }
 
     addEventListener(type, listener) {
@@ -31,14 +33,28 @@ class FakeElement {
     }
 
     focus() {
+        this.focused = true;
     }
 
     click() {
+        return this.dispatch('click');
+    }
+
+    dispatch(type, event = {}) {
         let defaultPrevented = false;
-        this.listeners.get('click')?.({preventDefault() {
+        this.listeners.get(type)?.({target: this, preventDefault() {
             defaultPrevented = true;
-        }});
+        }, ...event});
         return defaultPrevented;
+    }
+
+    showModal() {
+        this.open = true;
+    }
+
+    close() {
+        this.open = false;
+        this.dispatch('close');
     }
 }
 
@@ -79,9 +95,15 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
     const ids = [
         'status', 'login', 'account', 'logout', 'manage', 'admin', 'viewer', 'dashboard', 'ip-search',
         'machine-search', 'brand-home', 'nav-map', 'nav-dashboard', 'nav-ip-search', 'nav-machine-search',
-        'account-actions', 'back-to-events', 'username'
+        'account-actions', 'back-to-events', 'username', 'about', 'about-dialog', 'about-close', 'account-trigger',
+        'about-app-version', 'about-strolch-version', 'meta[name="intruvia-version"]',
+        'meta[name="strolch-version"]'
     ];
     const elements = new Map(ids.map((id) => [`#${id}`, new FakeElement(id)]));
+    elements.get('#meta[name="intruvia-version"]').content = '@project.version@';
+    elements.get('#meta[name="strolch-version"]').content = '@strolch.version@';
+    elements.set('meta[name="intruvia-version"]', elements.get('#meta[name="intruvia-version"]'));
+    elements.set('meta[name="strolch-version"]', elements.get('#meta[name="strolch-version"]'));
     for (const id of ['account', 'admin', 'viewer', 'dashboard', 'ip-search', 'machine-search'])
         elements.get(`#${id}`).hidden = true;
     const form = new FakeElement('login-form');
@@ -113,11 +135,14 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
     };
 
     class FakeViewerPage {
-        constructor(root) {
+        constructor(root, _status, onSessionEnded) {
             this.destroyed = false;
             this.loadCount = 0;
             this.layoutRefreshCount = 0;
-            if (root === elements.get('#viewer')) instances.viewer.push(this);
+            if (root === elements.get('#viewer')) {
+                this.sessionEnded = onSessionEnded;
+                instances.viewer.push(this);
+            }
         }
 
         load() {
@@ -409,4 +434,69 @@ test('denied admin history falls back safely, and logout cannot restore a previo
     assert.equal(elements.get('#login').hidden, false);
     assert.equal(elements.get('#viewer').hidden, true);
     assert.equal(viewState(history)?.view, 'login');
+});
+
+test('About is available to viewers and administrators without changing navigation history', async () => {
+    const forbidden = Object.assign(new Error('Forbidden'), {status: 403});
+    for (const [getUsers, administrator] of [
+        [() => Promise.reject(forbidden), false],
+        [() => Promise.resolve([]), true]
+    ]) {
+        const {elements, history} = createApp({getUsers});
+        await settle();
+        assert.equal(elements.get('#account').hidden, false);
+        assert.equal(elements.get('#about').hidden, false);
+        assert.equal(elements.get('#manage').hidden, !administrator);
+        assert.equal(elements.get('#about-app-version').textContent, 'Development build');
+        assert.equal(elements.get('#about-strolch-version').textContent, 'Development build');
+
+        const entryCount = history.entries.length;
+        const navigationState = history.state;
+        elements.get('#about').click();
+        assert.equal(elements.get('#about-dialog').open, true);
+        assert.equal(elements.get('#about-close').focused, true);
+        assert.equal(history.entries.length, entryCount);
+        assert.equal(history.state, navigationState);
+
+        assert.equal(elements.get('#about-dialog').dispatch('cancel'), true);
+        assert.equal(elements.get('#about-dialog').open, false);
+        assert.equal(elements.get('#account-trigger').focused, true);
+        assert.equal(history.entries.length, entryCount);
+    }
+});
+
+test('About closes through its button and backdrop and restores focus to the account trigger', async () => {
+    const {elements} = createApp();
+    await settle();
+
+    elements.get('#about').click();
+    elements.get('#about-close').click();
+    assert.equal(elements.get('#about-dialog').open, false);
+    assert.equal(elements.get('#account-trigger').focused, true);
+
+    elements.get('#account-trigger').focused = false;
+    elements.get('#about').click();
+    elements.get('#about-dialog').click();
+    assert.equal(elements.get('#about-dialog').open, false);
+    assert.equal(elements.get('#account-trigger').focused, true);
+});
+
+test('About closes on logout and session expiry without restoring focus to the hidden account', async () => {
+    for (const loseSession of [
+        ({elements}) => elements.get('#logout').click(),
+        ({instances}) => instances.viewer[0].sessionEnded()
+    ]) {
+        const {elements, instances} = createApp();
+        await settle();
+        elements.get('#about').click();
+        elements.get('#account-trigger').focused = false;
+
+        loseSession({elements, instances});
+        await settle();
+
+        assert.equal(elements.get('#about-dialog').open, false);
+        assert.equal(elements.get('#account').hidden, true);
+        assert.equal(elements.get('#login').hidden, false);
+        assert.equal(elements.get('#account-trigger').focused, false);
+    }
 });

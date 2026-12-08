@@ -14,6 +14,10 @@ const form = loginPanel.querySelector('form');
 const account = document.querySelector('#account');
 const logoutButton = document.querySelector('#logout');
 const manageButton = document.querySelector('#manage');
+const aboutButton = document.querySelector('#about');
+const aboutDialog = document.querySelector('#about-dialog');
+const aboutCloseButton = document.querySelector('#about-close');
+const accountTrigger = document.querySelector('#account-trigger');
 const accountMenu = new AccountMenu(document.querySelector('#account-actions'), manageButton);
 const adminRoot = document.querySelector('#admin');
 const viewerRoot = document.querySelector('#viewer');
@@ -38,6 +42,20 @@ let sessionReady = false;
 let authenticated = false;
 let adminAccessResolved = false;
 let pendingNavigationState = null;
+
+function readBuildVersion(name) {
+    const version = document.querySelector(`meta[name="${name}"]`)?.content?.trim();
+    return version && !version.includes('@') && !version.includes('${') ? version : 'Development build';
+}
+
+document.querySelector('#about-app-version').textContent = readBuildVersion('intruvia-version');
+document.querySelector('#about-strolch-version').textContent = readBuildVersion('strolch-version');
+
+function closeAboutDialog({restoreFocus = true} = {}) {
+    if (!aboutDialog.open) return;
+    aboutDialog.returnValue = restoreFocus ? 'restore-focus' : 'no-focus';
+    aboutDialog.close();
+}
 
 const NAVIGATION_KEY = 'intruvia';
 const SEARCH_VIEWS = new Set(['ip-search', 'machine-search']);
@@ -140,6 +158,7 @@ function showLogin(message) {
     authenticated = false;
     adminAccessResolved = false;
     pendingNavigationState = null;
+    closeAboutDialog({restoreFocus: false});
     accountMenu.close();
     page?.destroy();
     page = null;
@@ -170,6 +189,7 @@ function showViewer(session, restoreHistory = false) {
     sessionReady = true;
     authenticated = true;
     adminAccessResolved = false;
+    closeAboutDialog({restoreFocus: false});
     accountMenu.close();
     page?.destroy();
     dashboardPage?.destroy();
@@ -346,6 +366,23 @@ function showMachineSearch(machine) {
 
 form.addEventListener('submit', signIn);
 logoutButton.addEventListener('click', signOut);
+aboutButton.addEventListener('click', () => {
+    accountMenu.close();
+    aboutDialog.returnValue = 'restore-focus';
+    aboutDialog.showModal();
+    aboutCloseButton.focus();
+});
+aboutCloseButton.addEventListener('click', () => closeAboutDialog());
+aboutDialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeAboutDialog();
+});
+aboutDialog.addEventListener('click', (event) => {
+    if (event.target === aboutDialog) closeAboutDialog();
+});
+aboutDialog.addEventListener('close', () => {
+    if (aboutDialog.returnValue === 'restore-focus' && !account.hidden) accountTrigger.focus();
+});
 manageButton.addEventListener('click', () => navigateTo('admin'));
 document.querySelector('#back-to-events').addEventListener('click', () => navigateTo('map'));
 brandHome.addEventListener('click', (event) => {

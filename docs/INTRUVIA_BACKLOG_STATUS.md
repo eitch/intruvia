@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **73 / 73**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **74 / 74**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -108,6 +108,7 @@ summary counts, current/next task and update date whenever status changes.
 | 071  | Review allowlisted IPs and keep search views exclusive                        | 070                | DONE   | Active allowlist entries show the current comment and transition time/administrator; legacy records remain unknown, and IP/machine search views are exclusive. PostgreSQL `IpManagementIT` 1/1, full web suite 96/96, JavaScript syntax, and whitespace checks pass; exact evidence follows. |
 | 072  | Recover map layout when returning to the map                                  | 015, 064           | DONE   | Map layout invalidates on navigation/history/admin fallback; deferred initial fit handles hidden construction without resetting later viewport. Focused 12/12 and full web 100/100 pass; JavaScript syntax and whitespace checks pass. Browser E2E unavailable because Playwright/Puppeteer are absent. See execution log. |
 | 073  | Remove IPs from the allowlist                                                | 070, 071           | DONE   | Administrator-only, exact-Origin/CSRF-protected removal clears allowlisting and attribution while preserving comments, independent removal, and events. PostgreSQL checks 3/3, web suite 102/102, focused web 4/4, syntax and whitespace pass; exact results and initial failures are recorded below. |
+| 074  | Add an About menu item with system details                                    | 011, 039, 064      | DONE   | Authenticated About dialog, packaged Intruvia/Strolch versions, product/license/source details, focus/session/history coverage, and README/spec updates. Web suite 105/105 and Maven package (45 app tests) pass; exact package versions, syntax and whitespace verified. PostgreSQL-backed static HTTP check unavailable because test DB variables are missing; see execution log. |
 
 ## Execution log
 
@@ -4232,3 +4233,29 @@ passed.
   JavaScript syntax checks and `git diff --check` passed.
 - Not run: Maven is not installed, so `AdminRequestTest` and the PostgreSQL-backed `AlertingIT` changes were not
   executed. No live Gotify destination was used.
+
+### 2026-12-08 — task 074 completed
+
+- Junie: tasks 001–073 DONE → 074 IN_PROGRESS → DONE after dependencies 011, 039 and 064 were confirmed complete and
+  acceptance checks passed. Counts: DONE 74 / 74, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- Changes: added an About action for every authenticated viewer and administrator, with packaged Intruvia and Strolch
+  versions, product details, `AGPL-3.0-only`, and source link. Only `index.html` is filtered; the source-only fallback
+  displays “Development build”, and logout/session expiry closes the dialog without adding history state. README and
+  specification describe the feature.
+- Web verification: focused app navigation `node --test intruvia-web/src/test/app-navigation.test.mjs` passed 13/13;
+  `/home/eitch/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/*.mjs` passed 105/105. Coverage
+  includes viewer/admin access, source fallback, Escape/button/backdrop dismissal, focus restoration, logout/session
+  expiry, and unchanged navigation history.
+- Build/package: with SDKMAN OpenJDK 25.0.5.1 and Maven 3.10.2,
+  `mvn -pl intruvia-app -am package` passed all five modules and all 45 application tests. The packaged
+  `intruvia-web-0.3.1-SNAPSHOT.jar` page matches `mvn help:evaluate` values `0.3.1-SNAPSHOT` and `2.8.0-1`; no
+  unresolved placeholders remain. Source/target `app.js` and Leaflet vendor bytes compare equal.
+- Quality: Node `--check` for `app.js` and `app-navigation.test.mjs`, plus `git diff --check`, all exited 0.
+- Initial attempts: system `node --test` failed because the default Node does not support `--test`; Node 26.13.0 was
+  used instead. The first full Maven package had one `OperationalLoggingTest` size-rollover assertion failure; the
+  focused `mvn -pl intruvia-app -am -Dtest=OperationalLoggingTest -Dsurefire.failIfNoSpecifiedTests=false test`
+  passed 4/4, and both complete package retries passed. A first targeted Maven invocation without `-am` could not
+  resolve reactor dependencies and was rerun with `-am`.
+- Unrun: `ApplicationIT` static HTTP delivery could not be exercised because `INTRUVIA_TEST_DB_URL`,
+  `INTRUVIA_TEST_DB_USERNAME`, and `INTRUVIA_TEST_DB_PASSWORD` are not configured. Its exact-version and static-page
+  assertions compiled during the successful package; no PostgreSQL runtime was available.

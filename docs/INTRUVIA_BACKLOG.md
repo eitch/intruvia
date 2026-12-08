@@ -1,6 +1,6 @@
 # Intruvia — numbered implementation backlog
 
-Version: 2.0 · Date: 2026-12-07
+Version: 2.0 · Date: 2026-12-08
 
 Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution
 ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
@@ -1446,3 +1446,23 @@ toolchain versions, and any unrun checks in the status ledger.
 
 **Completion evidence:** Targeted PostgreSQL integration and firewall-feed tests, focused/full web tests, syntax,
 toolchain and whitespace results, and documentation review are recorded in the status ledger.
+
+## 074 — Add an About menu item with system details
+
+**Dependencies:** 011, 039, 064
+
+**Scope:** Add an authenticated About action to the account menu for viewers and administrators. Show the packaged
+Intruvia version and Strolch framework version, concise product details, the `AGPL-3.0-only` license, and the project
+source link without exposing host configuration or private operational data.
+
+**Acceptance criteria:** Maven build metadata supplies the application and Strolch versions by filtering only
+`index.html`; vendor assets and JavaScript remain unfiltered. A source-only unfiltered page displays a development
+fallback rather than unresolved placeholder tokens. The accessible dialog opens and closes without changing browser
+navigation history, restores usable focus after dismissal, and closes on logout or session expiry. Viewers and
+administrators can both access it; no privileged or unauthenticated system-information endpoint is added. README and
+specification document the menu item and its contents. Focused web coverage, the full Node web suite, JavaScript syntax,
+packaged version checks, static delivery when integration prerequisites permit, Java 25/Maven versions, and whitespace
+results are recorded in the status ledger.
+
+**Completion evidence:** Focused/full web tests, packaged HTML metadata and static delivery evidence, documentation
+review, toolchain versions, and `git diff --check` are recorded in the status ledger.

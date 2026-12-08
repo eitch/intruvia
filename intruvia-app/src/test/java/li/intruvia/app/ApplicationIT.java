@@ -54,6 +54,14 @@ public class ApplicationIT {
 				HttpResponse<String> page = get(client, port, "/");
 				assertEquals(200, page.statusCode());
 				assertTrue(page.body().contains("<h1>Intruvia</h1>"));
+				assertTrue(page.body().contains("<h2 id=\"about-title\">About Intruvia</h2>"));
+				assertTrue(page.body().contains("name=\"intruvia-version\" content=\"" +
+						System.getProperty("intruvia.application.version") + "\""));
+				assertTrue(page.body().contains("name=\"strolch-version\" content=\"" +
+						System.getProperty("strolch.framework.version") + "\""));
+				assertTrue(page.body().contains("<dd>AGPL-3.0-only</dd>"));
+				assertFalse(page.body().contains("@project.version@"));
+				assertFalse(page.body().contains("@strolch.version@"));
 				assertTrue(page.headers().firstValue("Content-Type").orElseThrow().startsWith("text/html"));
 				assertEquals(page.body(), get(client, port, "/index.html").body());
 				for (String path : new String[]{"/js/app.js", "/js/pages/ViewerPage.js", "/viewer.css",

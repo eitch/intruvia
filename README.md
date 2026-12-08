@@ -50,6 +50,10 @@ feeds, the current allowlist, and alert settings. The allowlist view shows each 
 when and by whom that allowlist entry was created; older entries without attribution show it as unknown. It distinguishes
 people who can view Intruvia from servers that report events; tables adapt into cards on small screens.
 
+Every signed-in viewer and administrator can choose **About** from the account menu to view the packaged Intruvia and
+Strolch versions, a brief product description, the `AGPL-3.0-only` license, and the project source. It does not disclose
+host configuration or private operational data.
+
 The authenticated Dashboard summarizes retained events by source, IP, country, city, jail, scenario, server, GeoIP
 outcome, and hour. Use the header navigation to switch between the Dashboard and map.
 

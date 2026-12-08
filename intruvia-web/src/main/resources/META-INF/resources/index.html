@@ -5,6 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Intruvia · Security observations</title>
+    <meta name="intruvia-version" content="@project.version@">
+    <meta name="strolch-version" content="@strolch.version@">
     <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -47,6 +49,7 @@
             </summary>
             <div id="account-dropdown" class="account-dropdown">
                 <p class="account-dropdown-label">Account</p>
+                <button id="about" class="account-action" type="button">About</button>
                 <button id="manage" class="account-action" type="button" hidden>Administration</button>
                 <button id="logout" class="account-action" type="button">Log out</button>
             </div>
@@ -709,5 +712,35 @@
                 aria-labelledby="admin-detail-title"></dialog>
     </section>
 </main>
+<dialog id="about-dialog" class="admin-dialog about-dialog" aria-labelledby="about-title"
+        aria-describedby="about-description">
+    <div class="dialog-heading">
+        <div><p class="eyebrow">ABOUT INTRUVIA</p>
+            <h2 id="about-title">About Intruvia</h2></div>
+        <button id="about-close" class="button-ghost dialog-close" type="button"
+                aria-label="Close About dialog">Close</button>
+    </div>
+    <p id="about-description" class="caption">A self-hosted, read-only security-event viewer for Fail2ban and CrowdSec
+        observations.</p>
+    <dl class="geoip-details dialog-info about-details">
+        <div>
+            <dt>Intruvia version</dt>
+            <dd id="about-app-version">Development build</dd>
+        </div>
+        <div>
+            <dt>Strolch framework</dt>
+            <dd id="about-strolch-version">Development build</dd>
+        </div>
+        <div>
+            <dt>License</dt>
+            <dd>AGPL-3.0-only</dd>
+        </div>
+        <div>
+            <dt>Source</dt>
+            <dd><a href="https://github.com/eitch/intruvia" target="_blank" rel="noopener noreferrer">GitHub
+                repository</a></dd>
+        </div>
+    </dl>
+</dialog>
 </body>
 </html>
