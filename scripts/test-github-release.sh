@@ -61,13 +61,22 @@ cat > "$bin/curl" <<'EOF'
 set -euo pipefail
 arguments=$*
 [[ $arguments == *'--config -'* ]] || exit 45
-[[ $arguments == *"status@$RELEASE_TEST_MASTODON_FILE"* ]] || exit 46
 [[ $arguments != *"$MASTODON_ACCESS_TOKEN"* ]] || exit 47
 configuration=
 while IFS= read -r line; do
 	configuration+="$line"$'\n'
 done
 [[ $configuration == *"Authorization: Bearer $MASTODON_ACCESS_TOKEN"* ]] || exit 48
+status_found=false
+for argument in "$@"; do
+	case $argument in
+		status=*)
+			[[ ${argument#status=} == "$RELEASE_TEST_EXPECTED_MASTODON_TEXT" ]] || exit 46
+			status_found=true
+			;;
+	esac
+done
+[[ $status_found == true ]] || exit 49
 printf 'mastodon\n' >> "$RELEASE_TEST_LOG"
 if [[ ${RELEASE_TEST_FAIL:-} == mastodon ]]; then
 	exit 22
@@ -76,20 +85,31 @@ EOF
 
 chmod 0755 "$bin/git" "$bin/gh" "$bin/curl"
 printf '%s\n' 'Reviewed test release notes.' > "$work/release-notes.md"
-printf '%s\n' 'Intruvia test release announcement.' > "$work/mastodon.txt"
+github_repository=owner/intruvia
 remote_url='git@github.com:owner/intruvia.git'
+mutate_mastodon_text=false
+
+expected_mastodon_post() {
+	local body=$1 version=$2 repository=$3
+	printf '%s\n\nIntruvia %s release: https://github.com/%s/releases/tag/v%s' \
+		"$body" "$version" "$repository" "$version"
+}
 
 setup_project() {
 	local name=$1
 	release_version=${2:-0.0.1}
 	next_snapshot_version=${3:-0.0.2-SNAPSHOT}
+	github_repository=${4:-owner/intruvia}
+	remote_url="git@github.com:${github_repository}.git"
 	tag="v$release_version"
 	case_root="$work/$name"
 	project="$case_root/project"
 	bare="$case_root/remote.git"
 	log="$case_root/commands.log"
 	output="$case_root/output.log"
+	mastodon_text_file="$case_root/mastodon.txt"
 	mkdir -p "$project/scripts"
+	printf '%s\n' 'Intruvia test release announcement.' > "$mastodon_text_file"
 	"$real_git" init --quiet --bare "$bare"
 	"$real_git" init --quiet -b main "$project"
 	"$real_git" -C "$project" config user.name 'Release Test'
@@ -123,7 +143,7 @@ EOF
 		<artifactId>intruvia</artifactId>
 		<version>0.0.1</version>
 	</parent>
-	<artifactId>$module</artifactId>
+		<artifactId>$module</artifactId>
 </project>
 EOF
 	done
@@ -133,7 +153,10 @@ set -euo pipefail
 version=$(python3 "$(dirname "$0")/update-maven-reactor-version.py" check "$(dirname "$0")/..")
 printf 'verify %s\n' "$version" >> "$RELEASE_TEST_LOG"
 [[ $version == "$RELEASE_TEST_EXPECTED_VERSION" ]] || exit 49
-[[ ${RELEASE_TEST_FAIL:-} != verify ]]
+[[ ${RELEASE_TEST_FAIL:-} != verify ]] || exit 50
+if [[ ${RELEASE_TEST_MUTATE_MASTODON_TEXT:-} == true ]]; then
+	printf '%s\n' 'changed after announcement preflight' > "$RELEASE_TEST_MASTODON_FILE"
+fi
 EOF
 	chmod 0755 "$project/scripts/verify-postgresql.sh"
 	"$real_git" -C "$project" add -- .
@@ -146,12 +169,12 @@ EOF
 		--release-version "$release_version"
 		--next-snapshot-version "$next_snapshot_version"
 		--release-notes-file "$work/release-notes.md"
-		--mastodon-text-file "$work/mastodon.txt"
+		--mastodon-text-file "$mastodon_text_file"
 		--mastodon-instance https://mastodon.example
 		--remote origin
 		--remote-url "$remote_url"
 		--branch main
-		--github-repository owner/intruvia
+		--github-repository "$github_repository"
 		--approve-release "$tag"
 	)
 }
@@ -163,9 +186,11 @@ invoke_script() (
 	RELEASE_TEST_FAIL="${test_fail:-}" \
 	RELEASE_TEST_REAL_GIT="$real_git" \
 	RELEASE_TEST_REMOTE_URL="$remote_url" \
-	RELEASE_TEST_GITHUB_REPOSITORY=owner/intruvia \
+	RELEASE_TEST_GITHUB_REPOSITORY="$github_repository" \
 	RELEASE_TEST_EXPECTED_VERSION="$release_version" \
-	RELEASE_TEST_MASTODON_FILE="$work/mastodon.txt" \
+	RELEASE_TEST_MASTODON_FILE="$mastodon_text_file" \
+	RELEASE_TEST_EXPECTED_MASTODON_TEXT="$(expected_mastodon_post "$(<"$mastodon_text_file")" "$release_version" "$github_repository")" \
+	RELEASE_TEST_MUTATE_MASTODON_TEXT="$mutate_mastodon_text" \
 	MASTODON_ACCESS_TOKEN='test-token-value' \
 	"$project/scripts/create-github-release.sh" "${args[@]}"
 )
@@ -213,7 +238,7 @@ cmp "$work/expected-files.txt" <(printf '%s\n' "$release_files")
 [[ $("$real_git" -C "$project" rev-parse refs/remotes/origin/main) == $("$real_git" -C "$project" rev-parse HEAD) ]]
 [[ -n $("$real_git" -C "$project" ls-remote --tags --refs origin refs/tags/v0.0.2) ]]
 
-setup_project same-version
+setup_project same-version 0.0.1 0.0.2-SNAPSHOT owner/other
 test_fail=
 invoke_script > "$output" 2>&1 || {
 	printf 'FAIL: same-version release workflow failed\n' >&2
@@ -222,6 +247,43 @@ invoke_script > "$output" 2>&1 || {
 }
 same_version_commit=$("$real_git" -C "$project" rev-parse 'refs/tags/v0.0.1^{commit}')
 [[ -z $("$real_git" -C "$project" diff-tree --no-commit-id --name-only -r "$same_version_commit") ]]
+
+setup_project final-length-boundary 0.0.2 0.0.3-SNAPSHOT
+python3 - "$mastodon_text_file" "$release_version" "$github_repository" <<'PY'
+import sys
+from pathlib import Path
+
+path, version, repository = sys.argv[1:]
+suffix = f"Intruvia {version} release: https://github.com/{repository}/releases/tag/v{version}"
+body_length = 500 - len(suffix) - 2
+Path(path).write_text("x" * body_length, encoding="utf-8")
+PY
+invoke_script > "$output" 2>&1 || {
+	printf 'FAIL: exact 500-character announcement was rejected\n' >&2
+	cat "$output" >&2
+	exit 1
+}
+
+setup_project oversized-announcement 0.0.1
+python3 - "$mastodon_text_file" <<'PY'
+import sys
+from pathlib import Path
+
+Path(sys.argv[1]).write_text("x" * 500, encoding="utf-8")
+PY
+test_fail=
+expect_failure 'Final Mastodon announcement must contain 1–500 characters'
+[[ ! -s $log ]]
+[[ $(python3 "$project/scripts/update-maven-reactor-version.py" check "$project") == 0.0.1 ]]
+
+setup_project captured-mastodon-text 0.0.2 0.0.3-SNAPSHOT
+mutate_mastodon_text=true
+invoke_script > "$output" 2>&1 || {
+	printf 'FAIL: source-only release did not post the preflight-captured Mastodon text\n' >&2
+	cat "$output" >&2
+	exit 1
+}
+mutate_mastodon_text=false
 
 setup_project dirty
 printf '%s\n' 'uncommitted change' > "$project/dirty.txt"

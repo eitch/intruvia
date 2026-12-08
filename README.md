@@ -208,5 +208,6 @@ feed credentials only through the `Authorization: Bearer` header and protect the
 
 Release owners can configure the unified workflow with flags or environment variables; it automatically loads the trusted
 `${HOME}/.config/intruvia/release.env` file when present. The workflow generates a versioned Mastodon announcement by
-default, with `MASTODON_TEXT_FILE` available as an optional override. See the [release guide](docs/RELEASE.md) for
-supported settings, precedence, token handling, and visibility options.
+default, with `MASTODON_TEXT_FILE` available for custom text. Both workflows append the selected release version and
+tag-specific GitHub release URL to custom text; the final announcement must fit the 500-character limit. See the
+[release guide](docs/RELEASE.md) and [source-release guide](docs/GITHUB_RELEASE.md) for details.

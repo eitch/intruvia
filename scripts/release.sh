@@ -314,6 +314,10 @@ if text_file:
 		print(f"Invalid Mastodon announcement file: {error}", file=sys.stderr)
 		sys.exit(1)
 	message = text.strip()
+	if not message:
+		print("Mastodon announcement must contain custom text", file=sys.stderr)
+		sys.exit(1)
+	message = f"{message}\n\nIntruvia {sys.argv[2]} release: {sys.argv[3]}"
 else:
 	message = (
 		f"Intruvia {sys.argv[2]} has been released!\n\n"
@@ -324,7 +328,7 @@ else:
 	)
 encoded = message.encode("utf-8")
 if not message or len(message) > 500 or "\x00" in message:
-	print("Mastodon announcement must contain 1–500 UTF-8 characters", file=sys.stderr)
+	print("Final Mastodon announcement must contain 1–500 UTF-8 characters", file=sys.stderr)
 	sys.exit(1)
 
 token = os.environ.get("MASTODON_ACCESS_TOKEN", "")

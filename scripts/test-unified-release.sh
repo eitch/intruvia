@@ -22,6 +22,7 @@ test_extra_secrets=()
 release_test_unset_config_env=false
 expected_mastodon_text='Intruvia release review — ready: quote "ok" & track it.'
 mastodon_text_file="$work/mastodon.txt"
+expected_mastodon_text_file=
 use_generated_mastodon_text=false
 github_repository=owner/intruvia
 change_remote_after_approval=false
@@ -126,7 +127,11 @@ status_found=false
 for argument in "$@"; do
 	case $argument in
 		status=*)
-			[[ ${argument#status=} == "$RELEASE_TEST_EXPECTED_MASTODON_TEXT" ]] || exit 53
+			if [[ ${argument#status=} != "$RELEASE_TEST_EXPECTED_MASTODON_TEXT" ]]; then
+				printf 'Expected Mastodon status: %s\nReceived Mastodon status: %s\n' \
+					"$RELEASE_TEST_EXPECTED_MASTODON_TEXT" "${argument#status=}" >&2
+				exit 53
+			fi
 			status_found=true
 			;;
 	esac
@@ -201,6 +206,16 @@ chmod 0755 "$bin/git" "$bin/gh" "$bin/docker" "$bin/mvn" "$bin/java"
 fail() {
 	printf 'FAIL: %s\n' "$*" >&2
 	exit 1
+}
+
+expected_mastodon_post() {
+	local release_version=$1 repository=$2 text_file=${expected_mastodon_text_file:-$mastodon_text_file}
+	if [[ $use_generated_mastodon_text == true ]]; then
+		printf '%s' "$expected_mastodon_text"
+	else
+		printf '%s\n\nIntruvia %s release: https://github.com/%s/releases/tag/v%s' \
+			"$(<"$text_file")" "$release_version" "$repository" "$release_version"
+	fi
 }
 
 setup_project() {
@@ -303,12 +318,12 @@ invoke_release() (
 	export RELEASE_TEST_REAL_GIT="$real_git"
 	export RELEASE_TEST_REMOTE_URL="$remote_url"
 	export RELEASE_TEST_PUSH_URL="${push_url:-$remote_url}"
-	export RELEASE_TEST_GITHUB_REPOSITORY=owner/intruvia
+	export RELEASE_TEST_GITHUB_REPOSITORY="$github_repository"
 	export RELEASE_TEST_VERSION="$expected_release"
 	export RELEASE_TEST_FAIL="${test_fail:-}"
 	export RELEASE_TEST_IMAGE_EXISTS="${image_exists:-}"
 	export RELEASE_TEST_EXISTING_RELEASES="${existing_releases:-}"
-	export RELEASE_TEST_EXPECTED_MASTODON_TEXT="$expected_mastodon_text"
+	export RELEASE_TEST_EXPECTED_MASTODON_TEXT="$(expected_mastodon_post "$expected_release" "$github_repository")"
 	export RELEASE_TEST_EXPECTED_MASTODON_VISIBILITY="$expected_mastodon_visibility"
 	export RELEASE_TEST_EXPECTED_MASTODON_INSTANCE="$mastodon_instance"
 	export RELEASE_TEST_EXPECTED_GH_TOKEN="${expected_gh_token:-}"
@@ -392,7 +407,8 @@ assert_release_unchanged() {
 
 assert_success() {
 	local release_version=$1 next_version=$2 tag=$3
-	local build_step
+	local build_step expected_post
+	expected_post=$(expected_mastodon_post "$release_version" "$github_repository")
 	invoke_release > "$output" 2>&1 || {
 		printf '%s\n' "$(<"$output")" >&2
 		fail "release $tag did not complete"
@@ -427,7 +443,7 @@ assert_success() {
 		fail 'release plan did not describe the next SNAPSHOT transition'
 	[[ $(<"$output") == *"Post the reviewed Mastodon announcement once to $mastodon_instance"* ]] ||
 		fail 'release plan did not describe the Mastodon announcement destination'
-	[[ $(<"$output") == *"$expected_mastodon_text"* ]] ||
+	[[ $(<"$output") == *"$expected_post"* ]] ||
 		fail 'release plan did not display the exact reviewed Mastodon text'
 	[[ $(<"$output") == *"Mastodon visibility: $expected_mastodon_visibility"* ]] ||
 		fail 'release plan did not display the Mastodon visibility'
@@ -480,6 +496,32 @@ setup_project generated-snapshot 2.3.4-SNAPSHOT git@github.com:owner/other.git o
 assert_success 2.3.4 2.3.5-SNAPSHOT v2.3.4
 use_generated_mastodon_text=false
 expected_mastodon_text='Intruvia release review — ready: quote "ok" & track it.'
+
+expected_release=1.2.4
+expected_tag=v1.2.4
+setup_project custom-other-repository 1.2.3 https://github.com/owner/other.git owner/other
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+
+setup_project mastodon-final-length-boundary 1.2.3
+python3 - "$mastodon_text_file" "$expected_release" "$github_repository" <<'PY'
+import sys
+from pathlib import Path
+
+path, version, repository = sys.argv[1:]
+suffix = f"Intruvia {version} release: https://github.com/{repository}/releases/tag/v{version}"
+body_length = 500 - len(suffix) - 2
+Path(path).write_text("x" * body_length, encoding="utf-8")
+PY
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+
+setup_project mastodon-final-length-overflow 1.2.3
+python3 - "$mastodon_text_file" <<'PY'
+import sys
+from pathlib import Path
+
+Path(sys.argv[1]).write_text("x" * 500, encoding="utf-8")
+PY
+assert_mastodon_preflight_failure 'Mastodon announcement'
 
 release_type=patch
 expected_release=1.2.4
@@ -577,7 +619,9 @@ mastodon_instance=https://flag.example
 mastodon_token=flag-mastodon-secret
 expected_mastodon_visibility=direct
 test_extra_secrets=(file-github-secret file-mastodon-secret explicit-file-github-secret explicit-file-mastodon-secret)
+expected_mastodon_text_file="$work/mastodon.txt"
 assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+expected_mastodon_text_file=
 release_options=()
 github_token=
 expected_gh_token=

@@ -51,7 +51,7 @@ run_step() {
 
 post_mastodon() {
 	python3 - <<'PY' | curl --config - --fail --silent --show-error --output /dev/null \
-		--data-urlencode "status@$mastodon_text_file" "$mastodon_endpoint"
+		--data-urlencode "status=$mastodon_text" "$mastodon_endpoint"
 import os
 import sys
 
@@ -176,19 +176,33 @@ mastodon_text_file=$(resolve_file "$mastodon_text_file") || fail "Cannot resolve
 [[ -r $release_notes_file && -s $release_notes_file ]] || fail "Release notes file is not readable or is empty" "Prepare reviewed release notes before starting a release."
 [[ -r $mastodon_text_file && -s $mastodon_text_file ]] || fail "Mastodon text file is not readable or is empty" "Prepare reviewed announcement text before starting a release."
 
-if ! python3 - "$mastodon_text_file" "$mastodon_instance" <<'PY'
+if ! mastodon_text=$(python3 - "$mastodon_text_file" "$mastodon_instance" "$release_version" "$github_repository" <<'PY'
 import sys
 from urllib.parse import urlparse
 
-text_path, instance = sys.argv[1:]
+text_path, instance, version, repository = sys.argv[1:]
 try:
-	with open(text_path, encoding="utf-8") as file:
-		text = file.read()
+	with open(text_path, "rb") as file:
+		encoded = file.read(2001)
 except (OSError, UnicodeError) as error:
 	print(f"Invalid Mastodon text file: {error}", file=sys.stderr)
 	sys.exit(1)
-if not text.strip() or len(text.strip()) > 500 or "\0" in text:
-	print("Mastodon text must contain 1–500 characters", file=sys.stderr)
+if len(encoded) > 2000:
+	print("Final Mastodon announcement must contain 1–500 characters", file=sys.stderr)
+	sys.exit(1)
+try:
+	text = encoded.decode("utf-8")
+except UnicodeError as error:
+	print(f"Invalid Mastodon text file: {error}", file=sys.stderr)
+	sys.exit(1)
+message = text.strip()
+if not message:
+	print("Mastodon text file must contain custom text", file=sys.stderr)
+	sys.exit(1)
+release_url = f"https://github.com/{repository}/releases/tag/v{version}"
+message = f"{message}\n\nIntruvia {version} release: {release_url}"
+if "\0" in message or len(message) > 500:
+	print("Final Mastodon announcement must contain 1–500 characters", file=sys.stderr)
 	sys.exit(1)
 url = urlparse(instance)
 if url.scheme != "https" or not url.hostname or url.username or url.password or url.path not in ("", "/") or url.query or url.fragment:
@@ -199,9 +213,10 @@ try:
 except ValueError:
 	print("Mastodon instance has an invalid port", file=sys.stderr)
 	sys.exit(1)
+sys.stdout.write(message)
 PY
-then
-	fail "Mastodon announcement settings are invalid" "Correct the instance URL or announcement text and review the release state."
+); then
+	fail "Mastodon announcement settings are invalid" "Correct the instance URL or final composed announcement and review the release state."
 fi
 
 case "$expected_remote_url" in

@@ -95,8 +95,10 @@ Before running a release, set `MASTODON_INSTANCE` as the HTTPS origin (no path, 
 `MASTODON_ACCESS_TOKEN`. Unless `MASTODON_TEXT_FILE` is set, the script generates a UTF-8 announcement from the selected
 release version and the configured GitHub upstream, including the tag-specific release URL.
 
-To use custom text instead, set `MASTODON_TEXT_FILE` to a reviewed UTF-8 file containing 1–500 characters. In either
-case, the script validates and captures the text before displaying it, so later file changes do not change the post.
+To use custom text, set `MASTODON_TEXT_FILE` to a reviewed UTF-8 file. Both default and custom announcements include the
+selected release version and canonical GitHub tag URL; the unified workflow appends these details to custom text after a
+blank line. The complete composed announcement must fit the 500-character limit, so leave room for the appended details.
+The approval plan displays the exact captured post, and later file changes do not change it.
 
 If supplying the token through the environment instead of the protected file, read it without putting it in shell history
 or command arguments. Do not enable shell tracing while running the release script or while credentials are in scope;

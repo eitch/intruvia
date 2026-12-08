@@ -18,8 +18,9 @@ Before running the script, the release owner must:
 2. Resolve and record release blockers. This source-only workflow does not publish a
    Docker image or deployment bundle; do not infer those actions from a successful
    GitHub source release.
-3. Prepare reviewed GitHub release notes and the final Mastodon text as UTF-8 files.
-   Mastodon text is limited to 500 characters by the script.
+3. Prepare reviewed GitHub release notes and custom Mastodon text as UTF-8 files. The
+   script appends the selected release version and canonical tag-specific GitHub URL;
+   review the composed text and leave room for those details within the 500-character limit.
 4. Confirm the exact GitHub.com owner/repository, configured remote name and URL,
    current branch, release version, next `-SNAPSHOT` version, and the intended
    account/instance for the announcement. The script does not infer a release
@@ -66,6 +67,10 @@ scripts/create-github-release.sh \
 The script checks the exact remote and branch, worktree state, tag state, GitHub identity, all five Maven POM versions,
 and PostgreSQL-backed verification before publishing. The tag is `vVERSION`; a release version equal to the current POM
 version is allowed and makes an explicitly empty release commit.
+
+Before any release changes, the script reads the reviewed text, appends the selected version and
+`https://github.com/OWNER/REPOSITORY/releases/tag/vVERSION`, validates the complete announcement against the 500-character
+limit, and captures it for posting. Later edits to the source file cannot change the captured post.
 
 The annotated tag and branch are pushed without force. GitHub's release is created for that tag, then the five POMs move
 to the requested next SNAPSHOT and that commit is pushed. The Mastodon post happens last, and its token is supplied to
