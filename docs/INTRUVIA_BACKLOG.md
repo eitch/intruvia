@@ -1344,3 +1344,18 @@ status ledger.
 
 **Completion evidence:** Targeted tarball regression, unified release regression, shell syntax and whitespace checks,
 safe-release-state inspection, and toolchain versions are recorded in the status ledger.
+
+## 069 — Update Jetty for reported security advisories
+
+**Dependencies:** None
+
+**Scope:** Upgrade the embedded Jetty runtime used by the application and runtime-baseline probe to a patched 12.0.x
+release. Keep all Jetty modules on the same release line and version.
+
+**Acceptance criteria:** Both Maven manifests use Jetty 12.0.42 or later in the 12.0.x release line. The application's
+resolved runtime dependency tree and the probe's resolved dependency tree contain no Jetty modules below 12.0.36 and
+have no mixed Jetty versions. The existing REST/WebSocket/lifecycle probe tests and the PostgreSQL-backed reactor
+verification pass, or exact blockers and unrun checks are recorded in the status ledger.
+
+**Completion evidence:** Exact resolved Jetty module versions, Java/Maven versions, probe and PostgreSQL verification
+results, and `git diff --check` are recorded in the status ledger.

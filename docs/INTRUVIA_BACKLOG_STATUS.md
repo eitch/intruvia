@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **68 / 68**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **69 / 69**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -103,8 +103,36 @@ summary counts, current/next task and update date whenever status changes.
 | 066  | Show search results newest first                                             | 043, 048, 049      | DONE   | IP and machine search pages use occurrence-descending bounded cursors with sequence-descending ties, fixed head/floor, filter binding and retention expiry. PostgreSQL `EventReadIT` 9/9, full web Node suite 92/92, syntax and whitespace checks pass. Full Maven verification has one unrelated `RuntimeOperationsIT` sensitive-log assertion failure, reproduced in isolation; see execution log. |
 | 067  | Redact database URLs in operational logs                                     | 055, 056           | DONE   | Shipped console/file formatters redact JDBC URLs in messages and exception traces without weakening sensitive-log assertions. Focused logging tests 4/4, isolated `RuntimeOperationsIT` 5/5, full PostgreSQL verification 66/66, documentation and whitespace checks passed; see execution log. |
 | 068  | Restore reviewed administrator bundle packaging                              | 024, 051           | DONE   | Reviewed feed-only template baseline, package-role assertion, release gate and recovery procedure; tarball and unified release regressions, shell syntax and whitespace checks pass. No POMs or release artifacts changed. See execution log. |
+| 069  | Update Jetty for reported security advisories                               | —                  | DONE   | Root and runtime-baseline manifests now pin Jetty 12.0.42; both complete runtime trees resolve all Jetty modules at 12.0.42. PostgreSQL reactor verification passed 66/66. The probe's API/classpath test passed; REST/WebSocket/lifecycle setup is blocked by its pre-existing non-empty fixed destination and is recorded in the execution log. `git diff --check` passed. |
 
 ## Execution log
+
+### 2026-12-07 — task 069 completed
+
+- Junie: task 069 IN_PROGRESS → DONE after the dependency remediation and all passable acceptance checks completed.
+  Counts: DONE 69 / 69, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- Updated `jetty.version` from 12.0.16 to 12.0.42 in the root and runtime-baseline Maven manifests. Both
+  `mvn -B -pl intruvia-app -am dependency:tree -Dscope=runtime -Dincludes='org.eclipse.jetty*:*' -Dverbose` and
+  `mvn -B -f probes/runtime-baseline/pom.xml dependency:tree -Dscope=runtime -Dincludes='org.eclipse.jetty*:*' -Dverbose`
+  passed; every displayed direct and transitive Jetty artifact is 12.0.42, with no mixed or older Jetty modules.
+- `scripts/verify-postgresql.sh` passed the clean five-module Maven reactor and all 66 PostgreSQL integration tests
+  (0 failures, 0 errors, 0 skipped) using PostgreSQL 18.7. Toolchain: OpenJDK 25.0.5.1 and Maven 3.10.2.
+- `mvn -B -f probes/runtime-baseline/pom.xml verify` compiled the probe and ran 2 tests: the Jakarta API/classpath
+  test passed; `startsStrolchAndServesRestAndWebSocketThenStops` errored before Jetty startup because
+  `target/RuntimeBaselineTest` already existed and was non-empty. Its directory timestamp was 2026-11-16, so it was
+  preserved. A retry using a separate session-owned test working directory reached the same setup error before
+  startup. No REST/WebSocket/lifecycle behavior was therefore verified by the probe.
+- `git diff --check` passed. GitHub's supplied Dependabot page returned 404 when fetched without authenticated access;
+  the six alerts and advisory fix levels were taken from the task plan. GitHub must rescan the pushed default branch to
+  update alert state. Unrelated existing worktree changes in four release scripts were left untouched.
+
+### 2026-12-07 — task 069 started
+
+- Junie: task 069 moved to IN_PROGRESS after confirming tasks 001–068 are DONE and there are no unfinished dependencies.
+  Counts: DONE 68 / 69, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 069, no next task while active.
+- Scope: update the application and runtime-baseline probe to patched Jetty 12.0.x, ensure the full resolved Jetty
+  module sets are aligned, and run the REST/WebSocket/lifecycle probe plus PostgreSQL-backed reactor verification.
+- Implementation and verification are pending.
 
 ### 2026-12-07 — task 068 completed
 
