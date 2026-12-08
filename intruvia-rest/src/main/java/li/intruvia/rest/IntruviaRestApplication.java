@@ -16,6 +16,7 @@ import org.glassfish.jersey.server.ResourceConfig;
 import java.util.function.Supplier;
 
 public class IntruviaRestApplication extends ResourceConfig {
+	private Supplier<StrolchAgent> agents;
 	public IntruviaRestApplication() {
 		property("jersey.config.server.wadl.disableWadl", true);
 	}
@@ -35,6 +36,7 @@ public class IntruviaRestApplication extends ResourceConfig {
 			Supplier<ServiceHandler> services, Supplier<StrolchAgent> agents, IngestionLimits limits,
 			li.intruvia.rest.ingest.TokenBucket globalAdmission) {
 		this(handler, identities);
+		this.agents = agents;
 		register(new GlobalAdmissionFilter(globalAdmission));
 		var admission = new InstanceAdmission(identities, limits);
 		register(new Fail2banResource(services, identities, limits, admission));
@@ -62,7 +64,7 @@ public class IntruviaRestApplication extends ResourceConfig {
 	public IntruviaRestApplication viewers(ViewerSessions sessions, Supplier<PrivilegeHandler> handler,
 			MachineIdentities identities, li.intruvia.rest.session.AlertingSettingsService alertingSettings) {
 		viewers(sessions);
-		register(new AdministrationResource(sessions, handler, identities, alertingSettings));
+		register(new AdministrationResource(sessions, handler, identities, alertingSettings, this.agents));
 		return this;
 	}
 }

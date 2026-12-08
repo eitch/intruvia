@@ -9,6 +9,7 @@ public final class ModelConstants {
 	public static final String TYPE_SECURITY_EVENT = "SecurityEvent";
 	public static final String TYPE_INGEST_RECEIPT = "IngestReceipt";
 	public static final String TYPE_EVENT_STREAM_STATE = "EventStreamState";
+	public static final String TYPE_IP_MANAGEMENT_STATE = "IpManagementState";
 	public static final String BAG_ENVELOPE = "envelope";
 	public static final String BAG_SOURCE = "source";
 	public static final String BAG_SUBJECT = "subject";
@@ -49,4 +50,7 @@ public final class ModelConstants {
 	public static final String PARAM_EXPIRES_AT = "expiresAt";
 	public static final String PARAM_LAST_COMMITTED_SEQUENCE = "lastCommittedSequence";
 	public static final String PARAM_MIN_AFTER = "minAfter";
+	public static final String PARAM_COMMENT = "comment";
+	public static final String PARAM_REMOVED = "removed";
+	public static final String PARAM_ALLOWLISTED = "allowlisted";
 }

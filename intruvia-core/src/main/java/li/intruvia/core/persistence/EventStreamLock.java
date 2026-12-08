@@ -9,7 +9,7 @@ import static li.intruvia.core.model.ModelConstants.STREAM_ID;
 import static li.intruvia.core.model.ModelConstants.TYPE_EVENT_STREAM_STATE;
 
 /**
- * Acquire before any stream state/event/receipt read; hold until transaction close.
+ * Acquire before any stream state/event/receipt/IP-state read; hold until transaction close.
  */
 public final class EventStreamLock {
 	private EventStreamLock() {

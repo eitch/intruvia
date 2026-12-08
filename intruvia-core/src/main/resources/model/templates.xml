@@ -60,4 +60,12 @@
             <Parameter Id="minAfter" Name="minAfter" Type="Long" Value="0"/>
         </ParameterBag>
     </Resource>
+    <Resource Id="IpManagementState" Name="IpManagementState" Type="Template">
+        <ParameterBag Id="parameters" Name="parameters" Type="parameters">
+            <Parameter Id="ip" Name="ip" Type="String" Value=""/>
+            <Parameter Id="comment" Name="comment" Type="String" Value=""/>
+            <Parameter Id="removed" Name="removed" Type="Boolean" Value="false"/>
+            <Parameter Id="allowlisted" Name="allowlisted" Type="Boolean" Value="false"/>
+        </ParameterBag>
+    </Resource>
 </StrolchModel>

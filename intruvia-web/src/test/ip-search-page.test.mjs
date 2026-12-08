@@ -19,6 +19,7 @@ class FakeElement {
         this.textContent = '';
         this.hidden = false;
         this.disabled = false;
+        this.checked = false;
         this.value = '';
     }
 
@@ -53,7 +54,7 @@ class FakeElement {
 
 function createPage(onSessionEnded = () => {
 }, onSearchSubmitted = () => {
-}) {
+}, isAdministrator = () => false) {
     const elements = new Map([
         ['#ip-search-form', new FakeElement('form')],
         ['#ip-search-address', new FakeElement('input')],
@@ -63,12 +64,19 @@ function createPage(onSessionEnded = () => {
         ['#ip-search-overview-address', new FakeElement('p')],
         ['#ip-search-overview-geo', new FakeElement('dl')],
         ['#ip-search-overview-links', new FakeElement('ul')],
+        ['#ip-management-panel', new FakeElement('section')],
+        ['#ip-management-status', new FakeElement('p')],
+        ['#ip-management-form', new FakeElement('form')],
+        ['#ip-state-comment', new FakeElement('textarea')],
+        ['#ip-state-removed', new FakeElement('input')],
+        ['#ip-state-allowlisted', new FakeElement('input')],
+        ['#ip-state-submit', new FakeElement('button')],
         ['#ip-search-results', new FakeElement('table')],
         ['#ip-search-results-body', new FakeElement('tbody')],
         ['#ip-search-more', new FakeElement('button')]
     ]);
     const root = {hidden: false, querySelector: (selector) => elements.get(selector)};
-    return {page: new IpSearchPage(root, onSessionEnded, {onSearchSubmitted}), elements, root};
+    return {page: new IpSearchPage(root, onSessionEnded, {onSearchSubmitted, isAdministrator}), elements, root};
 }
 
 function textOf(element) {
@@ -232,6 +240,51 @@ test('shows shared IP context and event-specific table details while paging reta
     }, async (path, options) => {
         requests.push({url: new URL(path, 'https://intruvia.example'), signal: options.signal});
         return jsonResponse(replies.shift());
+    });
+});
+
+test('administrator can manage a searched IP and safely render saved comments', async () => {
+    const saved = [];
+    const currentState = {
+        ip: '198.51.100.8', comment: '<img onerror=alert(1)>', removed: false, allowlisted: false
+    };
+    await withBrowser(async () => {
+        const {page: view, elements} = createPage(() => {
+        }, () => {
+        }, () => true);
+        await view.search('198.51.100.8');
+        await new Promise((resolve) => setImmediate(resolve));
+
+        assert.equal(elements.get('#ip-search-overview').hidden, false);
+        assert.equal(elements.get('#ip-management-panel').hidden, false);
+        assert.equal(elements.get('#ip-state-comment').value, currentState.comment);
+        assert.equal(elements.get('#ip-management-status').textContent, 'No IP restrictions are active.');
+
+        elements.get('#ip-state-removed').checked = true;
+        elements.get('#ip-state-allowlisted').checked = true;
+        elements.get('#ip-state-comment').value = 'Confirmed false positive';
+        await view.saveIpManagementState();
+
+        assert.deepEqual(saved, [{
+            ip: '198.51.100.8', comment: 'Confirmed false positive', removed: true, allowlisted: true
+        }]);
+        assert.equal(elements.get('#ip-management-status').textContent,
+            'Hidden from map and live view; Excluded from firewall feeds. Events remain searchable. Connected map viewers are refreshing.');
+        assert.equal(elements.get('#ip-state-comment').value, 'Confirmed false positive');
+        view.destroy();
+    }, async (url, options) => {
+        const path = new URL(url, 'http://intruvia.example').pathname;
+        if (path === '/api/v1/events/search')
+            return jsonResponse({items: [event('searched', currentState.ip)], nextCursor: null, hasMore: false});
+        if (path === '/api/v1/admin/ip-state' && options.method === 'GET')
+            return jsonResponse(currentState);
+        if (path === '/api/v1/admin/ip-state' && options.method === 'PUT') {
+            const state = JSON.parse(options.body);
+            saved.push(state);
+            Object.assign(currentState, state);
+            return jsonResponse(currentState);
+        }
+        throw new Error(`Unexpected request: ${options.method} ${url}`);
     });
 });
 

@@ -194,7 +194,8 @@ function showViewer(session, restoreHistory = false) {
     dashboardPage = new DashboardPage(dashboardRoot, () => showLogin('Your session ended. Please sign in.'), showError,
         (ip) => navigateTo('ip-search', ip), (machine) => navigateTo('machine-search', machine));
     ipSearchPage = new IpSearchPage(ipSearchRoot, () => showLogin('Your session ended. Please sign in.'), {
-        onSearchSubmitted: (searchTerm) => navigateTo('ip-search', searchTerm, false)
+        onSearchSubmitted: (searchTerm) => navigateTo('ip-search', searchTerm, false),
+        isAdministrator: () => adminPage !== null
     });
     machineSearchPage = new MachineSearchPage(machineSearchRoot, () => showLogin('Your session ended. Please sign in.'),
         (searchTerm) => navigateTo('machine-search', searchTerm, false),
@@ -212,6 +213,7 @@ function showViewer(session, restoreHistory = false) {
         manageButton.hidden = false;
         adminPage = new AdminPage(adminRoot, session.username, () => showLogin('Your session ended. Please sign in.'),
             showError, (machine) => navigateTo('machine-search', machine));
+        ipSearchPage?.refreshIpManagement?.();
         const currentNavigation = readNavigationState();
         if (currentNavigation?.view === 'admin') renderNavigationState(currentNavigation);
     }).catch((error) => {

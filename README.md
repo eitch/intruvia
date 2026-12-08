@@ -148,6 +148,16 @@ credentials are restricted to feed reads and cannot be used to sign in or ingest
 the `FirewallFeed` role to the runtime `PrivilegeRoles.xml` while Intruvia is stopped, then restart before issuing tokens;
 see the [advanced deployment guide](docs/ADVANCED_DEPLOYMENT.md#firewall-feed-role-for-existing-installations).
 
+### Removed addresses and allowlisting
+
+Search for an IPv4 or IPv6 address to open its retained-event view. Administrators can add a required comment and
+independently toggle **Hide from map and live view** and **Exclude from firewall feeds**. Both settings are reversible
+and persist across restarts. Removal affects map snapshots/history and live delivery only: events, receipts, and stored
+stream history are retained, and exact-IP or machine searches and dashboard metrics continue to include them.
+Allowlisting omits the address from both IPv4 and IPv6 firewall feeds regardless of the requested feed window; clients
+see the change when they next refresh the feed. These controls do not unban an address or modify Fail2ban, CrowdSec, or
+any external firewall.
+
 ## Optional outbound alerts
 
 Intruvia can send Gotify-compatible JSON notifications to an HTTP(S) endpoint. Configure per-event notifications,

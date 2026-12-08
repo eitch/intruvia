@@ -67,7 +67,14 @@ public final class EventStreamComponent extends StrolchComponent {
 		this.scheduler = Executors.newSingleThreadScheduledExecutor(task -> new Thread(task, "intruvia-event-stream"));
 		this.scheduler.scheduleWithFixedDelay(this::dispatch, this.limits.pollMillis(), this.limits.pollMillis(),
 				TimeUnit.MILLISECONDS);
-		getComponent(EventStreamNotifications.class).listen(this::wakeup);
+		var notifications = getComponent(EventStreamNotifications.class);
+		notifications.listen(this::wakeup);
+		notifications.listenForIpStateChanges(this::refreshAfterIpStateChange);
+	}
+
+	private void refreshAfterIpStateChange() {
+		for (var connection : this.connections)
+			connection.finish(frame("resync_required", "resync_required"), 1008);
 	}
 
 	private void wakeup() {
@@ -139,8 +146,12 @@ public final class EventStreamComponent extends StrolchComponent {
 					if (!connection.active())
 						break;
 				}
-				if (page.hasMore() && connection.active())
-					wakeup();
+				if (connection.active()) {
+					if (page.hasMore())
+						wakeup();
+					else
+						connection.after = Long.parseLong(page.through());
+				}
 			}
 		}
 	}
@@ -167,7 +178,10 @@ public final class EventStreamComponent extends StrolchComponent {
 	}
 
 	public void quiesce() throws InterruptedException {
-		getComponent(EventStreamNotifications.class).listen(() -> {
+		var notifications = getComponent(EventStreamNotifications.class);
+		notifications.listen(() -> {
+		});
+		notifications.listenForIpStateChanges(() -> {
 		});
 		var worker = this.scheduler;
 		if (worker == null)

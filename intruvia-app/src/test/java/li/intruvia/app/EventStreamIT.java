@@ -282,6 +282,32 @@ public class EventStreamIT {
 	}
 
 	@Test(timeout = 60000)
+	public void administratorIpRemovalResyncsConnectedViewers() throws Exception {
+		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient()) {
+			ViewerSessionIT.addAdministrator(database);
+			try (var app = new IntruviaApplication(database.runtime, 0)) {
+				app.start();
+				seed(app, 1, 1, 0);
+				var listener = new Listener();
+				var socket = connect(client, app, login(client, app, "viewer"), "0", listener);
+				assertHello(listener, "1", "0");
+				assertEvent(listener, 1);
+
+				var login = ViewerSessionIT.check(ViewerSessionIT.send(client, app, "POST",
+						"{\"username\":\"admin\",\"password\":\"admin-test-password\"}", ViewerSessionIT.headers()), 200);
+				var headers = ViewerSessionIT.headers("Cookie", ViewerSessionIT.cookie(login));
+				var response = ViewerSessionIT.adminSend(client, app, "PUT", "/admin/ip-state",
+						"{\"ip\":\"2001:db8::1\",\"comment\":\"Remove from live view\",\"removed\":true,\"allowlisted\":false}",
+						headers);
+				ViewerSessionIT.check(response, 200);
+				assertEquals("resync_required", listener.next().get("type").getAsString());
+				assertEquals(1008, (int) listener.closed.get(5, TimeUnit.SECONDS));
+				socket.abort();
+			}
+		}
+	}
+
+	@Test(timeout = 60000)
 	public void upgradesShareUnauthenticatedRestAdmissionLimit() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient()) {
 			java.nio.file.Files.writeString(database.runtime.resolve("config/ingestion.properties"),

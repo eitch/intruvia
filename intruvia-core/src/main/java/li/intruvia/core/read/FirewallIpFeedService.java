@@ -3,6 +3,7 @@ package li.intruvia.core.read;
 
 import li.intruvia.core.model.SecurityEvent;
 import li.intruvia.core.persistence.EventStreamLock;
+import li.intruvia.core.persistence.IpManagementRepository;
 import li.strolch.exception.StrolchException;
 import li.strolch.persistence.api.StrolchPersistenceException;
 import li.strolch.persistence.api.StrolchTransactionException;
@@ -13,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeSet;
 
 import static li.intruvia.core.read.FirewallIpFeedArgument.Family.*;
@@ -60,7 +62,9 @@ public final class FirewallIpFeedService extends AbstractService<FirewallIpFeedA
 		try (var tx = openUserTx(true)) {
 			EventStreamLock.acquire(tx);
 			var events = new EventReadSearch(READ_PRIVILEGE).all(tx);
-			return new FirewallIpFeedResult(OK, collect(events, arg.family, arg.days, this.clock.instant()));
+			var allowlisted = new IpManagementRepository().allowlistedIps(tx, READ_PRIVILEGE);
+			return new FirewallIpFeedResult(OK,
+					collect(events, arg.family, arg.days, this.clock.instant(), allowlisted));
 		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
 				 ElementLockingException e) {
 			return new FirewallIpFeedResult(UNAVAILABLE, List.of());
@@ -69,6 +73,11 @@ public final class FirewallIpFeedService extends AbstractService<FirewallIpFeedA
 
 	static List<String> collect(List<SecurityEvent> events, FirewallIpFeedArgument.Family family, int days,
 			Instant now) {
+		return collect(events, family, days, now, Set.of());
+	}
+
+	static List<String> collect(List<SecurityEvent> events, FirewallIpFeedArgument.Family family, int days,
+			Instant now, Set<String> allowlistedIps) {
 		if (!validDays(days) || family == null)
 			throw new IllegalArgumentException("Invalid firewall feed arguments");
 		Instant cutoff = now.minus(days, ChronoUnit.DAYS);
@@ -77,6 +86,8 @@ public final class FirewallIpFeedService extends AbstractService<FirewallIpFeedA
 			if (Instant.parse(event.occurredAt()).isBefore(cutoff))
 				continue;
 			String ip = event.subject().ip();
+			if (allowlistedIps.contains(ip))
+				continue;
 			if (family == IPV4 && !ip.contains(":") || family == IPV6 && ip.contains(":"))
 				addresses.add(ip);
 		}

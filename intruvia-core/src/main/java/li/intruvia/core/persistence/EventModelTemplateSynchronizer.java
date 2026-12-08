@@ -35,7 +35,9 @@ public final class EventModelTemplateSynchronizer {
 					BAG_PARAMETERS, Set.of(PARAM_INSTANCE_ID, PARAM_SOURCE_EVENT_ID, PARAM_PAYLOAD_DIGEST, PARAM_EVENT_ID,
 							PARAM_SEQUENCE, PARAM_EXPIRES_AT)),
 			TYPE_EVENT_STREAM_STATE, Map.of(
-					BAG_PARAMETERS, Set.of(PARAM_LAST_COMMITTED_SEQUENCE, PARAM_MIN_AFTER)));
+					BAG_PARAMETERS, Set.of(PARAM_LAST_COMMITTED_SEQUENCE, PARAM_MIN_AFTER)),
+			TYPE_IP_MANAGEMENT_STATE, Map.of(
+					BAG_PARAMETERS, Set.of(PARAM_IP, PARAM_COMMENT, PARAM_REMOVED, PARAM_ALLOWLISTED)));
 
 	public void synchronize(ComponentContainer container, Certificate certificate) {
 		Map<String, Resource> templates = loadTemplates();

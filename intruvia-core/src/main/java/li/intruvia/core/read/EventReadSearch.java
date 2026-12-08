@@ -8,6 +8,7 @@ import li.intruvia.core.model.EventModelMapper;
 import li.intruvia.core.model.SecurityEvent;
 import li.intruvia.core.persistence.EventRepository;
 import li.intruvia.core.persistence.EventStreamLock;
+import li.intruvia.core.persistence.IpManagementRepository;
 import li.strolch.exception.StrolchException;
 import li.strolch.model.Resource;
 import li.strolch.persistence.api.StrolchPersistenceException;
@@ -24,6 +25,7 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
+import java.util.Set;
 
 import static li.intruvia.core.model.ModelConstants.*;
 import static li.intruvia.core.read.EventReadResult.Outcome.*;
@@ -125,6 +127,8 @@ public final class EventReadSearch extends ResourceSearch {
 		}
 
 		EventStreamLock.acquire(tx);
+		Set<String> removedIps = searchIp == null && searchMachineId == null ?
+				new IpManagementRepository().removedIps(tx, getPrivilegeName(), getPrivilegeValue()) : Set.of();
 		var state = new EventRepository().streamState(tx);
 		long head = Long.parseLong(state.lastCommittedSequence());
 		long minimum = Long.parseLong(state.minAfter());
@@ -155,7 +159,7 @@ public final class EventReadSearch extends ResourceSearch {
 		else if (!arg.snapshot && after < minimum)
 			return new EventReadResult(EXPIRED, null);
 		var items = window(tx, arg.snapshot ? minimum : after, through, arg.limit + 1, arg.snapshot,
-				searchIp, searchMachineId, arg.since);
+				searchIp, searchMachineId, arg.since, removedIps);
 		boolean more = items.size() > arg.limit;
 		if (arg.snapshot) {
 			if (more)
@@ -165,14 +169,16 @@ public final class EventReadSearch extends ResourceSearch {
 		}
 		if (more)
 			items = items.subList(0, arg.limit);
-		String next = items.isEmpty() ? Long.toString(after) : items.getLast().sequence();
+		String next = items.isEmpty() && searchIp == null && searchMachineId == null ? Long.toString(through) :
+				items.isEmpty() ? Long.toString(after) : items.getLast().sequence();
 		return new EventReadResult(OK, new EventReadResult.Page(items, next, more, Long.toString(through)));
 	}
 
 	List<SecurityEvent> window(StrolchTransaction tx, long after, long through, int limit, boolean latest,
-			String searchIp, String searchMachineId, Instant since) {
+			String searchIp, String searchMachineId, Instant since, Set<String> removedIps) {
 		types(TYPE_SECURITY_EVENT);
 		where(resource -> sequence(resource) > after && sequence(resource) <= through && (
+				!removedIps.contains(resource.getString(BAG_SUBJECT, PARAM_IP))) && (
 				searchIp == null
 						|| searchIp.equals(resource.getString(BAG_SUBJECT, PARAM_IP))) && (
 				searchMachineId == null || searchMachineId.equals(resource.getString(BAG_SOURCE, PARAM_INSTANCE_ID))) && (

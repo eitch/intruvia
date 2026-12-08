@@ -1359,3 +1359,30 @@ verification pass, or exact blockers and unrun checks are recorded in the status
 
 **Completion evidence:** Exact resolved Jetty module versions, Java/Maven versions, probe and PostgreSQL verification
 results, and `git diff --check` are recorded in the status ledger.
+
+## 070 — Manage removed and allowlisted IP addresses
+
+**Dependencies:** 054, 057, 059, 064, 066
+
+**Scope:** Add persistent, administrator-managed state for canonical IPv4/IPv6 addresses, including a required
+administrator comment and independent reversible `removed` and `allowlisted` flags. Removed addresses disappear from map
+snapshots/history and live delivery but remain in retained IP/machine searches. Allowlisted addresses are omitted from
+both firewall-feed families. This is not external firewall control, event deletion, or an active-ban/unban feature.
+
+**Acceptance criteria:** Strolch model templates and startup synchronization add the state model without resetting event,
+receipt, stream-state, migration-version, or unrelated realm data. State mutations normalize IP literals with ingestion's
+rules, reject hostnames/CIDRs/invalid comments, require administrator session + exact Origin + CSRF, persist atomically
+under the stream lock, and support independently setting/unsetting both flags. State survives application restart and
+database-backed integration tests cover canonical IPv4/IPv6, IPv4-mapped IPv6, required comments, persistence, rollback,
+and independent/reversible flags. Removed addresses are excluded from map snapshots/history and new live/replay event
+frames, while exact-IP and machine searches and event metrics continue to include their retained events. Filtered-only
+history/replay pages advance safely through a fixed head without changing retention cursors or causing gaps; connected
+map viewers refresh after state changes and remove/reload affected rendered observations. Both IPv4 and IPv6 firewall
+feeds omit allowlisted addresses regardless of feed window, while non-allowlisted feeds retain their existing behavior.
+The IP-search/admin UI exposes current state, a required comment and reversible controls with safe rendering and
+actionable errors. README and specification explain retention/search visibility, feed refresh timing, external ban state,
+and the fact that no firewall ban/unban command is issued. PostgreSQL-backed REST/feed/stream tests, focused/full web
+tests, JavaScript syntax, Java 25/Maven verification and whitespace checks are recorded, including unrun checks.
+
+**Completion evidence:** State model/service/REST/UI coverage, exact targeted and broader test results, toolchain versions,
+documentation review, and `git diff --check` are recorded in the status ledger.

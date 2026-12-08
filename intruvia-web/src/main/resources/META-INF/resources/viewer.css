@@ -1117,6 +1117,20 @@ dd {
     outline-offset: 3px;
 }
 
+.ip-management-panel {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
+}
+
+.ip-management-panel h4 {
+    margin-bottom: .5rem;
+}
+
+.ip-management-panel > .caption {
+    max-width: 62rem;
+}
+
 .ip-search-table-scroll {
     max-width: 76rem;
 }

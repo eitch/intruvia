@@ -8,12 +8,13 @@ const PAGE_SIZE = 100;
 export default class IpSearchPage {
     constructor(root, onSessionEnded, {machineSearch = false, onSearchSubmitted = () => {
     }, onIpSelected = () => {
-    }} = {}) {
+    }, isAdministrator = () => false} = {}) {
         this.root = root;
         this.onSessionEnded = onSessionEnded;
         this.machineSearch = machineSearch;
         this.onSearchSubmitted = onSearchSubmitted;
         this.onIpSelected = onIpSelected;
+        this.isAdministrator = isAdministrator;
         const prefix = machineSearch ? '#machine-search' : '#ip-search';
         this.form = root.querySelector(`${prefix}-form`);
         this.input = root.querySelector(`${prefix}-${machineSearch ? 'instance-id' : 'address'}`);
@@ -23,10 +24,18 @@ export default class IpSearchPage {
         this.overviewAddress = root.querySelector(`${prefix}-overview-${machineSearch ? 'instance-id' : 'address'}`);
         this.overviewGeo = machineSearch ? null : root.querySelector('#ip-search-overview-geo');
         this.overviewLinks = machineSearch ? null : root.querySelector('#ip-search-overview-links');
+        this.ipManagementPanel = machineSearch ? null : root.querySelector('#ip-management-panel');
+        this.ipManagementStatus = machineSearch ? null : root.querySelector('#ip-management-status');
+        this.ipManagementForm = machineSearch ? null : root.querySelector('#ip-management-form');
+        this.ipManagementComment = machineSearch ? null : root.querySelector('#ip-state-comment');
+        this.ipManagementRemoved = machineSearch ? null : root.querySelector('#ip-state-removed');
+        this.ipManagementAllowlisted = machineSearch ? null : root.querySelector('#ip-state-allowlisted');
+        this.ipManagementSubmit = machineSearch ? null : root.querySelector('#ip-state-submit');
         this.resultsTable = root.querySelector(`${prefix}-results`);
         this.results = root.querySelector(`${prefix}-results-body`);
         this.moreButton = root.querySelector(`${prefix}-more`);
         this.controller = null;
+        this.ipManagementController = null;
         this.page = null;
         this.searchTerm = '';
         this.total = 0;
@@ -41,6 +50,11 @@ export default class IpSearchPage {
         this.more = () => this.loadMore();
         this.form.addEventListener('submit', this.submit);
         this.moreButton.addEventListener('click', this.more);
+        this.ipStateSubmit = (event) => {
+            event.preventDefault();
+            void this.saveIpManagementState();
+        };
+        this.ipManagementForm?.addEventListener('submit', this.ipStateSubmit);
     }
 
     async search(value) {
@@ -68,6 +82,13 @@ export default class IpSearchPage {
         this.overviewGeo?.replaceChildren();
         this.overviewLinks?.replaceChildren();
         if (this.overviewLinks) this.overviewLinks.hidden = true;
+        this.ipManagementController?.abort();
+        this.ipManagementController = null;
+        if (this.ipManagementPanel) this.ipManagementPanel.hidden = true;
+        if (this.ipManagementStatus) this.ipManagementStatus.textContent = '';
+        if (this.ipManagementComment) this.ipManagementComment.value = '';
+        if (this.ipManagementRemoved) this.ipManagementRemoved.checked = false;
+        if (this.ipManagementAllowlisted) this.ipManagementAllowlisted.checked = false;
         this.resultsTable.hidden = true;
         this.results.replaceChildren();
         this.empty.hidden = true;
@@ -174,6 +195,83 @@ export default class IpSearchPage {
         }
         this.overviewLinks.hidden = this.overviewLinks.children.length === 0;
         this.overview.hidden = false;
+        void this.loadIpManagementState(ip);
+    }
+
+    async loadIpManagementState(ip) {
+        if (!this.ipManagementPanel || !this.isAdministrator()) {
+            if (this.ipManagementPanel) this.ipManagementPanel.hidden = true;
+            return;
+        }
+        this.ipManagementController?.abort();
+        const controller = new AbortController();
+        this.ipManagementController = controller;
+        const generation = this.generation;
+        this.ipManagementPanel.hidden = false;
+        this.ipManagementStatus.textContent = 'Loading administrator IP state…';
+        this.ipManagementSubmit.disabled = true;
+        try {
+            const state = await api.getIpManagementState(ip, controller.signal);
+            if (controller.signal.aborted || generation !== this.generation || this.destroyed)
+                return;
+            this.overviewAddress.textContent = state.ip;
+            this.ipManagementComment.value = state.comment;
+            this.ipManagementRemoved.checked = state.removed;
+            this.ipManagementAllowlisted.checked = state.allowlisted;
+            this.ipManagementStatus.textContent = stateSummary(state);
+        } catch (error) {
+            if (controller.signal.aborted || this.destroyed)
+                return;
+            if (error.status === 401) this.onSessionEnded();
+            else if (error.status === 403) this.ipManagementPanel.hidden = true;
+            else this.ipManagementStatus.textContent = error.message || 'Unable to load administrator IP state.';
+        } finally {
+            if (this.ipManagementController === controller) {
+                this.ipManagementController = null;
+                this.ipManagementSubmit.disabled = false;
+            }
+        }
+    }
+
+    async saveIpManagementState() {
+        if (!this.ipManagementPanel || this.ipManagementPanel.hidden || this.destroyed)
+            return;
+        this.ipManagementController?.abort();
+        const controller = new AbortController();
+        this.ipManagementController = controller;
+        this.ipManagementSubmit.disabled = true;
+        this.ipManagementStatus.textContent = 'Saving administrator IP state…';
+        try {
+            const state = await api.setIpManagementState({
+                ip: this.overviewAddress.textContent,
+                comment: this.ipManagementComment.value,
+                removed: this.ipManagementRemoved.checked,
+                allowlisted: this.ipManagementAllowlisted.checked
+            }, controller.signal);
+            if (controller.signal.aborted || this.destroyed)
+                return;
+            this.overviewAddress.textContent = state.ip;
+            this.ipManagementComment.value = state.comment;
+            this.ipManagementRemoved.checked = state.removed;
+            this.ipManagementAllowlisted.checked = state.allowlisted;
+            this.ipManagementStatus.textContent = `${stateSummary(state)} Connected map viewers are refreshing.`;
+        } catch (error) {
+            if (controller.signal.aborted || this.destroyed)
+                return;
+            if (error.status === 401) this.onSessionEnded();
+            else if (error.status === 403) this.ipManagementPanel.hidden = true;
+            else this.ipManagementStatus.textContent = error.message || 'Unable to save administrator IP state.';
+        } finally {
+            if (this.ipManagementController === controller) {
+                this.ipManagementController = null;
+                this.ipManagementSubmit.disabled = false;
+            }
+        }
+    }
+
+    refreshIpManagement() {
+        if (!this.machineSearch && !this.overview.hidden)
+            void this.loadIpManagementState(this.overviewAddress.textContent);
     }
 
     renderEvent(event) {
@@ -231,11 +329,20 @@ export default class IpSearchPage {
         this.destroyed = true;
         this.generation++;
         this.controller?.abort();
+        this.ipManagementController?.abort();
         this.clearResults();
         this.form.removeEventListener('submit', this.submit);
         this.moreButton.removeEventListener('click', this.more);
+        this.ipManagementForm?.removeEventListener('submit', this.ipStateSubmit);
         this.root.hidden = true;
     }
+}
+
+function stateSummary(state) {
+    const active = [];
+    if (state.removed) active.push('Hidden from map and live view');
+    if (state.allowlisted) active.push('Excluded from firewall feeds');
+    return active.length ? `${active.join('; ')}. Events remain searchable.` : 'No IP restrictions are active.';
 }
 
 function textCell(label, value) {

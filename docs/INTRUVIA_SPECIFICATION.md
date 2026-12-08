@@ -1,6 +1,6 @@
 # Intruvia — implementation specification
 
-Version: 1.5 · Date: 2026-12-07 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
+Version: 1.6 · Date: 2026-12-08 · State: implementation contract; progress tracked in INTRUVIA_BACKLOG_STATUS.md.
 
 ## 1. Purpose and MVP boundary
 
@@ -21,6 +21,7 @@ an unavailable sibling project.
 - Durable event history, retry deduplication, bounded history API.
 - Authenticated exact IPv4/IPv6 search across retained security events.
 - Dynamically generated, token-protected IPv4 and IPv6 firewall feeds for retained recent observations.
+- Administrator-managed IP removal from map/live views and optional firewall-feed allowlisting, without deleting event history.
 - Local MaxMind GeoLite2 City or GeoIP2 City enrichment for IPv4 and IPv6.
 - Authenticated world map, recent-event list, connection state, and live highlighting.
 - Browser administration of viewer accounts, producer identities, scoped ingestion tokens, and firewall-feed tokens.
@@ -31,7 +32,9 @@ an unavailable sibling project.
 ### Explicitly deferred
 
 Global firewall or blocklist management; ban/unban commands; bidirectional control; unban ingestion and active-ban
-state; additional event sources beyond Fail2ban and CrowdSec; generic public ingestion API; agents beyond the small
+state. IP removal from Intruvia map/live views and optional exclusion from Intruvia firewall feeds are administrative
+presentation/feed controls only; they do not control external firewalls or delete historical observations. Additional
+event sources beyond Fail2ban and CrowdSec; generic public ingestion API; agents beyond the small
 notification helper; correlation, advanced analytics, heatmaps, risk scoring, ASN enrichment, threat intelligence;
 email; general/full-text search beyond exact IP and machine-identity lookups specified below;
 multi-tenancy; HA/clustering; message brokers; mobile apps; automatic historical re-enrichment. A received ban or alert
@@ -336,6 +339,9 @@ then requests all matching history pages through that head.
 `GET /api/v1/events?after=<sequence>&limit=500` returns ascending `items`, `nextAfter`, `hasMore`, and fixed `through`
 high-water mark. Subsequent pages include `through` to finish the same catch-up window. An optional `since` query value
 is an inclusive UTC RFC 3339 lower bound on `occurredAt`; sequence cursors still advance independently of event time.
+For map/history reads, an empty page advances `nextAfter` through the captured head, including when removed-IP filtering
+leaves it empty; pages containing events retain the last emitted sequence, and search-filtered pages retain their
+matching-event cursor behavior.
 
 Default 500, max 1000. `after` is exclusive; no offsets. Beyond-current or malformed cursors return `400`; a cursor
 below `minAfter` returns `410 resync_required`.
@@ -361,6 +367,26 @@ the initial committed head and retention floor, and the last `(occurredAt, seque
 head are excluded. Existing search requests without `order` keep their ascending sequence-based `after`/`through` contract.
 Malformed or filter-mismatched cursors and mixed cursor styles return `400`; if the retention floor advances before a
 later page, return `410 resync_required` so the client starts a fresh search rather than silently skipping retained data.
+
+### Administrator-managed IP state
+
+Administrators may manage state for one canonical literal IPv4 or IPv6 address at a time; hostnames, CIDRs, and
+IPv4-mapped IPv6 values follow the same normalization rules as ingestion. `GET /api/v1/admin/ip-state?ip=<literal>`
+returns the address, administrator comment, `removed` flag, and `allowlisted` flag. `PUT /api/v1/admin/ip-state` accepts
+those same values as JSON and requires a nonblank comment of at most 500 Unicode code points with no control characters.
+Require an authenticated administrator session, exact Origin validation, and CSRF protection for the mutation.
+
+The two flags are independent and reversible. A removed address is omitted from map snapshots/history and subsequent
+live event delivery, but its retained events remain available in exact-IP and machine searches. Removal does not delete
+events or receipts, change stream sequence allocation/retention cursors, or alter event metrics. Filtered-only stream
+pages must still advance the client's sequence cursor so replay can continue without gaps; connected viewers must
+resynchronize after an administrator changes IP state so already-rendered entries disappear or reappear consistently.
+
+An allowlisted address is omitted from both IPv4 and IPv6 firewall feeds, regardless of the observation's age within
+the requested feed window. Allowlisting does not remove observations from the map, live stream, searches, or metrics.
+Neither flag unbans an address from Fail2ban, CrowdSec, or another firewall; feed consumers apply allowlisting only when
+they next refresh their feed. Persist administrator-managed state in the Strolch model and serialize mutations with
+event/feed reads using the stream-state lock; persistence errors fail closed for affected reads and updates.
 
 In machine-search results, valid source IP literals are directly searchable through IP search and offer optional fixed
 CrowdSec CTI and Shodan links. These provider links are opened only by explicit user selection and disclose the IP to

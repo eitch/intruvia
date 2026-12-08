@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.app;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import li.intruvia.core.model.GeoStatus;
 import li.intruvia.core.model.EventStreamState;
@@ -223,6 +224,45 @@ public class FirewallFeedIT {
 				appender.stop();
 			}
 		}
+	}
+
+	@Test(timeout = 60000)
+	public void allowlistedAddressesAreOmittedFromBothFeedFamiliesAndCanBeRestored() throws Exception {
+		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient()) {
+			ViewerSessionIT.addAdministrator(database);
+			try (var app = new IntruviaApplication(database.runtime, 0)) {
+				app.start();
+				seed(app);
+				var login = ViewerSessionIT.check(ViewerSessionIT.send(client, app, "POST",
+						"{\"username\":\"admin\",\"password\":\"admin-test-password\"}", ViewerSessionIT.headers()), 200);
+				String cookie = ViewerSessionIT.cookie(login);
+				var adminHeaders = ViewerSessionIT.headers("Cookie", cookie);
+				String token = issue(client, app, adminHeaders, "allowlist-test");
+
+				setIpState(client, app, adminHeaders, "198.51.100.10", false, true);
+				setIpState(client, app, adminHeaders, "2001:db8::5", false, true);
+				setIpState(client, app, adminHeaders, "192.0.2.77", false, true);
+				assertFeed(feed(client, app, "ipv4", token, null, Map.of()), "203.0.113.20\n");
+				assertFeed(feed(client, app, "ipv4", token, "days=30", Map.of()), "203.0.113.20\n");
+				assertFeed(feed(client, app, "ipv6", token, "days=30", Map.of()), "");
+
+				setIpState(client, app, adminHeaders, "2001:db8::5", false, false);
+				setIpState(client, app, adminHeaders, "198.51.100.10", true, false);
+				assertFeed(feed(client, app, "ipv6", token, null, Map.of()), "2001:db8::5\n");
+				assertFeed(feed(client, app, "ipv4", token, null, Map.of()), "198.51.100.10\n203.0.113.20\n");
+			}
+		}
+	}
+
+	private static void setIpState(HttpClient client, IntruviaApplication app, Map<String, String> headers, String ip,
+			boolean removed, boolean allowlisted) throws Exception {
+		var body = new JsonObject();
+		body.addProperty("ip", ip);
+		body.addProperty("comment", "Firewall feed decision");
+		body.addProperty("removed", removed);
+		body.addProperty("allowlisted", allowlisted);
+		ViewerSessionIT.check(ViewerSessionIT.adminSend(client, app, "PUT", "/admin/ip-state", body.toString(), headers),
+				200);
 	}
 
 	private static String issue(HttpClient client, IntruviaApplication app, Map<String, String> headers, String name)

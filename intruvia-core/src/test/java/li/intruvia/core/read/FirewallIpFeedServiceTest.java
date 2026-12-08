@@ -7,6 +7,7 @@ import org.junit.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static li.intruvia.core.read.FirewallIpFeedArgument.Family.*;
@@ -40,6 +41,20 @@ public class FirewallIpFeedServiceTest {
 
 		assertTrue(FirewallIpFeedService.collect(events, IPV4, 7, NOW).isEmpty());
 		assertEquals(List.of("192.0.2.1"), FirewallIpFeedService.collect(events, IPV4, 30, NOW));
+	}
+
+	@Test
+	public void omitsAllowlistedAddressesIndependentlyForBothFamilies() {
+		var events = List.of(
+				event("203.0.113.10", NOW),
+				event("203.0.113.20", NOW),
+				event("2001:db8::1", NOW),
+				event("2001:db8::2", NOW));
+
+		assertEquals(List.of("203.0.113.20"),
+				FirewallIpFeedService.collect(events, IPV4, 7, NOW, Set.of("203.0.113.10")));
+		assertEquals(List.of("2001:db8::2"),
+				FirewallIpFeedService.collect(events, IPV6, 7, NOW, Set.of("2001:db8::1")));
 	}
 
 	@Test

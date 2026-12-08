@@ -154,6 +154,23 @@
                 <ul id="ip-search-overview-links" class="ip-search-overview-links"
                     aria-label="Threat intelligence links" hidden></ul>
             </div>
+            <section id="ip-management-panel" class="ip-management-panel" hidden
+                     aria-labelledby="ip-management-title">
+                <h4 id="ip-management-title">Administrator IP controls</h4>
+                <p class="caption">Removal hides this address from the map and live view but keeps its retained events
+                    searchable. Allowlisting excludes it from both firewall feeds; neither action changes external ban
+                    state.</p>
+                <p id="ip-management-status" class="notice notice-info" role="status" aria-live="polite"></p>
+                <form id="ip-management-form" class="dialog-form">
+                    <label class="alerting-clear-auth"><input id="ip-state-removed" type="checkbox"> Hide from map and
+                        live view</label>
+                    <label class="alerting-clear-auth"><input id="ip-state-allowlisted" type="checkbox"> Exclude from
+                        firewall feeds</label>
+                    <label>Required administrator comment<textarea id="ip-state-comment" rows="3" maxlength="1000"
+                                                                  required></textarea></label>
+                    <button id="ip-state-submit" class="button-primary" type="submit">Save IP state</button>
+                </form>
+            </section>
         </section>
         <p id="ip-search-empty" class="empty-state" hidden>No retained events found.</p>
         <div class="table-scroll ip-search-table-scroll">

@@ -10,6 +10,8 @@ import li.strolch.agent.api.StrolchComponent;
 public final class EventStreamNotifications extends StrolchComponent {
 	private volatile Runnable listener = () -> {
 	};
+	private volatile Runnable ipStateListener = () -> {
+	};
 
 	public EventStreamNotifications(ComponentContainer container, String name) {
 		super(container, name);
@@ -17,6 +19,10 @@ public final class EventStreamNotifications extends StrolchComponent {
 
 	public void listen(Runnable listener) {
 		this.listener = listener;
+	}
+
+	public void listenForIpStateChanges(Runnable listener) {
+		this.ipStateListener = listener;
 	}
 
 	public void committed() {
@@ -29,9 +35,21 @@ public final class EventStreamNotifications extends StrolchComponent {
 		}
 	}
 
+	public void ipStateChanged() {
+		try {
+			this.ipStateListener.run();
+		} catch (RuntimeException e) {
+			org.slf4j.LoggerFactory
+					.getLogger(EventStreamNotifications.class)
+					.warn("IP state stream refresh failed; active viewers will recover on reconnect");
+		}
+	}
+
 	@Override
 	public void stop() throws Exception {
 		this.listener = () -> {
+		};
+		this.ipStateListener = () -> {
 		};
 		super.stop();
 	}

@@ -6,16 +6,27 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
+import jakarta.ws.rs.core.UriInfo;
 import li.intruvia.core.auth.MachineIdentities;
+import li.intruvia.core.ingest.IpLiteral;
+import li.intruvia.core.model.IpManagementState;
+import li.intruvia.core.persistence.EventStreamLock;
+import li.intruvia.core.persistence.EventStreamNotifications;
+import li.intruvia.core.persistence.IpManagementRepository;
 import li.intruvia.core.read.FirewallIpFeedService;
 import li.intruvia.rest.auth.MachineAuthenticationFilter;
 import li.intruvia.rest.ingest.IngestHttp;
 import li.intruvia.rest.ops.RequestIds;
+import li.strolch.agent.api.StrolchAgent;
+import li.strolch.exception.StrolchException;
 import li.strolch.privilege.handler.PrivilegeHandler;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PersonalAccessTokenRep;
 import li.strolch.privilege.model.UserRep;
 import li.strolch.privilege.model.UserState;
+import li.strolch.persistence.api.StrolchPersistenceException;
+import li.strolch.persistence.api.StrolchTransactionException;
+import li.strolch.utils.concurrent.ElementLockingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,6 +57,7 @@ public final class AdministrationResource {
 	private final Supplier<PrivilegeHandler> handlers;
 	private final MachineIdentities identities;
 	private final AlertingSettingsService alertingSettings;
+	private final Supplier<StrolchAgent> agents;
 
 	public AdministrationResource(ViewerSessions sessions, Supplier<PrivilegeHandler> handlers,
 			MachineIdentities identities) {
@@ -54,10 +66,91 @@ public final class AdministrationResource {
 
 	public AdministrationResource(ViewerSessions sessions, Supplier<PrivilegeHandler> handlers,
 			MachineIdentities identities, AlertingSettingsService alertingSettings) {
+		this(sessions, handlers, identities, alertingSettings, null);
+	}
+
+	public AdministrationResource(ViewerSessions sessions, Supplier<PrivilegeHandler> handlers,
+			MachineIdentities identities, AlertingSettingsService alertingSettings, Supplier<StrolchAgent> agents) {
 		this.sessions = sessions;
 		this.handlers = handlers;
 		this.identities = identities;
 		this.alertingSettings = alertingSettings;
+		this.agents = agents;
+	}
+
+	@GET
+	@Path("ip-state")
+	public Response ipState(@Context UriInfo uri, @Context SecurityContext security) {
+		Certificate certificate = administrator(security);
+		var query = uri.getQueryParameters();
+		List<String> values = query.get("ip");
+		if (!query.keySet().equals(Set.of("ip")) || values == null || values.size() != 1)
+			throw ViewerHttp.failure(400, "Provide exactly one IPv4 or IPv6 literal in the ip query parameter.");
+		String ip = normalizeIp(values.getFirst());
+		StrolchAgent agent = requireAgent();
+		IpManagementState state;
+		try (var tx = agent.openTx(certificate, "ReadIpManagementState", true).rollbackOnFailure()) {
+			EventStreamLock.acquire(tx);
+			state = new IpManagementRepository().state(tx, ip);
+		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
+				 ElementLockingException e) {
+			logUnexpectedFailure("read IP management state", e);
+			throw ViewerHttp.failure(503);
+		}
+		return IngestHttp.json(200, state);
+	}
+
+	@PUT
+	@Path("ip-state")
+	public Response updateIpState(@Context HttpHeaders headers, @Context SecurityContext security,
+			java.io.InputStream body) {
+		Certificate certificate = administrator(headers, security);
+		Map<String, String> fields = AdminRequest.read(headers, body,
+				Set.of("ip", "comment", "removed", "allowlisted"), Set.of("removed", "allowlisted"));
+		AdminRequest.requireFields(fields, Set.of("ip", "comment", "removed", "allowlisted"));
+		String ip = normalizeIp(fields.get("ip"));
+		String comment;
+		try {
+			comment = IpManagementRepository.validateComment(fields.get("comment"));
+		} catch (IllegalArgumentException e) {
+			throw ViewerHttp.failure(400, "Comment must contain 1 to 500 characters without control characters.");
+		}
+		boolean removed = settingBoolean(fields, "removed");
+		boolean allowlisted = settingBoolean(fields, "allowlisted");
+		StrolchAgent agent = requireAgent();
+		IpManagementState state;
+		try (var tx = agent.openTx(certificate, "UpdateIpManagementState", false).rollbackOnFailure()) {
+			EventStreamLock.acquire(tx);
+			state = new IpManagementRepository().update(tx, ip, comment, removed, allowlisted);
+			tx.commitOnClose();
+		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
+				 ElementLockingException e) {
+			logUnexpectedFailure("update IP management state", e);
+			throw ViewerHttp.failure(503);
+		}
+		try {
+			agent.getContainer().getComponent(EventStreamNotifications.class).ipStateChanged();
+		} catch (RuntimeException e) {
+			logUnexpectedFailure("refresh IP management state viewers", e);
+		}
+		return IngestHttp.json(200, state);
+	}
+
+	private StrolchAgent requireAgent() {
+		if (this.agents == null)
+			throw ViewerHttp.failure(503);
+		StrolchAgent agent = this.agents.get();
+		if (agent == null)
+			throw ViewerHttp.failure(503);
+		return agent;
+	}
+
+	private static String normalizeIp(String value) {
+		try {
+			return IpLiteral.normalize(value);
+		} catch (IllegalArgumentException e) {
+			throw ViewerHttp.failure(400, "ip must be a valid IPv4 or IPv6 literal.");
+		}
 	}
 
 	@GET

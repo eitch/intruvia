@@ -13,7 +13,7 @@ public class EventModelTemplateSynchronizerTest {
 	public void packagedTemplatesContainAllRequiredResources() {
 		try (var stream = EventModelTemplateSynchronizer.class.getResourceAsStream("/model/templates.xml")) {
 			assertNotNull(stream);
-			assertEquals(3, EventModelTemplateSynchronizer.parseTemplates(stream).size());
+			assertEquals(4, EventModelTemplateSynchronizer.parseTemplates(stream).size());
 		} catch (Exception e) {
 			throw new AssertionError(e);
 		}

@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package li.intruvia.app;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import li.intruvia.core.model.EventStreamState;
+import li.intruvia.core.model.GeoStatus;
+import li.intruvia.core.model.SecurityEvent;
+import li.intruvia.core.persistence.EventRepository;
+import li.intruvia.core.persistence.EventStreamLock;
+import li.intruvia.core.persistence.IpManagementRepository;
+import li.intruvia.core.read.EventReadSearch;
+import org.junit.Test;
+
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.Assert.*;
+
+public class IpManagementIT {
+	private static final String ORIGIN = "https://intruvia.example.org";
+
+	@Test(timeout = 60000)
+	public void administratorIpStateIsCanonicalPersistentAndFilteredOnlyFromMapReads() throws Exception {
+		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient()) {
+			ViewerSessionIT.addAdministrator(database);
+			try (var app = new IntruviaApplication(database.runtime, 0)) {
+				app.start();
+				seed(app);
+				String adminCookie = login(client, app, "admin", "admin-test-password");
+				String viewerCookie = login(client, app, "viewer", "viewer-test-password");
+				var adminHeaders = ViewerSessionIT.headers("Cookie", adminCookie);
+				var viewerCertificate = app.agent().getPrivilegeHandler().getPrivilegeHandler().authenticate("viewer",
+						"viewer-test-password".toCharArray(), "intruvia-viewer", li.strolch.privilege.model.Usage.ANY,
+						false);
+				try (var tx = app.agent().openTx(viewerCertificate, "ReadIpManagementFlags", true).rollbackOnFailure()) {
+					EventStreamLock.acquire(tx);
+					assertTrue(new IpManagementRepository().removedIps(tx, EventReadSearch.READ_PRIVILEGE,
+							EventReadSearch.READ_PRIVILEGE).isEmpty());
+				}
+
+				assertEquals(403, state(client, app, viewerCookie, "203.0.113.1").statusCode());
+				assertEquals(403, update(client, app, "203.0.113.1", "not allowed", true, false,
+						ViewerSessionIT.headers("Cookie", viewerCookie)).statusCode());
+				var missingCsrf = new HashMap<>(adminHeaders);
+				missingCsrf.remove("X-Intruvia-CSRF");
+				assertEquals(403, update(client, app, "203.0.113.1", "missing CSRF", true, false, missingCsrf)
+						.statusCode());
+				assertEquals(403, update(client, app, "203.0.113.1", "wrong origin", true, false,
+						ViewerSessionIT.headers("Cookie", adminCookie, "Origin", "https://evil.example"))
+						.statusCode());
+				ViewerSessionIT.check(update(client, app, "host.example", "Invalid address", true, false, adminHeaders),
+						400);
+				ViewerSessionIT.check(update(client, app, "203.0.113.1", "  ", true, false, adminHeaders), 400);
+				ViewerSessionIT.check(update(client, app, "203.0.113.1", "bad\ncomment", true, false, adminHeaders), 400);
+				JsonObject untouched = readState(client, app, adminCookie, "203.0.113.1");
+				assertFalse(untouched.get("removed").getAsBoolean());
+				assertEquals("", untouched.get("comment").getAsString());
+
+				JsonObject ipv4 = JsonParser.parseString(update(client, app, "203.0.113.1", "Known scanner noise", true,
+						false, adminHeaders).body()).getAsJsonObject();
+				assertEquals(Set.of("ip", "comment", "removed", "allowlisted"), ipv4.keySet());
+				assertEquals("203.0.113.1", ipv4.get("ip").getAsString());
+				assertTrue(ipv4.get("removed").getAsBoolean());
+				app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
+					try (var tx = app.agent().openTx(ctx.getCertificate(), "IpManagementRollback", false)
+							.rollbackOnFailure()) {
+						EventStreamLock.acquire(tx);
+						new IpManagementRepository().update(tx, "203.0.113.1", "Uncommitted state", false, true);
+					}
+				});
+				JsonObject afterRollback = readState(client, app, adminCookie, "203.0.113.1");
+				assertEquals("Known scanner noise", afterRollback.get("comment").getAsString());
+				assertTrue(afterRollback.get("removed").getAsBoolean());
+				assertFalse(afterRollback.get("allowlisted").getAsBoolean());
+				JsonObject ipv6 = JsonParser.parseString(update(client, app, "2001:0db8:0:0:0:0:0:1",
+						"Threat feed exception", false, true, adminHeaders).body()).getAsJsonObject();
+				assertEquals("2001:db8::1", ipv6.get("ip").getAsString());
+				assertFalse(ipv6.get("removed").getAsBoolean());
+				assertTrue(ipv6.get("allowlisted").getAsBoolean());
+				assertEquals("192.0.2.1", JsonParser.parseString(update(client, app, "::ffff:192.0.2.1",
+						"Mapped IPv4 form", false, false, adminHeaders).body()).getAsJsonObject().get("ip").getAsString());
+				assertEquals("2001:db8::1", readState(client, app, adminCookie, "2001:db8::1").get("ip")
+						.getAsString());
+
+				JsonObject snapshot = get(client, app, viewerCookie, "/events/snapshot", 200);
+				assertEquals(1, snapshot.getAsJsonArray("items").size());
+				assertEquals("2001:db8::1", snapshot.getAsJsonArray("items").get(0).getAsJsonObject()
+						.getAsJsonObject("subject").get("ip").getAsString());
+				JsonObject matchingIp = get(client, app, viewerCookie,
+						"/events/search?ip=203.0.113.1&limit=100", 200);
+				assertEquals(1, matchingIp.getAsJsonArray("items").size());
+				JsonObject matchingMachine = get(client, app, viewerCookie,
+						"/events/search?machine=edge-primary&limit=100", 200);
+				assertEquals(2, matchingMachine.getAsJsonArray("items").size());
+				assertEquals(2, get(client, app, viewerCookie, "/events/metrics", 200).get("events").getAsLong());
+
+				update(client, app, "2001:db8::1", "Hide both observations", true, true, adminHeaders);
+				JsonObject filtered = get(client, app, viewerCookie, "/events?after=0&limit=10", 200);
+				assertTrue(filtered.getAsJsonArray("items").isEmpty());
+				assertEquals("2", filtered.get("nextAfter").getAsString());
+				assertEquals("2", filtered.get("through").getAsString());
+				assertFalse(filtered.get("hasMore").getAsBoolean());
+				assertEquals("2", get(client, app, viewerCookie, "/events/snapshot", 200).get("cursor").getAsString());
+				assertEquals(2, get(client, app, viewerCookie,
+						"/events/search?machine=edge-primary&limit=100", 200).getAsJsonArray("items").size());
+
+				update(client, app, "203.0.113.1", "Restore map visibility", false, false, adminHeaders);
+				update(client, app, "2001:db8::1", "Restore all visibility", false, false, adminHeaders);
+				assertEquals(2, get(client, app, viewerCookie, "/events/snapshot", 200).getAsJsonArray("items").size());
+			}
+
+			try (var app = new IntruviaApplication(database.runtime, 0)) {
+				app.start();
+				String adminCookie = login(client, app, "admin", "admin-test-password");
+				JsonObject persisted = readState(client, app, adminCookie, "203.0.113.1");
+				assertEquals("Restore map visibility", persisted.get("comment").getAsString());
+				assertFalse(persisted.get("removed").getAsBoolean());
+			}
+		}
+	}
+
+	private static void seed(IntruviaApplication app) throws Exception {
+		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
+			try (var tx = app.agent().openTx(ctx.getCertificate(), "IpManagementFixture", false).rollbackOnFailure()) {
+				EventStreamLock.acquire(tx);
+				var repository = new EventRepository();
+				Instant now = Instant.now();
+				repository.addEvent(tx, event(1, "203.0.113.1", now));
+				repository.addEvent(tx, event(2, "2001:db8::1", now));
+				repository.updateStreamState(tx, new EventStreamState("2", "0"));
+				tx.commitOnClose();
+			}
+		});
+	}
+
+	private static SecurityEvent event(long sequence, String ip, Instant now) {
+		return new SecurityEvent(1, UUID.randomUUID(), Long.toString(sequence),
+				new SecurityEvent.Source("fail2ban", "edge-primary", UUID.randomUUID()), "network.security", "ban",
+				now.toString(), now.toString(), new SecurityEvent.Subject(ip), new SecurityEvent.Observer("edge-primary"),
+				new SecurityEvent.Attributes(new SecurityEvent.Fail2ban("sshd", 1)),
+				new SecurityEvent.Geo(GeoStatus.UNAVAILABLE, null, null, null, null, null, null, null, null, null, null,
+						null));
+	}
+
+	private static String login(HttpClient client, IntruviaApplication app, String username, String password)
+			throws Exception {
+		var response = ViewerSessionIT.check(ViewerSessionIT.send(client, app, "POST",
+				"{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}",
+				ViewerSessionIT.headers()), 200);
+		return ViewerSessionIT.cookie(response);
+	}
+
+	private static HttpResponse<String> state(HttpClient client, IntruviaApplication app, String cookie, String ip)
+			throws Exception {
+		return ViewerSessionIT.adminSend(client, app, "GET", "/admin/ip-state?ip=" +
+				URLEncoder.encode(ip, StandardCharsets.UTF_8), "", Map.of("Cookie", cookie));
+	}
+
+	private static JsonObject readState(HttpClient client, IntruviaApplication app, String cookie, String ip)
+			throws Exception {
+		return JsonParser.parseString(ViewerSessionIT.check(state(client, app, cookie, ip), 200).body())
+				.getAsJsonObject();
+	}
+
+	private static HttpResponse<String> update(HttpClient client, IntruviaApplication app, String ip, String comment,
+			boolean removed, boolean allowlisted, Map<String, String> headers) throws Exception {
+		var body = new JsonObject();
+		body.addProperty("ip", ip);
+		body.addProperty("comment", comment);
+		body.addProperty("removed", removed);
+		body.addProperty("allowlisted", allowlisted);
+		return ViewerSessionIT.adminSend(client, app, "PUT", "/admin/ip-state", body.toString(), headers);
+	}
+
+	private static JsonObject get(HttpClient client, IntruviaApplication app, String cookie, String path, int status)
+			throws Exception {
+		return JsonParser.parseString(ViewerSessionIT.check(ViewerSessionIT.adminSend(client, app, "GET", path, "",
+				Map.of("Cookie", cookie)), status).body()).getAsJsonObject();
+	}
+}

@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-07 · Generated verification outputs removed after production deployment
+Updated: 2026-12-08 · Generated verification outputs removed after production deployment
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **69 / 69**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **70 / 70**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -104,8 +104,52 @@ summary counts, current/next task and update date whenever status changes.
 | 067  | Redact database URLs in operational logs                                     | 055, 056           | DONE   | Shipped console/file formatters redact JDBC URLs in messages and exception traces without weakening sensitive-log assertions. Focused logging tests 4/4, isolated `RuntimeOperationsIT` 5/5, full PostgreSQL verification 66/66, documentation and whitespace checks passed; see execution log. |
 | 068  | Restore reviewed administrator bundle packaging                              | 024, 051           | DONE   | Reviewed feed-only template baseline, package-role assertion, release gate and recovery procedure; tarball and unified release regressions, shell syntax and whitespace checks pass. No POMs or release artifacts changed. See execution log. |
 | 069  | Update Jetty for reported security advisories                               | —                  | DONE   | Root and runtime-baseline manifests now pin Jetty 12.0.42; both complete runtime trees resolve all Jetty modules at 12.0.42. PostgreSQL reactor verification passed 66/66. The probe's API/classpath test passed; REST/WebSocket/lifecycle setup is blocked by its pre-existing non-empty fixed destination and is recorded in the execution log. `git diff --check` passed. |
+| 070  | Manage removed and allowlisted IP addresses                                   | 054, 057, 059, 064, 066 | DONE   | Persistent canonical-IP state, required comments, independent reversible map removal/feed allowlisting, administrator API/UI, resync, retention/search preservation, and docs are verified. Full PostgreSQL reactor 69/69 and full web suite 93/93 pass; exact history and toolchain evidence follows. |
 
 ## Execution log
+
+### 2026-12-08 — task 070 started
+
+- Junie: task 070 moved to IN_PROGRESS after confirming dependencies 054, 057, 059, 064, and 066 are DONE. Counts:
+  DONE 69 / 70, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 070, no next task while active.
+- The current ledger already records task 069 as DONE, so its status/history and the existing Jetty/release worktree
+  changes remain untouched.
+- Contract: store independent reversible `removed`/`allowlisted` state and a required comment per normalized IP. Hide
+  removed observations only from map/live reads, retain search/metrics/history, omit allowlisted IPs from both feed
+  families, serialize changes with the event stream lock, and refresh connected viewers; do not control external bans.
+- Implementation and verification were pending at task start; task completion evidence follows.
+
+### 2026-12-08 — task 070 completed
+
+- Junie: task 070 IN_PROGRESS → DONE after all acceptance criteria passed. Dependencies 054, 057, 059, 064, and 066
+  remain DONE; task 069 was already DONE and its Jetty/release changes were not modified. Counts: DONE 70 / 70,
+  TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- Added the synchronized `IpManagementState` template and persistent canonical-IP records with a required, trimmed,
+  control-free comment (maximum 500 Unicode code points), independent reversible `removed` and `allowlisted` flags,
+  and transaction/stream-lock serialization. Administrator state lookup/update requires session + administrator access;
+  updates require exact Origin and CSRF. Viewer/feed reads use the caller's scoped search privilege and fail closed.
+- Removed IPs are filtered from map snapshot/history responses and live/replay events; empty map pages advance through
+  the fixed head, without changing stored events, receipts, `minAfter`, exact-IP/machine searches or metrics. Allowlisted
+  IPs are omitted from both feed families. A committed state change makes connected viewers resynchronize. The IP-search
+  UI provides safe, reversible controls and required comments; README and specification describe visibility and
+  external-ban/feed-refresh limits.
+- Initial focused PostgreSQL run: `IpManagementIT` and the connected-stream test passed; two assertions failed because
+  the expected cursor/feed output was incorrect. The `since` page contains visible events through sequence 1504, so its
+  existing cursor remains 1504; an address still allowlisted is correctly omitted from the 30-day feed. Assertions were
+  corrected without changing matching-event cursor or allowlist behavior.
+- Initial full PostgreSQL run: 68/69 tests passed; `AlertingIT.endpointsCanBeTestedManagedAndDeliveredIndependently`
+  failed because trusted `EventReadSearch` has distinct privilege name/value fields. The failure reproduced alone; the
+  repository now preserves both fields. The focused feature + alerting rerun passed 4/4.
+- Final `scripts/verify-postgresql.sh`: all five Maven modules succeeded; PostgreSQL 18.7 integration suite passed
+  69/69 (0 failures, errors, or skips). Full web Node suite passed 93/93 across 21 test files under Node 26.14.0;
+  focused `node --check` passed for `viewer.js`, `IpSearchPage.js`, and `app.js`. Toolchain: OpenJDK 25.0.5.1 and
+  Maven 3.10.2 using that JDK.
+- After adding explicit transaction-rollback coverage and listener teardown, targeted
+  `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=IpManagementIT` passed (1/1); after all final code and
+  documentation edits, `scripts/verify-postgresql.sh -pl intruvia-app -am
+  -Dit.test=IpManagementIT,EventStreamIT#administratorIpRemovalResyncsConnectedViewers` passed (2/2).
+- `git diff --check` and `git diff --cached --check` passed after the final code, test, and documentation edits. No
+  browser E2E run; acceptance validation used PostgreSQL-backed REST/feed/stream tests and full web behavior tests.
 
 ### 2026-12-07 — task 024 Mastodon metadata corrective follow-up
 
