@@ -260,6 +260,98 @@ public class IpManagementIT {
 		}
 	}
 
+	@Test(timeout = 60000)
+	public void administratorCanAddAndEditAllowlistedAddressesWithoutLosingIndependentState() throws Exception {
+		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient()) {
+			ViewerSessionIT.addAdministrator(database);
+			try (var app = new IntruviaApplication(database.runtime, 0)) {
+				app.start();
+				seed(app);
+				String adminCookie = login(client, app, "admin", "admin-test-password");
+				String viewerCookie = login(client, app, "viewer", "viewer-test-password");
+				var adminHeaders = ViewerSessionIT.headers("Cookie", adminCookie);
+				var viewerHeaders = ViewerSessionIT.headers("Cookie", viewerCookie);
+
+				assertEquals(403, setAllowlistEntry(client, app, "2001:db8::5", "Blocked", null, viewerHeaders)
+						.statusCode());
+				var missingCsrf = new HashMap<>(adminHeaders);
+				missingCsrf.remove("X-Intruvia-CSRF");
+				assertEquals(403, setAllowlistEntry(client, app, "2001:db8::5", "Blocked", null, missingCsrf)
+						.statusCode());
+				assertEquals(403, setAllowlistEntry(client, app, "2001:db8::5", "Blocked", null,
+					ViewerSessionIT.headers("Cookie", adminCookie, "Origin", "https://evil.example")).statusCode());
+				ViewerSessionIT.check(setAllowlistEntry(client, app, "host.example", "Invalid address", null, adminHeaders),
+					400);
+				ViewerSessionIT.check(setAllowlistEntry(client, app, "2001:db8::5", " ", null, adminHeaders), 400);
+
+				JsonObject added = JsonParser.parseString(setAllowlistEntry(client, app, "2001:0db8:0:0:0:0:0:5",
+					"New IPv6 entry", null, adminHeaders).body()).getAsJsonObject();
+				assertEquals("2001:db8::5", added.get("ip").getAsString());
+				assertEquals("New IPv6 entry", added.get("comment").getAsString());
+				assertTrue(added.get("allowlisted").getAsBoolean());
+				assertFalse(added.get("removed").getAsBoolean());
+				String firstAllowlistedAt = added.get("allowlistedAt").getAsString();
+				assertEquals("admin", added.get("allowlistedBy").getAsString());
+				Instant.parse(firstAllowlistedAt);
+				assertEquals(409, setAllowlistEntry(client, app, "2001:db8::5", "Duplicate", null, adminHeaders)
+						.statusCode());
+				JsonObject mappedIpv4 = JsonParser.parseString(setAllowlistEntry(client, app, "::ffff:192.0.2.15",
+					"Mapped IPv4 entry", null, adminHeaders).body()).getAsJsonObject();
+				assertEquals("192.0.2.15", mappedIpv4.get("ip").getAsString());
+				assertEquals(409, setAllowlistEntry(client, app, "192.0.2.15", "Canonical duplicate", null, adminHeaders)
+						.statusCode());
+
+				update(client, app, "203.0.113.55", "Destination note", true, false, adminHeaders);
+				JsonObject destination = JsonParser.parseString(setAllowlistEntry(client, app, "203.0.113.55",
+					"Allowlisted destination", null, adminHeaders).body()).getAsJsonObject();
+				assertEquals("Allowlisted destination", destination.get("comment").getAsString());
+				assertTrue(destination.get("removed").getAsBoolean());
+				assertTrue(destination.get("allowlisted").getAsBoolean());
+				JsonObject destinationEdit = JsonParser.parseString(setAllowlistEntry(client, app, "203.0.113.55",
+					"Updated destination description", "203.0.113.55", adminHeaders).body()).getAsJsonObject();
+				assertEquals("Updated destination description", destinationEdit.get("comment").getAsString());
+				assertTrue(destinationEdit.get("removed").getAsBoolean());
+				assertEquals(destination.get("allowlistedAt").getAsString(),
+					destinationEdit.get("allowlistedAt").getAsString());
+
+				update(client, app, "203.0.113.1", "Source note", true, true, adminHeaders);
+				JsonObject blockedMove = new JsonObject();
+				blockedMove.addProperty("ip", "203.0.113.55");
+				blockedMove.addProperty("comment", "Must not replace destination");
+				blockedMove.addProperty("originalIp", "203.0.113.1");
+				assertEquals(409, setAllowlistEntry(client, app, blockedMove, adminHeaders).statusCode());
+				assertEquals("Updated destination description", readState(client, app, adminCookie, "203.0.113.55")
+					.get("comment").getAsString());
+				assertTrue(readState(client, app, adminCookie, "203.0.113.1").get("allowlisted").getAsBoolean());
+				update(client, app, "198.51.100.12", "IPv4 source note", true, true, adminHeaders);
+				JsonObject moved = JsonParser.parseString(setAllowlistEntry(client, app, "2001:0db8::12",
+					"Moved description", "198.51.100.12", adminHeaders).body()).getAsJsonObject();
+				assertEquals("2001:db8::12", moved.get("ip").getAsString());
+				assertEquals("Moved description", moved.get("comment").getAsString());
+				assertTrue(moved.get("allowlisted").getAsBoolean());
+				assertFalse(moved.get("removed").getAsBoolean());
+				assertEquals("admin", moved.get("allowlistedBy").getAsString());
+				JsonObject oldSource = readState(client, app, adminCookie, "198.51.100.12");
+				assertEquals("IPv4 source note", oldSource.get("comment").getAsString());
+				assertTrue(oldSource.get("removed").getAsBoolean());
+				assertFalse(oldSource.get("allowlisted").getAsBoolean());
+				assertUnknown(oldSource, "allowlistedAt");
+				assertUnknown(oldSource, "allowlistedBy");
+				assertEquals(409, setAllowlistEntry(client, app, "2001:db8::12", "Stale edit", "198.51.100.12",
+					adminHeaders).statusCode());
+				JsonObject sameAddress = JsonParser.parseString(setAllowlistEntry(client, app, "2001:0db8::12",
+					"Updated description", "2001:db8::12", adminHeaders).body()).getAsJsonObject();
+				assertEquals("Updated description", sameAddress.get("comment").getAsString());
+				assertEquals(moved.get("allowlistedAt").getAsString(), sameAddress.get("allowlistedAt").getAsString());
+				assertEquals("admin", sameAddress.get("allowlistedBy").getAsString());
+				assertEquals(409, setAllowlistEntry(client, app, "2001:db8::12", "Missing source",
+					"2001:db8::13", adminHeaders).statusCode());
+				assertEquals("Updated description", readState(client, app, adminCookie, "2001:db8::12")
+					.get("comment").getAsString());
+			}
+		}
+	}
+
 	private static void seed(IntruviaApplication app) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "IpManagementFixture", false).rollbackOnFailure()) {
@@ -325,6 +417,21 @@ public class IpManagementIT {
 			Map<String, String> headers) throws Exception {
 		String path = "/admin/ip-state/allowlisted?ip=" + URLEncoder.encode(ip, StandardCharsets.UTF_8);
 		return ViewerSessionIT.adminSend(client, app, "DELETE", path, "", headers);
+	}
+
+	private static HttpResponse<String> setAllowlistEntry(HttpClient client, IntruviaApplication app, String ip,
+			String comment, String originalIp, Map<String, String> headers) throws Exception {
+		var body = new JsonObject();
+		body.addProperty("ip", ip);
+		body.addProperty("comment", comment);
+		if (originalIp != null)
+			body.addProperty("originalIp", originalIp);
+		return setAllowlistEntry(client, app, body, headers);
+	}
+
+	private static HttpResponse<String> setAllowlistEntry(HttpClient client, IntruviaApplication app, JsonObject body,
+			Map<String, String> headers) throws Exception {
+		return ViewerSessionIT.adminSend(client, app, "PUT", "/admin/ip-state/allowlisted", body.toString(), headers);
 	}
 
 	private static JsonObject get(HttpClient client, IntruviaApplication app, String cookie, String path, int status)

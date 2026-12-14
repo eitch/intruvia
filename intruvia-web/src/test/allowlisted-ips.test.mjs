@@ -14,6 +14,9 @@ class FakeElement {
         this.disabled = false;
         this.isConnected = true;
         this.textContent = '';
+        this.value = '';
+        this.hidden = false;
+        this.focusCount = 0;
     }
 
     append(child) {
@@ -30,6 +33,10 @@ class FakeElement {
 
     click() {
         return this.listeners.click?.({currentTarget: this});
+    }
+
+    focus() {
+        this.focusCount++;
     }
 
     replaceChildren(...children) {
@@ -66,10 +73,12 @@ test('allowlisted IP table renders empty state and safely displays attribution',
 
     const hostileText = '<img src=x onerror=alert(1)>';
     const actions = [];
+    const editActions = [];
     const item = {
         ip: '203.0.113.10', comment: hostileText, allowlistedAt: '2026-12-08T08:12:00Z', allowlistedBy: 'admin'
     };
-    renderAllowlistedIps(body, [item], (entry, button) => actions.push({entry, button}));
+    renderAllowlistedIps(body, [item], (entry, button) => actions.push({entry, button}),
+        (entry, button) => editActions.push({entry, button}));
     const row = body.children[0];
     assert.deepEqual(row.children.slice(0, 4).map((cell) => cell.textContent), [
         '203.0.113.10', hostileText, '2026-12-08T08:12:00.000Z', 'admin'
@@ -82,12 +91,122 @@ test('allowlisted IP table renders empty state and safely displays attribution',
     assert.equal(removeButton.attributes['aria-label'], 'Remove 203.0.113.10 from allowlist');
     removeButton.click();
     assert.deepEqual(actions, [{entry: item, button: removeButton}]);
+    const editButton = row.children[4].children[1];
+    assert.equal(editButton.textContent, 'Edit');
+    assert.equal(editButton.attributes['aria-label'], 'Edit 203.0.113.10 allowlist entry');
+    editButton.click();
+    assert.deepEqual(editActions, [{entry: item, button: editButton}]);
 
     renderAllowlistedIps(body, [{ip: '2001:db8::1', comment: '', allowlistedAt: null, allowlistedBy: null}]);
     assert.deepEqual(body.children[0].children.slice(0, 4).map((cell) => cell.textContent), [
         '2001:db8::1', '—', 'Unknown', 'Unknown'
     ]);
 }));
+
+function allowlistPage() {
+    const page = Object.create(AdminPage.prototype);
+    page.allowlistStatus = new FakeElement('p');
+    page.allowlistedIps = new FakeElement('tbody');
+    page.allowlistEntryForm = new FakeElement('form');
+    page.allowlistEntryForm.hidden = true;
+    page.allowlistIpInput = new FakeElement('input');
+    page.allowlistCommentInput = new FakeElement('input');
+    page.allowlistEntryTitle = new FakeElement('h4');
+    page.allowlistEntrySubmit = new FakeElement('button');
+    page.allowlistEntryStatus = new FakeElement('p');
+    page.allowlistAddButton = new FakeElement('button');
+    page.controller = new AbortController();
+    page.sessionEnded = () => assert.fail('Unexpected session end');
+    page.handleError = (error) => assert.fail(error.message);
+    return page;
+}
+
+test('allowlist editor supports adding, editing, cancellation, protected saves, and refresh', async () =>
+    withFakeDocument(async () => {
+        const page = allowlistPage();
+        const added = {
+            ip: '203.0.113.15', comment: 'New description', removed: false, allowlisted: true,
+            allowlistedAt: '2026-12-14T09:00:00Z', allowlistedBy: 'admin'
+        };
+        const edited = {...added, ip: '2001:db8::15', comment: '<b>Updated</b>'};
+        const requests = [];
+        let listRequests = 0;
+
+        await withFetch(async (path, options) => {
+            requests.push({path, options});
+            if (options.method === 'PUT') {
+                return new Response(JSON.stringify(JSON.parse(options.body).originalIp ? edited : added), {status: 200});
+            }
+            listRequests++;
+            return new Response(JSON.stringify({items: [listRequests === 1 ? added : edited]}), {status: 200});
+        }, async () => {
+            page.openAllowlistEntry(null, page.allowlistAddButton);
+            assert.equal(page.allowlistEntryForm.hidden, false);
+            assert.equal(page.allowlistEntryTitle.textContent, 'Add an allowlisted IP');
+            page.allowlistIpInput.value = '203.0.113.15';
+            page.allowlistCommentInput.value = 'New description';
+            await page.saveAllowlistEntry({preventDefault() {}});
+            assert.equal(page.allowlistEntryForm.hidden, true);
+
+            const editButton = new FakeElement('button');
+            page.openAllowlistEntry(added, editButton);
+            assert.equal(page.allowlistEntryTitle.textContent, 'Edit allowlisted IP');
+            assert.equal(page.allowlistIpInput.value, added.ip);
+            assert.equal(page.allowlistCommentInput.value, added.comment);
+            page.allowlistIpInput.value = '2001:db8::15';
+            page.allowlistCommentInput.value = '<b>Updated</b>';
+            await page.saveAllowlistEntry({preventDefault() {}});
+        });
+
+        assert.deepEqual(requests.map(({options}) => options.method), ['PUT', 'GET', 'PUT', 'GET']);
+        assert.deepEqual(JSON.parse(requests[0].options.body), {ip: '203.0.113.15', comment: 'New description'});
+        assert.deepEqual(JSON.parse(requests[2].options.body), {
+            ip: '2001:db8::15', comment: '<b>Updated</b>', originalIp: '203.0.113.15'
+        });
+        for (const {options} of [requests[0], requests[2]])
+            assert.equal(options.headers['X-Intruvia-CSRF'], '1');
+        assert.equal(page.allowlistedIps.children[0].children[0].textContent, edited.ip);
+        assert.equal(page.allowlistedIps.children[0].children[1].textContent, edited.comment);
+        assert.match(page.allowlistStatus.textContent, /updated in the allowlist/);
+        page.controller.abort();
+    }));
+
+test('allowlist editor cancellation clears prefilled fields and restores focus', async () => withFakeDocument(() => {
+    const page = allowlistPage();
+    const trigger = new FakeElement('button');
+    page.openAllowlistEntry({ip: '203.0.113.15', comment: 'Review note'}, trigger);
+    page.cancelAllowlistEntry();
+    assert.equal(page.allowlistEntryForm.hidden, true);
+    assert.equal(page.allowlistIpInput.value, '');
+    assert.equal(page.allowlistCommentInput.value, '');
+    assert.equal(trigger.focusCount, 1);
+    page.controller.abort();
+}));
+
+test('allowlist editor keeps input visible and actionable after a stale-entry conflict', async () =>
+    withFakeDocument(async () => {
+        const page = allowlistPage();
+        const errors = [];
+        page.handleError = (error) => errors.push(error);
+        page.openAllowlistEntry(null, page.allowlistAddButton);
+        page.allowlistIpInput.value = '203.0.113.15';
+        page.allowlistCommentInput.value = 'Review note';
+
+        await withFetch(async (path, options) => {
+            assert.equal(path, '/api/v1/admin/ip-state/allowlisted');
+            assert.equal(options.method, 'PUT');
+            assert.equal(options.headers['X-Intruvia-CSRF'], '1');
+            return new Response(JSON.stringify({message: 'Conflict'}), {status: 409});
+        }, async () => page.saveAllowlistEntry({preventDefault() {}}));
+
+        assert.equal(page.allowlistEntryForm.hidden, false);
+        assert.equal(page.allowlistIpInput.value, '203.0.113.15');
+        assert.equal(page.allowlistCommentInput.value, 'Review note');
+        assert.equal(page.allowlistEntrySubmit.disabled, false);
+        assert.match(page.allowlistEntryStatus.textContent, /already allowlisted|changed/i);
+        assert.equal(errors.length, 1);
+        page.controller.abort();
+    }));
 
 test('allowlist panel loads current entries and reports request failures', async () => withFakeDocument(async () => {
     const page = Object.create(AdminPage.prototype);

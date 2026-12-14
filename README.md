@@ -160,11 +160,12 @@ Search for an IPv4 or IPv6 address to open its retained-event view. Administrato
 independently toggle **Hide from map and live view** and **Exclude from firewall feeds**. Both settings are reversible
 and persist across restarts. Removal affects map snapshots/history and live delivery only: events, receipts, and stored
 stream history are retained, and exact-IP or machine searches and dashboard metrics continue to include them.
-Allowlisting omits the address from both IPv4 and IPv6 firewall feeds regardless of the requested feed window; clients
-see the change when they next refresh the feed. Administrators can remove an address from the allowlist in the
-**Administration → Allowlisted IPs** tab; it becomes eligible for both feeds on their next client refresh, without
-changing its comment, map-removal setting, or retained events. These controls do not unban an address or modify
-Fail2ban, CrowdSec, or any external firewall.
+Administrators can add any literal IPv4/IPv6 address, even one without retained events, to the allowlist in the
+**Administration → Allowlisted IPs** tab, then edit its address or description there. When changing an address, the
+previous address keeps its own comment and map-removal setting. Allowlisting omits the active address from both IPv4 and
+IPv6 firewall feeds regardless of the requested feed window; clients see changes when they next refresh. Removing an
+entry makes it eligible for both feeds without changing its comment, map-removal setting, or retained events. These
+controls do not unban an address or modify Fail2ban, CrowdSec, or any external firewall.
 
 ## Optional outbound alerts
 

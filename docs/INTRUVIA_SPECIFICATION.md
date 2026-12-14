@@ -393,6 +393,16 @@ attribution but preserves the state record, comment, independent removal flag, a
 operation is safe, and an address with no prior state remains absent. Both feed families become eligible to include the
 address on their next client refresh.
 
+Administrators may add any literal IPv4/IPv6 address, including one with no retained event, or edit an existing entry
+with `PUT /api/v1/admin/ip-state/allowlisted` and JSON fields `ip` and `comment`. The optional `originalIp` identifies
+the existing active entry being edited. Require a nonblank comment of at most 500 Unicode code points without control
+characters, an administrator session, exact Origin validation, and CSRF protection. The response is the updated IP
+state. Canonical-equivalent source and destination addresses update only the comment and preserve allowlist attribution.
+When changing the address, require the source to remain active and reject stale/missing sources or an already-allowlisted
+destination with `409`; do not overwrite another entry. The source remains as a non-allowlisted state with its original
+comment and `removed` flag, while the destination keeps its own `removed` flag and receives the submitted comment. The
+destination's allowlist attribution begins with this transition; the old source attribution is cleared.
+
 The two flags are independent and reversible. A removed address is omitted from map snapshots/history and subsequent
 live event delivery, but its retained events remain available in exact-IP and machine searches. Removal does not delete
 events or receipts, change stream sequence allocation/retention cursors, or alter event metrics. Filtered-only stream

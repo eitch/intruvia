@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-export function renderAllowlistedIps(body, items, onRemove = () => {}) {
+export function renderAllowlistedIps(body, items, onRemove = () => {}, onEdit = () => {}) {
     body.replaceChildren();
     if (items.length === 0) {
         const row = document.createElement('tr');
@@ -26,6 +26,13 @@ export function renderAllowlistedIps(body, items, onRemove = () => {}) {
         remove.setAttribute('aria-label', `Remove ${item.ip} from allowlist`);
         remove.addEventListener('click', () => onRemove(item, remove));
         actions.append(remove);
+        const edit = document.createElement('button');
+        edit.className = 'button-ghost';
+        edit.type = 'button';
+        edit.textContent = 'Edit';
+        edit.setAttribute('aria-label', `Edit ${item.ip} allowlist entry`);
+        edit.addEventListener('click', () => onEdit(item, edit));
+        actions.append(edit);
         row.append(actions);
         body.append(row);
     }

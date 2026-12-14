@@ -1466,3 +1466,24 @@ results are recorded in the status ledger.
 
 **Completion evidence:** Focused/full web tests, packaged HTML metadata and static delivery evidence, documentation
 review, toolchain versions, and `git diff --check` are recorded in the status ledger.
+
+## 075 — Add and edit allowlisted IPs
+
+**Dependencies:** 070, 071, 073
+
+**Scope:** Let administrators add an arbitrary canonical IPv4/IPv6 address with a required description from the
+allowlist page and edit the IP or description of an existing entry.
+
+**Acceptance criteria:** Add a protected, administrator-only mutation that validates and canonicalizes literal IPs and
+comments, serializes state changes under the event stream lock, and rejects duplicate destinations and missing/stale
+sources without overwriting existing state. Same-address edits update only the comment. Changing an address moves the
+active allowlist entry while preserving each address's independent map-removal state and existing comment/state; update
+allowlist attribution only when transitioning into the allowlist. The allowlist UI provides accessible add/edit controls,
+safe form prefill, validation/request feedback, and list refresh after successful saves. Integration coverage includes
+authorization, CSRF/Origin, IPv4/IPv6 canonicalization, create/edit/same-IP, replacement, conflicts, and preservation of
+independent flags and attribution. Web coverage exercises add/edit/cancel, protected requests, refresh and errors.
+README and specification document the administrator workflow and API contract. Record exact checks and unrun checks in
+the status ledger.
+
+**Completion evidence:** Targeted PostgreSQL integration and web tests, full Node suite, JavaScript syntax, Java 25/Maven
+verification, documentation review, and `git diff --check` are recorded in the status ledger.

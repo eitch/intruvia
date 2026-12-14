@@ -143,6 +143,42 @@ public final class AdministrationResource {
 	}
 
 	@PUT
+	@Path("ip-state/allowlisted")
+	public Response setAllowlistedIp(@Context HttpHeaders headers, @Context SecurityContext security,
+			java.io.InputStream body) {
+		Certificate certificate = administrator(headers, security);
+		Map<String, String> fields = AdminRequest.read(headers, body, Set.of("ip", "comment", "originalIp"));
+		AdminRequest.requireFields(fields, Set.of("ip", "comment"));
+		String ip = normalizeIp(fields.get("ip"));
+		String originalIp = fields.containsKey("originalIp") ? normalizeIp(fields.get("originalIp")) : null;
+		String comment;
+		try {
+			comment = IpManagementRepository.validateComment(fields.get("comment"));
+		} catch (IllegalArgumentException e) {
+			throw ViewerHttp.failure(400, "Comment must contain 1 to 500 characters without control characters.");
+		}
+		StrolchAgent agent = requireAgent();
+		IpManagementState state;
+		try (var tx = agent.openTx(certificate, "SetAllowlistedIp", false).rollbackOnFailure()) {
+			EventStreamLock.acquire(tx);
+			state = new IpManagementRepository().setAllowlisted(tx, ip, comment, originalIp,
+					certificate.getUsername()).orElseThrow(() -> ViewerHttp.failure(409,
+					"The allowlist entry changed or the destination is already allowlisted. Refresh and try again."));
+			tx.commitOnClose();
+		} catch (StrolchException | StrolchTransactionException | StrolchPersistenceException |
+				 ElementLockingException e) {
+			logUnexpectedFailure("save allowlisted IP", e);
+			throw ViewerHttp.failure(503);
+		}
+		try {
+			agent.getContainer().getComponent(EventStreamNotifications.class).ipStateChanged();
+		} catch (RuntimeException e) {
+			logUnexpectedFailure("refresh IP management state viewers", e);
+		}
+		return IngestHttp.json(200, state);
+	}
+
+	@PUT
 	@Path("ip-state")
 	public Response updateIpState(@Context HttpHeaders headers, @Context SecurityContext security,
 			java.io.InputStream body) {

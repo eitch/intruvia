@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-08 · Generated verification outputs removed after production deployment
+Updated: 2026-12-14 · Generated verification outputs removed after production deployment
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **74 / 74**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **75 / 75**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -109,6 +109,7 @@ summary counts, current/next task and update date whenever status changes.
 | 072  | Recover map layout when returning to the map                                  | 015, 064           | DONE   | Map layout invalidates on navigation/history/admin fallback; deferred initial fit handles hidden construction without resetting later viewport. Focused 12/12 and full web 100/100 pass; JavaScript syntax and whitespace checks pass. Browser E2E unavailable because Playwright/Puppeteer are absent. See execution log. |
 | 073  | Remove IPs from the allowlist                                                | 070, 071           | DONE   | Administrator-only, exact-Origin/CSRF-protected removal clears allowlisting and attribution while preserving comments, independent removal, and events. PostgreSQL checks 3/3, web suite 102/102, focused web 4/4, syntax and whitespace pass; exact results and initial failures are recorded below. |
 | 074  | Add an About menu item with system details                                    | 011, 039, 064      | DONE   | Authenticated About dialog, packaged Intruvia/Strolch versions, product/license/source details, focus/session/history coverage, and README/spec updates. Web suite 105/105 and Maven package (45 app tests) pass; exact package versions, syntax and whitespace verified. PostgreSQL-backed static HTTP check unavailable because test DB variables are missing; see execution log. |
+| 075  | Add and edit allowlisted IPs                                                 | 070, 071, 073      | DONE   | Administrator-only add/edit API and accessible allowlist form preserve independent map-removal state and attribution; canonical IPv4/IPv6, conflict, stale-source, authorization, CSRF, refresh, and error behavior verified. PostgreSQL integration 3/3, full web suite 108/108, syntax, Java 25/Maven, and whitespace checks passed; see execution log. |
 
 ## Execution log
 
@@ -4259,3 +4260,35 @@ passed.
 - Unrun: `ApplicationIT` static HTTP delivery could not be exercised because `INTRUVIA_TEST_DB_URL`,
   `INTRUVIA_TEST_DB_USERNAME`, and `INTRUVIA_TEST_DB_PASSWORD` are not configured. Its exact-version and static-page
   assertions compiled during the successful package; no PostgreSQL runtime was available.
+
+### 2026-12-14 — task 075 in progress
+
+- Junie: task 075 IN_PROGRESS after confirming dependencies 070, 071, and 073 are DONE. Counts: DONE 74 / 75, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 075, no next task.
+- Scope: allow administrators to add a canonical IPv4/IPv6 address and description from the allowlist page and edit an
+  existing entry's IP or description. Preserve independent map-removal state and allowlist attribution semantics.
+- Implementation and verification were pending at task start; task completion evidence follows.
+
+### 2026-12-14 — task 075 completed
+
+- Junie: task 075 IN_PROGRESS → DONE after dependencies 070, 071, and 073 were confirmed DONE and acceptance checks
+  passed. Counts: DONE 75 / 75, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- Added `PUT /api/v1/admin/ip-state/allowlisted` for administrator-only creation, same-canonical-IP description edits,
+  and atomic address replacement. Validation, exact Origin/CSRF checks, and the event stream lock guard mutations;
+  duplicate destinations and missing/stale sources return 409 without overwriting existing state. Replacements retain the
+  old address's comment and `removed` flag, keep the destination's independent `removed` flag, and update attribution
+  only for a new allowlist transition. The UI provides accessible add/edit/cancel controls, safe value prefill, request
+  feedback and refresh; README and specification describe the workflow and API.
+- PostgreSQL integration: with SDKMAN Temurin OpenJDK `25.0.5.1+2-tem`, Maven `3.10.2`, and disposable PostgreSQL
+  `18.7` in Docker, `mvn -B -pl intruvia-app -am -Dtest=IpManagementIT
+  -Dsurefire.failIfNoSpecifiedTests=false test` passed; all five reactor modules succeeded and `IpManagementIT` passed
+  3/3 with 0 failures, errors, or skips. Coverage includes authorization, Origin/CSRF, invalid literals/comments,
+  IPv4-mapped and expanded IPv6 canonicalization, add/edit/same-IP, replacement, stale/missing sources, duplicate
+  destinations, independent flags, comments, and attribution. The temporary container was removed.
+- Web verification: Node `v26.13.0` focused allowlist tests passed 7/7 and the full web suite passed 108/108.
+  `node --check` passed for `AdminPage.js`, `AllowlistedIps.js`, `viewer.js`, and `allowlisted-ips.test.mjs`;
+  `mvn -pl intruvia-app -am test-compile` and `git diff --check` passed.
+- Initial validation: after adding the same-address preservation assertion, test compilation caught a duplicate local
+  variable name; it was renamed and the PostgreSQL integration rerun passed. The full Maven test suite and browser E2E
+  were not run; all task-specific PostgreSQL integration, Node logic, syntax, toolchain, documentation, and whitespace
+  checks were completed.

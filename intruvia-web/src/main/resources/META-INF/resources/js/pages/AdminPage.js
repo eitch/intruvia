@@ -37,6 +37,15 @@ export default class AdminPage {
         this.allowlistTab = root.querySelector('#allowlist-tab');
         this.allowlistStatus = root.querySelector('#allowlist-status');
         this.allowlistedIps = root.querySelector('#allowlisted-ips');
+        this.allowlistAddButton = root.querySelector('#add-allowlist-entry');
+        this.allowlistEntryForm = root.querySelector('#allowlist-entry-form');
+        this.allowlistEntryTitle = root.querySelector('#allowlist-entry-title');
+        this.allowlistEntryStatus = root.querySelector('#allowlist-entry-status');
+        this.allowlistIpInput = root.querySelector('#allowlist-entry-ip');
+        this.allowlistCommentInput = root.querySelector('#allowlist-entry-comment');
+        this.allowlistEntrySubmit = root.querySelector('#allowlist-entry-submit');
+        this.allowlistOriginalIp = null;
+        this.allowlistEntryTrigger = null;
         this.firewallFeedPanel = root.querySelector('#firewall-feeds-panel');
         this.firewallFeedStatus = root.querySelector('#firewall-feed-status');
         this.firewallFeedForm = root.querySelector('#firewall-feed-form');
@@ -71,6 +80,12 @@ export default class AdminPage {
         }
         this.geoIpRefresh.addEventListener('click', () => this.loadGeoIp(), {signal: this.controller.signal});
         root.querySelector('#refresh-allowlist').addEventListener('click', () => this.loadAllowlistedIps(),
+            {signal: this.controller.signal});
+        this.allowlistAddButton.addEventListener('click', () =>
+            this.openAllowlistEntry(null, this.allowlistAddButton), {signal: this.controller.signal});
+        this.allowlistEntryForm.addEventListener('submit', (event) => this.saveAllowlistEntry(event),
+            {signal: this.controller.signal});
+        root.querySelector('#allowlist-entry-cancel').addEventListener('click', () => this.cancelAllowlistEntry(),
             {signal: this.controller.signal});
         this.alertingForm.addEventListener('submit', (event) => this.updateAlerting(event),
             {signal: this.controller.signal});
@@ -136,7 +151,7 @@ export default class AdminPage {
             const result = await api.getAllowlistedIpStates(this.controller.signal);
             if (this.controller.signal.aborted) return false;
             renderAllowlistedIps(this.allowlistedIps, result.items, (item, button) =>
-                this.removeAllowlistedIp(item, button));
+                this.removeAllowlistedIp(item, button), (item, button) => this.openAllowlistEntry(item, button));
             this.allowlistStatus.textContent = result.items.length === 0 ? 'No IP addresses are currently allowlisted.' :
                 `${result.items.length} IP address${result.items.length === 1 ? ' is' : 'es are'} currently allowlisted.`;
             return true;
@@ -180,6 +195,68 @@ export default class AdminPage {
         } finally {
             if (button.isConnected) button.disabled = false;
         }
+    }
+
+    openAllowlistEntry(item, trigger) {
+        this.allowlistOriginalIp = item?.ip ?? null;
+        this.allowlistEntryTrigger = trigger;
+        this.allowlistEntryTitle.textContent = item ? 'Edit allowlisted IP' : 'Add an allowlisted IP';
+        this.allowlistEntrySubmit.textContent = item ? 'Save changes' : 'Add to allowlist';
+        this.allowlistEntryStatus.textContent = '';
+        this.allowlistIpInput.value = item?.ip ?? '';
+        this.allowlistCommentInput.value = item?.comment ?? '';
+        this.allowlistEntryForm.hidden = false;
+        this.allowlistIpInput.focus();
+    }
+
+    cancelAllowlistEntry() {
+        this.closeAllowlistEntry();
+    }
+
+    async saveAllowlistEntry(event) {
+        event.preventDefault();
+        const entry = {
+            ip: this.allowlistIpInput.value.trim(),
+            comment: this.allowlistCommentInput.value.trim()
+        };
+        if (this.allowlistOriginalIp !== null) entry.originalIp = this.allowlistOriginalIp;
+        const editing = this.allowlistOriginalIp !== null;
+        this.allowlistEntrySubmit.disabled = true;
+        this.allowlistEntryStatus.textContent = editing ? 'Saving allowlist changes…' : 'Adding IP to the allowlist…';
+        try {
+            const saved = await api.saveAllowlistedIp(entry, this.controller.signal);
+            if (this.controller.signal.aborted) return;
+            if (!await this.loadAllowlistedIps()) {
+                if (!this.controller.signal.aborted) this.closeAllowlistEntry();
+                return;
+            }
+            this.closeAllowlistEntry();
+            this.allowlistStatus.textContent = `${saved.ip} ${editing ? 'updated' : 'added'} in the allowlist. ` +
+                'Firewall feeds update when clients next refresh.';
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            if (error.status === 401) this.sessionEnded();
+            else {
+                this.allowlistEntryStatus.textContent = error.status === 403 ? 'Administrator access is required.' :
+                    error.status === 409 ? 'The entry is already allowlisted or has changed. Refresh and try again.' :
+                        error.message || 'Could not save the allowlist entry. Check the IP and description and try again.';
+                this.handleError(error);
+            }
+        } finally {
+            if (!this.controller.signal.aborted) this.allowlistEntrySubmit.disabled = false;
+        }
+    }
+
+    closeAllowlistEntry() {
+        this.allowlistEntryForm.hidden = true;
+        this.allowlistEntryStatus.textContent = '';
+        this.allowlistIpInput.value = '';
+        this.allowlistCommentInput.value = '';
+        this.allowlistOriginalIp = null;
+        const trigger = this.allowlistEntryTrigger;
+        this.allowlistEntryTrigger = null;
+        if (trigger?.isConnected) trigger.focus();
+        else this.allowlistAddButton.focus();
     }
 
     async loadFirewallFeedTokens() {

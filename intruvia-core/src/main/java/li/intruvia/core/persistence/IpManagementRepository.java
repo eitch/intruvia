@@ -15,6 +15,7 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static li.intruvia.core.model.ModelConstants.*;
@@ -93,6 +94,36 @@ public final class IpManagementRepository {
 		else
 			tx.update(resource);
 		return new IpManagementState(canonicalIp, checkedComment, removed, allowlisted, allowlistedAt, allowlistedBy);
+	}
+
+	public Optional<IpManagementState> setAllowlisted(StrolchTransaction tx, String ip, String comment,
+			String originalIp, String administrator) {
+		String canonicalIp = IpLiteral.normalize(ip);
+		String canonicalOriginalIp = originalIp == null ? null : IpLiteral.normalize(originalIp);
+		String checkedComment = validateComment(comment);
+		IpManagementState originalState = null;
+		if (canonicalOriginalIp != null) {
+			Resource original = tx.getResourceBy(TYPE_IP_MANAGEMENT_STATE, resourceId(canonicalOriginalIp));
+			if (original == null)
+				return Optional.empty();
+			original = tx.readLock(original);
+			originalState = toState(original);
+			if (!originalState.allowlisted())
+				return Optional.empty();
+		}
+
+		if (canonicalIp.equals(canonicalOriginalIp))
+			return Optional.of(update(tx, canonicalIp, checkedComment, originalState.removed(), true, administrator));
+
+		Resource destination = tx.getResourceBy(TYPE_IP_MANAGEMENT_STATE, resourceId(canonicalIp));
+		IpManagementState destinationState = destination == null ?
+				new IpManagementState(canonicalIp, "", false, false, null, null) : toState(tx.readLock(destination));
+		if (destinationState.allowlisted())
+			return Optional.empty();
+
+		if (originalState != null)
+			removeFromAllowlist(tx, canonicalOriginalIp);
+		return Optional.of(update(tx, canonicalIp, checkedComment, destinationState.removed(), true, administrator));
 	}
 
 	public IpManagementState removeFromAllowlist(StrolchTransaction tx, String ip) {
