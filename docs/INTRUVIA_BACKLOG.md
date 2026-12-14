@@ -1399,7 +1399,8 @@ cannot remain visible together when navigating between views.
 the allowlist. Preserve attribution when the comment or removal flag changes while allowlisting remains enabled; clear
 attribution when disabled and record a new transition on re-allowlisting. Older state records without audit fields remain
 readable and show unknown attribution without fabricated values. Add an administrator-only, uncached endpoint returning
-the active allowlist in lexicographic order of canonical IP strings, with IP, current comment, transition time, and actor;
+the active allowlist in numeric IP order (IPv4 first, then IPv6, each family sorted by unsigned address bytes), with IP,
+current comment, transition time, and actor;
 require no CSRF for this read endpoint. The administration UI has an accessible allowlist tab,
 refresh/loading/empty/error states, and safe text rendering of all returned values. IP and machine search navigation hides the inactive search table while browser
 Back/Forward continues to restore the requested search. Integration tests cover authorization, attribution, comment
@@ -1486,4 +1487,20 @@ README and specification document the administrator workflow and API contract. R
 the status ledger.
 
 **Completion evidence:** Targeted PostgreSQL integration and web tests, full Node suite, JavaScript syntax, Java 25/Maven
+verification, documentation review, and `git diff --check` are recorded in the status ledger.
+
+## 076 — Sort allowlisted IPs numerically
+
+**Dependencies:** 075
+
+**Scope:** Return and display active allowlisted addresses in stable numeric IP order, with IPv4 before IPv6.
+
+**Acceptance criteria:** Sort canonical literal addresses by address family and unsigned address bytes without DNS
+lookups; IPv4 sorts before IPv6. The administrator API and table retain associated comments, attribution, and actions in
+that order after additions and edits. PostgreSQL integration coverage includes mixed families, IPv4 octets, IPv6
+hextets, compressed addresses, high bytes, and reordering after an edit; web coverage confirms the table preserves the
+server's order and associated actions/metadata. Update the specification contract and record exact focused/full web,
+PostgreSQL, toolchain, and whitespace checks, including any unrun checks.
+
+**Completion evidence:** Targeted PostgreSQL integration, focused/full web tests, JavaScript syntax, Java 25/Maven
 verification, documentation review, and `git diff --check` are recorded in the status ledger.

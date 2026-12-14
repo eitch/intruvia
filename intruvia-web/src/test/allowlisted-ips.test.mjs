@@ -103,6 +103,29 @@ test('allowlisted IP table renders empty state and safely displays attribution',
     ]);
 }));
 
+test('allowlisted table preserves server IP order with each entry metadata and actions', async () => withFakeDocument(() => {
+    const body = new FakeElement('tbody');
+    const items = [
+        {ip: '10.0.0.1', comment: 'First', allowlistedAt: '2026-12-08T08:12:00Z', allowlistedBy: 'admin-a'},
+        {ip: '192.0.2.2', comment: 'Second', allowlistedAt: '2026-12-09T08:12:00Z', allowlistedBy: 'admin-b'},
+        {ip: '2001:db8::2', comment: 'Third', allowlistedAt: '2026-12-10T08:12:00Z', allowlistedBy: 'admin-c'}
+    ];
+    const removed = [];
+    const edited = [];
+
+    renderAllowlistedIps(body, items, (item) => removed.push(item), (item) => edited.push(item));
+
+    assert.deepEqual(body.children.map((row) => row.children[0].textContent), items.map((item) => item.ip));
+    assert.deepEqual(body.children.map((row) => row.children[1].textContent), items.map((item) => item.comment));
+    assert.deepEqual(body.children.map((row) => row.children[2].textContent),
+        items.map((item) => new Date(item.allowlistedAt).toISOString()));
+    assert.deepEqual(body.children.map((row) => row.children[3].textContent), items.map((item) => item.allowlistedBy));
+    body.children[1].children[4].children[0].click();
+    body.children[2].children[4].children[1].click();
+    assert.deepEqual(removed, [items[1]]);
+    assert.deepEqual(edited, [items[2]]);
+}));
+
 function allowlistPage() {
     const page = Object.create(AdminPage.prototype);
     page.allowlistStatus = new FakeElement('p');

@@ -8,6 +8,7 @@ import li.strolch.model.parameter.StringParameter;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.search.ResourceSearch;
 
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -51,7 +52,9 @@ public final class IpManagementRepository {
 				.where(resource -> resource.is(BAG_PARAMETERS, PARAM_ALLOWLISTED))
 				.search(tx)
 				.forEach(resource -> result.add(toState(resource)));
-		return result.stream().sorted(Comparator.comparing(IpManagementState::ip)).toList();
+		return result.stream()
+				.sorted(Comparator.comparing(IpManagementState::ip, IpManagementRepository::compareIpAddresses))
+				.toList();
 	}
 
 	public IpManagementState update(StrolchTransaction tx, String ip, String comment, boolean removed,
@@ -185,6 +188,20 @@ public final class IpManagementRepository {
 		}
 		resource.getParameterBag(BAG_PARAMETERS, true)
 				.addParameter(new StringParameter(parameter, parameter, normalized));
+	}
+
+	private static int compareIpAddresses(String left, String right) {
+		byte[] leftAddress = InetAddress.ofLiteral(left).getAddress();
+		byte[] rightAddress = InetAddress.ofLiteral(right).getAddress();
+		int family = Integer.compare(leftAddress.length, rightAddress.length);
+		if (family != 0)
+			return family;
+		for (int i = 0; i < leftAddress.length; i++) {
+			int comparison = Integer.compare(Byte.toUnsignedInt(leftAddress[i]), Byte.toUnsignedInt(rightAddress[i]));
+			if (comparison != 0)
+				return comparison;
+		}
+		return 0;
 	}
 
 	private static String resourceId(String ip) {

@@ -381,10 +381,12 @@ returns the address, administrator comment, `removed` flag, and `allowlisted` fl
 those same values as JSON and requires a nonblank comment of at most 500 Unicode code points with no control characters.
 Require an authenticated administrator session, exact Origin validation, and CSRF protection for the mutation.
 
-`GET /api/v1/admin/ip-state/allowlisted` returns `{"items":[...]}` for currently allowlisted addresses in lexicographic
-order of canonical IP strings. Each item includes its current comment and the UTC timestamp and authenticated
-administrator username recorded when its current allowlist entry began. Editing the comment or changing the independent
-removal flag does not change that attribution; disabling and later re-enabling allowlisting records a new transition.
+`GET /api/v1/admin/ip-state/allowlisted` returns `{"items":[...]}` for currently allowlisted addresses in numeric order:
+IPv4 addresses first, followed by IPv6 addresses, each family sorted by unsigned address bytes. Sorting uses canonical
+literal addresses and does not perform DNS lookups. Each item includes its current comment and the UTC timestamp and
+authenticated administrator username recorded when its current allowlist entry began. Editing the comment or changing
+the independent removal flag does not change that attribution; disabling and later re-enabling allowlisting records a
+new transition.
 Existing records without these audit fields remain valid and expose unknown attribution rather than an invented
 timestamp or actor. The authenticated administration UI presents this list separately from IP search. An administrator
 may remove an address with `DELETE /api/v1/admin/ip-state/allowlisted?ip=<literal>`; require exactly one canonicalizable

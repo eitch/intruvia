@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **75 / 75**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **76 / 76**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -110,8 +110,34 @@ summary counts, current/next task and update date whenever status changes.
 | 073  | Remove IPs from the allowlist                                                | 070, 071           | DONE   | Administrator-only, exact-Origin/CSRF-protected removal clears allowlisting and attribution while preserving comments, independent removal, and events. PostgreSQL checks 3/3, web suite 102/102, focused web 4/4, syntax and whitespace pass; exact results and initial failures are recorded below. |
 | 074  | Add an About menu item with system details                                    | 011, 039, 064      | DONE   | Authenticated About dialog, packaged Intruvia/Strolch versions, product/license/source details, focus/session/history coverage, and README/spec updates. Web suite 105/105 and Maven package (45 app tests) pass; exact package versions, syntax and whitespace verified. PostgreSQL-backed static HTTP check unavailable because test DB variables are missing; see execution log. |
 | 075  | Add and edit allowlisted IPs                                                 | 070, 071, 073      | DONE   | Administrator-only add/edit API and accessible allowlist form preserve independent map-removal state and attribution; canonical IPv4/IPv6, conflict, stale-source, authorization, CSRF, refresh, and error behavior verified. PostgreSQL integration 3/3, full web suite 108/108, syntax, Java 25/Maven, and whitespace checks passed; see execution log. |
+| 076  | Sort allowlisted IPs numerically                                               | 075                | DONE   | Administrator allowlist is sorted by address family and unsigned canonical bytes; additions and address edits retain that order. PostgreSQL `IpManagementIT` 4/4, full Node suite 109/109, JavaScript syntax, Java 25/Maven, and whitespace checks passed; see execution log. |
 
 ## Execution log
+
+### 2026-12-14 — task 076 started
+
+- Junie: task 076 moved to IN_PROGRESS after confirming dependency 075 is DONE. Counts: DONE 75 / 76, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 076, no next task while active.
+- Scope: order the administrator allowlist numerically by canonical address bytes, with IPv4 before IPv6, and preserve
+  server order in the web table. Keep allowlist mutations, metadata, firewall feeds, and table actions unchanged.
+- Implementation and verification are pending.
+
+### 2026-12-14 — task 076 completed
+
+- Junie: task 076 IN_PROGRESS → DONE after confirming dependency 075 is DONE and all acceptance criteria passed. Counts:
+  DONE 76 / 76, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- `IpManagementRepository.allowlistedStates()` now orders canonical literal addresses by address family (IPv4 before
+  IPv6), then unsigned address bytes using `InetAddress.ofLiteral()` without DNS lookups. The allowlist renderer keeps the
+  API order and associates each IP with its description, timestamp, administrator and actions. The specification and
+  backlog describe this numeric ordering.
+- Expected-red baseline against the former string comparator failed on mixed-family ordering and `192.0.2.2` versus
+  `192.0.2.10`. After the change, `mvn -B -pl intruvia-app -am -Dtest=IpManagementIT
+  -Dsurefire.failIfNoSpecifiedTests=false test` passed `IpManagementIT` 4/4 with all five reactor modules successful,
+  using PostgreSQL 18 (`postgres:18-bookworm`).
+- Full web suite `~/.nvm/versions/node/v26.13.0/bin/node --test intruvia-web/src/test/*.mjs` passed 109/109;
+  `node --check intruvia-web/src/test/allowlisted-ips.test.mjs` and `git diff --check` passed. Toolchain: Temurin
+  OpenJDK 25.0.5.1+2-tem and Maven 3.10.2.
+- Full Maven test suite and browser E2E were not run; focused PostgreSQL integration and complete Node coverage passed.
 
 ### 2026-12-08 — task 073 completed
 

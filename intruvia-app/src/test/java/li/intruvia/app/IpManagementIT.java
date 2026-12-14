@@ -98,11 +98,11 @@ public class IpManagementIT {
 				update(client, app, "203.0.113.1", "Known scanner noise", true, true, adminHeaders);
 				JsonObject allowlist = get(client, app, adminCookie, "/admin/ip-state/allowlisted", 200);
 				assertEquals(2, allowlist.getAsJsonArray("items").size());
-				assertEquals("2001:db8::1", allowlist.getAsJsonArray("items").get(0).getAsJsonObject()
+				assertEquals("203.0.113.1", allowlist.getAsJsonArray("items").get(0).getAsJsonObject()
 						.get("ip").getAsString());
-				assertEquals("203.0.113.1", allowlist.getAsJsonArray("items").get(1).getAsJsonObject()
+				assertEquals("2001:db8::1", allowlist.getAsJsonArray("items").get(1).getAsJsonObject()
 						.get("ip").getAsString());
-				JsonObject listed = allowlist.getAsJsonArray("items").get(0).getAsJsonObject();
+				JsonObject listed = allowlist.getAsJsonArray("items").get(1).getAsJsonObject();
 				assertEquals("2001:db8::1", listed.get("ip").getAsString());
 				assertEquals("Threat feed exception", listed.get("comment").getAsString());
 				assertEquals(firstAllowlistedAt, listed.get("allowlistedAt").getAsString());
@@ -129,7 +129,7 @@ public class IpManagementIT {
 				assertUnknown(legacy, "allowlistedAt");
 				assertUnknown(legacy, "allowlistedBy");
 				JsonObject legacyListed = get(client, app, adminCookie, "/admin/ip-state/allowlisted", 200)
-						.getAsJsonArray("items").get(0).getAsJsonObject();
+						.getAsJsonArray("items").get(1).getAsJsonObject();
 				assertUnknown(legacyListed, "allowlistedAt");
 				assertUnknown(legacyListed, "allowlistedBy");
 				JsonObject legacyEdited = JsonParser.parseString(update(client, app, "2001:db8::1", "Legacy review",
@@ -352,6 +352,42 @@ public class IpManagementIT {
 		}
 	}
 
+	@Test(timeout = 60000)
+	public void allowlistedAddressesAreSortedNumericallyAfterAdditionAndEdit() throws Exception {
+		try (var database = ViewerSessionIT.database(ORIGIN); var client = HttpClient.newHttpClient()) {
+			ViewerSessionIT.addAdministrator(database);
+			try (var app = new IntruviaApplication(database.runtime, 0)) {
+				app.start();
+				seed(app);
+				String adminCookie = login(client, app, "admin", "admin-test-password");
+				var adminHeaders = ViewerSessionIT.headers("Cookie", adminCookie);
+
+				String[] insertionOrder = {"2001:db8::10", "192.0.2.10", "ffff::1", "192.0.2.2", "2001:db8::2",
+						"255.255.255.255", "10.0.0.1"};
+				for (String ip : insertionOrder)
+					ViewerSessionIT.check(setAllowlistEntry(client, app, ip, "Description " + ip, null, adminHeaders), 200);
+
+				JsonObject allowlist = get(client, app, adminCookie, "/admin/ip-state/allowlisted", 200);
+				assertAllowlistOrder(allowlist, "10.0.0.1", "192.0.2.2", "192.0.2.10", "255.255.255.255",
+						"2001:db8::2", "2001:db8::10", "ffff::1");
+				JsonObject lowIpv4 = allowlist.getAsJsonArray("items").get(1).getAsJsonObject();
+				assertEquals("Description 192.0.2.2", lowIpv4.get("comment").getAsString());
+				assertEquals("admin", lowIpv4.get("allowlistedBy").getAsString());
+
+				JsonObject moved = JsonParser.parseString(setAllowlistEntry(client, app, "2001:0db8:0:0:0:0:0:1",
+						"Moved IPv4 address", "192.0.2.2", adminHeaders).body()).getAsJsonObject();
+				assertEquals("2001:db8::1", moved.get("ip").getAsString());
+				JsonObject editedAllowlist = get(client, app, adminCookie, "/admin/ip-state/allowlisted", 200);
+				assertAllowlistOrder(editedAllowlist, "10.0.0.1", "192.0.2.10", "255.255.255.255", "2001:db8::1",
+						"2001:db8::2", "2001:db8::10", "ffff::1");
+				JsonObject movedEntry = editedAllowlist.getAsJsonArray("items").get(3).getAsJsonObject();
+				assertEquals("Moved IPv4 address", movedEntry.get("comment").getAsString());
+				assertEquals("admin", movedEntry.get("allowlistedBy").getAsString());
+				assertFalse(readState(client, app, adminCookie, "192.0.2.2").get("allowlisted").getAsBoolean());
+			}
+		}
+	}
+
 	private static void seed(IntruviaApplication app) throws Exception {
 		app.agent().getPrivilegeHandler().runAsAgent(ctx -> {
 			try (var tx = app.agent().openTx(ctx.getCertificate(), "IpManagementFixture", false).rollbackOnFailure()) {
@@ -438,5 +474,12 @@ public class IpManagementIT {
 			throws Exception {
 		return JsonParser.parseString(ViewerSessionIT.check(ViewerSessionIT.adminSend(client, app, "GET", path, "",
 				Map.of("Cookie", cookie)), status).body()).getAsJsonObject();
+	}
+
+	private static void assertAllowlistOrder(JsonObject response, String... expectedIps) {
+		var items = response.getAsJsonArray("items");
+		assertEquals(expectedIps.length, items.size());
+		for (int i = 0; i < expectedIps.length; i++)
+			assertEquals(expectedIps[i], items.get(i).getAsJsonObject().get("ip").getAsString());
 	}
 }
