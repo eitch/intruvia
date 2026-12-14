@@ -25,6 +25,7 @@ mastodon_text_file="$work/mastodon.txt"
 expected_mastodon_text_file=
 use_generated_mastodon_text=false
 github_repository=owner/intruvia
+expected_previous_release_tag=
 change_remote_after_approval=false
 changed_remote_url=https://github.com/changed/repository.git
 bin="$work/bin"
@@ -96,6 +97,8 @@ case "${1:-} ${2:-}" in
 	'api --paginate') printf '%s\n' "${RELEASE_TEST_EXISTING_RELEASES:-}" ;;
 	'release create')
 		printf 'gh-create %s\n' "$3" >> "$RELEASE_TEST_LOG"
+		[[ " $* " == *' --notes-file - '* ]] || exit 59
+		cat > "$RELEASE_TEST_LOG.notes"
 		for argument in "${@:4}"; do
 			case $argument in
 				*.tar.gz|*.tar.gz.sha256) printf 'gh-asset %s\n' "${argument##*/}" >> "$RELEASE_TEST_LOG" ;;
@@ -218,11 +221,57 @@ expected_mastodon_post() {
 	fi
 }
 
+expected_release_notes() {
+	local previous_tag=$1 repository=$2 head_commit=$3
+	python3 - "$project" "$repository" "$previous_tag" "$head_commit" <<'PY'
+import re
+import subprocess
+import sys
+
+project, repository, previous_tag, head_commit = sys.argv[1:]
+revision = f"{previous_tag}..{head_commit}" if previous_tag else head_commit
+output = subprocess.run(
+    ["git", "-C", project, "log", "--reverse", "--format=%H%x09%s", revision],
+    check=True,
+    capture_output=True,
+    text=True,
+).stdout
+lines = ["## Changes", ""]
+for entry in output.splitlines():
+    commit, subject = entry.split("\t", 1)
+    subject = re.sub(r"([\\`*_{}\[\]<>()#+.!|])", r"\\\1", subject)
+    lines.append(f"- [{subject}](https://github.com/{repository}/commit/{commit}) (`{commit[:7]}`)")
+    lines.append("")
+if previous_tag:
+    lines.append(
+        f"[Full changelog](https://github.com/{repository}/compare/{previous_tag}...{head_commit})"
+    )
+else:
+    lines.append(f"[Full commit history](https://github.com/{repository}/commits/{head_commit})")
+print("\n".join(lines))
+PY
+}
+
+add_commit() {
+	local subject=$1 path=$2
+	printf '%s\n' "$subject" > "$project/$path"
+	"$real_git" -C "$project" add -- "$path"
+	"$real_git" -C "$project" commit --quiet -m "$subject"
+	"$real_git" -C "$project" push --quiet origin main
+}
+
+add_release_tag() {
+	local tag=$1
+	"$real_git" -C "$project" tag -a "$tag" -m "$tag"
+	"$real_git" -C "$project" push --quiet origin "refs/tags/$tag"
+}
+
 setup_project() {
 	local name=$1 version=$2 configured_remote=${3:-git@github.com:owner/intruvia.git}
 	local configured_repository=${4:-owner/intruvia}
 	case_root="$work/$name"
 	project="$case_root/project"
+	expected_previous_release_tag=
 	bare="$case_root/remote.git"
 	log="$case_root/commands.log"
 	output="$case_root/output.log"
@@ -313,7 +362,7 @@ EOF
 invoke_release() (
 	cd "$project"
 	export PATH="$bin:$PATH"
-	export HOME="$case_root/home"
+	export XDG_CONFIG_HOME="$case_root/config"
 	export RELEASE_TEST_LOG="$log"
 	export RELEASE_TEST_REAL_GIT="$real_git"
 	export RELEASE_TEST_REMOTE_URL="$remote_url"
@@ -407,12 +456,16 @@ assert_release_unchanged() {
 
 assert_success() {
 	local release_version=$1 next_version=$2 tag=$3
-	local build_step expected_post
+	local build_step expected_post expected_notes release_head
 	expected_post=$(expected_mastodon_post "$release_version" "$github_repository")
+	release_head=$("$real_git" -C "$project" rev-parse HEAD)
 	invoke_release > "$output" 2>&1 || {
 		printf '%s\n' "$(<"$output")" >&2
 		fail "release $tag did not complete"
 	}
+	expected_notes=$(expected_release_notes "$expected_previous_release_tag" "$github_repository" "$release_head")
+	printf '%s\n' "$expected_notes" > "$work/expected-release-notes"
+	cmp "$work/expected-release-notes" "$log.notes" || fail "GitHub release $tag did not receive the exact expected changelog"
 	[[ $(python3 "$project/scripts/update-maven-reactor-version.py" check "$project") == "$next_version" ]] ||
 		fail "POM reactor did not advance to $next_version"
 	local release_commit remote_branch remote_tag
@@ -470,6 +523,7 @@ assert_success() {
 		'git-push branch' \
 		'mastodon' > "$work/expected.log"
 	cmp "$work/expected.log" "$log" || fail "publication order or GitHub assets were incorrect for $tag"
+	expected_previous_release_tag=$tag
 }
 
 release_type=major
@@ -480,6 +534,32 @@ release_confirmation=yes
 setup_project major 1.2.3
 assert_success 2.0.0 2.0.1-SNAPSHOT v2.0.0
 release_confirmation=
+
+release_type=patch
+expected_release=1.2.4
+expected_tag=v1.2.4
+setup_project first-release-changelog 1.2.3
+add_commit 'First unpublished change' first-change.txt
+add_commit 'Escape [commit] _subject_' second-change.txt
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
+
+expected_release=1.2.4
+expected_tag=v1.2.4
+setup_project changelog-boundaries 1.2.3
+add_release_tag v1.0.0
+add_commit 'First post-release change' first-post-release.txt
+add_release_tag v1.1.0
+add_release_tag v9.0.0-rc.1
+add_commit 'Second post-release change' second-post-release.txt
+"$real_git" -C "$project" switch --quiet --create unrelated "$initial_commit"
+printf '%s\n' 'unreachable stable release history' > "$project/unrelated.txt"
+"$real_git" -C "$project" add -- unrelated.txt
+"$real_git" -C "$project" commit --quiet -m 'Unrelated stable history'
+"$real_git" -C "$project" tag -a v9.0.0 -m 'Unrelated stable release'
+"$real_git" -C "$project" push --quiet origin refs/tags/v9.0.0
+"$real_git" -C "$project" switch --quiet main
+expected_previous_release_tag=v1.1.0
+assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
 
 release_type=patch
 expected_release=1.2.4
@@ -532,10 +612,10 @@ mastodon_instance=https://file-only.example
 mastodon_token=file-mastodon-secret
 expected_mastodon_visibility=unlisted
 setup_project file-only-config 1.2.3
-mkdir -p "$case_root/home/.config/intruvia"
+mkdir -p "$case_root/config/intruvia"
 printf 'GITHUB_TOKEN=%q\nMASTODON_INSTANCE=%q\nMASTODON_ACCESS_TOKEN=%q\nMASTODON_VISIBILITY=%q\nMASTODON_TEXT_FILE=%q\n' \
 	"$expected_gh_token" "$mastodon_instance" "$mastodon_token" "$expected_mastodon_visibility" "$mastodon_text_file" \
-	> "$case_root/home/.config/intruvia/release.env"
+	> "$case_root/config/intruvia/release.env"
 assert_success 1.2.4 1.2.5-SNAPSHOT v1.2.4
 release_test_unset_config_env=false
 expected_gh_token=
@@ -568,13 +648,13 @@ release_type=patch
 expected_release=1.2.4
 expected_tag=v1.2.4
 setup_project environment-config-precedence 1.2.3
-mkdir -p "$case_root/home/.config/intruvia"
+mkdir -p "$case_root/config/intruvia"
 printf 'GITHUB_TOKEN=%q\nMASTODON_INSTANCE=%q\nMASTODON_ACCESS_TOKEN=%q\nMASTODON_VISIBILITY=%q\n' \
 	'file-github-secret' 'https://file.example' 'file-mastodon-secret' 'private' \
-	> "$case_root/home/.config/intruvia/release.env"
+	> "$case_root/config/intruvia/release.env"
 printf '%s\n' 'config file announcement must lose to the environment' > "$case_root/config-mastodon.txt"
 printf 'MASTODON_TEXT_FILE=%q\n' "$case_root/config-mastodon.txt" \
-	>> "$case_root/home/.config/intruvia/release.env"
+	>> "$case_root/config/intruvia/release.env"
 github_token=environment-github-secret
 expected_gh_token=$github_token
 mastodon_instance=https://environment.example
@@ -597,12 +677,12 @@ printf '%s\n' 'default file announcement must lose to the flag' > "$case_root/de
 printf '%s\n' 'explicit file announcement must lose to the flag' > "$case_root/explicit-config-mastodon.txt"
 printf '%s\n' 'environment announcement must lose to the flag' > "$case_root/environment-mastodon.txt"
 mastodon_text_file="$case_root/environment-mastodon.txt"
-mkdir -p "$case_root/home/.config/intruvia"
+mkdir -p "$case_root/config/intruvia"
 printf 'GITHUB_TOKEN=%q\nMASTODON_INSTANCE=%q\nMASTODON_ACCESS_TOKEN=%q\nMASTODON_VISIBILITY=%q\n' \
 	'file-github-secret' 'https://file.example' 'file-mastodon-secret' 'public' \
-	> "$case_root/home/.config/intruvia/release.env"
+	> "$case_root/config/intruvia/release.env"
 printf 'MASTODON_TEXT_FILE=%q\n' "$case_root/default-config-mastodon.txt" \
-	>> "$case_root/home/.config/intruvia/release.env"
+	>> "$case_root/config/intruvia/release.env"
 printf 'GITHUB_TOKEN=%q\nMASTODON_INSTANCE=%q\nMASTODON_ACCESS_TOKEN=%q\nMASTODON_VISIBILITY=%q\n' \
 	'explicit-file-github-secret' 'https://explicit-file.example' 'explicit-file-mastodon-secret' 'private' \
 	> "$case_root/explicit-release.env"
@@ -697,6 +777,16 @@ setup_project dirty 1.2.3
 printf '%s\n' 'uncommitted fixture change' > "$project/dirty.txt"
 expect_failure 'Working tree is not clean'
 [[ ! -s $log ]] || fail 'dirty worktree performed release actions'
+
+setup_project missing-local-stable-tag 1.2.3
+"$real_git" --git-dir="$bare" update-ref refs/tags/v1.2.2 "$initial_commit"
+expect_failure 'not available locally'
+assert_release_unchanged 1.2.3 v1.2.4
+
+setup_project shallow-release-history 1.2.3
+printf '%s\n' "$initial_commit" > "$project/.git/shallow"
+expect_failure 'shallow Git history'
+assert_release_unchanged 1.2.3 v1.2.4
 
 setup_project rejected-release 1.2.3
 use_generated_mastodon_text=true

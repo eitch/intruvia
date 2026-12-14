@@ -733,6 +733,12 @@ Release requires completion of the defined MVP scope, successful clean Maven ver
 evidence, reproducible deployment, documented credentials/database provisioning, and explicit notification-delivery
 limitations. This specification does not claim implementation or tests already exist.
 
+The unified GitHub release body includes a commit-based changelog with commit subjects, short hashes, commit links, and a
+comparison link from the latest reachable stable release tag to the synchronized pre-release branch head. A first stable
+release includes all reachable commits. Reject shallow history and remote stable tags that are absent locally or do not
+match the remote before editing release POM versions; prerelease and unreachable tags do not define the changelog
+boundary.
+
 ## 12. Reference basis and unresolved implementation details
 
 The user has fixed the scope and stack. This document selects concrete MVP defaults for persistence, retention,

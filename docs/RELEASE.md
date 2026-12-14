@@ -53,10 +53,10 @@ cannot make external tag creation atomic with its preflight.
 ## Release configuration
 
 The release script accepts settings from command-line flags, environment variables, or a trusted shell environment file.
-Unless `--config-file FILE` selects a different file, it automatically loads
-`${HOME}/.config/intruvia/release.env` when that file exists. A missing default file is allowed; a missing explicitly
-selected file stops the release. Values are resolved in this order: command-line flags override environment variables,
-which override values from the loaded file.
+Unless `--config-file FILE` selects a different file, it loads `$XDG_CONFIG_HOME/intruvia/release.env` when
+`XDG_CONFIG_HOME` is set, or `${HOME}/.config/intruvia/release.env` otherwise. A missing default file is allowed; a
+missing explicitly selected file stops the release. Values are resolved in this order: command-line flags override
+environment variables, which override values from the loaded file.
 
 The file is sourced as Bash code, not parsed as inert dotenv data. Only use a file you trust, keep it out of version
 control, and protect it with owner-only permissions (for example, `chmod 600`). The supported settings are:
@@ -153,7 +153,14 @@ release-gate approval remains the release owner's responsibility.
 
 After approval, the script verifies the clean synchronized branch, remote/repository identity, GitHub authentication,
 absence of the local/remote tag and GitHub release, absence of the versioned registry image and local output artifacts,
-and Docker availability. It then:
+and Docker availability. Before editing POMs, it also requires non-shallow Git history and verifies that every remote
+stable `vMAJOR.MINOR.PATCH` tag is available locally with the same tag object. It captures the current synchronized
+branch head and generates release notes from the latest reachable stable tag through that commit; prerelease and
+unreachable tags do not set the boundary. The release page lists each included commit by subject, short hash, and commit
+link, plus a comparison link. For a first stable release, it lists all reachable commits and links to the repository's
+commit history. Missing or mismatched tags and shallow history stop the workflow before POM edits.
+
+It then:
 
 1. Sets all five Maven POM versions to the selected release version and rebuilds the distribution with
    `mvn clean package -DskipTests` by default, or runs `scripts/verify-postgresql.sh` when invoked with `--with-tests`.
@@ -162,8 +169,8 @@ and Docker availability. It then:
    `.sha256` file.
 3. Verifies the archive checksum, commits the release POM versions, creates an annotated `vVERSION` tag, and pushes the
    release branch and tag without force.
-4. Pushes the major, major.minor, full-version and `latest` Docker tags, then creates the GitHub release using generated
-   release notes and attaches the tarball and checksum. It verifies both asset names are listed.
+4. Pushes the major, major.minor, full-version and `latest` Docker tags, then creates the GitHub release with the captured
+   commit changelog and attaches the tarball and checksum. It verifies both asset names are listed.
 5. Changes all five POMs to the next patch `-SNAPSHOT` version, commits that development version and pushes the branch
    without force.
 6. Posts the exact reviewed Mastodon announcement once to the configured instance with the selected visibility as the

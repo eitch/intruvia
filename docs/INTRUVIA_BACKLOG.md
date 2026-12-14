@@ -1504,3 +1504,21 @@ PostgreSQL, toolchain, and whitespace checks, including any unrun checks.
 
 **Completion evidence:** Targeted PostgreSQL integration, focused/full web tests, JavaScript syntax, Java 25/Maven
 verification, documentation review, and `git diff --check` are recorded in the status ledger.
+
+## 077 — Include a commit changelog in unified GitHub releases
+
+**Dependencies:** 024
+
+**Scope:** Generate an explicit commit-based changelog from the previous reachable stable release tag to the current
+branch head and publish it in the unified GitHub release body.
+
+**Acceptance criteria:** Select the latest reachable stable `vMAJOR.MINOR.PATCH` tag, ignoring unrelated and
+prerelease tags; include commits after that tag through the pre-release branch head, with commit subjects, short hashes,
+and links plus a GitHub comparison link. For the first stable release, include all available reachable commits. Reject
+shallow history or remote tags that are not available locally before changing POMs. Pass the generated notes through
+`gh release create` so direct commits appear even when they are not merged pull requests. Add regression coverage for
+first and subsequent releases, boundaries, unrelated/prerelease tags, missing remote tags, shallow history, and the exact
+GitHub notes body. Update release documentation and record exact checks and any unrun checks in the status ledger.
+
+**Completion evidence:** Isolated unified-release regression cases, shell syntax, documentation review, and
+`git diff --check` are recorded in the status ledger.

@@ -48,6 +48,101 @@ sys.stdout.write('header = "Authorization: Bearer ' + escaped + '"\n')
 PY
 }
 
+generate_release_notes() {
+	python3 - "$root" "$1" "$2" "$3" <<'PY'
+import re
+import subprocess
+import sys
+
+root, remote_name, release_head, github_repository = sys.argv[1:]
+stable_tag = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
+
+
+def git(*arguments):
+    result = subprocess.run(
+        ["git", "-C", root, *arguments],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.rstrip("\n")
+
+
+def stable_version(tag):
+    match = stable_tag.fullmatch(tag)
+    return None if match is None else tuple(int(component) for component in match.groups())
+
+
+try:
+    if git("rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("shallow Git history cannot produce a complete release changelog")
+
+    remote_tags = {}
+    for line in git("ls-remote", "--tags", "--refs", remote_name).splitlines():
+        object_id, reference = line.split("\t", 1)
+        tag = reference[len("refs/tags/"):]
+        if stable_version(tag) is not None:
+            remote_tags[reference] = object_id
+
+    local_tags = {}
+    for line in git(
+        "for-each-ref",
+        "--format=%(objectname)%09%(refname)",
+        "refs/tags",
+    ).splitlines():
+        object_id, reference = line.split("\t", 1)
+        local_tags[reference] = object_id
+
+    for reference, remote_object in remote_tags.items():
+        tag = reference[len("refs/tags/"):]
+        local_object = local_tags.get(reference)
+        if local_object is None:
+            raise ValueError(f"Remote stable release tag {tag} is not available locally")
+        if local_object != remote_object:
+            raise ValueError(f"Local stable release tag {tag} does not match the remote tag")
+
+    reachable_tags = git("tag", "--merged", release_head).splitlines()
+    candidates = [
+        (stable_version(tag), tag)
+        for tag in reachable_tags
+        if stable_version(tag) is not None
+    ]
+    previous_tag = None
+    if candidates:
+        previous_tag = max(candidates, key=lambda candidate: (candidate[0], candidate[1]))[1]
+        reference = f"refs/tags/{previous_tag}"
+        if remote_tags.get(reference) != local_tags.get(reference):
+            raise ValueError(f"Reachable stable release tag {previous_tag} is not synchronized with the remote")
+
+    revision = f"{previous_tag}..{release_head}" if previous_tag else release_head
+    commit_log = git("log", "--reverse", "--format=%H%x09%s", revision)
+    lines = ["## Changes", ""]
+    entries = commit_log.splitlines()
+    if entries:
+        for entry in entries:
+            commit, subject = entry.split("\t", 1)
+            escaped_subject = re.sub(r"([\\`*_{}\[\]<>()#+.!|])", r"\\\1", subject)
+            lines.append(
+                f"- [{escaped_subject}](https://github.com/{github_repository}/commit/{commit}) (`{commit[:7]}`)"
+            )
+            lines.append("")
+    else:
+        lines.append("- No commits since the previous stable release.")
+        lines.append("")
+
+    if previous_tag:
+        lines.append(
+            f"[Full changelog](https://github.com/{github_repository}/compare/{previous_tag}...{release_head})"
+        )
+    else:
+        lines.append(f"[Full commit history](https://github.com/{github_repository}/commits/{release_head})")
+    print("\n".join(lines))
+except (OSError, subprocess.CalledProcessError, ValueError) as error:
+    print(f"Unable to generate release changelog: {error}", file=sys.stderr)
+    raise SystemExit(1)
+PY
+}
+
 usage() {
 	printf 'Usage: %s [--with-tests] [--config-file FILE] [--github-token TOKEN] [--mastodon-instance HTTPS_URL]\n' "$0" >&2
 	printf '\t[--mastodon-token TOKEN] [--mastodon-visibility public|unlisted|private|direct] [--mastodon-text-file FILE]\n' >&2
@@ -115,8 +210,12 @@ initial_mastodon_text_file_set=${MASTODON_TEXT_FILE+x}
 initial_mastodon_text_file=${MASTODON_TEXT_FILE-}
 
 default_config_file=
-if [[ -n ${HOME:-} ]]; then
-	default_config_file="$HOME/.config/intruvia/release.env"
+config_directory=${XDG_CONFIG_HOME:-}
+if [[ -z $config_directory && -n ${HOME:-} ]]; then
+	config_directory="$HOME/.config"
+fi
+if [[ -n $config_directory ]]; then
+	default_config_file="$config_directory/intruvia/release.env"
 fi
 if [[ $config_file_set == true ]]; then
 	release_env_file=$config_file_option
@@ -448,6 +547,10 @@ elif ((remote_tag_status != 2)); then
 	fail 'Unable to establish that the remote Git tag is absent'
 fi
 
+if ! release_notes=$(generate_release_notes "$remote_name" "$head_commit" "$github_repository"); then
+	fail 'Unable to generate the GitHub release changelog'
+fi
+
 if ! release_tags=$(gh api --paginate "repos/$github_repository/releases?per_page=100" --jq '.[].tag_name'); then
 	fail 'Unable to inspect existing GitHub releases'
 fi
@@ -555,8 +658,8 @@ for tagged_reference in "${image_references[@]}"; do
 	completed_steps+=("Pushed Docker image $tagged_reference")
 done
 
-if ! gh release create "$tag" --repo "$github_repository" --verify-tag --generate-notes \
-	"$archive_path" "$checksum_path"; then
+if ! printf '%s\n' "$release_notes" | gh release create "$tag" --repo "$github_repository" --verify-tag \
+	--notes-file - "$archive_path" "$checksum_path"; then
 	fail "Unable to create GitHub release $tag with the deployment assets"
 fi
 completed_steps+=("Created GitHub release $tag with its deployment assets")

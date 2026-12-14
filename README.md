@@ -226,7 +226,9 @@ feed credentials only through the `Authorization: Bearer` header and protect the
 [License](LICENSE) — GNU Affero General Public License v3.0 only (`AGPL-3.0-only`)
 
 Release owners can configure the unified workflow with flags or environment variables; it automatically loads the trusted
-`${HOME}/.config/intruvia/release.env` file when present. The workflow generates a versioned Mastodon announcement by
-default, with `MASTODON_TEXT_FILE` available for custom text. Both workflows append the selected release version and
-tag-specific GitHub release URL to custom text; the final announcement must fit the 500-character limit. See the
+`$XDG_CONFIG_HOME/intruvia/release.env` file when `XDG_CONFIG_HOME` is set, or `${HOME}/.config/intruvia/release.env`
+otherwise. GitHub release pages include a commit-linked changelog from the previous reachable stable tag; the first
+release lists all reachable commits. The workflow generates a versioned Mastodon announcement by default, with
+`MASTODON_TEXT_FILE` available for custom text. Both workflows append the selected release version and tag-specific
+GitHub release URL to custom text; the final announcement must fit the 500-character limit. See the
 [release guide](docs/RELEASE.md) and [source-release guide](docs/GITHUB_RELEASE.md) for details.

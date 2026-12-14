@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-14 · Generated verification outputs removed after production deployment
+Updated: 2026-12-14 · Task 077 completed
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **76 / 76**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **77 / 77**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -111,8 +111,30 @@ summary counts, current/next task and update date whenever status changes.
 | 074  | Add an About menu item with system details                                    | 011, 039, 064      | DONE   | Authenticated About dialog, packaged Intruvia/Strolch versions, product/license/source details, focus/session/history coverage, and README/spec updates. Web suite 105/105 and Maven package (45 app tests) pass; exact package versions, syntax and whitespace verified. PostgreSQL-backed static HTTP check unavailable because test DB variables are missing; see execution log. |
 | 075  | Add and edit allowlisted IPs                                                 | 070, 071, 073      | DONE   | Administrator-only add/edit API and accessible allowlist form preserve independent map-removal state and attribution; canonical IPv4/IPv6, conflict, stale-source, authorization, CSRF, refresh, and error behavior verified. PostgreSQL integration 3/3, full web suite 108/108, syntax, Java 25/Maven, and whitespace checks passed; see execution log. |
 | 076  | Sort allowlisted IPs numerically                                               | 075                | DONE   | Administrator allowlist is sorted by address family and unsigned canonical bytes; additions and address edits retain that order. PostgreSQL `IpManagementIT` 4/4, full Node suite 109/109, JavaScript syntax, Java 25/Maven, and whitespace checks passed; see execution log. |
+| 077  | Include a commit changelog in unified GitHub releases                         | 024                | DONE   | Commit-linked changelog notes use the latest reachable stable tag or all history for a first release; shallow or incomplete remote tag history fails before POM edits. First/subsequent release boundaries, ignored prerelease/unreachable tags, exact notes input, and history failures pass the unified regression suite. Java 25.0.5.1, Maven 3.10.2, shell syntax, GitHub CLI stdin option, and whitespace checks verified; no live release published. See execution log. |
 
 ## Execution log
+
+### 2026-12-14 — task 077 completed
+
+- Expected-red regression before implementation: `bash -n scripts/release.sh scripts/test-unified-release.sh` passed;
+  `bash scripts/test-unified-release.sh` exited 1 when the GitHub double rejected creation without an explicit notes
+  body. The failure occurred in a disposable fixture and did not publish externally.
+- Final verification used Java 25.0.5.1 (Zulu) and Maven 3.10.2. `bash -n scripts/release.sh
+  scripts/test-unified-release.sh`, `bash scripts/test-unified-release.sh`, and `git diff --check` passed. The regression
+  suite verifies first-release full history, latest stable-tag boundaries, ignored prerelease/unreachable tags, exact
+  notes bytes sent to GitHub, missing local remote tags, and shallow-history rejection.
+- `gh release create --help` confirmed `--notes-file -` reads standard input. The test harness uses controlled local
+  doubles and does not change `HOME`; an actual Maven project build and live release were not run.
+
+### 2026-12-14 — task 077 started
+
+- Junie: task 077 moved to IN_PROGRESS after confirming dependency 024 is DONE and task 076 is complete. Counts:
+  DONE 76 / 77, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 077, no next task while active.
+- Scope: generate commit-based GitHub release notes from the previous reachable stable tag through the synchronized
+  pre-release branch head, and publish those notes with the deployment assets. Reject incomplete history before POM
+  edits and cover boundary/failure cases without publishing externally.
+- Implementation was pending when this entry was opened; completion evidence is recorded in the entry above.
 
 ### 2026-12-14 — task 076 started
 
