@@ -28,6 +28,8 @@ github_repository=owner/intruvia
 expected_previous_release_tag=
 change_remote_after_approval=false
 changed_remote_url=https://github.com/changed/repository.git
+change_head_after_approval=false
+add_remote_tag_after_approval=false
 bin="$work/bin"
 mkdir -p "$bin"
 
@@ -58,10 +60,42 @@ if [[ ${args[0]:-} == remote && ${args[1]:-} == get-url ]]; then
 	fi
 	exit 0
 fi
+if [[ ${args[0]:-} == ls-remote && ${args[1]:-} == --exit-code &&
+	${args[-1]:-} == "refs/tags/v$RELEASE_TEST_VERSION" ]]; then
+	read_count_file="$RELEASE_TEST_LOG.release-tag-check-count"
+	read_count=0
+	[[ ! -f $read_count_file ]] || read_count=$(<"$read_count_file")
+	read_count=$((read_count + 1))
+	printf '%s\n' "$read_count" > "$read_count_file"
+	if ((read_count == 1)); then
+		expected_progress='Checking the configured remote for the proposed release tag'
+	else
+		expected_progress='Revalidating repository synchronization and remote release state'
+	fi
+	if [[ $(<"$RELEASE_TEST_OUTPUT") != *"$expected_progress"* ]]; then
+		: > "$RELEASE_TEST_LOG.remote-tag-progress-failed"
+	fi
+	printf 'test-command-start: git ls-remote release tag\n' >&2
+	set +e
+	"$real_git" "$@"
+	status=$?
+	set -e
+	exit "$status"
+elif [[ ${args[0]:-} == ls-remote ]]; then
+	case ${args[1]:-} in
+		--heads) printf 'test-command-start: git ls-remote release branch\n' >&2 ;;
+		*) printf 'test-command-start: git ls-remote stable tags\n' >&2 ;;
+	esac
+fi
 if [[ ${args[0]:-} == push ]]; then
 	ref=${args[2]:-}
 	case $ref in
 		HEAD:refs/heads/*)
+			if [[ -e $RELEASE_TEST_LOG.branch-pushed ]]; then
+				printf 'test-command-start: git push next development branch\n' >&2
+			else
+				printf 'test-command-start: git push release branch\n' >&2
+			fi
 			printf 'git-push branch\n' >> "$RELEASE_TEST_LOG"
 			if [[ ${RELEASE_TEST_FAIL:-} == push-branch && ! -e $RELEASE_TEST_LOG.branch-pushed ]]; then
 				exit 41
@@ -72,12 +106,26 @@ if [[ ${args[0]:-} == push ]]; then
 			: > "$RELEASE_TEST_LOG.branch-pushed"
 			;;
 		refs/tags/*)
+			printf 'test-command-start: git push release tag\n' >&2
 			printf 'git-push tag\n' >> "$RELEASE_TEST_LOG"
 			if [[ ${RELEASE_TEST_FAIL:-} == push-tag ]]; then
 				exit 42
 			fi
 			;;
 	esac
+fi
+if [[ ${args[0]:-} == status ]]; then
+	if [[ ${RELEASE_TEST_CHANGE_HEAD_AFTER_APPROVAL:-} == true && ! -e $RELEASE_TEST_LOG.head-changed ]]; then
+		: > "$RELEASE_TEST_LOG.head-changed"
+		printf '%s\n' 'post-approval head change' > "$RELEASE_TEST_PROJECT/post-approval-change.txt"
+		"$real_git" -C "$RELEASE_TEST_PROJECT" add -- post-approval-change.txt
+		"$real_git" -C "$RELEASE_TEST_PROJECT" commit --quiet -m 'Post-approval history change'
+		"$real_git" -C "$RELEASE_TEST_PROJECT" push --quiet origin main
+	fi
+	if [[ ${RELEASE_TEST_ADD_REMOTE_TAG_AFTER_APPROVAL:-} == true && ! -e $RELEASE_TEST_LOG.tag-added ]]; then
+		: > "$RELEASE_TEST_LOG.tag-added"
+		"$real_git" --git-dir="$RELEASE_TEST_BARE" update-ref refs/tags/v1.2.2 "$RELEASE_TEST_INITIAL_COMMIT"
+	fi
 fi
 exec "$real_git" "$@"
 EOF
@@ -87,15 +135,27 @@ cat > "$bin/gh" <<'EOF'
 set -euo pipefail
 case "${1:-} ${2:-}" in
 	'auth status')
+		[[ $(<"$RELEASE_TEST_OUTPUT") == *'Checking Docker availability and GitHub access'* ]] || {
+			printf '%s\n' 'GitHub-access progress was not visible before authentication check' >&2
+			exit 92
+		}
+		printf 'test-command-start: GitHub authentication check\n' >&2
 		[[ ${GH_TOKEN:-} == "${RELEASE_TEST_EXPECTED_GH_TOKEN:-}" ]] || exit 56
 		if [[ -n ${GH_TOKEN:-} ]]; then
 			[[ " $* " != *"$GH_TOKEN"* ]] || exit 57
 		fi
 		exit 0
 		;;
-	'repo view') printf '%s\n' "$RELEASE_TEST_GITHUB_REPOSITORY" ;;
-	'api --paginate') printf '%s\n' "${RELEASE_TEST_EXISTING_RELEASES:-}" ;;
+	'repo view')
+		printf 'test-command-start: GitHub repository check\n' >&2
+		printf '%s\n' "$RELEASE_TEST_GITHUB_REPOSITORY"
+		;;
+	'api --paginate')
+		printf 'test-command-start: GitHub release listing\n' >&2
+		printf '%s\n' "${RELEASE_TEST_EXISTING_RELEASES:-}"
+		;;
 	'release create')
+		printf 'test-command-start: GitHub release create\n' >&2
 		printf 'gh-create %s\n' "$3" >> "$RELEASE_TEST_LOG"
 		[[ " $* " == *' --notes-file - '* ]] || exit 59
 		cat > "$RELEASE_TEST_LOG.notes"
@@ -107,6 +167,7 @@ case "${1:-} ${2:-}" in
 		[[ ${RELEASE_TEST_FAIL:-} != github ]]
 		;;
 	'release view')
+		printf 'test-command-start: GitHub release view\n' >&2
 		printf 'gh-view %s\n' "$3" >> "$RELEASE_TEST_LOG"
 		[[ ${RELEASE_TEST_FAIL:-} != github-view ]] || exit 44
 		printf '{"url":"https://github.com/%s/releases/tag/%s","assets":[{"name":"intruvia-deployment-%s.tar.gz"},{"name":"intruvia-deployment-%s.tar.gz.sha256"}]}\n' \
@@ -119,6 +180,7 @@ EOF
 cat > "$bin/curl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+printf 'test-command-start: Mastodon post\n' >&2
 arguments=$*
 [[ $arguments == *'--config -'* ]] || exit 50
 [[ $arguments == *"${RELEASE_TEST_EXPECTED_MASTODON_INSTANCE%/}/api/v1/statuses"* ]] || exit 51
@@ -164,8 +226,29 @@ cat > "$bin/docker" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 case "${1:-} ${2:-}" in
-	'info ') exit 0 ;;
+	'info ')
+		[[ $(<"$RELEASE_TEST_OUTPUT") == *'Checking Docker availability and GitHub access'* ]] || {
+			printf '%s\n' 'Docker progress was not visible before availability check' >&2
+			exit 93
+		}
+		printf 'test-command-start: Docker availability check\n' >&2
+		exit 0
+		;;
 	'manifest inspect')
+		read_count_file="$RELEASE_TEST_LOG.registry-check-count"
+		read_count=0
+		[[ ! -f $read_count_file ]] || read_count=$(<"$read_count_file")
+		read_count=$((read_count + 1))
+		printf '%s\n' "$read_count" > "$read_count_file"
+		if ((read_count == 1)); then
+			expected_progress="Checking registry availability for Docker image repo.strolch.li/intruvia:$RELEASE_TEST_VERSION"
+		else
+			expected_progress="Rechecking registry availability for Docker image repo.strolch.li/intruvia:$RELEASE_TEST_VERSION"
+		fi
+		[[ $(<"$RELEASE_TEST_OUTPUT") == *"$expected_progress"* ]] || {
+			printf '%s\n' "$expected_progress" > "$RELEASE_TEST_LOG.registry-progress-failed"
+		}
+		printf 'test-command-start: Docker registry manifest check\n' >&2
 		if [[ ${RELEASE_TEST_IMAGE_EXISTS:-} == true ]]; then
 			printf '{"schemaVersion":2}\n'
 			exit 0
@@ -174,11 +257,13 @@ case "${1:-} ${2:-}" in
 		exit 1
 		;;
 	'tag '* )
+		printf 'test-command-start: Docker image tag\n' >&2
 		printf 'docker-tag %s %s\n' "$2" "$3" >> "$RELEASE_TEST_LOG"
 		[[ ${RELEASE_TEST_FAIL:-} != docker-tag-minor || $3 != *:1.2 ]] || exit 47
 		[[ ${RELEASE_TEST_FAIL:-} != docker-tag-latest || $3 != *:latest ]] || exit 49
 		;;
 	'push '*)
+		printf 'test-command-start: Docker image push %s\n' "$2" >&2
 		printf 'docker-push %s\n' "$2" >> "$RELEASE_TEST_LOG"
 		[[ ${RELEASE_TEST_FAIL:-} != docker-push ]] || exit 48
 		[[ ${RELEASE_TEST_FAIL:-} != docker-push-minor || $2 != *:1.2 ]]
@@ -191,6 +276,7 @@ EOF
 cat > "$bin/mvn" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+printf 'test-command-start: Maven package\n' >&2
 version=$(python3 "$PWD/scripts/update-maven-reactor-version.py" check "$PWD")
 printf 'package %s\n' "$version" >> "$RELEASE_TEST_LOG"
 [[ ${RELEASE_TEST_FAIL:-} != package ]] || exit 1
@@ -249,6 +335,43 @@ if previous_tag:
 else:
     lines.append(f"[Full commit history](https://github.com/{repository}/commits/{head_commit})")
 print("\n".join(lines))
+PY
+}
+
+assert_preview_before_confirmation() {
+	local release_head=$1 expected_notes
+	expected_notes=$(expected_release_notes "$expected_previous_release_tag" "$github_repository" "$release_head")
+	printf '%s\n' "$expected_notes" > "$work/expected-preview"
+	python3 - "$output" "$work/expected-preview" <<'PY'
+import sys
+from pathlib import Path
+
+output = Path(sys.argv[1]).read_text()
+notes = Path(sys.argv[2]).read_text().rstrip("\n")
+prompt = "Confirm the release gates passed and proceed? [Y/n] "
+if notes not in output:
+    raise SystemExit("release plan omitted the complete expected GitHub changelog")
+if prompt not in output:
+    raise SystemExit("release confirmation prompt was not displayed for piped input")
+if output.index(notes) >= output.index(prompt):
+    raise SystemExit("release notes were not displayed before the confirmation prompt")
+PY
+}
+
+assert_progress_before() {
+	local progress=$1 marker=$2
+	python3 - "$output" "$progress" "$marker" <<'PY'
+import sys
+from pathlib import Path
+
+output = Path(sys.argv[1]).read_text()
+progress, marker = sys.argv[2:]
+if progress not in output:
+    raise SystemExit(f"release output omitted progress message: {progress}")
+if marker not in output:
+    raise SystemExit(f"release output omitted command-start marker: {marker}")
+if output.index(progress) >= output.index(marker):
+    raise SystemExit(f"progress message did not precede command start: {progress}")
 PY
 }
 
@@ -318,9 +441,10 @@ EOF
 </project>
 EOF
 	done
-	cat > "$project/scripts/verify-postgresql.sh" <<'EOF'
+ cat > "$project/scripts/verify-postgresql.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+printf 'test-command-start: PostgreSQL-backed verification\n' >&2
 root=$(cd "$(dirname "$0")/.." && pwd)
 version=$(python3 "$root/scripts/update-maven-reactor-version.py" check "$root")
 printf 'verify %s\n' "$version" >> "$RELEASE_TEST_LOG"
@@ -328,15 +452,17 @@ printf 'verify %s\n' "$version" >> "$RELEASE_TEST_LOG"
 mkdir -p "$root/intruvia-app/target/intruvia"
 printf 'fixture distribution\n' > "$root/intruvia-app/target/intruvia/intruvia-app-$version.jar"
 EOF
-	cat > "$project/scripts/build-deployment-image.sh" <<'EOF'
+ cat > "$project/scripts/build-deployment-image.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+printf 'test-command-start: Docker image build\n' >&2
 printf 'image-build %s\n' "$1" >> "$RELEASE_TEST_LOG"
 [[ ${RELEASE_TEST_FAIL:-} != image-build ]]
 EOF
-	cat > "$project/scripts/build-deployment-tarball.sh" <<'EOF'
+ cat > "$project/scripts/build-deployment-tarball.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+printf 'test-command-start: deployment bundle build\n' >&2
 version=$1
 image=$2
 output=$3
@@ -361,10 +487,17 @@ EOF
 
 invoke_release() (
 	cd "$project"
+	: > "$log.release-tag-check-count"
+	: > "$log.registry-check-count"
+	rm -f -- "$log.remote-tag-progress-failed" "$log.registry-progress-failed" "$log.branch-pushed"
 	export PATH="$bin:$PATH"
 	export XDG_CONFIG_HOME="$case_root/config"
 	export RELEASE_TEST_LOG="$log"
+	export RELEASE_TEST_OUTPUT="$output"
 	export RELEASE_TEST_REAL_GIT="$real_git"
+	export RELEASE_TEST_PROJECT="$project"
+	export RELEASE_TEST_BARE="$bare"
+	export RELEASE_TEST_INITIAL_COMMIT="$initial_commit"
 	export RELEASE_TEST_REMOTE_URL="$remote_url"
 	export RELEASE_TEST_PUSH_URL="${push_url:-$remote_url}"
 	export RELEASE_TEST_GITHUB_REPOSITORY="$github_repository"
@@ -381,6 +514,8 @@ invoke_release() (
 	export RELEASE_TEST_GITHUB_REPOSITORY="$github_repository"
 	export RELEASE_TEST_CHANGE_REMOTE_AFTER_APPROVAL="$change_remote_after_approval"
 	export RELEASE_TEST_CHANGED_REMOTE_URL="$changed_remote_url"
+	export RELEASE_TEST_CHANGE_HEAD_AFTER_APPROVAL="$change_head_after_approval"
+	export RELEASE_TEST_ADD_REMOTE_TAG_AFTER_APPROVAL="$add_remote_tag_after_approval"
 	if [[ $release_test_unset_config_env == true ]]; then
 		unset GITHUB_TOKEN GH_TOKEN MASTODON_INSTANCE MASTODON_ACCESS_TOKEN MASTODON_VISIBILITY MASTODON_TEXT_FILE
 	else
@@ -456,13 +591,38 @@ assert_release_unchanged() {
 
 assert_success() {
 	local release_version=$1 next_version=$2 tag=$3
-	local build_step expected_post expected_notes release_head
+	local build_step expected_post expected_notes release_head remote_tag_check_count registry_check_count
 	expected_post=$(expected_mastodon_post "$release_version" "$github_repository")
 	release_head=$("$real_git" -C "$project" rev-parse HEAD)
 	invoke_release > "$output" 2>&1 || {
 		printf '%s\n' "$(<"$output")" >&2
 		fail "release $tag did not complete"
 	}
+	assert_preview_before_confirmation "$release_head" || fail "release $tag did not preview its exact changelog before confirmation"
+	remote_tag_check_count=missing
+	registry_check_count=missing
+	[[ ! -f $log.release-tag-check-count ]] || remote_tag_check_count=$(<"$log.release-tag-check-count")
+	[[ ! -f $log.registry-check-count ]] || registry_check_count=$(<"$log.registry-check-count")
+	[[ ! -e $log.remote-tag-progress-failed && $remote_tag_check_count == 2 ]] || {
+		printf 'Remote tag checks: %s; ordering miss: %s\n' "$remote_tag_check_count" \
+			"$(test -e "$log.remote-tag-progress-failed" && printf yes || printf no)" >&2
+		fail 'remote tag progress was not visible before both checks'
+	}
+	[[ ! -e $log.registry-progress-failed && $registry_check_count == 2 ]] || {
+		printf 'Registry checks: %s; ordering miss: %s\n' "$registry_check_count" \
+			"$(test -e "$log.registry-progress-failed" && printf yes || printf no)" >&2
+		fail 'registry progress was not visible before both checks'
+	}
+	[[ $(<"$output") == *"Checking the configured remote for the proposed release tag $tag..."* ]] ||
+		fail 'remote tag check progress was not shown'
+	assert_progress_before 'Revalidating repository synchronization and remote release state...' \
+		'test-command-start: git ls-remote release branch' || fail 'remote synchronization progress was not shown before the check'
+	[[ $(<"$output") == *'Checking Docker availability and GitHub access...'* ]] ||
+		fail 'Docker/GitHub access progress was not shown'
+	assert_progress_before "Checking whether GitHub release $tag already exists..." \
+		'test-command-start: GitHub release listing' || fail 'GitHub release-check progress was not shown before the check'
+	[[ $(<"$output") == *"Checking registry availability for Docker image repo.strolch.li/intruvia:$release_version..."* ]] ||
+		fail 'registry-check progress was not shown'
 	expected_notes=$(expected_release_notes "$expected_previous_release_tag" "$github_repository" "$release_head")
 	printf '%s\n' "$expected_notes" > "$work/expected-release-notes"
 	cmp "$work/expected-release-notes" "$log.notes" || fail "GitHub release $tag did not receive the exact expected changelog"
@@ -479,13 +639,38 @@ assert_success() {
 	[[ $("$real_git" -C "$project" rev-parse "$tag^{commit}") == "$release_commit" ]] || fail 'release tag commit changed'
 	if [[ ${release_options[0]:-} == --with-tests ]]; then
 		build_step="verify $release_version"
+		assert_progress_before "Running PostgreSQL-backed verification for release version $release_version..." \
+			'test-command-start: PostgreSQL-backed verification' || fail 'verification progress was not shown before the check'
 		[[ $(<"$output") == *'Maven build: PostgreSQL-backed verification (--with-tests)'* ]] ||
 			fail 'release plan did not identify opt-in PostgreSQL verification'
 	else
 		build_step="package $release_version"
+		assert_progress_before "Building Maven release package at $release_version (tests skipped)..." \
+			'test-command-start: Maven package' || fail 'Maven progress was not shown before packaging'
 		[[ $(<"$output") == *'Maven build: clean package -DskipTests (tests skipped)'* ]] ||
 			fail 'release plan did not identify the default package-only build'
 	fi
+	assert_progress_before "Building Docker image repo.strolch.li/intruvia:$release_version..." \
+		'test-command-start: Docker image build' || fail 'image-build progress was not shown before the build'
+	assert_progress_before "Creating deployment bundle intruvia-deployment-$release_version.tar.gz and checksum..." \
+		'test-command-start: deployment bundle build' || fail 'bundle progress was not shown before the build'
+	assert_progress_before "Pushing release branch main..." \
+		'test-command-start: git push release branch' || fail 'release branch progress was not shown before the push'
+	assert_progress_before "Pushing release tag $tag..." \
+		'test-command-start: git push release tag' || fail 'release tag progress was not shown before the push'
+	for pushed_tag in "${release_version%%.*}" "${release_version%.*}" "$release_version" latest; do
+		assert_progress_before "Pushing Docker image repo.strolch.li/intruvia:$pushed_tag..." \
+			"test-command-start: Docker image push repo.strolch.li/intruvia:$pushed_tag" ||
+			fail "Docker push progress was not shown before pushing tag $pushed_tag"
+	done
+	assert_progress_before "Creating GitHub release $tag with the reviewed notes and assets..." \
+		'test-command-start: GitHub release create' || fail 'GitHub release progress was not shown before creation'
+	assert_progress_before "Verifying GitHub release assets for $tag..." \
+		'test-command-start: GitHub release view' || fail 'GitHub asset-verification progress was not shown before the check'
+	assert_progress_before 'Pushing next development version ' \
+		'test-command-start: git push next development branch' || fail 'next development push progress was not shown before the push'
+	assert_progress_before 'Posting the reviewed Mastodon announcement...' \
+		'test-command-start: Mastodon post' || fail 'Mastodon progress was not shown before the request'
 	[[ $(<"$output") == *"Commit release versions, create annotated tag $tag, and push the release branch and tag"* ]] ||
 		fail 'release plan did not describe the Git branch and tag publication'
 	[[ $(<"$output") == *"Push Docker image tags: repo.strolch.li/intruvia:${release_version%%.*}, repo.strolch.li/intruvia:${release_version%.*}, repo.strolch.li/intruvia:$release_version, repo.strolch.li/intruvia:latest"* ]] ||
@@ -794,6 +979,7 @@ expected_mastodon_text=$(printf 'Intruvia 1.2.4 has been released!\n\nIntruvia i
 release_confirmation=no
 expect_failure 'Release cancelled by user'
 [[ $(<"$output") == *"$expected_mastodon_text"* ]] || fail 'cancellation did not show the generated Mastodon text'
+assert_preview_before_confirmation "$initial_commit" || fail 'cancellation did not preview release notes before confirmation'
 assert_release_unchanged 1.2.3 v1.2.4
 use_generated_mastodon_text=false
 expected_mastodon_text='Intruvia release review — ready: quote "ok" & track it.'
@@ -937,6 +1123,28 @@ expect_failure 'GitHub repository changed after release approval'
 assert_release_unchanged 1.2.3 v1.2.4
 change_remote_after_approval=false
 
+setup_project changed-head-after-approval 1.2.3
+change_head_after_approval=true
+expect_failure 'Release branch head changed after release approval'
+[[ $(python3 "$project/scripts/update-maven-reactor-version.py" check "$project") == 1.2.3 ]] ||
+	fail 'changed post-approval branch head proceeded to edit POMs'
+if "$real_git" -C "$project" show-ref --verify --quiet refs/tags/v1.2.4; then
+	fail 'changed post-approval branch head created the release tag'
+fi
+[[ ! -s $log ]] || fail 'changed post-approval branch head performed release actions'
+change_head_after_approval=false
+
+setup_project changed-tag-history-after-approval 1.2.3
+add_remote_tag_after_approval=true
+expect_failure 'Remote stable release tag v1.2.2 is not available locally'
+[[ $(python3 "$project/scripts/update-maven-reactor-version.py" check "$project") == 1.2.3 ]] ||
+	fail 'changed post-approval remote tag history proceeded to edit POMs'
+if "$real_git" -C "$project" show-ref --verify --quiet refs/tags/v1.2.4; then
+	fail 'changed post-approval remote tag history created the release tag'
+fi
+[[ ! -s $log ]] || fail 'changed post-approval remote tag history performed release actions'
+add_remote_tag_after_approval=false
+
 setup_project symlink-output 1.2.3
 mkdir -p "$project/target" "$case_root/outside"
 ln -s "$case_root/outside" "$project/target/deployment-release"
@@ -946,6 +1154,8 @@ expect_failure 'Deployment release output path must not contain symlinks'
 setup_project verify-failure 1.2.3
 test_fail=verify
 expect_failure 'PostgreSQL-backed Maven verification at 1.2.4 failed'
+assert_progress_before 'Running PostgreSQL-backed verification for release version 1.2.4...' \
+	'test-command-start: PostgreSQL-backed verification' || fail 'verification failure was not preceded by progress'
 [[ $(python3 "$project/scripts/update-maven-reactor-version.py" check "$project") == 1.2.4 ]] ||
 	fail 'failed verification unexpectedly changed the release version back'
 [[ ! -s $log || $(<"$log") == 'verify 1.2.4' ]] || fail 'verification failure continued into image/bundle steps'
@@ -954,6 +1164,8 @@ release_options=()
 test_fail=package
 setup_project package-failure 1.2.3
 expect_failure 'Maven clean package at 1.2.4 failed'
+assert_progress_before 'Building Maven release package at 1.2.4 (tests skipped)...' \
+	'test-command-start: Maven package' || fail 'package failure was not preceded by progress'
 [[ $(<"$log") == 'package 1.2.4' ]] || fail 'package failure continued into image/bundle steps'
 
 release_options=(--with-tests)

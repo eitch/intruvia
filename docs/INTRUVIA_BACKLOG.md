@@ -1522,3 +1522,51 @@ GitHub notes body. Update release documentation and record exact checks and any 
 
 **Completion evidence:** Isolated unified-release regression cases, shell syntax, documentation review, and
 `git diff --check` are recorded in the status ledger.
+
+## 078 — Preview release notes before release approval
+
+**Dependencies:** 077
+
+**Scope:** Show the exact commit-based GitHub release notes in the unified release plan before asking the operator to
+approve the release.
+
+**Acceptance criteria:** Generate the preview from the current branch head and remote release-tag history before the
+confirmation prompt; display the complete notes before approval is read. After approval, revalidate branch/head and
+remote tag history and ensure the notes to publish are identical to the preview before any POM edits. Cancellation must
+not perform release actions. Regression coverage verifies first and subsequent release previews match the exact notes
+sent to GitHub and rejects changed HEAD or tag history after approval. Update release documentation and record exact
+checks and any unrun checks in the status ledger.
+
+**Completion evidence:** Unified release preview/consistency regressions, shell syntax, documentation review, and
+`git diff --check` are recorded in the status ledger.
+
+## 079 — Log long-running unified release actions
+
+**Dependencies:** 078
+
+**Scope:** Keep the operator informed by logging concise progress messages immediately before potentially long-running
+checks, builds, and publication actions in the unified release workflow.
+
+**Acceptance criteria:** Progress appears before remote/history checks, Maven verification or packaging, image and
+deployment-bundle creation, Git pushes, GitHub release operations, and Mastodon posting. Messages are written directly
+to the operator and contain no credentials; they do not contaminate captured command output or the GitHub notes input,
+and they do not reorder release actions. Regression coverage verifies representative messages are visible before
+commands start in both Maven modes and failure paths while preserving preview, exact-notes, secret, and recovery
+assertions. Release documentation and the status ledger record behavior, exact checks, and any unrun checks.
+
+**Completion evidence:** Unified release regressions, shell syntax, documentation review, and `git diff --check` are
+recorded in the status ledger.
+
+## 080 — Equalize version cards in the About dialog
+
+**Dependencies:** 074
+
+**Scope:** Give the Intruvia and Strolch version cards in the About dialog equal widths, including when the application
+version contains a `SNAPSHOT` suffix.
+
+**Acceptance criteria:** The two version cards have equal widths and matching font sizes at desktop and narrow mobile
+widths, without changing unrelated dialogs. Longer version strings wrap safely and remain within the dialog. Record
+headless Chromium measurements at desktop and 320px widths and `git diff --check` in the status ledger.
+
+**Completion evidence:** Desktop and 320px Chromium geometry/font/overflow checks and `git diff --check` are recorded in
+the status ledger.

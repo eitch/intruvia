@@ -33,6 +33,10 @@ fail() {
 	exit 1
 }
 
+log_progress() {
+	printf '[release] %s\n' "$1" >&2
+}
+
 post_mastodon() {
 	python3 - <<'PY' | curl --config - --fail --silent --show-error --output /dev/null \
 		--data-urlencode "status=$mastodon_text" --data-urlencode "visibility=$mastodon_visibility" \
@@ -346,6 +350,25 @@ approval_remote_url=$(git -C "$root" remote get-url "$approval_remote_name") ||
 if ! approval_github_repository=$(parse_github_repository "$approval_remote_url"); then
 	fail 'Unable to identify a GitHub repository from the configured upstream'
 fi
+approval_tag_ref="refs/tags/$tag"
+if git -C "$root" show-ref --verify --quiet "$approval_tag_ref"; then
+	fail "Local Git tag $tag already exists"
+fi
+log_progress "Checking the configured remote for the proposed release tag $tag..."
+set +e
+approval_remote_tag_state=$(git -C "$root" ls-remote --exit-code --tags --refs "$approval_remote_name" "$approval_tag_ref" 2>&1)
+approval_remote_tag_status=$?
+set -e
+if ((approval_remote_tag_status == 0)); then
+	fail "Remote Git tag $tag already exists"
+elif ((approval_remote_tag_status != 2)); then
+	fail 'Unable to establish that the remote Git tag is absent'
+fi
+approval_head=$(git -C "$root" rev-parse HEAD) || fail 'Unable to read the current commit for the release preview'
+log_progress 'Validating remote stable-tag history and preparing the changelog preview...'
+if ! approval_release_notes=$(generate_release_notes "$approval_remote_name" "$approval_head" "$approval_github_repository"); then
+	fail 'Unable to generate the GitHub release changelog preview'
+fi
 release_url="https://github.com/$approval_github_repository/releases/tag/$tag"
 
 if ! source "$root/scripts/release-config.sh"; then
@@ -478,7 +501,9 @@ printf '\nRelease plan:\n  Version: %s -> %s\n  Git tag: %s\n  Docker tags: %s\n
 	"$release_build_mode" "$next_snapshot_version" "$mastodon_instance" "$mastodon_visibility" "$mastodon_text" \
 	"$release_version" "$tag" "$image_tag_list" "$tag" "$archive_name" "$next_snapshot_version" \
 	"$mastodon_instance" "$mastodon_visibility"
-if ! read -r -p 'Confirm the release gates passed and proceed? [Y/n] ' release_confirmation; then
+printf 'GitHub release notes (reviewed; published verbatim):\n%s\n\n' "$approval_release_notes"
+printf 'Confirm the release gates passed and proceed? [Y/n] '
+if ! read -r release_confirmation; then
 	fail 'Release confirmation was not provided'
 fi
 case ${release_confirmation,,} in
@@ -487,6 +512,7 @@ case ${release_confirmation,,} in
 	*) fail 'Invalid release confirmation; enter yes or no' ;;
 esac
 
+log_progress 'Revalidating repository synchronization and remote release state...'
 worktree_status=$(git -C "$root" status --porcelain=v1 --untracked-files=all) || fail 'Unable to inspect Git worktree'
 [[ -z $worktree_status ]] || fail 'Working tree is not clean; commit or remove all changes before releasing'
 branch=$(git -C "$root" branch --show-current) || fail 'Unable to determine the current branch'
@@ -518,6 +544,8 @@ while IFS= read -r push_url; do
 done <<< "$push_urls"
 
 head_commit=$(git -C "$root" rev-parse HEAD) || fail 'Unable to read the current commit'
+[[ $head_commit == "$approval_head" ]] || fail 'Release branch head changed after release approval'
+log_progress "Checking remote synchronization for release branch $branch..."
 if ! remote_branch_state=$(git -C "$root" ls-remote --heads "$remote_name" "refs/heads/$branch"); then
 	fail 'Unable to read the release branch from its Git remote'
 fi
@@ -526,6 +554,7 @@ read -r remote_commit remote_ref <<< "$remote_branch_state"
 	fail 'Release branch is not synchronized exactly with its remote'
 
 git -C "$root" var GIT_COMMITTER_IDENT >/dev/null 2>&1 || fail 'Git committer name and email must be configured'
+log_progress 'Checking Docker availability and GitHub access...'
 docker info >/dev/null 2>&1 || fail 'Docker engine is not available'
 gh auth status --hostname github.com >/dev/null 2>&1 || fail 'GitHub CLI is not authenticated to github.com'
 resolved_repository=$(gh repo view "$github_repository" --json nameWithOwner --jq '.nameWithOwner') ||
@@ -547,10 +576,13 @@ elif ((remote_tag_status != 2)); then
 	fail 'Unable to establish that the remote Git tag is absent'
 fi
 
-if ! release_notes=$(generate_release_notes "$remote_name" "$head_commit" "$github_repository"); then
-	fail 'Unable to generate the GitHub release changelog'
+log_progress 'Rechecking remote stable-tag history and release notes...'
+if ! release_notes=$(generate_release_notes "$remote_name" "$head_commit" "$approval_github_repository"); then
+	fail 'Unable to regenerate the GitHub release changelog after approval'
 fi
+[[ $release_notes == "$approval_release_notes" ]] || fail 'GitHub release notes changed after release approval'
 
+log_progress "Checking whether GitHub release $tag already exists..."
 if ! release_tags=$(gh api --paginate "repos/$github_repository/releases?per_page=100" --jq '.[].tag_name'); then
 	fail 'Unable to inspect existing GitHub releases'
 fi
@@ -572,6 +604,7 @@ check_image_absent() {
 		*) fail "Unable to establish that Docker image $image_reference is absent" ;;
 	esac
 }
+log_progress "Checking registry availability for Docker image $image_reference..."
 check_image_absent
 
 [[ ! -L $root/target && ! -L $output_directory ]] || fail 'Deployment release output path must not contain symlinks'
@@ -594,11 +627,13 @@ changed_paths=$(git -C "$root" diff --name-only)
 git -C "$root" diff --check || fail 'Release-version POM diff contains whitespace errors'
 
 if [[ $with_tests == true ]]; then
+	log_progress "Running PostgreSQL-backed verification for release version $release_version..."
 	if ! "$root/scripts/verify-postgresql.sh"; then
 		fail "PostgreSQL-backed Maven verification at $release_version failed"
 	fi
 	completed_steps+=("Passed PostgreSQL-backed Maven verification at $release_version")
 else
+	log_progress "Building Maven release package at $release_version (tests skipped)..."
 	if ! mvn -B -f "$root/pom.xml" clean package -DskipTests; then
 		fail "Maven clean package at $release_version failed"
 	fi
@@ -607,6 +642,7 @@ fi
 
 distribution="$root/intruvia-app/target/intruvia"
 [[ -d $distribution ]] || fail 'Maven build did not produce the assembled application distribution'
+log_progress "Building Docker image $image_reference..."
 if ! "$root/scripts/build-deployment-image.sh" "$image_reference" "$distribution"; then
 	fail "Failed to build Docker image $image_reference"
 fi
@@ -621,6 +657,7 @@ for tagged_reference in "${image_references[@]}"; do
 done
 
 mkdir -p -- "$output_directory" || fail 'Unable to create the deployment release output directory'
+log_progress "Creating deployment bundle $archive_name and checksum..."
 if ! "$root/scripts/build-deployment-tarball.sh" "$release_version" "$image_reference" "$output_directory"; then
 	fail 'Failed to build the administrator deployment tarball and checksum'
 fi
@@ -641,28 +678,34 @@ if ! git -C "$root" tag -a "$tag" -m "Intruvia $tag"; then
 	fail "Unable to create annotated Git tag $tag"
 fi
 completed_steps+=("Created annotated Git tag $tag")
+log_progress "Pushing release branch $branch..."
 if ! git -C "$root" push "$remote_name" "HEAD:refs/heads/$branch"; then
 	fail "Unable to push release branch $branch"
 fi
 completed_steps+=("Pushed release branch $branch")
+log_progress "Pushing release tag $tag..."
 if ! git -C "$root" push "$remote_name" "refs/tags/$tag"; then
 	fail "Unable to push release tag $tag"
 fi
 completed_steps+=("Pushed release tag $tag")
 
+log_progress "Rechecking registry availability for Docker image $image_reference..."
 check_image_absent
 for tagged_reference in "${image_references[@]}"; do
+	log_progress "Pushing Docker image $tagged_reference..."
 	if ! docker push "$tagged_reference"; then
 		fail "Unable to push Docker image $tagged_reference"
 	fi
 	completed_steps+=("Pushed Docker image $tagged_reference")
 done
 
+log_progress "Creating GitHub release $tag with the reviewed notes and assets..."
 if ! printf '%s\n' "$release_notes" | gh release create "$tag" --repo "$github_repository" --verify-tag \
 	--notes-file - "$archive_path" "$checksum_path"; then
 	fail "Unable to create GitHub release $tag with the deployment assets"
 fi
 completed_steps+=("Created GitHub release $tag with its deployment assets")
+log_progress "Verifying GitHub release assets for $tag..."
 if ! release_details=$(gh release view "$tag" --repo "$github_repository" --json url,assets); then
 	fail "Unable to verify GitHub release assets for $tag"
 fi
@@ -697,11 +740,13 @@ if ! git -C "$root" commit -m "Prepare next development version $next_snapshot_v
 	fail 'Unable to commit the next development version'
 fi
 completed_steps+=("Committed next development version $next_snapshot_version")
+log_progress "Pushing next development version $next_snapshot_version..."
 if ! git -C "$root" push "$remote_name" "HEAD:refs/heads/$branch"; then
 	fail "Unable to push next development version $next_snapshot_version"
 fi
 completed_steps+=("Pushed next development version $next_snapshot_version")
 
+log_progress 'Posting the reviewed Mastodon announcement...'
 if ! post_mastodon; then
 	fail 'Unable to post the Mastodon announcement' \
 		'The release branch/tag, image, GitHub release and next-SNAPSHOT may already be public. Inspect those release artifacts and the Mastodon account; the server may have accepted this post, so do not retry until confirmed.'

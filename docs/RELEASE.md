@@ -140,10 +140,10 @@ minor selections increment that component and reset lower components, so `minor`
 After a successful release, the next development version is the following patch `-SNAPSHOT` (for example,
 `1.5.1-SNAPSHOT`).
 
-Before editing the POMs, the script prints the selected build mode and release plan. It includes the proposed Maven
-version,
-`vVERSION` tag, Docker tags, GitHub assets, next `-SNAPSHOT`, Mastodon destination and visibility, and captured
-announcement.
+Before confirmation, the script prints the selected build mode and release plan. It includes the proposed Maven version,
+`vVERSION` tag, Docker tags, GitHub assets, next `-SNAPSHOT`, Mastodon destination and visibility, captured announcement,
+and the complete GitHub release changelog. The changelog is generated from the current branch head and latest reachable
+stable release tag (or all reachable history for a first stable release), and is shown before the approval prompt.
 
 For version `1.5.0`, the image tags are `1`, `1.5`, `1.5.0`, and `latest`. After reviewing the plan and confirming that
 release gates have passed, press Enter to approve (`[Y/n]`); `y` or `yes` also approves.
@@ -151,14 +151,21 @@ release gates have passed, press Enter to approve (`[Y/n]`); `y` or `yes` also a
 Typing `n` or `no`, any other input, or end-of-file cancels before files change. No second confirmation is required;
 release-gate approval remains the release owner's responsibility.
 
+During execution, the script writes concise `[release]` progress messages to standard error before remote/history checks,
+Maven verification or packaging, image and bundle creation, Git and registry pushes, GitHub release checks/creation, and
+the Mastodon request. These messages identify the current stage without displaying credentials; they remain separate
+from captured command output and the release notes piped to GitHub. Failures still stop at the first failed operation and
+include the existing completed-step and recovery guidance.
+
 After approval, the script verifies the clean synchronized branch, remote/repository identity, GitHub authentication,
 absence of the local/remote tag and GitHub release, absence of the versioned registry image and local output artifacts,
-and Docker availability. Before editing POMs, it also requires non-shallow Git history and verifies that every remote
-stable `vMAJOR.MINOR.PATCH` tag is available locally with the same tag object. It captures the current synchronized
-branch head and generates release notes from the latest reachable stable tag through that commit; prerelease and
-unreachable tags do not set the boundary. The release page lists each included commit by subject, short hash, and commit
-link, plus a comparison link. For a first stable release, it lists all reachable commits and links to the repository's
-commit history. Missing or mismatched tags and shallow history stop the workflow before POM edits.
+and Docker availability. It rechecks that the branch head and remote stable-tag history are unchanged and regenerates
+the changelog; if the head, tag history, or notes differ from the preview, the workflow stops before editing POMs. Both
+before and after approval, it requires non-shallow Git history and verifies that every remote stable
+`vMAJOR.MINOR.PATCH` tag is available locally with the same tag object. Prerelease and unreachable tags do not set the
+changelog boundary. The release page lists each included commit by subject, short hash, and commit link, plus a
+comparison link. For a first stable release, it lists all reachable commits and links to the repository's commit history.
+Missing or mismatched tags and shallow history stop the workflow before POM edits.
 
 It then:
 

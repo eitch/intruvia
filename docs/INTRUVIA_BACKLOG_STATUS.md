@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-14 · Task 077 completed
+Updated: 2026-12-14 · Task 080 completed
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **77 / 77**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **80 / 80**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
   persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
   remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
@@ -112,8 +112,79 @@ summary counts, current/next task and update date whenever status changes.
 | 075  | Add and edit allowlisted IPs                                                 | 070, 071, 073      | DONE   | Administrator-only add/edit API and accessible allowlist form preserve independent map-removal state and attribution; canonical IPv4/IPv6, conflict, stale-source, authorization, CSRF, refresh, and error behavior verified. PostgreSQL integration 3/3, full web suite 108/108, syntax, Java 25/Maven, and whitespace checks passed; see execution log. |
 | 076  | Sort allowlisted IPs numerically                                               | 075                | DONE   | Administrator allowlist is sorted by address family and unsigned canonical bytes; additions and address edits retain that order. PostgreSQL `IpManagementIT` 4/4, full Node suite 109/109, JavaScript syntax, Java 25/Maven, and whitespace checks passed; see execution log. |
 | 077  | Include a commit changelog in unified GitHub releases                         | 024                | DONE   | Commit-linked changelog notes use the latest reachable stable tag or all history for a first release; shallow or incomplete remote tag history fails before POM edits. First/subsequent release boundaries, ignored prerelease/unreachable tags, exact notes input, and history failures pass the unified regression suite. Java 25.0.5.1, Maven 3.10.2, shell syntax, GitHub CLI stdin option, and whitespace checks verified; no live release published. See execution log. |
+| 078  | Preview release notes before release approval                                 | 077                | DONE   | The complete changelog is shown before confirmation, then branch head and stable-tag history are revalidated before POM edits; first/subsequent preview equality, cancellation, changed-head/tag-history failures, shell syntax, Java 25.0.5.1, Maven 3.10.2, docs, and whitespace checks passed. No live release was published. See execution log. |
+| 079  | Log long-running unified release actions                                      | 078                | DONE   | Operator-visible progress precedes remote/history checks, both Maven modes, image/bundle builds, Git/registry pushes, GitHub operations, and Mastodon posting. Command-start ordering, both build modes, failure paths, exact notes, secrets, and recovery are covered; Java 25.0.5.1, Maven 3.10.2, shell syntax, unified regression, docs, and whitespace checks passed. No live release published; see execution log. |
+| 080  | Equalize version cards in the About dialog                                    | 074                | DONE   | About version cards have equal widths and matching font sizes at 1440px and 320px; an extended SNAPSHOT value wraps without overflow, and an unrelated dialog retains its prior grid. `git diff --check` passed; Maven and automated suites were not run for this CSS-only change. See execution log. |
 
 ## Execution log
+
+### 2026-12-14 — task 080 completed
+
+- Junie: task 080 IN_PROGRESS → DONE after confirming dependency 074 is DONE and acceptance criteria passed. Counts:
+  DONE 80 / 80, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- `viewer.css` now gives `.about-dialog .about-details` two equal `minmax(0, 1fr)` columns. This overrides both shared
+  `.dialog-info` rules only for About; the unrelated dialog retained its unequal grid.
+- Chromium 159.0.8154.58 (headless, DevTools Protocol fixture): the expected-red baseline measured 128px/335.203px
+  cards at 1440px and 104px/119.203px at 320px. After the fix, cards measured 231.594px/231.609px and
+  111.594px/111.609px, respectively; all computed text sizes were 14.08px. With an extended
+  `3.1.0-SNAPSHOT-EXTENDED-20261214` value, narrow-screen text wrapped (`dd` scroll width equaled its 84px client width),
+  dialog content stayed within 320px, and the document had no horizontal overflow. The unrelated dialog retained tracks
+  153.781px/439.422px at desktop and 104px/121.203px at 320px.
+- `git diff --check` passed. Maven and automated web suites were not run because this is a CSS-only presentation change;
+  the temporary Chromium fixture/profile were removed.
+
+### 2026-12-14 — task 080 started
+
+- Task 080 moved to IN_PROGRESS after confirming dependency 074 is DONE. Counts: DONE 79 / 80, TODO 0, IN_PROGRESS 1,
+  BLOCKED 0; current task 080, no next task while active.
+- Scope: make both About-dialog version cards equal width at desktop and 320px, retain matching font sizes and safe
+  wrapping for a SNAPSHOT application version, and avoid affecting other dialogs.
+- Implementation and completion verification are recorded in the entry above.
+
+### 2026-12-14 — task 079 completed
+
+- Junie: task 079 IN_PROGRESS → DONE after confirming dependency 078 is DONE and all acceptance criteria passed. Counts:
+  DONE 79 / 79, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- `scripts/release.sh` emits concise `[release]` messages to standard error before remote/history checks, Maven
+  verification or packaging, image/bundle creation, release and snapshot Git pushes, registry pushes, GitHub release
+  checks/creation/verification, and Mastodon posting. The messages do not contaminate captured outputs or release notes;
+  successful next-development pushes are now included in subsequent recovery guidance.
+- The isolated unified-release suite verifies progress-before-command ordering across both Maven modes and failure paths,
+  while retaining exact changelog, secret-redaction, publication-order, cancellation, and recovery assertions.
+  Java 25.0.5.1 (Zulu), Maven 3.10.2, `bash -n scripts/release.sh scripts/test-unified-release.sh`,
+  `bash scripts/test-unified-release.sh`, and `git diff --check` passed. Documentation reviewed; no live release or full
+  Maven project build was run.
+
+### 2026-12-14 — task 079 started
+
+- Junie: task 079 moved to IN_PROGRESS after confirming dependency 078 is DONE. Counts: DONE 78 / 79, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 079, no next task while active.
+- Scope: add operator-visible progress messages before lengthy remote/history checks, Maven verification or packaging,
+  image/bundle creation, Git pushes, GitHub release operations, and Mastodon posting. Messages must not disclose secrets,
+  contaminate captured output or release notes, or alter action order.
+- Implementation and verification are pending.
+
+### 2026-12-14 — task 078 completed
+
+- Junie: `scripts/release.sh` now captures and displays the exact commit-based GitHub release notes before the approval
+  prompt. After approval it verifies the branch head and regenerates notes from remote stable-tag history; changed head,
+  tag history, or notes stop the release before POM edits.
+- Regression coverage confirms first/subsequent release previews are displayed before the prompt and match the exact
+  notes supplied to GitHub. Cancellation performs no release actions; changed post-approval branch head and remote stable
+  tag history fail before POM edits.
+- Verified Java 25.0.5.1 (Zulu), Maven 3.10.2, `bash -n scripts/release.sh scripts/test-unified-release.sh`, and
+  `bash scripts/test-unified-release.sh` (passed). Documentation reviewed and `git diff --check` passed. No live release
+  was published.
+- Counts: DONE 78 / 78, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and next task: none.
+
+### 2026-12-14 — task 078 started
+
+- Junie: task 078 moved to IN_PROGRESS after confirming dependency 077 is DONE. Counts: DONE 77 / 78, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0; current task 078, no next task while active.
+- Scope: display the complete commit-based release notes in the approval plan, then verify the approved branch head and
+  remote stable-tag history still produce those exact notes before any POM edits. Cancellation and history changes must
+  not publish release actions.
+- Implementation and verification are pending.
 
 ### 2026-12-14 — task 077 completed
 

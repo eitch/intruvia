@@ -734,10 +734,11 @@ evidence, reproducible deployment, documented credentials/database provisioning,
 limitations. This specification does not claim implementation or tests already exist.
 
 The unified GitHub release body includes a commit-based changelog with commit subjects, short hashes, commit links, and a
-comparison link from the latest reachable stable release tag to the synchronized pre-release branch head. A first stable
-release includes all reachable commits. Reject shallow history and remote stable tags that are absent locally or do not
-match the remote before editing release POM versions; prerelease and unreachable tags do not define the changelog
-boundary.
+comparison link from the latest reachable stable release tag to the synchronized pre-release branch head. Show this
+complete changelog before asking the operator to approve the release, then verify the approved branch head and remote
+stable-tag history still match the preview before editing release POM versions. A first stable release includes all
+reachable commits. Reject shallow history and remote stable tags that are absent locally or do not match the remote;
+prerelease and unreachable tags do not define the changelog boundary.
 
 ## 12. Reference basis and unresolved implementation details
 
