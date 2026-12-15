@@ -84,7 +84,8 @@ public final class OidcResource {
 	@GET
 	@Path("callback")
 	public Response callback(@Context HttpHeaders headers, @QueryParam("code") String code,
-			@QueryParam("state") String returnedState, @QueryParam("error") String error) {
+			@QueryParam("state") String returnedState, @QueryParam("error") String error,
+			@QueryParam("iss") String iss) {
 		this.sessions.checkOrigin(headers.getRequestHeader("Origin"), false);
 		if (headers.getRequestHeader(HttpHeaders.AUTHORIZATION) != null)
 			throw ViewerHttp.failure(401);
@@ -96,6 +97,10 @@ public final class OidcResource {
 			return back("expired");
 		IDTokenClaimsSet claims;
 		try {
+			if (!this.provider.acceptsResponseIssuer(iss)) {
+				logger.warn("OIDC sign-in refused: authorization response issuer does not match");
+				return back("denied");
+			}
 			claims = this.provider.exchange(code, state.get());
 		} catch (OidcProvider.OidcFailure e) {
 			return back(e.denied() ? "denied" : "unavailable");

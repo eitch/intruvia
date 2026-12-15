@@ -135,6 +135,9 @@ summary counts, current/next task and update date whenever status changes.
   passed. On macOS 112/113 passed; the launcher permission test also fails there on the previous commit. On Linux
   without curl/OpenSSL tooling the five installer tests failed; these files are unchanged.
 - Integration tests do not run on macOS: `AlertFiles` and `RuntimeLock` read `/proc/self`.
+- Follow-up (same day): the callback checks the RFC 9207 `iss` parameter before the token request (wrong value always
+  refused, missing value refused when the provider advertises it). `OidcSessionIT.checksAuthorizationResponseIssuer`
+  covers all five provider modes with its own application each, because discovery is cached per process.
 - Not tested: a real identity provider and real browsers (SameSite behaviour across the provider redirect).
   `git diff --check` passed.
 

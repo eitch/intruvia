@@ -219,6 +219,26 @@ public class OidcSessionIT {
 		}
 	}
 
+	/**
+	 * RFC 9207: a wrong {@code iss} is always refused; a missing one only when the provider advertises it. Discovery is
+	 * cached per process, so every mode gets its own application.
+	 */
+	@Test(timeout = 300000)
+	public void checksAuthorizationResponseIssuer() throws Exception {
+		for (var mode : MockOidcProvider.Iss.values()) {
+			try (var provider = new MockOidcProvider(); var database = oidcDatabase(provider, "");
+				 var app = new IntruviaApplication(database.runtime, 0); var client = HttpClient.newHttpClient()) {
+				provider.iss(mode);
+				app.start();
+				var callback = signIn(client, app);
+				if (mode == MockOidcProvider.Iss.CORRECT || mode == MockOidcProvider.Iss.UNADVERTISED)
+					session(callback);
+				else
+					refused(callback, "denied");
+			}
+		}
+	}
+
 	@Test(timeout = 120000)
 	public void logoutEndsProviderSessionForRemoteUsersOnly() throws Exception {
 		try (var provider = new MockOidcProvider(); var database = oidcDatabase(provider, "");

@@ -392,8 +392,11 @@ Secure in production, `SameSite=Lax`, path `/api/v1/session/oidc`, ten minutes),
 restart cancels pending sign-ins. `GET /api/v1/session/oidc/callback` is exempt from the `Sec-Fetch-Site` check because
 the provider returns through a cross-site navigation; the signed cookie, matching `state` and PKCE replace it. The
 callback exchanges the code with `client_secret_basic` and validates the ID token's signature against the provider's
-JWKS (asymmetric algorithms only), issuer, audience, expiry (60 seconds skew) and nonce. It answers with a redirect to
-`/` and the normal `IntruviaSession` cookie, or to `/?sso_error=denied|expired|unavailable` without a session.
+JWKS (asymmetric algorithms only), issuer, audience, expiry (60 seconds skew) and nonce. Before the token request it
+checks the authorization response's `iss` parameter (RFC 9207): a value other than the configured issuer is refused, and
+so is a missing one when the provider advertises `authorization_response_iss_parameter_supported`. It answers with a
+redirect to `/` and the normal `IntruviaSession` cookie, or to `/?sso_error=denied|expired|unavailable` without a
+session.
 
 The `groupsClaim` value (string or array) maps to roles: an `adminGroups` member gets `Viewer`, `Admin` and
 `TokenOperator`, a `viewerGroups` member gets `Viewer`, anyone else is refused and no user is stored. The handler

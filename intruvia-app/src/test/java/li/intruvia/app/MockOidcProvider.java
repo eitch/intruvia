@@ -41,6 +41,12 @@ final class MockOidcProvider implements AutoCloseable {
 
 	enum Tamper {NONE, ISSUER, AUDIENCE, EXPIRED, NONCE, SIGNATURE}
 
+	/**
+	 * RFC 9207: whether discovery advertises {@code authorization_response_iss_parameter_supported} and which
+	 * {@code iss} the authorization response carries.
+	 */
+	enum Iss {CORRECT, MISSING, WRONG, UNADVERTISED, UNADVERTISED_WRONG}
+
 	record User(String subject, String username, List<String> groups) {
 	}
 
@@ -53,6 +59,7 @@ final class MockOidcProvider implements AutoCloseable {
 	private final Map<String, Pending> codes = new ConcurrentHashMap<>();
 	private volatile User user = new User("subject-1", "alice", List.of("intruvia-viewers"));
 	private volatile Tamper tamper = Tamper.NONE;
+	private volatile Iss iss = Iss.CORRECT;
 
 	MockOidcProvider() throws IOException, JOSEException {
 		this.key = new RSAKeyGenerator(2048).keyID("test-key").generate();
@@ -78,13 +85,21 @@ final class MockOidcProvider implements AutoCloseable {
 		this.tamper = tamper;
 	}
 
+	void iss(Iss iss) {
+		this.iss = iss;
+	}
+
 	private void discovery(HttpExchange exchange) throws IOException {
 		String issuer = issuer();
-		reply(exchange, 200, new Gson().toJson(Map.of("issuer", issuer, "authorization_endpoint", issuer + "/authorize",
-				"token_endpoint", issuer + "/token", "jwks_uri", issuer + "/jwks", "end_session_endpoint",
-				issuer + "/logout", "response_types_supported", List.of("code"), "subject_types_supported",
-				List.of("public"), "id_token_signing_alg_values_supported", List.of("RS256"),
-				"code_challenge_methods_supported", List.of("S256"))));
+		Map<String, Object> metadata = new HashMap<>(Map.of("issuer", issuer, "authorization_endpoint",
+				issuer + "/authorize", "token_endpoint", issuer + "/token", "jwks_uri", issuer + "/jwks",
+				"end_session_endpoint", issuer + "/logout", "response_types_supported", List.of("code"),
+				"subject_types_supported", List.of("public"), "id_token_signing_alg_values_supported",
+				List.of("RS256"), "code_challenge_methods_supported", List.of("S256")));
+		Iss mode = this.iss;
+		if (mode != Iss.UNADVERTISED && mode != Iss.UNADVERTISED_WRONG)
+			metadata.put("authorization_response_iss_parameter_supported", true);
+		reply(exchange, 200, new Gson().toJson(metadata));
 	}
 
 	private void authorize(HttpExchange exchange) throws IOException {
@@ -97,8 +112,16 @@ final class MockOidcProvider implements AutoCloseable {
 		String code = UUID.randomUUID().toString();
 		this.codes.put(code, new Pending(this.user, query.get("nonce"), query.get("code_challenge"),
 				query.get("redirect_uri")));
-		exchange.getResponseHeaders().add("Location", query.get("redirect_uri") + "?code=" + code + "&state="
-				+ URLEncoder.encode(query.get("state"), StandardCharsets.UTF_8));
+		String location = query.get("redirect_uri") + "?code=" + code + "&state=" + URLEncoder.encode(query.get(
+				"state"), StandardCharsets.UTF_8);
+		String issued = switch (this.iss) {
+			case CORRECT -> issuer();
+			case WRONG, UNADVERTISED_WRONG -> "https://evil.example";
+			case MISSING, UNADVERTISED -> null;
+		};
+		if (issued != null)
+			location += "&iss=" + URLEncoder.encode(issued, StandardCharsets.UTF_8);
+		exchange.getResponseHeaders().add("Location", location);
 		exchange.sendResponseHeaders(302, -1);
 		exchange.close();
 	}

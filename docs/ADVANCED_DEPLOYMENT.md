@@ -301,6 +301,8 @@ access; local accounts keep working unless you turn password sign-in off for eve
    matches a local account is refused; rename one of them first. Links from other sites, such as a dashboard, point
    at the viewer origin `/`; only the sign-in page itself, the address bar or a bookmark may open
    `/api/v1/session/oidc/start`.
+   Providers that advertise RFC 9207 (`authorization_response_iss_parameter_supported`) must send `iss` with the
+   callback; nothing needs to be configured for it.
 
 Set `localLogin=false` to hide the password form: it then accepts only local administrators, behind
 **Administrator sign-in**, as break-glass access when the provider is unavailable. Keep the initial `admin` account.

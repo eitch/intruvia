@@ -128,6 +128,18 @@ public final class OidcProvider {
 	}
 
 	/**
+	 * Checks the {@code iss} parameter of the authorization response (RFC 9207) against mix-up attacks: when present it
+	 * must name the configured issuer, and a provider that advertises
+	 * {@code authorization_response_iss_parameter_supported} must send it.
+	 */
+	public boolean acceptsResponseIssuer(String iss) throws OidcFailure {
+		OIDCProviderMetadata metadata = discovered().metadata();
+		if (iss == null)
+			return !metadata.supportsAuthorizationResponseIssuerParam();
+		return iss.equals(metadata.getIssuer().getValue());
+	}
+
+	/**
 	 * Exchanges the code and validates the ID token (signature via JWKS, issuer, audience, expiry, nonce).
 	 */
 	public IDTokenClaimsSet exchange(String code, OidcLoginState state) throws OidcFailure {
