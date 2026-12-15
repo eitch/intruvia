@@ -385,14 +385,15 @@ to start. Accepted keys are exactly `issuer`, `clientId`, `clientSecretFile` (re
 the referenced file and never logged.
 
 `GET /api/v1/session/oidc` is public and returns `oidc`, `label` and `localLogin`; it answers `404` when OIDC is off.
-`GET /api/v1/session/oidc/start` (same-origin navigation) redirects to the provider with the authorization code flow,
-PKCE `S256`, `state` and `nonce`. These three values travel only in the `IntruviaOidc` cookie (HttpOnly, Secure in
-production, `SameSite=Lax`, path `/api/v1/session/oidc`, ten minutes), signed with an in-memory HMAC key, so a restart
-cancels pending sign-ins. `GET /api/v1/session/oidc/callback` is exempt from the `Sec-Fetch-Site` check because the
-provider returns through a cross-site navigation; the signed cookie, matching `state` and PKCE replace it. The callback
-exchanges the code with `client_secret_basic` and validates the ID token's signature against the provider's JWKS
-(asymmetric algorithms only), issuer, audience, expiry (60 seconds skew) and nonce. It answers with a redirect to `/`
-and the normal `IntruviaSession` cookie, or to `/?sso_error=denied|expired|unavailable` without a session.
+`GET /api/v1/session/oidc/start` (same-origin navigation, or `Sec-Fetch-Site: none` from the address bar or a bookmark;
+a navigation from another site is redirected to `/?sso_error=denied`) redirects to the provider with the authorization
+code flow, PKCE `S256`, `state` and `nonce`. These three values travel only in the `IntruviaOidc` cookie (HttpOnly,
+Secure in production, `SameSite=Lax`, path `/api/v1/session/oidc`, ten minutes), signed with an in-memory HMAC key, so a
+restart cancels pending sign-ins. `GET /api/v1/session/oidc/callback` is exempt from the `Sec-Fetch-Site` check because
+the provider returns through a cross-site navigation; the signed cookie, matching `state` and PKCE replace it. The
+callback exchanges the code with `client_secret_basic` and validates the ID token's signature against the provider's
+JWKS (asymmetric algorithms only), issuer, audience, expiry (60 seconds skew) and nonce. It answers with a redirect to
+`/` and the normal `IntruviaSession` cookie, or to `/?sso_error=denied|expired|unavailable` without a session.
 
 The `groupsClaim` value (string or array) maps to roles: an `adminGroups` member gets `Viewer`, `Admin` and
 `TokenOperator`, a `viewerGroups` member gets `Viewer`, anyone else is refused and no user is stored. The handler

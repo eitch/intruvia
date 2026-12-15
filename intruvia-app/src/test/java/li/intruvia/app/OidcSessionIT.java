@@ -208,7 +208,13 @@ public class OidcSessionIT {
 					Map.of("Cookie", flow[1])), 303), "denied");
 			check(get(client, flow[0], Map.of("Cookie", flow[1], "Authorization", "Bearer x")), 401);
 			check(get(client, flow[0], Map.of("Cookie", flow[1], "Origin", "https://evil.example")), 403);
-			check(get(client, api(app) + "/session/oidc/start", Map.of("Sec-Fetch-Site", "cross-site")), 403);
+			// start accepts the address bar or a bookmark, but no navigation from another site.
+			String direct = MockOidcProvider.location(check(get(client, api(app) + "/session/oidc/start",
+					Map.of("Sec-Fetch-Site", "none")), 303)).toString();
+			assertTrue(direct, direct.startsWith(provider.issuer()));
+			for (String site : List.of("cross-site", "same-site"))
+				refused(check(get(client, api(app) + "/session/oidc/start", Map.of("Sec-Fetch-Site", site)), 303),
+						"denied");
 			check(get(client, api(app) + "/session/oidc/start", Map.of("Authorization", "Bearer x")), 401);
 		}
 	}

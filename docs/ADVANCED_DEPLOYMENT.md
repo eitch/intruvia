@@ -298,7 +298,9 @@ access; local accounts keep working unless you turn password sign-in off for eve
 
    Without it the application refuses to start while `oidc.properties` exists.
 4. Start the app. The sign-in page shows **Sign in with** and the configured `label`. A provider user whose username
-   matches a local account is refused; rename one of them first.
+   matches a local account is refused; rename one of them first. Links from other sites, such as a dashboard, point
+   at the viewer origin `/`; only the sign-in page itself, the address bar or a bookmark may open
+   `/api/v1/session/oidc/start`.
 
 Set `localLogin=false` to hide the password form: it then accepts only local administrators, behind
 **Administrator sign-in**, as break-glass access when the provider is unavailable. Keep the initial `admin` account.

@@ -24,7 +24,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Browser sign-in with OpenID Connect. {@code start} and {@code callback} are top-level navigations, so they answer
- * with redirects instead of JSON. The callback comes back from the identity provider as a cross-site navigation: it is
+ * with redirects instead of JSON. {@code start} also accepts {@code Sec-Fetch-Site: none} (address bar, bookmark), but
+ * no navigation from another site. The callback comes back from the identity provider as a cross-site navigation: it is
  * exempt from the {@code Sec-Fetch-Site} check, and the signed state cookie, the state parameter and PKCE protect it
  * instead.
  */
@@ -33,6 +34,7 @@ public final class OidcResource {
 	public static final String STATE_COOKIE = "IntruviaOidc";
 	private static final Logger logger = LoggerFactory.getLogger(OidcResource.class);
 	private static final String STATE_PATH = "/api/v1/session/oidc";
+	private static final List<String> START_SITES = List.of("same-origin", "none");
 	private final ViewerSessions sessions;
 	private final OidcProvider provider;
 	private final OidcLoginState.Signer signer = new OidcLoginState.Signer();
@@ -60,7 +62,12 @@ public final class OidcResource {
 	@GET
 	@Path("start")
 	public Response start(@Context HttpHeaders headers) {
-		this.sessions.checkRequest(headers, false);
+		this.sessions.checkOrigin(headers.getRequestHeader("Origin"), false);
+		if (headers.getRequestHeader(HttpHeaders.AUTHORIZATION) != null)
+			throw ViewerHttp.failure(401);
+		var site = headers.getRequestHeader("Sec-Fetch-Site");
+		if (site != null && (site.size() != 1 || !START_SITES.contains(site.getFirst())))
+			return back("denied");
 		OidcLoginState state = OidcLoginState.create(this.clock.instant());
 		try {
 			URI target = this.provider.authorizationUri(state);
