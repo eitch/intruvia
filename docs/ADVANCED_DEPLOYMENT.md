@@ -277,6 +277,34 @@ the same exact-origin/CSRF checks as other session-changing requests. Viewer-onl
 accounts cannot manage users, machines, or tokens. The `admin` account created on a
 fresh install also has viewer access, so it can immediately sign in to the map.
 
+#### Single sign-on with OpenID Connect
+
+Intruvia can let viewers and administrators sign in through an OpenID Connect provider. The provider's groups decide
+access; local accounts keep working unless you turn password sign-in off for everyone but administrators.
+
+1. Register Intruvia at the provider as a confidential client with the redirect URI
+   `https://intruvia.example.org/api/v1/session/oidc/callback` and, for sign-out at the provider, the post-logout
+   redirect URI `https://intruvia.example.org/` (your exact origin). Create a viewer and an administrator group and make
+   sure the ID token carries them in a `groups` claim.
+2. Stop the app as for an origin change and, in the runtime `config` directory, copy `oidc.properties.example` to
+   `oidc.properties`, set `issuer`, `clientId`, `viewerGroups` and `adminGroups`, and write the client secret into the
+   file named by `clientSecretFile` (default `oidc-client-secret`, next to `oidc.properties`). Keep both files owned by
+   the app UID/GID with mode `0600`.
+3. Add the single sign-on handler inside `<Container>` of `config/PrivilegeConfig.xml`:
+
+   ```xml
+   <SsoHandler class="li.intruvia.rest.session.OidcSsoHandler"/>
+   ```
+
+   Without it the application refuses to start while `oidc.properties` exists.
+4. Start the app. The sign-in page shows **Sign in with** and the configured `label`. A provider user whose username
+   matches a local account is refused; rename one of them first.
+
+Set `localLogin=false` to hide the password form: it then accepts only local administrators, behind
+**Administrator sign-in**, as break-glass access when the provider is unavailable. Keep the initial `admin` account.
+Removing a user from the provider's groups blocks their next sign-in; an existing session ends at logout or after the
+configured session lifetime. To turn single sign-on off, stop the app and remove `oidc.properties`.
+
 #### Backup and restore
 
 ##### Create a coordinated backup

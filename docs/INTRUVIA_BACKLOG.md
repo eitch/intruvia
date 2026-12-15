@@ -1587,3 +1587,25 @@ when Docker or a dedicated test database is available, and record exact outcomes
 
 **Completion evidence:** Resolved framework coordinates, Java 25/Maven versions, clean reactor and probe results,
 PostgreSQL-backed verification status, documentation review, and `git diff --check` are recorded in the status ledger.
+
+## 082 — Sign in viewers with OpenID Connect
+
+**Dependencies:** 011, 081
+
+**Scope:** Optional browser sign-in through an external OpenID Connect provider for viewers and administrators, with
+roles mapped from provider groups, break-glass password sign-in for administrators and RP-initiated logout. Off unless
+`config/oidc.properties` exists; local password sign-in is unchanged otherwise.
+
+**Acceptance criteria:** Authorization code flow with PKCE `S256`, `state` and `nonce` in a signed, short-lived cookie;
+ID token signature, issuer, audience, expiry and nonce are validated. Provider groups map to `Viewer` or `Viewer`,
+`Admin` and `TokenOperator`; users without a mapped group are refused and not stored. Provider users become Strolch
+`REMOTE` users keyed by issuer and subject and never replace a local user of the same name. `localLogin=false` limits
+password sign-in to local administrators. Logout of a remote session returns the provider's end-session URL when
+`rpLogout` is on. The application refuses to start with `oidc.properties` but without the SSO handler or a viewer
+origin. Unit tests cover configuration, state signing, claim mapping and the SSO handler; `OidcSessionIT` covers the
+flow against an in-process provider, including each invalid-token case, state misuse, code replay, group changes,
+renames, the local-user collision, break-glass, logout and the start-up checks. The web suite covers the sign-in page.
+Full `mvn verify` with PostgreSQL passes.
+
+**Completion evidence:** Unit, integration and web test results, the full verify and the untested parts (a real
+provider) are recorded in the status ledger.

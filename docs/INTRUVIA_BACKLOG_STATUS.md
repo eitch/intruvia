@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-15 · Task 081 completed
+Updated: 2026-12-15 · Task 082 completed
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **81 / 81**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **82 / 82**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the previously verified
   PAT persistence fixes, and task 081 moved the development baseline to 2.9.0-SNAPSHOT. Historical custom-token results
   are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below,
@@ -116,8 +116,27 @@ summary counts, current/next task and update date whenever status changes.
 | 079  | Log long-running unified release actions                                      | 078                | DONE   | Operator-visible progress precedes remote/history checks, both Maven modes, image/bundle builds, Git/registry pushes, GitHub operations, and Mastodon posting. Command-start ordering, both build modes, failure paths, exact notes, secrets, and recovery are covered; Java 25.0.5.1, Maven 3.10.2, shell syntax, unified regression, docs, and whitespace checks passed. No live release published; see execution log. |
 | 080  | Equalize version cards in the About dialog                                    | 074                | DONE   | About version cards have equal widths and matching font sizes at 1440px and 320px; an extended SNAPSHOT value wraps without overflow, and an unrelated dialog retains its prior grid. `git diff --check` passed; Maven and automated suites were not run for this CSS-only change. See execution log. |
 | 081  | Adopt Strolch 2.9.0-SNAPSHOT for OIDC development                              | —                  | DONE   | Root/probe resolve `2.9.0-SNAPSHOT` from the official snapshot repository. PostgreSQL reactor: 72/72; runtime probe: 2/2; packaged About metadata and Strolch agent JAR show the snapshot version. Java 25.0.5.1, Maven 3.10.2, and `git diff --check` passed; see execution log. |
+| 082  | Sign in viewers with OpenID Connect                                            | 011, 081           | DONE   | Optional OIDC sign-in (code flow, PKCE S256, signed state cookie, ID token checks), group-to-role mapping, REMOTE users that never replace local users, administrator break-glass and RP-initiated logout. Full `mvn -B verify` with PostgreSQL 18.7 passed on Linux, including 14 new unit tests and 6 `OidcSessionIT` tests; web suite sign-in tests passed. Not tested against a real provider. See the execution log. |
 
 ## Execution log
+
+### 2026-12-15 — task 082 completed
+
+- Task 082 TODO → IN_PROGRESS → DONE after confirming dependency 011 is DONE. Counts: DONE 82 / 82, TODO 0,
+  IN_PROGRESS 0, BLOCKED 0; current and next task are None.
+- `oidc.properties` enables OpenID Connect sign-in (`com.nimbusds:oauth2-oidc-sdk` 11.39.1). `OidcResource` serves
+  `session/oidc`, `start` and `callback`; `OidcSsoHandler` creates Strolch `REMOTE` users and refuses usernames of local
+  users, because Strolch replaces a stored user of the same name on single sign-on.
+- Toolchain: OpenJDK 25.0.5.1, Maven 3.10.2, PostgreSQL 18.7 (temporary cluster on 127.0.0.1), Linux x86_64.
+  `mvn -B -ntp verify` passed: intruvia-core 45, intruvia-rest 44 (incl. `OidcConfigurationTest` 5,
+  `OidcIdentityTest` 4, `OidcLoginStateTest` 2, `OidcSsoHandlerTest` 3), intruvia-app 45 unit and 78 integration tests
+  (incl. `OidcSessionIT` 6). With the local-user collision check disabled, `OidcSessionIT` failed as expected.
+- `node --test intruvia-web/src/test/*.test.mjs` (Node 24.22.3): the four new sign-in tests and all navigation tests
+  passed. On macOS 112/113 passed; the launcher permission test also fails there on the previous commit. On Linux
+  without curl/OpenSSL tooling the five installer tests failed; these files are unchanged.
+- Integration tests do not run on macOS: `AlertFiles` and `RuntimeLock` read `/proc/self`.
+- Not tested: a real identity provider and real browsers (SameSite behaviour across the provider redirect).
+  `git diff --check` passed.
 
 ### 2026-12-15 — task 081 completed
 

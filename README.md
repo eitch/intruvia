@@ -90,6 +90,10 @@ Manage viewer accounts, reporting machines and ingestion tokens, firewall-feed c
 local GeoIP database status from Administration. The GeoIP tab reports database availability, freshness, and lookup
 outcomes.
 
+Optionally, viewers and administrators sign in through an OpenID Connect provider instead of a local password; provider
+groups decide who is a viewer or an administrator. See
+[single sign-on](docs/ADVANCED_DEPLOYMENT.md#single-sign-on-with-openid-connect).
+
 <table>
   <tr>
     <td width="50%" valign="top">

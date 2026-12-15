@@ -373,6 +373,40 @@ head are excluded. Existing search requests without `order` keep their ascending
 Malformed or filter-mismatched cursors and mixed cursor styles return `400`; if the retention floor advances before a
 later page, return `410 resync_required` so the client starts a fresh search rather than silently skipping retained data.
 
+### Optional OpenID Connect sign-in
+
+Viewers and administrators may also sign in through an external OpenID Connect provider. It is off unless the runtime
+contains `config/oidc.properties`; the file requires `viewer.properties` with an origin and the
+`li.intruvia.rest.session.OidcSsoHandler` as `<SsoHandler>` in `PrivilegeConfig.xml`, otherwise the application refuses
+to start. Accepted keys are exactly `issuer`, `clientId`, `clientSecretFile` (required), `scopes` (default
+`openid profile email groups`, must include `openid`), `groupsClaim` (default `groups`), `viewerGroups` and
+`adminGroups` (comma-separated, at least one group), `label`, `localLogin` and `rpLogout` (`true`/`false`, default
+`true`). The issuer uses HTTPS; plain HTTP is accepted only on loopback for development. The client secret is read from
+the referenced file and never logged.
+
+`GET /api/v1/session/oidc` is public and returns `oidc`, `label` and `localLogin`; it answers `404` when OIDC is off.
+`GET /api/v1/session/oidc/start` (same-origin navigation) redirects to the provider with the authorization code flow,
+PKCE `S256`, `state` and `nonce`. These three values travel only in the `IntruviaOidc` cookie (HttpOnly, Secure in
+production, `SameSite=Lax`, path `/api/v1/session/oidc`, ten minutes), signed with an in-memory HMAC key, so a restart
+cancels pending sign-ins. `GET /api/v1/session/oidc/callback` is exempt from the `Sec-Fetch-Site` check because the
+provider returns through a cross-site navigation; the signed cookie, matching `state` and PKCE replace it. The callback
+exchanges the code with `client_secret_basic` and validates the ID token's signature against the provider's JWKS
+(asymmetric algorithms only), issuer, audience, expiry (60 seconds skew) and nonce. It answers with a redirect to `/`
+and the normal `IntruviaSession` cookie, or to `/?sso_error=denied|expired|unavailable` without a session.
+
+The `groupsClaim` value (string or array) maps to roles: an `adminGroups` member gets `Viewer`, `Admin` and
+`TokenOperator`, a `viewerGroups` member gets `Viewer`, anyone else is refused and no user is stored. The handler
+creates a Strolch `REMOTE` user whose user ID is derived from issuer and subject, with `preferred_username` as username
+and the provider's names; roles are replaced on every sign-in, so a group change applies at the next sign-in. A
+username that belongs to a local (non-`REMOTE`) user is refused, so a provider account can never take over a local
+account. Remote users are not listed or modifiable in Administration and cannot sign in with a password.
+
+`localLogin=false` limits password sign-in to local users with the `Admin` role as break-glass access; other password
+sign-ins return `403`. With `rpLogout=true` and an `end_session_endpoint` in the provider metadata, `DELETE
+/api/v1/session` for a remote session answers `200` with `logoutUrl` (the endpoint with `client_id` and
+`post_logout_redirect_uri` set to the origin followed by `/`), and the browser continues there; local sessions keep the
+`204` response.
+
 ### Administrator-managed IP state
 
 Administrators may manage state for one canonical literal IPv4 or IPv6 address at a time; hostnames, CIDRs, and
