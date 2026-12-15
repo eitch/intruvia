@@ -7,6 +7,9 @@ import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.rest.IntruviaRestApplication;
 import li.intruvia.rest.ingest.IngestionLimits;
 import li.intruvia.rest.ingest.TokenBucket;
+import li.intruvia.rest.session.OidcConfiguration;
+import li.intruvia.rest.session.OidcProvider;
+import li.intruvia.rest.session.OidcSsoHandler;
 import li.intruvia.rest.session.ViewerConfiguration;
 import li.intruvia.rest.session.ViewerSessions;
 import li.intruvia.rest.stream.EventStreamComponent;
@@ -64,6 +67,7 @@ public final class IntruviaApplication implements AutoCloseable {
 		MachineIdentities identities;
 		IngestionLimits limits;
 		ViewerConfiguration viewer;
+		OidcConfiguration oidc;
 		AlertingConfiguration alertingConfiguration;
 		Path identityFile = runtime.resolve("config/machine-identities.conf");
 		try {
@@ -71,9 +75,13 @@ public final class IntruviaApplication implements AutoCloseable {
 			viewer = ViewerConfiguration.load(runtime.resolve("config/viewer.properties"));
 			limits = IngestionLimits.load(runtime.resolve("config/ingestion.properties"));
 			alertingConfiguration = AlertingConfiguration.load(runtime.resolve("config/alerts.properties"));
+			oidc = OidcConfiguration.load(runtime.resolve("config/oidc.properties"));
 		} catch (IOException e) {
-			throw new IllegalArgumentException("Cannot load external identity/viewer/ingestion/alert configuration");
+			throw new IllegalArgumentException(
+					"Cannot load external identity/viewer/ingestion/alert/oidc configuration");
 		}
+		if (oidc != null && viewer.origin() == null)
+			throw new ConfigurationFailure("config/oidc.properties requires config/viewer.properties with an origin");
 		Properties version = new Properties();
 		version.setProperty("groupId", "li.intruvia");
 		version.setProperty("artifactId", "intruvia-app");
@@ -103,7 +111,7 @@ public final class IntruviaApplication implements AutoCloseable {
 		var api = new IntruviaRestApplication(() -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities,
 				() -> this.agent.getContainer().getComponent(ServiceHandler.class), () -> this.agent, limits, admission);
 		this.viewers = new ViewerSessions(() -> this.agent.getContainer().getComponent(StrolchSessionHandler.class),
-				viewer, clock);
+				viewer, clock, oidc == null ? null : new OidcProvider(oidc, viewer.origin()));
 		api.viewers(this.viewers, () -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities,
 				this.alertingSettings);
 		api.register(new li.intruvia.rest.ops.DiagnosticsResource(this.viewers, this::diagnosticSnapshot));
@@ -119,6 +127,12 @@ public final class IntruviaApplication implements AutoCloseable {
 
 	public void start() throws Exception {
 		this.agent.initialize();
+		if (this.viewers.oidc() != null && !(this.agent
+				.getPrivilegeHandler()
+				.getPrivilegeHandler()
+				.getSsoHandler() instanceof OidcSsoHandler))
+			throw new ConfigurationFailure("config/oidc.properties requires <SsoHandler class=\""
+					+ OidcSsoHandler.class.getName() + "\"/> in config/PrivilegeConfig.xml");
 		this.agent.getContainer().getComponent(EventStreamComponent.class).configure(this.viewers);
 		this.agent.start();
 		if (this.agent.getContainer().getState() != ComponentState.STARTED)

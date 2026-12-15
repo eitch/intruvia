@@ -51,7 +51,7 @@ public final class SessionResource {
 		var certificate = this.sessions.login(fields.get("username"), fields.get("password").toCharArray());
 		return Response
 				.fromResponse(IngestHttp.json(200, Map.of("username", certificate.getUsername())))
-				.cookie(cookie(certificate.getAuthToken(), false))
+				.cookie(this.sessions.sessionCookie(certificate.getAuthToken(), false))
 				.build();
 	}
 
@@ -64,19 +64,20 @@ public final class SessionResource {
 	@DELETE
 	public Response logout(@Context HttpHeaders headers) {
 		this.sessions.checkRequest(headers, true);
-		this.sessions.logout(this.sessions.validate(headers));
-		return Response.noContent().header("Cache-Control", "no-store").cookie(cookie("", true)).build();
-	}
-
-	private NewCookie cookie(String value, boolean clear) {
-		return new NewCookie.Builder(ViewerSessions.COOKIE)
-				.value(value)
-				.path("/api/v1")
-				.httpOnly(true)
-				.secure(this.sessions.configuration().secure())
-				.sameSite(NewCookie.SameSite.STRICT)
-				.maxAge(clear ? 0 : NewCookie.DEFAULT_MAX_AGE)
-				.build();
+		var certificate = this.sessions.validate(headers);
+		this.sessions.logout(certificate);
+		NewCookie clear = this.sessions.sessionCookie("", true);
+		// A single sign-on session also ends at the identity provider when it offers RP-initiated logout.
+		var oidc = this.sessions.oidc();
+		if (oidc != null && certificate.isRemoteUser()) {
+			var logoutUrl = oidc.endSessionUri(this.sessions.configuration().origin());
+			if (logoutUrl.isPresent())
+				return Response
+						.fromResponse(IngestHttp.json(200, Map.of("logoutUrl", logoutUrl.get().toString())))
+						.cookie(clear)
+						.build();
+		}
+		return Response.noContent().header("Cache-Control", "no-store").cookie(clear).build();
 	}
 
 	private static Map<String, String> credentials(InputStream body) {

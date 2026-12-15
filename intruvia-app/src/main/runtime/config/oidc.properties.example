@@ -1,0 +1,29 @@
+# Copy to oidc.properties in the external runtime/config to enable OpenID Connect sign-in for viewers.
+# Without this file only local password sign-in is offered. Requires viewer.properties with an origin and
+#   <SsoHandler class="li.intruvia.rest.session.OidcSsoHandler"/>
+# inside <Container> of PrivilegeConfig.xml; the application refuses to start if it is missing.
+#
+# Register Intruvia at the identity provider as a confidential client with this redirect URI:
+#   <origin>/api/v1/session/oidc/callback
+# and, for rpLogout, this post-logout redirect URI:
+#   <origin>/
+#
+# Issuer URL: HTTPS; plain HTTP only for localhost, 127.0.0.1 or [::1] development providers.
+issuer=https://id.example.org
+clientId=intruvia
+# File with the client secret, relative to this file. Keep it readable by the Intruvia user only.
+clientSecretFile=oidc-client-secret
+# Space-separated scopes; must include openid.
+#scopes=openid profile email groups
+# Claim holding the user's groups (a string or an array of strings).
+#groupsClaim=groups
+# Comma-separated group names. Admin groups get Viewer, Admin and TokenOperator; viewer groups get Viewer.
+# Users in none of these groups cannot sign in. At least one of the two lists is required.
+viewerGroups=intruvia-viewers
+adminGroups=intruvia-admins
+# Text of the sign-in button.
+#label=Single sign-on
+# false: password sign-in remains only for local administrators (break-glass access).
+#localLogin=true
+# true: signing out also ends the session at the identity provider, if it offers an end_session_endpoint.
+#rpLogout=true

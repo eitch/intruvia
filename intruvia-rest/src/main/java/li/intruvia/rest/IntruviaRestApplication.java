@@ -51,6 +51,8 @@ public class IntruviaRestApplication extends ResourceConfig {
 
 	public IntruviaRestApplication viewers(ViewerSessions sessions) {
 		register(new SessionResource(sessions));
+		if (sessions.oidc() != null)
+			register(new OidcResource(sessions));
 		register(new ViewerAuthenticationFilter(sessions));
 		register(ViewerException.Mapper.class);
 		return this;
