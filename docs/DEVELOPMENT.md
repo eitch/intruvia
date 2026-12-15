@@ -95,13 +95,34 @@ scripts/verify-postgresql.sh
 
 ### Strolch framework version
 
-Intruvia pins Strolch `2.8.0-1` and resolves the published artifacts from
-`https://repo.strolch.li/repository/strolch-releases/`. Normal verification uses the
-POM's release coordinate; no local snapshot installation or version override is needed.
-If your Maven cache previously received a locally installed framework artifact under
-the same release coordinate, use a fresh local repository for provenance checks, for
-example `scripts/verify-postgresql.sh -Dmaven.repo.local=/path/to/empty/repository`;
-a version string alone does not guarantee that cached bytes came from the release repo.
+Intruvia pins Strolch `2.9.0-SNAPSHOT` for framework development. The root and runtime
+probe POMs resolve release artifacts from
+`https://repo.strolch.li/repository/strolch-releases/` and snapshots from
+`https://repo.strolch.li/repository/strolch-snapshots/`; Maven checks snapshot metadata
+on each build because snapshots are mutable. A local Strolch installation is not needed
+for routine builds.
+
+To build Intruvia against uncommitted changes in a sibling Strolch source checkout, use
+Java 25 and Maven 3.6 or newer. From the Strolch checkout root, install its reactor into
+the local Maven repository:
+
+```bash
+mvn -B clean install -DskipTests
+```
+
+After the needed external dependencies have been resolved, run Intruvia in offline mode
+to use the locally installed `2.9.0-SNAPSHOT` artifacts rather than refreshing the
+published snapshot:
+
+```bash
+mvn -o -B clean verify
+```
+
+For routine online development, run the commands below; the published snapshot can
+change between builds. Intruvia releases must instead be verified against a reviewed,
+stable Strolch release, as described in the [release procedure](./RELEASE.md).
+If provenance of a stable artifact is in question, use a fresh Maven local repository;
+a version string alone does not prove which bytes were resolved.
 
 `mvn verify` requires a disposable PostgreSQL service. `scripts/verify-postgresql.sh` starts a loopback Docker
 PostgreSQL
@@ -146,9 +167,9 @@ See the [advanced deployment guide](./ADVANCED_DEPLOYMENT.md#manage-viewer-users
 and
 the [architecture guide](./ARCHITECTURE.md#event-flow) for the high-level authentication and ingestion flow.
 
-The pinned Strolch release includes the upstream PAT persistence fixes. Use the
-PostgreSQL-backed verification above to exercise the supported framework/database
-integration.
+The previously verified Strolch `2.8.0-1` release includes the upstream PAT persistence
+fixes. Use the PostgreSQL-backed verification above to exercise the currently configured
+framework/database integration.
 
 ## Fail2ban input validation
 

@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-14 · Task 080 completed
+Updated: 2026-12-15 · Task 081 completed
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,12 +12,12 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **80 / 80**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
-- Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the verified PAT
-  persistence fixes, and historical custom-token results are superseded. Completed implementation and release follow-ups
-  remain recorded in the ledger and execution log below, including application UID/GID handling, first-start
-  administration, version-qualified Docker tags, unified release/Mastodon flow, metrics, optional HTTP alerting, alert
-  administration, and responsive account controls.
+- Completed: **81 / 81**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the previously verified
+  PAT persistence fixes, and task 081 moved the development baseline to 2.9.0-SNAPSHOT. Historical custom-token results
+  are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below,
+  including application UID/GID handling, first-start administration, version-qualified Docker tags, unified
+  release/Mastodon flow, metrics, optional HTTP alerting, alert administration, and responsive account controls.
 - Foundational decisions specify the MVP boundary, Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack, module
   boundaries, generic event model, local MaxMind enrichment, authenticated ingestion/viewing, durable replay and map
   highlighting.
@@ -115,8 +115,45 @@ summary counts, current/next task and update date whenever status changes.
 | 078  | Preview release notes before release approval                                 | 077                | DONE   | The complete changelog is shown before confirmation, then branch head and stable-tag history are revalidated before POM edits; first/subsequent preview equality, cancellation, changed-head/tag-history failures, shell syntax, Java 25.0.5.1, Maven 3.10.2, docs, and whitespace checks passed. No live release was published. See execution log. |
 | 079  | Log long-running unified release actions                                      | 078                | DONE   | Operator-visible progress precedes remote/history checks, both Maven modes, image/bundle builds, Git/registry pushes, GitHub operations, and Mastodon posting. Command-start ordering, both build modes, failure paths, exact notes, secrets, and recovery are covered; Java 25.0.5.1, Maven 3.10.2, shell syntax, unified regression, docs, and whitespace checks passed. No live release published; see execution log. |
 | 080  | Equalize version cards in the About dialog                                    | 074                | DONE   | About version cards have equal widths and matching font sizes at 1440px and 320px; an extended SNAPSHOT value wraps without overflow, and an unrelated dialog retains its prior grid. `git diff --check` passed; Maven and automated suites were not run for this CSS-only change. See execution log. |
+| 081  | Adopt Strolch 2.9.0-SNAPSHOT for OIDC development                              | —                  | DONE   | Root/probe resolve `2.9.0-SNAPSHOT` from the official snapshot repository. PostgreSQL reactor: 72/72; runtime probe: 2/2; packaged About metadata and Strolch agent JAR show the snapshot version. Java 25.0.5.1, Maven 3.10.2, and `git diff --check` passed; see execution log. |
 
 ## Execution log
+
+### 2026-12-15 — task 081 completed
+
+- Junie: task 081 IN_PROGRESS → DONE after confirming dependency resolution, clean reactor verification, runtime probe,
+  packaged metadata and documentation acceptance. Counts: DONE 81 / 81, TODO 0, IN_PROGRESS 0, BLOCKED 0; current and
+  next task are None.
+- The root and runtime-baseline POMs now pin Strolch `2.9.0-SNAPSHOT` and enable the official snapshot repository with
+  `updatePolicy=always`, retaining the separate release repository. Development guidance documents routine published
+  snapshot resolution and local Strolch source installation; release guidance requires a reviewed stable dependency.
+  OIDC implementation remains out of scope.
+- Environment: SDKMAN Java `25.0.5.1` (Zulu), Maven `3.10.2`; Docker PostgreSQL `18.7`.
+  The official
+  `https://repo.strolch.li/repository/strolch-snapshots/li/strolch/strolch-agent/2.9.0-SNAPSHOT/maven-metadata.xml`
+  returned HTTP 200. The application dependency-tree command
+  `mvn -B -U -pl intruvia-app -am dependency:tree -Dincludes=li.strolch` completed successfully across all five
+  reactor modules and resolved the Strolch dependencies at `2.9.0-SNAPSHOT`.
+- `scripts/verify-postgresql.sh` — exit 0; all five reactor modules succeeded and all 72 tests passed (0 failures,
+  0 errors, 0 skipped). The packaged `ApplicationIT` Failsafe report passed 2/2 and recorded
+  `strolch.framework.version=2.9.0-SNAPSHOT`; the assembled distribution contains
+  `intruvia-app/target/intruvia/lib/strolch-agent-2.9.0-SNAPSHOT.jar`.
+- `mvn -B -U -f probes/runtime-baseline/pom.xml clean verify` — exit 0; 2/2 tests passed, including Strolch/Jetty
+  startup, REST HTTP 200, WebSocket upgrade/text exchange/close, and orderly shutdown. `git diff --check` passed.
+- The PostgreSQL run logged the expected missing `db_version` query before initial schema creation, GeoIP unavailable
+  test configuration and Jersey resource-registration warnings; no test failed. No checks required by task 081 remain
+  unrun.
+
+### 2026-12-15 — task 081 started
+
+- Task 081 moved to IN_PROGRESS after confirming task 080 is DONE and the task has no unmet dependencies. Counts: DONE
+  80 / 81, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 081, no next task while active.
+- Scope: align the root application POM and standalone runtime probe on Strolch `2.9.0-SNAPSHOT`, configure the
+  published Strolch snapshot repository, document routine and local-source snapshot workflows, and leave OIDC
+  implementation out of scope.
+- Strolch's source POM identifies `https://repo.strolch.li/repository/strolch-snapshots/`; the `strolch-agent`
+  `2.9.0-SNAPSHOT` metadata endpoint returned HTTP 200. Java `25.0.5.1` and Maven `3.10.2` were verified through
+  SDKMAN. POM edits and acceptance verification are pending.
 
 ### 2026-12-14 — task 080 completed
 

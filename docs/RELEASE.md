@@ -28,6 +28,15 @@ bash scripts/test-deployment-tarball.sh
 bash scripts/test-unified-release.sh
 ```
 
+Intruvia's development POMs use the mutable Strolch `2.9.0-SNAPSHOT`. Do not release
+Intruvia against a snapshot. Before release approval, select a reviewed stable Strolch
+version, set that exact version in both `strolch.version` properties in the root and
+runtime-baseline POMs, and run the applicable verification against it. Confirm the
+release commit and packaged dependency tree use the stable version; the release script
+updates Intruvia project versions but does not pin Strolch. After the release, restore
+`2.9.0-SNAPSHOT` in both development POMs in a separate development change if work is
+continuing.
+
 The bundle builder pins the exact bytes of each packaged runtime template, including comments. If it rejects a template,
 review the complete diff, confirm the role grants and configuration contain no unintended permissions or secrets, and
 update only that template's baseline after review; never automatically accept a newly computed hash.

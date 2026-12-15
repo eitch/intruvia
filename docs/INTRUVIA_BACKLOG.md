@@ -1,6 +1,6 @@
 # Intruvia — numbered implementation backlog
 
-Version: 2.0 · Date: 2026-12-08
+Version: 2.0 · Date: 2026-12-15
 
 Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution
 ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
@@ -1570,3 +1570,20 @@ headless Chromium measurements at desktop and 320px widths and `git diff --check
 
 **Completion evidence:** Desktop and 320px Chromium geometry/font/overflow checks and `git diff --check` are recorded in
 the status ledger.
+
+## 081 — Adopt Strolch 2.9.0-SNAPSHOT for OIDC development
+
+**Dependencies:** —
+
+**Scope:** Switch the application and standalone runtime-baseline probe from the Strolch release to `2.9.0-SNAPSHOT`.
+Resolve published artifacts from the Strolch snapshot repository and document how to build and install the sibling Strolch
+source locally when developing against uncommitted framework changes. Do not implement OIDC in this task.
+
+**Acceptance criteria:** Root and probe POMs use the same `2.9.0-SNAPSHOT` coordinate and enable the official Strolch
+snapshot repository while retaining release resolution. Development and release guidance accurately explain published
+snapshot resolution, local framework installation, and the fact that Intruvia releases must be reviewed against stable
+Strolch artifacts. Clean reactor verification and the runtime-baseline probe pass; run PostgreSQL-backed verification
+when Docker or a dedicated test database is available, and record exact outcomes and unrun checks in the status ledger.
+
+**Completion evidence:** Resolved framework coordinates, Java 25/Maven versions, clean reactor and probe results,
+PostgreSQL-backed verification status, documentation review, and `git diff --check` are recorded in the status ledger.
