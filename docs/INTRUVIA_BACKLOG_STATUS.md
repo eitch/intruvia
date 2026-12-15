@@ -116,7 +116,7 @@ summary counts, current/next task and update date whenever status changes.
 | 079  | Log long-running unified release actions                                      | 078                | DONE   | Operator-visible progress precedes remote/history checks, both Maven modes, image/bundle builds, Git/registry pushes, GitHub operations, and Mastodon posting. Command-start ordering, both build modes, failure paths, exact notes, secrets, and recovery are covered; Java 25.0.5.1, Maven 3.10.2, shell syntax, unified regression, docs, and whitespace checks passed. No live release published; see execution log. |
 | 080  | Equalize version cards in the About dialog                                    | 074                | DONE   | About version cards have equal widths and matching font sizes at 1440px and 320px; an extended SNAPSHOT value wraps without overflow, and an unrelated dialog retains its prior grid. `git diff --check` passed; Maven and automated suites were not run for this CSS-only change. See execution log. |
 | 081  | Adopt Strolch 2.9.0-SNAPSHOT for OIDC development                              | —                  | DONE   | Root/probe resolve `2.9.0-SNAPSHOT` from the official snapshot repository. PostgreSQL reactor: 72/72; runtime probe: 2/2; packaged About metadata and Strolch agent JAR show the snapshot version. Java 25.0.5.1, Maven 3.10.2, and `git diff --check` passed; see execution log. |
-| 082  | Sign in viewers with OpenID Connect                                            | 011, 081           | DONE   | Optional OIDC sign-in (code flow, PKCE S256, signed state cookie, ID token checks), group-to-role mapping, REMOTE users that never replace local users, administrator break-glass and RP-initiated logout. Full `mvn -B verify` with PostgreSQL 18.7 passed on Linux, including 14 new unit tests and 6 `OidcSessionIT` tests; web suite sign-in tests passed. Not tested against a real provider. See the execution log. |
+| 082  | Sign in viewers with OpenID Connect                                            | 011, 081           | DONE   | Optional OIDC sign-in (code flow, PKCE S256, signed state cookie, ID token checks), group-to-role mapping, REMOTE users that never replace local users, administrator break-glass and RP-initiated logout. Full `mvn -B verify` with PostgreSQL 18.7 passed on Linux, including 14 new unit tests and 7 `OidcSessionIT` tests; web suite sign-in tests passed. Tested end to end against Pocket ID 2.19.3 and Keycloak 26.4 in Chromium, Firefox and Safari, also over HTTPS behind Caddy in the deployment container. See the execution log. |
 
 ## Execution log
 
@@ -138,7 +138,12 @@ summary counts, current/next task and update date whenever status changes.
 - Follow-up (same day): the callback checks the RFC 9207 `iss` parameter before the token request (wrong value always
   refused, missing value refused when the provider advertises it). `OidcSessionIT.checksAuthorizationResponseIssuer`
   covers all five provider modes with its own application each, because discovery is cached per process.
-- Not tested: a real identity provider and real browsers (SameSite behaviour across the provider redirect).
+- End to end (same day): Pocket ID 2.19.3 and Keycloak 26.4 (dev mode) as providers, both advertising RFC 9207.
+  Viewer and administrator group mapping, role change on the next sign-in, refusal without a matching group, provider
+  logout with `post_logout_redirect_uri`, and `localLogin=false` (only the SSO link and administrator sign-in shown,
+  local viewer refused with 403) passed. The deployment image and bundle built with rootless podman ran the shipped
+  `compose.yaml` behind Caddy on HTTPS: both cookies carry `Secure`, `IntruviaSession` `SameSite=Strict`, and sign-in
+  and logout passed. Browsers: Chromium-based, Firefox 162 and Safari passed the same cases.
   `git diff --check` passed.
 
 ### 2026-12-15 — task 081 completed
