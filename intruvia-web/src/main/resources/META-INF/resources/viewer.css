@@ -600,7 +600,7 @@ input:focus, select:focus, textarea:focus {
     gap: .6rem;
 }
 
-.login-sso:not([hidden]) + form:not([hidden]) {
+.login-form form:not([hidden]) + .login-sso:not([hidden]) {
     margin-top: 1.4rem;
     padding-top: 1.4rem;
     border-top: 1px solid rgb(130 165 192 / 15%);
