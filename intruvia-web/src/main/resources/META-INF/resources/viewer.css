@@ -595,6 +595,33 @@ input:focus, select:focus, textarea:focus {
     margin-top: .3rem;
 }
 
+.login-sso {
+    display: grid;
+    gap: .6rem;
+}
+
+.login-sso:not([hidden]) + form:not([hidden]) {
+    margin-top: 1.4rem;
+    padding-top: 1.4rem;
+    border-top: 1px solid rgb(130 165 192 / 15%);
+}
+
+.login-sso-start {
+    display: block;
+    min-height: 2.65rem;
+    padding: .62rem 1rem;
+    color: #06201f;
+    background: var(--accent);
+    border-radius: .65rem;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+}
+
+.login-sso-start:hover {
+    background: #7ce9db;
+}
+
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

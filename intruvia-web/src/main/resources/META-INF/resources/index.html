@@ -67,10 +67,16 @@
                 <span></span><span></span><span></span><span></span><span></span></div>
             <p class="login-caption">Private by design · Hosted on your infrastructure</p>
         </div>
-        <form class="login-form"><label>Username<input name="username" autocomplete="username" required maxlength="128"></label>
-            <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-            <button class="button-primary" type="submit">Sign in</button>
-        </form>
+        <div class="login-form">
+            <div id="sso" class="login-sso" hidden>
+                <a id="sso-start" class="login-sso-start" href="/api/v1/session/oidc/start">Sign in with single sign-on</a>
+                <button id="local-sign-in" class="button-ghost" type="button" hidden>Administrator sign-in</button>
+            </div>
+            <form id="password-sign-in"><label>Username<input name="username" autocomplete="username" required maxlength="128"></label>
+                <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+                <button class="button-primary" type="submit">Sign in</button>
+            </form>
+        </div>
     </section>
     <section id="viewer" hidden aria-label="Event map and rolling window">
         <div class="toolbar page-heading">

@@ -91,12 +91,15 @@ class FakeHistory {
     }
 }
 
-function createApp({getUsers = () => Promise.resolve(), getSession = () => Promise.resolve({username: 'viewer'})} = {}) {
+function createApp({getUsers = () => Promise.resolve(), getSession = () => Promise.resolve({username: 'viewer'}),
+    getSignInMethods = () => Promise.reject(Object.assign(new Error('Not found'), {status: 404})),
+    logout = () => Promise.resolve(), search = ''} = {}) {
     const ids = [
         'status', 'login', 'account', 'logout', 'manage', 'admin', 'viewer', 'dashboard', 'ip-search',
         'machine-search', 'brand-home', 'nav-map', 'nav-dashboard', 'nav-ip-search', 'nav-machine-search',
         'account-actions', 'back-to-events', 'username', 'about', 'about-dialog', 'about-close', 'account-trigger',
-        'about-app-version', 'about-strolch-version', 'meta[name="intruvia-version"]',
+        'about-app-version', 'about-strolch-version', 'sso', 'sso-start', 'local-sign-in',
+        'meta[name="intruvia-version"]',
         'meta[name="strolch-version"]'
     ];
     const elements = new Map(ids.map((id) => [`#${id}`, new FakeElement(id)]));
@@ -119,8 +122,14 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
     const windowListeners = new Map();
     const window = {
         history,
-        location: {reload() {
-        }},
+        location: {
+            search, pathname: '/', hash: '', assigned: null,
+            reload() {
+            },
+            assign(url) {
+                this.assigned = url;
+            }
+        },
         addEventListener(type, listener) {
             windowListeners.set(type, listener);
             if (type === 'popstate') history.onPopState = (state) => listener({state});
@@ -131,7 +140,8 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
         getSession,
         getUsers,
         login: () => Promise.resolve({username: 'viewer'}),
-        logout: () => Promise.resolve()
+        logout,
+        getSignInMethods
     };
 
     class FakeViewerPage {
@@ -232,10 +242,12 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
         ErrorDialog: FakeErrorDialog,
         AccountMenu: FakeAccountMenu,
         AbortController,
+        URL,
+        URLSearchParams,
         showError() {
         }
     });
-    return {elements, history, instances, windowListeners};
+    return {elements, history, instances, windowListeners, window, form};
 }
 
 async function settle() {
@@ -499,4 +511,66 @@ test('About closes on logout and session expiry without restoring focus to the h
         assert.equal(elements.get('#login').hidden, false);
         assert.equal(elements.get('#account-trigger').focused, false);
     }
+});
+test('single sign-on offers the provider button and keeps password sign-in for administrators on request', async () => {
+    const unauthenticated = Object.assign(new Error('Unauthorized'), {status: 401});
+    const {elements, form} = createApp({
+        getSession: () => Promise.reject(unauthenticated),
+        getSignInMethods: () => Promise.resolve({oidc: true, label: 'Pocket ID', localLogin: false})
+    });
+    await settle();
+    assert.equal(elements.get('#login').hidden, false);
+    assert.equal(elements.get('#sso').hidden, false);
+    assert.equal(elements.get('#sso-start').textContent, 'Sign in with Pocket ID');
+    assert.equal(elements.get('#sso-start').focused, true);
+    assert.equal(form.hidden, true);
+    assert.equal(elements.get('#local-sign-in').hidden, false);
+
+    elements.get('#local-sign-in').click();
+    assert.equal(form.hidden, false);
+    assert.equal(elements.get('#local-sign-in').hidden, true);
+    assert.equal(form.elements.username.focused, true);
+});
+
+test('without single sign-on only the password form is shown', async () => {
+    const unauthenticated = Object.assign(new Error('Unauthorized'), {status: 401});
+    const {elements, form} = createApp({getSession: () => Promise.reject(unauthenticated)});
+    await settle();
+    assert.equal(elements.get('#sso').hidden, true);
+    assert.equal(form.hidden, false);
+    assert.equal(elements.get('#local-sign-in').hidden, true);
+});
+
+test('a refused single sign-on is reported once and removed from the address', async () => {
+    const unauthenticated = Object.assign(new Error('Unauthorized'), {status: 401});
+    const {elements, history} = createApp({
+        getSession: () => Promise.reject(unauthenticated),
+        getSignInMethods: () => Promise.resolve({oidc: true, label: 'SSO', localLogin: true}),
+        search: '?sso_error=denied'
+    });
+    await settle();
+    assert.match(elements.get('#status').textContent, /Single sign-on was refused/);
+    assert.equal(history.entries[0].url, '/');
+});
+
+test('signing out of a single sign-on session continues at the identity provider', async () => {
+    const logoutUrl = 'https://id.example.org/logout?client_id=intruvia';
+    const {elements, window} = createApp({logout: () => Promise.resolve({logoutUrl})});
+    await settle();
+    elements.get('#logout').click();
+    await settle();
+    assert.equal(elements.get('#login').hidden, false);
+    assert.equal(window.location.assigned, logoutUrl);
+
+    const local = createApp({logout: () => Promise.resolve(null)});
+    await settle();
+    local.elements.get('#logout').click();
+    await settle();
+    assert.equal(local.window.location.assigned, null);
+
+    const unsafe = createApp({logout: () => Promise.resolve({logoutUrl: 'javascript:alert(1)'})});
+    await settle();
+    unsafe.elements.get('#logout').click();
+    await settle();
+    assert.equal(unsafe.window.location.assigned, null);
 });

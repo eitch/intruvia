@@ -8,6 +8,7 @@ export const login = (username, password, signal) => request('/api/v1/session', 
     signal
 });
 export const logout = (signal) => request('/api/v1/session', {method: 'DELETE', signal});
+export const getSignInMethods = (signal) => request('/api/v1/session/oidc', {signal});
 export const getSnapshot = (signal) => request('/api/v1/events/snapshot?limit=1', {signal});
 export const getEventPage = (after, through, since, signal) => {
     const query = new URLSearchParams({after: String(after), through: String(through), since, limit: '1000'});

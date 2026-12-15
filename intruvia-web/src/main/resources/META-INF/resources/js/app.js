@@ -11,6 +11,9 @@ import AccountMenu from './components/AccountMenu.js';
 const status = document.querySelector('#status');
 const loginPanel = document.querySelector('#login');
 const form = loginPanel.querySelector('form');
+const ssoPanel = document.querySelector('#sso');
+const ssoStart = document.querySelector('#sso-start');
+const localSignInButton = document.querySelector('#local-sign-in');
 const account = document.querySelector('#account');
 const logoutButton = document.querySelector('#logout');
 const manageButton = document.querySelector('#manage');
@@ -42,6 +45,13 @@ let sessionReady = false;
 let authenticated = false;
 let adminAccessResolved = false;
 let pendingNavigationState = null;
+let signInMethods = null;
+let localSignInRequested = false;
+const SSO_ERRORS = {
+    denied: 'Single sign-on was refused. Your account may have no access to Intruvia; ask your administrator.',
+    expired: 'The single sign-on attempt expired or was interrupted. Try again.',
+    unavailable: 'The identity provider could not be reached. Try again later.'
+};
 
 function readBuildVersion(name) {
     const version = document.querySelector(`meta[name="${name}"]`)?.content?.trim();
@@ -179,8 +189,10 @@ function showLogin(message) {
     manageButton.hidden = true;
     account.hidden = true;
     loginPanel.hidden = false;
+    renderSignInMethods();
     status.textContent = message;
-    form.elements.username.focus();
+    if (form.hidden) ssoStart.focus();
+    else form.elements.username.focus();
     writeNavigationState('login', '', true);
 }
 
@@ -268,12 +280,55 @@ async function signIn(event) {
     }
 }
 
+function renderSignInMethods() {
+    const oidc = signInMethods?.oidc === true;
+    ssoPanel.hidden = !oidc;
+    if (oidc) ssoStart.textContent = `Sign in with ${signInMethods.label}`;
+    // Without local sign-in the password form is break-glass access for administrators, shown on request.
+    const passwordHidden = oidc && signInMethods.localLogin === false && !localSignInRequested;
+    form.hidden = passwordHidden;
+    localSignInButton.hidden = !passwordHidden;
+}
+
+async function loadSignInMethods() {
+    try {
+        signInMethods = await api.getSignInMethods(controller.signal);
+    } catch {
+        // 404: single sign-on is not configured; any other failure falls back to password sign-in.
+        signInMethods = null;
+    }
+    if (!authenticated) renderSignInMethods();
+}
+
+function takeSsoError() {
+    const query = new URLSearchParams(window.location.search ?? '');
+    const reason = query.get('sso_error');
+    if (reason === null) return null;
+    query.delete('sso_error');
+    const rest = query.toString();
+    window.history.replaceState(window.history.state, '',
+        `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+    return SSO_ERRORS[reason] ?? SSO_ERRORS.expired;
+}
+
+function providerLogoutUrl(result) {
+    try {
+        const url = new URL(result?.logoutUrl);
+        return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+    } catch {
+        return null;
+    }
+}
+
 async function signOut() {
     accountMenu.close({restoreFocus: true});
     logoutButton.disabled = true;
     try {
-        await api.logout(controller.signal);
+        const result = await api.logout(controller.signal);
         showLogin('Signed out.');
+        // A single sign-on session also ends at the identity provider, which then returns to Intruvia.
+        const logoutUrl = providerLogoutUrl(result);
+        if (logoutUrl) window.location.assign(logoutUrl);
     } catch (error) {
         if (error.status === 401) showLogin('Your session ended. Please sign in.');
         else if (error.name !== 'AbortError') {
@@ -287,14 +342,18 @@ async function signOut() {
 }
 
 async function start() {
+    const ssoError = takeSsoError();
+    const methods = loadSignInMethods();
     try {
         showViewer(await api.getSession(controller.signal), true);
     } catch (error) {
         if (error.name !== 'AbortError') {
-            const message = error.status === 401 ? 'Sign in with your viewer account.' :
+            await methods;
+            const message = error.status === 401 ? ssoError ?? 'Sign in with your viewer account.' :
                 error.message || 'Intruvia could not be reached. Check the connection and try again.';
             showLogin(message);
             if (error.status !== 401) showError(message, 'Intruvia could not be reached');
+            else if (ssoError) showError(ssoError, 'Single sign-on failed');
         }
     }
 }
@@ -366,6 +425,11 @@ function showMachineSearch(machine) {
 
 form.addEventListener('submit', signIn);
 logoutButton.addEventListener('click', signOut);
+localSignInButton.addEventListener('click', () => {
+    localSignInRequested = true;
+    renderSignInMethods();
+    form.elements.username.focus();
+});
 aboutButton.addEventListener('click', () => {
     accountMenu.close();
     aboutDialog.returnValue = 'restore-focus';
