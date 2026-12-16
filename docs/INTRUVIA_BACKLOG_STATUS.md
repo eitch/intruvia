@@ -120,6 +120,16 @@ summary counts, current/next task and update date whenever status changes.
 
 ## Execution log
 
+### 2026-12-16 — task 082 re-verified on Strolch 2.9.0-SNAPSHOT
+
+- Rebased onto `develop` 758c541; the task number moved from 081 to 082. No source changes were needed.
+- Strolch `2.9.0-SNAPSHOT` installed from a source checkout at 25acde11, because `repo.strolch.li` was not reachable
+  throughout. OpenJDK 25.0.5.1, Maven 3.10.2, PostgreSQL 18, Linux x86_64.
+- `mvn -B -ntp -nsu clean verify`, run twice: BUILD SUCCESS; intruvia-core 45, intruvia-rest 44, intruvia-app 45 unit
+  and 79 integration tests, 0 failures.
+- `node --test intruvia-web/src/test/*.test.mjs` on macOS: 112/113; the launcher permission test is the one failure.
+- Not repeated on the snapshot: the end-to-end tests with Pocket ID and Keycloak, the container run and browsers.
+
 ### 2026-12-15 — task 082 completed
 
 - Task 082 TODO → IN_PROGRESS → DONE after confirming dependency 011 is DONE. Counts: DONE 82 / 82, TODO 0,
