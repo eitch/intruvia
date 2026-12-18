@@ -19,6 +19,8 @@ final class FirstStartProvisioner {
 	private static final List<String> CONFIG_FILES = List.of("StrolchConfiguration.xml", "PrivilegeConfig.xml",
 			"PrivilegeRoles.xml", "PrivilegeUsers.xml", "viewer.properties", "ingestion.properties",
 			"machine-identities.conf");
+	private static final List<String> RUNTIME_CONFIG_FILES = List.of("StrolchConfiguration.xml", "PrivilegeConfig.xml",
+			"viewer.properties", "ingestion.properties", "machine-identities.conf");
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private FirstStartProvisioner() {
@@ -101,7 +103,7 @@ final class FirstStartProvisioner {
 			runtime = runtime.toAbsolutePath().normalize();
 			validateExisting(lock, runtime);
 			Path config = runtime.resolve("config");
-			Path users = config.resolve("PrivilegeUsers.xml");
+			Path users = RuntimeConfiguration.privilegeUsersFile(runtime);
 			RuntimeLock.requireFile(users);
 			String hash = PrivilegeToolRunner.hash(applicationJar, config, password, runtime);
 			byte[] current = Files.readAllBytes(users);
@@ -154,7 +156,9 @@ final class FirstStartProvisioner {
 		byte[] strolch = ProvisioningFiles.template(templates, "StrolchConfiguration.xml");
 		validateSchemaFlags(ProvisioningFiles.xml(strolch), false);
 		ProvisioningFiles.writeNew(config.resolve("StrolchConfiguration.xml"), strolch);
-		ProvisioningFiles.writeNew(config.resolve("PrivilegeConfig.xml"), privilegeConfig(templates));
+		byte[] privilegeConfig = privilegeConfig(templates);
+		Path privilegeConfigFile = config.resolve("PrivilegeConfig.xml");
+		ProvisioningFiles.writeNew(privilegeConfigFile, disableAutoMigration(privilegeConfig));
 		byte[] roles = ProvisioningFiles.template(templates, "PrivilegeRoles.xml.example");
 		validateAdministrationRoles(roles);
 		ProvisioningFiles.writeNew(config.resolve("PrivilegeRoles.xml"), roles);
@@ -162,6 +166,7 @@ final class FirstStartProvisioner {
 		ProvisioningFiles.writeNew(users, ProvisioningFiles.template(templates, "PrivilegeUsers.xml.example"));
 		String hash = PrivilegeToolRunner.hash(applicationJar, config, password, stage);
 		ProvisioningFiles.replaceStaged(users, initialAdministrator(Files.readAllBytes(users), hash));
+		ProvisioningFiles.replaceStaged(privilegeConfigFile, privilegeConfig);
 		ProvisioningFiles.writeNew(config.resolve("viewer.properties"),
 				("origin=" + origin + "\n").getBytes(StandardCharsets.UTF_8));
 		ProvisioningFiles.writeNew(config.resolve("ingestion.properties"),
@@ -217,6 +222,24 @@ final class FirstStartProvisioner {
 			parameter.setAttribute("value", "true");
 			containerParameters.appendChild(parameter);
 		}
+		return ProvisioningFiles.xml(document);
+	}
+
+	static byte[] disableAutoMigration(byte[] privilegeConfig) throws Exception {
+		Document document = ProvisioningFiles.xml(privilegeConfig);
+		int matches = 0;
+		var parameters = document.getElementsByTagName("Parameter");
+		for (int i = 0; i < parameters.getLength(); i++) {
+			Element parameter = (Element) parameters.item(i);
+			if (parameter.getAttribute("name").equals("autoMigrateMonolithic")) {
+				if (!parameter.getAttribute("value").equals("true"))
+					throw ProvisioningFiles.failure();
+				parameter.setAttribute("value", "false");
+				matches++;
+			}
+		}
+		if (matches != 1)
+			throw ProvisioningFiles.failure();
 		return ProvisioningFiles.xml(document);
 	}
 
@@ -364,11 +387,30 @@ final class FirstStartProvisioner {
 	private static void validateRuntime(Path runtime) throws Exception {
 		Path config = runtime.resolve("config");
 		RuntimeLock.requireDirectory(config);
-		for (String name : CONFIG_FILES) {
+		for (String name : RUNTIME_CONFIG_FILES) {
 			Path file = config.resolve(name);
 			if (name.equals("machine-identities.conf") && !Files.exists(file, LinkOption.NOFOLLOW_LINKS))
 				continue;
 			RuntimeLock.requireFile(file);
+		}
+		if (RuntimeConfiguration.usesPerElementPersistence(runtime)) {
+			Path users = RuntimeConfiguration.privilegeUsersFile(runtime);
+			RuntimeLock.requireFile(users);
+			var roleFile = RuntimeConfiguration.privilegeRoleFile(runtime);
+			if (!roleFile.perElement())
+				RuntimeLock.requireFile(roleFile.path());
+			validateStoreTree(RuntimeConfiguration.privilegeModelDirectory(runtime));
+			validateStoreTree(RuntimeConfiguration.privilegeStateDirectory(runtime));
+			validateStoreTree(config.resolve("monolithic-backups"));
+			for (String name : List.of(".per-element-migration.properties", ".per-element.strolch-store.lock",
+					"PrivilegeUsers.xml.external-identities.lock")) {
+				Path file = config.resolve(name);
+				if (Files.exists(file, LinkOption.NOFOLLOW_LINKS))
+					RuntimeLock.requireFile(file);
+			}
+		} else {
+			RuntimeLock.requireFile(config.resolve("PrivilegeRoles.xml"));
+			RuntimeLock.requireFile(config.resolve("PrivilegeUsers.xml"));
 		}
 		RuntimeLock.requireDirectory(runtime.resolve("data"));
 		RuntimeLock.requireDirectory(runtime.resolve("temp"));
@@ -376,6 +418,19 @@ final class FirstStartProvisioner {
 		validateOrigin(ViewerConfiguration.load(config.resolve("viewer.properties")).origin());
 		validateSchemaFlags(ProvisioningFiles.xml(Files.readAllBytes(config.resolve("StrolchConfiguration.xml"))),
 				false);
+	}
+
+	private static void validateStoreTree(Path path) throws Exception {
+		if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS))
+			return;
+		try (var entries = Files.walk(path)) {
+			for (Path entry : entries.toList()) {
+				if (Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS))
+					RuntimeLock.requireOwnedDirectory(entry);
+				else
+					RuntimeLock.requireFile(entry);
+			}
+		}
 	}
 
 	private static void validateSchemaFlags(Document document, boolean creation) {

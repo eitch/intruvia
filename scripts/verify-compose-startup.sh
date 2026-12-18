@@ -227,7 +227,7 @@ compose exec -T app sh -c '
 		test "$(stat -c %u:%g "$path")" = "$1:$2"
 		test "$(stat -c %a "$path")" = 700
 	done
-	for path in /var/lib/intruvia/runtime/config/PrivilegeConfig.xml /var/lib/intruvia/runtime/config/PrivilegeUsers.xml; do
+	for path in /var/lib/intruvia/runtime/config/PrivilegeConfig.xml /var/lib/intruvia/runtime/config/model/users/admin.xml; do
 		test "$(stat -c %u:%g "$path")" = "$1:$2"
 		test "$(stat -c %a "$path")" = 600
 	done
@@ -237,7 +237,7 @@ compose exec -T app sh -c '
 ' sh "$application_uid" "$application_gid" || failure 'runtime initialization, ownership/modes or schema flags'
 role=$(compose exec -T db sh -c 'PGPASSWORD="$INTRUVIA_DB_PASSWORD" psql -X -h db -U "$INTRUVIA_DB_USERNAME" -d "$POSTGRES_DB" -tAc "SELECT NOT r.rolsuper AND NOT r.rolcreatedb AND NOT r.rolcreaterole AND d.datdba = r.oid FROM pg_roles r JOIN pg_database d ON d.datname = current_database() WHERE r.rolname = current_user"')
 [[ "$role" == t ]] || failure 'database role'
-before=$(compose exec -T app sha256sum /var/lib/intruvia/runtime/config/PrivilegeConfig.xml /var/lib/intruvia/runtime/config/PrivilegeUsers.xml)
+before=$(compose exec -T app sha256sum /var/lib/intruvia/runtime/config/PrivilegeConfig.xml /var/lib/intruvia/runtime/config/model/users/admin.xml)
 compose exec -T db sh -c 'PGPASSWORD="$INTRUVIA_DB_PASSWORD" psql -X -h db -U "$INTRUVIA_DB_USERNAME" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "CREATE TABLE public.compose_test (value integer); INSERT INTO public.compose_test VALUES (42)"' >/dev/null
 compose restart app >/dev/null
 healthy=false
@@ -248,7 +248,7 @@ done
 [[ "$healthy" == true ]] || failure 'application did not become ready after restart'
 [[ $(docker inspect --format '{{.Config.User}}' "$app") == "$application_uid:$application_gid" ]] ||
 	failure 'application identity changed during restart'
-after=$(compose exec -T app sha256sum /var/lib/intruvia/runtime/config/PrivilegeConfig.xml /var/lib/intruvia/runtime/config/PrivilegeUsers.xml)
+after=$(compose exec -T app sha256sum /var/lib/intruvia/runtime/config/PrivilegeConfig.xml /var/lib/intruvia/runtime/config/model/users/admin.xml)
 [[ "$before" == "$after" ]] || failure 'privilege files changed during restart'
 value=$(compose exec -T db sh -c 'PGPASSWORD="$INTRUVIA_DB_PASSWORD" psql -X -h db -U "$INTRUVIA_DB_USERNAME" -d "$POSTGRES_DB" -tAc "SELECT value FROM public.compose_test"')
 [[ "$value" == 42 ]] || failure 'database data did not persist'

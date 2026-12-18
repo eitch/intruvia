@@ -72,6 +72,11 @@ final class RuntimeLock implements AutoCloseable {
 			throw failure();
 	}
 
+	static void requireOwnedDirectory(Path path) throws IOException {
+		if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(path) || !ownedByProcess(path))
+			throw failure();
+	}
+
 	static void requireFile(Path path) throws IOException {
 		if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(path) || !ownedByProcess(
 				path))

@@ -29,7 +29,14 @@
                 <Parameter name="hashKeyLength" value="256"/>
             </Parameters>
         </EncryptionHandler>
-        <PersistenceHandler class="li.strolch.privilege.handler.XmlPersistenceHandler"/>
+        <PersistenceHandler class="li.strolch.privilege.handler.PerElementXmlPersistenceHandler">
+            <Parameters>
+                <Parameter name="modelDir" value="model"/>
+                <Parameter name="stateDir" value="state"/>
+                <Parameter name="autoMigrateMonolithic" value="true"/>
+                <Parameter name="externalIdentitiesEnabled" value="false"/>
+            </Parameters>
+        </PersistenceHandler>
         <UserChallengeHandler class="li.strolch.privilege.handler.ConsoleUserChallengeHandler"/>
     </Container>
     <Policies>

@@ -8,6 +8,8 @@ the [advanced deployment guide](./ADVANCED_DEPLOYMENT.md). The [implementation
 specification](./INTRUVIA_SPECIFICATION.md), [backlog](./INTRUVIA_BACKLOG.md), and [status
 ledger](./INTRUVIA_BACKLOG_STATUS.md) track requirements and progress.
 
+For a local OIDC development setup, see [Pocket ID with Intruvia](pocket-id/README.md).
+
 ## Deployment
 
 Follow the [advanced deployment and recovery guide](./ADVANCED_DEPLOYMENT.md) for detailed Compose or standalone

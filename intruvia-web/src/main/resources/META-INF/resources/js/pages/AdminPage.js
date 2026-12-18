@@ -22,6 +22,15 @@ export default class AdminPage {
         this.controller = new AbortController();
         this.status = root.querySelector('#admin-status');
         this.users = root.querySelector('#admin-users');
+        this.externalIdentities = root.querySelector('#admin-external-identities');
+        this.externalIdentitiesStatus = root.querySelector('#external-identities-status');
+        this.externalIdentitiesCount = root.querySelector('#external-identities-count');
+        this.externalIdentityDialog = root.querySelector('#external-identity-dialog');
+        this.externalIdentityDescription = root.querySelector('#external-identity-description');
+        this.externalIdentityForm = root.querySelector('#external-identity-form');
+        this.externalIdentityDialogStatus = root.querySelector('#external-identity-dialog-status');
+        this.externalIdentitySubmit = root.querySelector('#external-identity-submit');
+        this.activeExternalIdentity = null;
         this.machines = root.querySelector('#admin-machines');
         this.userCount = root.querySelector('#users-count');
         this.machineCount = root.querySelector('#machines-count');
@@ -123,10 +132,27 @@ export default class AdminPage {
         });
         root.querySelector('#create-user-form').addEventListener('submit', (event) => this.createUser(event),
             {signal: this.controller.signal});
+        root.querySelector('#refresh-external-identities').addEventListener('click', () => this.loadExternalIdentities(),
+            {signal: this.controller.signal});
+        this.externalIdentityForm.addEventListener('submit', (event) => this.saveExternalIdentity(event),
+            {signal: this.controller.signal});
+        this.externalIdentityForm.elements.override.addEventListener('change', () => this.updateExternalIdentityForm(),
+            {signal: this.controller.signal});
+        this.externalIdentityForm.elements.admin.addEventListener('change', () => {
+            if (this.externalIdentityForm.elements.admin.checked)
+                this.externalIdentityForm.elements.viewer.checked = true;
+        }, {signal: this.controller.signal});
+        this.externalIdentityForm.elements.tokenOperator.addEventListener('change', () => {
+            if (this.externalIdentityForm.elements.tokenOperator.checked)
+                this.externalIdentityForm.elements.viewer.checked = true;
+        }, {signal: this.controller.signal});
         root.querySelector('#create-machine-form').addEventListener('submit', (event) => this.createMachine(event),
             {signal: this.controller.signal});
         this.detailDialog.addEventListener('cancel', () => {
             this.activeDetail = null;
+        }, {signal: this.controller.signal});
+        this.externalIdentityDialog.addEventListener('cancel', () => {
+            this.activeExternalIdentity = null;
         }, {signal: this.controller.signal});
         root.querySelector('#copy-token').addEventListener('click', () => this.copyToken(), {signal: this.controller.signal});
         root.querySelector('#dismiss-token').addEventListener('click', () => this.hideSecret(), {signal: this.controller.signal});
@@ -385,11 +411,139 @@ export default class AdminPage {
             this.renderUsers(users.users);
             this.renderMachines(machines.machines);
             this.renderAlerting(alerting);
+            await this.loadExternalIdentities();
+            if (this.controller.signal.aborted) return;
             this.status.textContent = message ?? 'Changes take effect immediately. Ingestion tokens are shown only when created.';
             if (message && updateDetailMessage) this.detailMessage = message;
             this.refreshOpenDetail();
         } catch (error) {
             this.handleError(error);
+        }
+    }
+
+    async loadExternalIdentities() {
+        this.externalIdentitiesStatus.textContent = 'Loading verified identities…';
+        try {
+            const result = await api.getExternalIdentities(this.controller.signal);
+            if (this.controller.signal.aborted) return false;
+            const identities = result.identities ?? [];
+            this.externalIdentitiesCount.textContent = String(identities.length);
+            this.externalIdentities.replaceChildren();
+            if (identities.length === 0) {
+                const row = document.createElement('tr');
+                const cell = document.createElement('td');
+                cell.className = 'table-empty';
+                cell.colSpan = 6;
+                cell.textContent = 'No verified external identities have signed in.';
+                row.append(cell);
+                this.externalIdentities.append(row);
+            }
+            for (const identity of identities) {
+                const row = document.createElement('tr');
+                const name = document.createElement('td');
+                name.dataset.label = 'Identity';
+                name.textContent = identity.displayName || identity.username;
+                const issuer = document.createElement('td');
+                issuer.dataset.label = 'Issuer';
+                issuer.textContent = identity.issuer;
+                const subject = document.createElement('td');
+                subject.dataset.label = 'Subject';
+                subject.textContent = identity.subject;
+                const roles = document.createElement('td');
+                roles.dataset.label = 'Roles';
+                roles.textContent = identity.roles.length ? identity.roles.join(', ') : 'None';
+                const access = document.createElement('td');
+                access.dataset.label = 'Access';
+                access.textContent = identity.blocked ? 'Blocked' : identity.override === null ?
+                    (identity.roles.length ? 'Group mapping' : 'Pending approval') : 'Manual override';
+                const actions = document.createElement('td');
+                actions.dataset.label = 'Actions';
+                const edit = document.createElement('button');
+                edit.type = 'button';
+                edit.className = 'button-ghost';
+                edit.textContent = 'Manage access';
+                edit.addEventListener('click', () => this.openExternalIdentity(identity));
+                actions.append(edit);
+                row.append(name, issuer, subject, roles, access, actions);
+                this.externalIdentities.append(row);
+            }
+            this.externalIdentitiesStatus.textContent = identities.length === 0 ?
+                'Unmatched identities remain pending and receive no viewer session.' :
+                    `${identities.length} verified external identit${identities.length === 1 ? 'y' : 'ies'} listed.`;
+            return true;
+        } catch (error) {
+            if (error.name === 'AbortError') return false;
+            if (error.status === 401) this.sessionEnded();
+            else {
+                this.externalIdentitiesStatus.textContent = error.status === 403 ? 'Administrator access is required.' :
+                    error.message || 'External identities could not be loaded. Refresh to try again.';
+                this.handleError(error);
+            }
+            return false;
+        }
+    }
+
+    openExternalIdentity(identity) {
+        this.activeExternalIdentity = identity;
+        const fields = this.externalIdentityForm.elements;
+        fields.blocked.checked = identity.blocked;
+        fields.override.checked = identity.override !== null;
+        const overrides = new Set(identity.override ?? []);
+        fields.viewer.checked = overrides.has('Viewer');
+        fields.admin.checked = overrides.has('Admin');
+        fields.tokenOperator.checked = overrides.has('TokenOperator');
+        this.externalIdentityDescription.textContent = `${identity.displayName || identity.username} · ${identity.issuer} · subject ${identity.subject}`;
+        this.externalIdentityDialogStatus.textContent = '';
+        this.updateExternalIdentityForm();
+        this.externalIdentityDialog.showModal();
+    }
+
+    updateExternalIdentityForm() {
+        const enabled = this.externalIdentityForm.elements.override.checked;
+        for (const name of ['viewer', 'admin', 'tokenOperator'])
+            this.externalIdentityForm.elements[name].disabled = !enabled;
+        if (!enabled) {
+            this.externalIdentityForm.elements.viewer.checked = false;
+            this.externalIdentityForm.elements.admin.checked = false;
+            this.externalIdentityForm.elements.tokenOperator.checked = false;
+        }
+    }
+
+    async saveExternalIdentity(event) {
+        event.preventDefault();
+        const identity = this.activeExternalIdentity;
+        if (!identity) return;
+        const fields = this.externalIdentityForm.elements;
+        this.externalIdentitySubmit.disabled = true;
+        this.externalIdentityDialogStatus.textContent = 'Saving external identity access…';
+        try {
+            const updated = await api.updateExternalIdentity(identity.userId, {
+                authorizationVersion: identity.authorizationVersion,
+                blocked: fields.blocked.checked,
+                override: fields.override.checked,
+                viewer: fields.viewer.checked,
+                admin: fields.admin.checked,
+                tokenOperator: fields.tokenOperator.checked
+            }, this.controller.signal);
+            if (this.controller.signal.aborted) return;
+            this.activeExternalIdentity = null;
+            this.externalIdentityDialog.close();
+            await this.loadExternalIdentities();
+            this.status.textContent = 'External identity access saved. Affected sessions were revoked immediately.';
+            return updated;
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            if (error.status === 401) this.sessionEnded();
+            else {
+                this.externalIdentityDialogStatus.textContent = error.status === 409 ?
+                    'Access changed. Close this dialog, refresh identities and review the current settings.' :
+                    error.status === 400 ?
+                    error.message || 'The selected role combination is not valid.' : error.status === 403 ?
+                        'Administrator access is required.' : error.message || 'Could not save external identity access.';
+                this.handleError(error);
+            }
+        } finally {
+            if (!this.controller.signal.aborted) this.externalIdentitySubmit.disabled = false;
         }
     }
 
@@ -847,7 +1001,8 @@ export default class AdminPage {
     }
 
     openDialog() {
-        return [this.detailDialog, this.createUserDialog, this.createMachineDialog].find((dialog) => dialog.open) ?? null;
+        return [this.detailDialog, this.createUserDialog, this.createMachineDialog, this.externalIdentityDialog]
+            .find((dialog) => dialog.open) ?? null;
     }
 
     revealToken(token, source = 'fail2ban', username = null) {
@@ -879,7 +1034,8 @@ export default class AdminPage {
 
     closeDialogs() {
         this.dialogGeneration++;
-        for (const dialog of [this.detailDialog, this.createUserDialog, this.createMachineDialog])
+        for (const dialog of [this.detailDialog, this.createUserDialog, this.createMachineDialog,
+            this.externalIdentityDialog])
             if (dialog.open) dialog.close();
         this.activeDetail = null;
         this.confirmDialog.cancel();

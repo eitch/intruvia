@@ -24,7 +24,7 @@ import static org.junit.Assert.*;
 public class ViewerSessionIT {
 	private static final String ORIGIN = "https://intruvia.example.org";
 	private static final String LOGIN = "{\"username\":\"viewer\",\"password\":\"viewer-test-password\"}";
-	private static final String ADMIN_PASSWORD = "admin-test-password";
+	static final String ADMIN_PASSWORD = "admin-test-password";
 
 	@Test(timeout = 60000)
 	public void cookiesCsrfAuthorizationAndLogoutUseFrameworkSession() throws Exception {

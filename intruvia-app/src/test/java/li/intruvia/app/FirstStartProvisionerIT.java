@@ -56,7 +56,8 @@ public class FirstStartProvisionerIT {
 					firstStart.waitFor();
 				}
 			}
-			assertEquals(0, firstStart.exitValue());
+			assertEquals("First-start entrypoint failed:\n" + safeStartupLog(firstLog, logs, runtime,
+					database.environment()), 0, firstStart.exitValue());
 			String initialPassword = password(firstLog, INITIAL_PASSWORD);
 			assertFalse(STARTED.matcher(Files.readString(firstLog)).find());
 			assertFalse(Files.exists(legacyPassword));
@@ -69,10 +70,12 @@ public class FirstStartProvisionerIT {
 				int port = awaitReady(app, serverLog, runtime, database.environment());
 				Path config = runtime.resolve("config");
 				assertEquals(RuntimeLock.DIRECTORY_PERMISSIONS, Files.getPosixFilePermissions(config));
-				for (String name : List.of("StrolchConfiguration.xml", "PrivilegeConfig.xml", "PrivilegeRoles.xml",
-						"PrivilegeUsers.xml", "viewer.properties", "ingestion.properties", "machine-identities.conf"))
+				for (String name : List.of("StrolchConfiguration.xml", "PrivilegeConfig.xml", "viewer.properties",
+						"ingestion.properties", "machine-identities.conf"))
 					assertEquals(name, RuntimeLock.FILE_PERMISSIONS,
 							Files.getPosixFilePermissions(config.resolve(name)));
+				Path usersFile = config.resolve("model/users/admin.xml");
+				assertEquals(RuntimeLock.FILE_PERMISSIONS, Files.getPosixFilePermissions(usersFile));
 				String strolch = Files.readString(config.resolve("StrolchConfiguration.xml"));
 				for (String flag : List.of("allowSchemaCreation", "allowSchemaMigration", "allowSchemaDrop",
 						"runMigrationsOnStart", "pollMigrations"))
@@ -94,7 +97,7 @@ public class FirstStartProvisionerIT {
 				assertNotEquals(secretsValues[0], secretsValues[1]);
 				assertEquals(64, secretsValues[0].length());
 				assertEquals(64, secretsValues[1].length());
-				String users = Files.readString(config.resolve("PrivilegeUsers.xml"));
+				String users = Files.readString(usersFile);
 				assertFalse(users.contains(PASSWORD));
 				assertFalse(users.contains(initialPassword));
 				assertTrue(users.contains("username=\"admin\""));
@@ -126,13 +129,13 @@ public class FirstStartProvisionerIT {
 				assertFalse(Files.exists(output));
 				assertNoSecrets(blockedLog, database.environment(), secretsValues);
 				assertNoSecrets(firstLog, database.environment(), secretsValues);
-				byte[] usersBeforeBlockedReset = Files.readAllBytes(config.resolve("PrivilegeUsers.xml"));
+				byte[] usersBeforeBlockedReset = Files.readAllBytes(usersFile);
 				Path blockedResetLog = log();
 				Process blockedReset = launch(runtime, logs, blockedResetLog, database.environment(), "offline",
 						"reset-initial-password");
 				assertTrue(blockedReset.waitFor(30, TimeUnit.SECONDS));
 				assertNotEquals(0, blockedReset.exitValue());
-				assertArrayEquals(usersBeforeBlockedReset, Files.readAllBytes(config.resolve("PrivilegeUsers.xml")));
+				assertArrayEquals(usersBeforeBlockedReset, Files.readAllBytes(usersFile));
 				assertPasswordNotPrinted(blockedResetLog);
 			} finally {
 				stop(app);
@@ -142,11 +145,11 @@ public class FirstStartProvisionerIT {
 			Process offline = launch(runtime, logs, offlineLog, database.environment(), "offline", "hash",
 					offlinePassword.toString(), output.toString());
 			assertTrue(offline.waitFor(60, TimeUnit.SECONDS));
-			assertEquals(0, offline.exitValue());
+			assertEquals(safeLog(offlineLog, runtime, database.environment()), 0, offline.exitValue());
 			assertEquals(RuntimeLock.FILE_PERMISSIONS, Files.getPosixFilePermissions(output));
 			assertFalse(Files.readString(output).contains(PASSWORD));
 			byte[] privilegeConfig = Files.readAllBytes(runtime.resolve("config/PrivilegeConfig.xml"));
-			byte[] users = Files.readAllBytes(runtime.resolve("config/PrivilegeUsers.xml"));
+			byte[] users = Files.readAllBytes(runtime.resolve("config/model/users/admin.xml"));
 
 			Path otherRuntime = directory("other-runtime");
 			Path otherPassword = privateFile(secrets.resolve("other-password"), PASSWORD);
@@ -166,7 +169,7 @@ public class FirstStartProvisionerIT {
 			try {
 				int port = awaitReady(restart, restartLog, runtime, database.environment());
 				assertArrayEquals(privilegeConfig, Files.readAllBytes(runtime.resolve("config/PrivilegeConfig.xml")));
-				assertArrayEquals(users, Files.readAllBytes(runtime.resolve("config/PrivilegeUsers.xml")));
+				assertArrayEquals(users, Files.readAllBytes(runtime.resolve("config/model/users/admin.xml")));
 				assertEquals("preserve-new-password-file", Files.readString(legacyPassword));
 				assertEquals(42, database.integer("SELECT value FROM public.provisioning_test"));
 				assertPasswordNotPrinted(restartLog);
@@ -176,7 +179,7 @@ public class FirstStartProvisionerIT {
 			} finally {
 				stop(restart);
 			}
-			Path usersFile = runtime.resolve("config/PrivilegeUsers.xml");
+			Path usersFile = runtime.resolve("config/model/users/admin.xml");
 			byte[] usersBeforeReset = Files.readAllBytes(usersFile);
 			Path resetLog = log();
 			Process reset = launch(runtime, logs, resetLog, database.environment(), "offline",
@@ -199,14 +202,14 @@ public class FirstStartProvisionerIT {
 			} finally {
 				stop(afterReset);
 			}
-			byte[] savedUsers = Files.readAllBytes(runtime.resolve("config/PrivilegeUsers.xml"));
+			byte[] savedUsers = Files.readAllBytes(runtime.resolve("config/model/users/admin.xml"));
 			Files.move(runtime.resolve(FirstStartProvisioner.INITIALIZED),
 					runtime.resolve(FirstStartProvisioner.INITIALIZING), StandardCopyOption.ATOMIC_MOVE);
 			Path interruptedLog = log();
 			Process interrupted = launch(runtime, logs, interruptedLog, database.environment(), "serve");
 			assertTrue(interrupted.waitFor(30, TimeUnit.SECONDS));
 			assertNotEquals(0, interrupted.exitValue());
-			assertArrayEquals(savedUsers, Files.readAllBytes(runtime.resolve("config/PrivilegeUsers.xml")));
+			assertArrayEquals(savedUsers, Files.readAllBytes(runtime.resolve("config/model/users/admin.xml")));
 			assertEquals(42, database.integer("SELECT value FROM public.provisioning_test"));
 		}
 	}
@@ -338,6 +341,15 @@ public class FirstStartProvisionerIT {
 			for (String secret : privilegeSecrets(config))
 				text = text.replace(secret, "[redacted]");
 		return text.substring(Math.max(0, text.length() - 4000));
+	}
+
+	private static String safeStartupLog(Path firstLog, Path logs, Path runtime, Map<String, String> database)
+			throws Exception {
+		String text = safeLog(firstLog, runtime, database);
+		Path failureLog = logs.resolve("startup-failures.log");
+		if (Files.isRegularFile(failureLog))
+			text += "\n" + safeLog(failureLog, runtime, database);
+		return text;
 	}
 
 	private static void login(int port, String password) throws Exception {

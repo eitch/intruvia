@@ -29,4 +29,33 @@ public class RuntimeConfigurationTest {
 				"<Parameters><Parameter name='secretKey' value='synthetic-key'/><Parameter name='secretSalt' value='synthetic-salt'/></Parameters>");
 		RuntimeConfiguration.validate(runtime);
 	}
+
+	@Test
+	public void perElementStoreIsValidBeforeAndAfterMonolithicMigration() throws Exception {
+		Path runtime = Files.createTempDirectory(Path.of("target"), "per-element-config-validation-");
+		Path config = Files.createDirectories(runtime.resolve("config"));
+		Files.writeString(config.resolve("StrolchConfiguration.xml"), "<Strolch/>");
+		Files.writeString(config.resolve("PrivilegeRoles.xml"), "<Roles/>");
+		Files.writeString(config.resolve("PrivilegeUsers.xml"), "<Users/>");
+		Files.writeString(config.resolve("PrivilegeConfig.xml"), """
+				<Privilege><Container><EncryptionHandler/><PersistenceHandler
+				class="li.strolch.privilege.handler.PerElementXmlPersistenceHandler"><Parameters>
+				<Parameter name="modelDir" value="model"/>
+				</Parameters></PersistenceHandler><Parameters>
+				<Parameter name="secretKey" value="synthetic-key"/>
+				<Parameter name="secretSalt" value="synthetic-salt"/>
+				</Parameters></Container></Privilege>
+				""");
+		RuntimeConfiguration.validate(runtime);
+
+		Files.delete(config.resolve("PrivilegeRoles.xml"));
+		Files.delete(config.resolve("PrivilegeUsers.xml"));
+		Path modelRoles = Files.createDirectories(config.resolve("model/roles"));
+		Path modelUsers = Files.createDirectories(config.resolve("model/users"));
+		Files.writeString(modelRoles.resolve("Viewer.xml"), "<Roles/>");
+		Files.writeString(modelUsers.resolve("admin.xml"), "<Users/>");
+		RuntimeConfiguration.validate(runtime);
+		Files.delete(modelRoles.resolve("Viewer.xml"));
+		assertThrows(ConfigurationFailure.class, () -> RuntimeConfiguration.validate(runtime));
+	}
 }

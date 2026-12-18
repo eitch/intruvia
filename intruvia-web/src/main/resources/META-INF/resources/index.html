@@ -70,6 +70,7 @@
         <form class="login-form"><label>Username<input name="username" autocomplete="username" required maxlength="128"></label>
             <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
             <button class="button-primary" type="submit">Sign in</button>
+            <button id="sso-login" class="button-ghost" type="button" hidden>Sign in with single sign-on</button>
         </form>
     </section>
     <section id="viewer" hidden aria-label="Event map and rolling window">
@@ -407,6 +408,61 @@
                     <div class="dialog-actions">
                         <button class="button-ghost" type="button" data-close-dialog>Cancel</button>
                         <button class="button-primary" type="submit">Create account</button>
+                    </div>
+                </form>
+            </dialog>
+            <section class="admin-card external-identities-card" aria-labelledby="external-identities-title">
+                <div class="admin-panel-heading">
+                    <div><p class="eyebrow">OPENID CONNECT</p>
+                        <h3 id="external-identities-title">External identities <span id="external-identities-count"
+                                                                                     class="count-chip">0</span></h3>
+                        <p class="caption">Review verified identities, assign explicit roles, and block access. Group
+                            mappings apply unless a manual override is set.</p></div>
+                    <button id="refresh-external-identities" class="button-ghost" type="button">Refresh identities</button>
+                </div>
+                <p id="external-identities-status" class="notice notice-info" role="status" aria-live="polite"></p>
+                <div class="table-scroll">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Identity</th>
+                            <th scope="col">Issuer</th>
+                            <th scope="col">Subject</th>
+                            <th scope="col">Roles</th>
+                            <th scope="col">Access</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                        </thead>
+                        <tbody id="admin-external-identities"></tbody>
+                    </table>
+                </div>
+            </section>
+            <dialog id="external-identity-dialog" class="admin-dialog" aria-labelledby="external-identity-title">
+                <div class="dialog-heading">
+                    <div><p class="eyebrow">VERIFIED EXTERNAL IDENTITY</p>
+                        <h2 id="external-identity-title">Manage access</h2></div>
+                    <button class="button-ghost dialog-close" type="button" data-close-dialog
+                            aria-label="Close external identity dialog">Close</button>
+                </div>
+                <p id="external-identity-description" class="caption"></p>
+                <p id="external-identity-dialog-status" class="dialog-status" role="status" aria-live="polite"></p>
+                <form id="external-identity-form" class="dialog-form">
+                    <label class="alerting-clear-auth"><input name="blocked" type="checkbox"> Block this identity</label>
+                    <label class="alerting-clear-auth"><input name="override" type="checkbox"> Use a manual role
+                        override</label>
+                    <fieldset id="external-identity-roles">
+                        <legend>Manual role set</legend>
+                        <label class="alerting-clear-auth"><input name="viewer" type="checkbox"> Viewer</label>
+                        <label class="alerting-clear-auth"><input name="admin" type="checkbox"> Admin (includes
+                            Viewer)</label>
+                        <label class="alerting-clear-auth"><input name="tokenOperator" type="checkbox">
+                            TokenOperator (requires Viewer)</label>
+                        <p class="caption">An enabled, empty override deliberately leaves this identity without roles.
+                            Clear the override to restore configured group mappings.</p>
+                    </fieldset>
+                    <div class="dialog-actions">
+                        <button class="button-ghost" type="button" data-close-dialog>Cancel</button>
+                        <button id="external-identity-submit" class="button-primary" type="submit">Save access</button>
                     </div>
                 </form>
             </dialog>

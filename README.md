@@ -150,9 +150,8 @@ accepted for clients such as `curl`, but OPNsense rejects their colon. To migrat
 and verify it in OPNsense, then revoke the old token. Base64URL is an encoding, not encryption: protect the token like a
 password, use HTTPS, and never log Authorization headers. Feed URLs contain no credentials, and the previous query-token
 format is no longer accepted; rotate any token previously used in a URL if it may have appeared in access logs. Feed
-credentials are restricted to feed reads and cannot be used to sign in or ingest events. On existing installations, add
-the `FirewallFeed` role to the runtime `PrivilegeRoles.xml` while Intruvia is stopped, then restart before issuing tokens;
-see the [advanced deployment guide](docs/ADVANCED_DEPLOYMENT.md#firewall-feed-role-for-existing-installations).
+credentials are restricted to feed reads and cannot be used to sign in or ingest events. Intruvia provisions the
+`FirewallFeed` role on startup; see the [advanced deployment guide](docs/ADVANCED_DEPLOYMENT.md#firewall-feed-role-on-upgraded-installations).
 
 ### Removed addresses and allowlisting
 

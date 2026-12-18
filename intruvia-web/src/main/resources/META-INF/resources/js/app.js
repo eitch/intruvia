@@ -11,6 +11,12 @@ import AccountMenu from './components/AccountMenu.js';
 const status = document.querySelector('#status');
 const loginPanel = document.querySelector('#login');
 const form = loginPanel.querySelector('form');
+const ssoButton = loginPanel.querySelector('#sso-login');
+const SSO_OUTCOMES = {
+    '#sso-pending': 'Your single sign-on identity was verified, but it has not been approved yet. Ask an administrator to grant access.',
+    '#sso-denied': 'Your single sign-on identity is not permitted to use Intruvia. Contact your administrator.',
+    '#sso-failed': 'Single sign-on did not complete. Try again or sign in with your local account.'
+};
 const account = document.querySelector('#account');
 const logoutButton = document.querySelector('#logout');
 const manageButton = document.querySelector('#manage');
@@ -268,6 +274,41 @@ async function signIn(event) {
     }
 }
 
+async function signInWithSso() {
+    ssoButton.disabled = true;
+    try {
+        const {authorizationUri} = await api.beginOidcLogin(controller.signal);
+        const target = new URL(authorizationUri);
+        if (target.protocol !== 'https:' && target.protocol !== 'http:') throw new Error('Invalid provider address');
+        window.location.assign(target.href);
+    } catch (error) {
+        ssoButton.disabled = false;
+        if (error.name !== 'AbortError') {
+            const message = error.message || 'Intruvia could not start single sign-on. Try again later.';
+            status.textContent = message;
+            showError(message, 'Single sign-on unavailable');
+        }
+    }
+}
+
+function consumeSsoOutcome() {
+    const message = SSO_OUTCOMES[window.location.hash] ?? null;
+    if (window.location.hash) window.history.replaceState(window.history.state, '', window.location.pathname);
+    return message;
+}
+
+async function loadSsoOption() {
+    try {
+        const config = await api.getOidcConfig(controller.signal);
+        if (config?.enabled === true) {
+            ssoButton.textContent = `Sign in with ${config.displayName}`;
+            ssoButton.hidden = false;
+        }
+    } catch {
+        ssoButton.hidden = true;
+    }
+}
+
 async function signOut() {
     accountMenu.close({restoreFocus: true});
     logoutButton.disabled = true;
@@ -287,11 +328,13 @@ async function signOut() {
 }
 
 async function start() {
+    const ssoOutcome = consumeSsoOutcome();
+    loadSsoOption();
     try {
         showViewer(await api.getSession(controller.signal), true);
     } catch (error) {
         if (error.name !== 'AbortError') {
-            const message = error.status === 401 ? 'Sign in with your viewer account.' :
+            const message = error.status === 401 ? (ssoOutcome ?? 'Sign in with your viewer account.') :
                 error.message || 'Intruvia could not be reached. Check the connection and try again.';
             showLogin(message);
             if (error.status !== 401) showError(message, 'Intruvia could not be reached');
@@ -365,6 +408,7 @@ function showMachineSearch(machine) {
 }
 
 form.addEventListener('submit', signIn);
+ssoButton.addEventListener('click', signInWithSso);
 logoutButton.addEventListener('click', signOut);
 aboutButton.addEventListener('click', () => {
     accountMenu.close();

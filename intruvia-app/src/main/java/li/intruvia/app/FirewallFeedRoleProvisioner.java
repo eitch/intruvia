@@ -31,9 +31,17 @@ final class FirewallFeedRoleProvisioner {
 	}
 
 	static void ensure(Path rolesPath) {
+		ensure(rolesPath, false);
+	}
+
+	static void ensure(Path rolesPath, boolean perElement) {
 		Path rolesFile;
 		String xml;
 		try {
+			if (perElement && !Files.exists(rolesPath)) {
+				createPerElementRole(rolesPath);
+				return;
+			}
 			rolesFile = rolesPath.toRealPath();
 			xml = Files.readString(rolesFile, StandardCharsets.UTF_8);
 		} catch (IOException e) {
@@ -44,6 +52,10 @@ final class FirewallFeedRoleProvisioner {
 		Element root = document.getDocumentElement();
 		if (root == null || !root.getTagName().equals("Roles"))
 			throw incompatible("expected a Roles document root");
+		if (perElement && (childElements(root).size() != 1 || !childElements(root).getFirst()
+				.getAttribute("name")
+				.equals(ROLE_NAME)))
+			throw incompatible("the per-element FirewallFeed file must contain only the FirewallFeed role");
 
 		List<Element> matchingRoles = childElements(root).stream()
 				.filter(element -> element.getTagName().equals("Role"))
@@ -69,6 +81,35 @@ final class FirewallFeedRoleProvisioner {
 		String updated = prefix + expectedRole(newline) + xml.substring(insertion);
 		writeAtomically(rolesFile, updated);
 		logger.info("Added the required FirewallFeed privilege role to runtime configuration.");
+	}
+
+	private static void createPerElementRole(Path rolesFile) {
+		Path parent = rolesFile.getParent();
+		Path temporary = null;
+		try {
+			Files.createDirectories(parent);
+			temporary = Files.createTempFile(parent, ".FirewallFeed-", ".tmp");
+			String xml = "<Roles>\n" + expectedRole("\n") + "</Roles>\n";
+			Files.writeString(temporary, xml, StandardCharsets.UTF_8, StandardOpenOption.WRITE,
+					StandardOpenOption.TRUNCATE_EXISTING);
+			try (var channel = java.nio.channels.FileChannel.open(temporary, StandardOpenOption.WRITE)) {
+				channel.force(true);
+			}
+			Files.move(temporary, rolesFile, StandardCopyOption.ATOMIC_MOVE);
+			temporary = null;
+			try (var channel = java.nio.channels.FileChannel.open(parent, StandardOpenOption.READ)) {
+				channel.force(true);
+			}
+		} catch (IOException e) {
+			throw new IllegalStateException("Cannot create the required per-element FirewallFeed role safely.", e);
+		} finally {
+			if (temporary != null) {
+				try {
+					Files.deleteIfExists(temporary);
+				} catch (IOException ignored) {
+				}
+			}
+		}
 	}
 
 	private static Document parse(String xml) {

@@ -85,6 +85,30 @@ public class FirewallFeedRoleProvisionerTest {
 		assertEquals(original, Files.readString(rolesFile));
 	}
 
+	@Test
+	public void createsPerElementRoleFileAtomicallyAndIsIdempotent() throws Exception {
+		Path rolesFile = this.temporaryFolder.getRoot().toPath().resolve("model/roles/FirewallFeed.xml");
+
+		FirewallFeedRoleProvisioner.ensure(rolesFile, true);
+
+		String created = Files.readString(rolesFile);
+		assertTrue(created.startsWith("<Roles>\n"));
+		assertTrue(created.contains("<Role name=\"FirewallFeed\">"));
+		assertTrue(created.contains("<Allow>firewall-feed:read</Allow>"));
+		FirewallFeedRoleProvisioner.ensure(rolesFile, true);
+		assertEquals(created, Files.readString(rolesFile));
+	}
+
+	@Test
+	public void rejectsUnexpectedContentsInPerElementFeedRoleFile() throws Exception {
+		Path rolesFile = this.temporaryFolder.getRoot().toPath().resolve("FirewallFeed.xml");
+		Files.writeString(rolesFile, "<Roles><Role name=\"Admin\"/></Roles>");
+		String original = Files.readString(rolesFile);
+
+		assertThrows(IllegalStateException.class, () -> FirewallFeedRoleProvisioner.ensure(rolesFile, true));
+		assertEquals(original, Files.readString(rolesFile));
+	}
+
 	private Path rolesFile(String content) throws Exception {
 		Path path = this.temporaryFolder.newFile("PrivilegeRoles.xml").toPath();
 		Files.writeString(path, content);

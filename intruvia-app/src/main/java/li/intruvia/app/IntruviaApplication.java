@@ -7,6 +7,8 @@ import li.intruvia.core.auth.MachineIdentities;
 import li.intruvia.rest.IntruviaRestApplication;
 import li.intruvia.rest.ingest.IngestionLimits;
 import li.intruvia.rest.ingest.TokenBucket;
+import li.intruvia.rest.session.OidcConfiguration;
+import li.intruvia.rest.session.OidcRolePolicy;
 import li.intruvia.rest.session.ViewerConfiguration;
 import li.intruvia.rest.session.ViewerSessions;
 import li.intruvia.rest.stream.EventStreamComponent;
@@ -46,6 +48,7 @@ public final class IntruviaApplication implements AutoCloseable {
 	private final ServerConnector connector;
 	private final String bindAddress;
 	private boolean closed;
+	private final boolean oidcEnabled;
 	private final java.util.concurrent.Semaphore readinessProbe = new java.util.concurrent.Semaphore(1);
 	private final li.intruvia.rest.ops.RuntimeDiagnostics diagnostics = new li.intruvia.rest.ops.RuntimeDiagnostics();
 	private final RequestLifecycle requests = new RequestLifecycle(this.diagnostics);
@@ -60,20 +63,26 @@ public final class IntruviaApplication implements AutoCloseable {
 		this.bindAddress = BindAddress.parse(System.getenv("INTRUVIA_BIND_ADDRESS"));
 		installJulLoggingBridge();
 		RuntimeConfiguration.validate(runtime);
-		FirewallFeedRoleProvisioner.ensure(runtime.resolve("config/PrivilegeRoles.xml"));
+		var firewallRoleFile = RuntimeConfiguration.privilegeRoleFile(runtime);
+		FirewallFeedRoleProvisioner.ensure(firewallRoleFile.path(), firewallRoleFile.perElement());
 		MachineIdentities identities;
 		IngestionLimits limits;
 		ViewerConfiguration viewer;
+		OidcConfiguration oidc;
 		AlertingConfiguration alertingConfiguration;
 		Path identityFile = runtime.resolve("config/machine-identities.conf");
 		try {
 			identities = MachineIdentities.load(identityFile);
 			viewer = ViewerConfiguration.load(runtime.resolve("config/viewer.properties"));
+			oidc = OidcConfiguration.load(runtime.resolve("config/oidc.properties"));
 			limits = IngestionLimits.load(runtime.resolve("config/ingestion.properties"));
 			alertingConfiguration = AlertingConfiguration.load(runtime.resolve("config/alerts.properties"));
 		} catch (IOException e) {
 			throw new IllegalArgumentException("Cannot load external identity/viewer/ingestion/alert configuration");
 		}
+		if (oidc != null && viewer.origin() == null)
+			throw new IllegalArgumentException("oidc.properties requires viewer.properties with an origin");
+		this.oidcEnabled = oidc != null;
 		Properties version = new Properties();
 		version.setProperty("groupId", "li.intruvia");
 		version.setProperty("artifactId", "intruvia-app");
@@ -106,6 +115,9 @@ public final class IntruviaApplication implements AutoCloseable {
 				viewer, clock);
 		api.viewers(this.viewers, () -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), identities,
 				this.alertingSettings);
+		OidcRolePolicy oidcRolePolicy = oidc == null ? null : new OidcRolePolicy(oidc);
+		api.oidc(this.viewers, () -> this.agent.getPrivilegeHandler().getPrivilegeHandler(), oidc,
+				identity -> oidcRolePolicy == null ? java.util.Set.of() : oidcRolePolicy.mappedRoles(identity), clock);
 		api.register(new li.intruvia.rest.ops.DiagnosticsResource(this.viewers, this::diagnosticSnapshot));
 		api.register(new li.intruvia.rest.session.GeoIpStatusResource(this.viewers, this::geoIpStatusSnapshot));
 		JakartaWebSocketServletContainerInitializer.configure(context, (servletContext, container) -> {
@@ -123,6 +135,14 @@ public final class IntruviaApplication implements AutoCloseable {
 		this.agent.start();
 		if (this.agent.getContainer().getState() != ComponentState.STARTED)
 			throw new IllegalStateException("Strolch did not start");
+		if (this.oidcEnabled && !"true".equals(this.agent
+				.getPrivilegeHandler()
+				.getPrivilegeHandler()
+				.getPersistenceHandler()
+				.getParameterMap()
+				.get(li.strolch.privilege.helper.XmlConstants.PARAM_EXTERNAL_IDENTITIES_ENABLED)))
+			throw new IllegalStateException(
+					"OIDC requires the externalIdentitiesEnabled=true privilege persistence parameter");
 		this.server.start();
 		this.alertingSettings.start();
 		logger.info("Intruvia started on {}:{} (Strolch STARTED)", this.bindAddress, port());

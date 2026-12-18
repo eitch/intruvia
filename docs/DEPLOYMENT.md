@@ -95,5 +95,6 @@ service procedure and check its notification logs. For manual setup and troubles
 [CrowdSec integration guide](https://github.com/eitch/intruvia/blob/develop/integrations/crowdsec/README.md).
 
 For [optional GeoIP](ADVANCED_DEPLOYMENT.md#configure-the-maxmind-geoip-database), [backups](ADVANCED_DEPLOYMENT.md#backup-and-restore),
-[updates](ADVANCED_DEPLOYMENT.md#operate-the-compose-deployment), standalone deployment, alerting and other operational
-procedures, see the [advanced deployment guide](ADVANCED_DEPLOYMENT.md).
+[updates](ADVANCED_DEPLOYMENT.md#operate-the-compose-deployment),
+[OpenID Connect sign-in](ADVANCED_DEPLOYMENT.md#optional-openid-connect-sign-in), standalone deployment, alerting and
+other operational procedures, see the [advanced deployment guide](ADVANCED_DEPLOYMENT.md).

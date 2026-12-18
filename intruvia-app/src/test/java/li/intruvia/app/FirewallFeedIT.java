@@ -20,8 +20,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -162,12 +164,15 @@ public class FirewallFeedIT {
 				assertEquals(2, JsonParser.parseString(listing.body()).getAsJsonObject().getAsJsonArray("tokens").size());
 			}
 
-			String migratedRoles = Files.readString(rolesPath);
-			assertTrue(migratedRoles.contains("<Role name=\"FirewallFeed\">"));
-			assertEquals(legacyRoles, migratedRoles.replace(insertedRole(legacyRoles), ""));
+			Path feedRoleFile = database.runtime.resolve("config/model/roles/FirewallFeed.xml");
+			String migratedFeedRole = Files.readString(feedRoleFile);
+			assertTrue(migratedFeedRole.contains("<Role name=\"FirewallFeed\">"));
+			assertTrue(migratedFeedRole.contains("<Allow>firewall-feed:read</Allow>"));
+			for (String roleName : List.of("agent", "AppUser", "Viewer", "Admin", "TokenOperator", "Producer"))
+				assertTrue(Files.isRegularFile(database.runtime.resolve("config/model/roles/" + roleName + ".xml")));
 			try (var app = new IntruviaApplication(database.runtime, 0)) {
 				app.start();
-				assertEquals(migratedRoles, Files.readString(rolesPath));
+				assertEquals(migratedFeedRole, Files.readString(feedRoleFile));
 				assertFeed(feed(client, app, "ipv4", firstToken, null, Map.of()), "");
 				assertFeed(feed(client, app, "ipv6", secondToken, null, Map.of()), "");
 				var certificate = app.agent()

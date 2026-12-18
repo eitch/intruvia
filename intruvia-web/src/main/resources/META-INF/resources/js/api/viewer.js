@@ -8,6 +8,8 @@ export const login = (username, password, signal) => request('/api/v1/session', 
     signal
 });
 export const logout = (signal) => request('/api/v1/session', {method: 'DELETE', signal});
+export const getOidcConfig = (signal) => request('/api/v1/oidc/config', {signal});
+export const beginOidcLogin = (signal) => request('/api/v1/strolch/oidc/login', {method: 'POST', signal});
 export const getSnapshot = (signal) => request('/api/v1/events/snapshot?limit=1', {signal});
 export const getEventPage = (after, through, since, signal) => {
     const query = new URLSearchParams({after: String(after), through: String(through), since, limit: '1000'});
@@ -32,6 +34,9 @@ export const searchMachineEvents = (machine, {after, through, order, cursor, lim
 };
 export const getWorldBoundaries = (signal) => request('./data/world-110m.geojson', {signal});
 export const getUsers = (signal) => request('/api/v1/admin/users', {signal});
+export const getExternalIdentities = (signal) => request('/api/v1/admin/external-identities', {signal});
+export const updateExternalIdentity = (userId, access, signal) => request(
+    `/api/v1/admin/external-identities/${encodeURIComponent(userId)}/access`, {method: 'PUT', body: access, signal});
 export const createUser = (user, signal) => request('/api/v1/admin/users', {method: 'POST', body: user, signal});
 export const setUserPassword = (username, password, signal) => request(`/api/v1/admin/users/${encodeURIComponent(username)}/password`,
     {method: 'PUT', body: {password}, signal});

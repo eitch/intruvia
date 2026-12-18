@@ -373,6 +373,64 @@ head are excluded. Existing search requests without `order` keep their ascending
 Malformed or filter-mismatched cursors and mixed cursor styles return `400`; if the retention floor advances before a
 later page, return `410 resync_required` so the client starts a fresh search rather than silently skipping retained data.
 
+### Optional OpenID Connect sign-in
+
+Deployments may enable one OIDC provider with `config/oidc.properties` (`issuer`, `clientId`, optional `clientSecret`,
+`displayName`, `allowHttpLoopback`, `scopes`, `groupsClaim`, `viewerGroups`, `adminGroups`, `tokenOperatorGroups`; unknown
+keys fail startup). `scopes` is a space-separated ordered list of valid, unique OAuth scope tokens, defaults to `openid`,
+and has `openid` prepended if omitted; at most 32 tokens of up to 256 characters each are accepted. The full list is sent
+in the authorization request; it is not repeated in the authorization-code token request. Additional scopes do not
+trigger UserInfo calls or change identity/role sources; access and refresh tokens are discarded. OIDC requires a
+configured viewer origin and either the monolithic or per-element Strolch XML privilege store with
+`externalIdentitiesEnabled=true`. Local password login, the local administrator recovery path, machine PATs and
+firewall-feed tokens remain unchanged.
+
+New installations use per-element XML privilege persistence. Automatic conversion preserves the monolithic source
+files in a checksum-verified backup before migration; incomplete conversion fails closed. Restoration returns the
+store to its pre-migration state and does not include subsequent changes. Both XML handlers require an exclusive
+single-writer upgrade boundary; older binaries and external file editors cannot be constrained by advisory locks.
+
+Strolch's `strolch-oidc` module performs authorization-code verification with PKCE S256 and checks the issuer, HTTPS
+discovery, authorization, token and JWKS endpoints (HTTP only for explicit loopback development), the fixed redirect URI
+`<origin>/api/v1/strolch/oidc/callback`, an asymmetric signature algorithm, audience, `azp`, expiry, `iat`/`nbf` and nonce.
+The optional `strolch-oidc-web` module supplies the reusable JAX-RS browser initiation/callback flow under the
+framework-owned `/strolch` prefix; Intruvia provides the application hook for verified-identity linking, role policy,
+CSRF, prior-session revocation and viewer-session issuance. With Intruvia's `/api/v1` JAX-RS base, the shared browser
+routes are `/api/v1/strolch/oidc/login` and `/api/v1/strolch/oidc/callback`. Other applications can register that
+resource and implement their own authorization/session hook without copying Intruvia code. The separate
+`GET /api/v1/oidc/config` remains an Intruvia application API and reports whether OIDC is enabled and the provider name.
+`POST /api/v1/strolch/oidc/login` requires exact Origin and CSRF, revokes and clears any current viewer session, stores a
+bounded five-minute single-use transaction server-side and binds it with a separate HttpOnly, SameSite=Lax cookie
+restricted to `/api/v1/strolch/oidc/callback` (Secure for HTTPS). Local issuer and redirect URI validation precedes
+startup. Discovery remains lazy.
+`GET /api/v1/strolch/oidc/callback` atomically consumes only a transaction matching both cookie and state
+so stale callbacks leave a newer sign-in intact. It rejects missing, duplicate, replayed or mismatched bindings
+and redirects to one of four local URLs, `/`, `/#sso-pending`, `/#sso-denied` or
+`/#sso-failed`. These web transactions are process-local and are lost at restart; clustered deployments need a shared
+atomic transaction store. Strolch diagnostics/audits omit callback query values and redact cookies and credential
+headers, but reverse-proxy and ingress logs must be configured separately. Codes, tokens, state, verifiers and secrets
+must not be logged by application or infrastructure components.
+
+Identities are bound only by exact `(issuer, subject)` to an immutable local user ID and the username
+`oidc-` followed by the first 24 lowercase hex digits of SHA-256 over UTF-8 issuer, LF and subject.
+Provider usernames, email addresses and names are display data and never link to,
+rename or replace local, system, disabled or other external accounts. Effective roles are: blocked → none;
+administrator override present → exactly that set (including empty); otherwise → exact-match group mappings from the
+signed ID-token claim. `viewerGroups` grant `Viewer`, `adminGroups` grant `Admin` and `Viewer`, and
+`tokenOperatorGroups` grant `TokenOperator` only together with viewer access; all mappings are empty by default.
+Identities without effective roles are pending and receive no viewer session. Only a successful sign-in with
+effective roles issues the existing Strict viewer cookie, so REST and WebSocket authorization stay unchanged.
+
+`GET /api/v1/admin/external-identities` lists identities, and `PUT /api/v1/admin/external-identities/{userId}/access`
+requires the listed `authorizationVersion` (decimal string), `blocked`, `override`, `viewer`, `admin` and `tokenOperator`.
+Strolch checks the version under the user lock. Stale writes return HTTP 409. Both require an administrator session, and the
+mutation requires exact Origin and CSRF. Overrides may contain only `Viewer`, `Admin` and `TokenOperator`; `Admin`
+adds `Viewer`, and `TokenOperator` requires viewer access. Local access changes and effective-role changes observed at
+sign-in increment the identity's authorization version, revoking its live and persisted sessions; IdP-side changes
+apply at the next sign-in and otherwise no later than normal session expiry. Persisted sessions restore only for a
+matching stable user ID and authorization version, so pre-upgrade sessions are discarded once. Local logout does not log
+the user out of the IdP.
+
 ### Administrator-managed IP state
 
 Administrators may manage state for one canonical literal IPv4 or IPv6 address at a time; hostnames, CIDRs, and

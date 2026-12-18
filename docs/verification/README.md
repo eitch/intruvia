@@ -81,3 +81,18 @@ Current deployment and release checks live in [`scripts/`](../../scripts/) and a
 described in the [deployment guide](../DEPLOYMENT.md), [advanced deployment guide](../ADVANCED_DEPLOYMENT.md),
 [release procedure](../RELEASE.md), and [development guide](../DEVELOPMENT.md). Use these current checks for release and
 deployment validation; the browser suites here focus on application UI regressions.
+
+## OIDC development baseline
+
+The OIDC build requires the Strolch 2.9 development checkout with versioned external-identity updates.
+The snapshot name alone cannot identify this build. With dependencies cached, run from Intruvia:
+
+```bash
+STROLCH=/path/to/strolch
+bash scripts/verify-strolch-source.sh "$STROLCH" &&
+  (cd "$STROLCH" && mvn -B -o install) &&
+  scripts/verify-postgresql.sh -o -pl intruvia-app -am -Dit.test=OidcSessionIT,ViewerSessionIT
+```
+
+The check fingerprints production sources and POMs. Install the complete reactor together to avoid mixing snapshot
+versions. For releases, follow the [stable dependency requirement](../RELEASE.md).

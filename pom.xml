@@ -95,6 +95,16 @@
             </dependency>
             <dependency>
                 <groupId>li.strolch</groupId>
+                <artifactId>strolch-oidc</artifactId>
+                <version>${strolch.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>li.strolch</groupId>
+                <artifactId>strolch-oidc-web</artifactId>
+                <version>${strolch.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>li.strolch</groupId>
                 <artifactId>strolch-persistence-postgresql</artifactId>
                 <version>${strolch.version}</version>
             </dependency>

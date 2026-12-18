@@ -82,6 +82,30 @@ public class FirstStartProvisionerTest {
 	}
 
 	@Test
+	public void disablesPerElementMigrationOnlyForPasswordHashing() throws Exception {
+		byte[] configured = FirstStartProvisioner.privilegeConfig(Path.of("src/main/runtime"));
+		var configuredDocument = ProvisioningFiles.xml(configured);
+		byte[] hashing = FirstStartProvisioner.disableAutoMigration(configured);
+		var hashingDocument = ProvisioningFiles.xml(hashing);
+		var configuredParameters = configuredDocument.getElementsByTagName("Parameter");
+		var hashingParameters = hashingDocument.getElementsByTagName("Parameter");
+		String configuredValue = null;
+		String hashingValue = null;
+		for (int i = 0; i < configuredParameters.getLength(); i++) {
+			var parameter = (org.w3c.dom.Element) configuredParameters.item(i);
+			if (parameter.getAttribute("name").equals("autoMigrateMonolithic"))
+				configuredValue = parameter.getAttribute("value");
+		}
+		for (int i = 0; i < hashingParameters.getLength(); i++) {
+			var parameter = (org.w3c.dom.Element) hashingParameters.item(i);
+			if (parameter.getAttribute("name").equals("autoMigrateMonolithic"))
+				hashingValue = parameter.getAttribute("value");
+		}
+		assertEquals("true", configuredValue);
+		assertEquals("false", hashingValue);
+	}
+
+	@Test
 	public void logsStartupStageAndStackWithoutUntrustedExceptionMessages() throws Exception {
 		Path logs = directory("logs");
 		String previous = System.getProperty("intruvia.log.dir");

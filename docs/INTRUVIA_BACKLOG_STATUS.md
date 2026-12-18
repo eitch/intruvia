@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-15 · Task 081 completed
+Updated: 2026-12-18 · Task 095 done
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **81 / 81**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **95 / 95**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the previously verified
   PAT persistence fixes, and task 081 moved the development baseline to 2.9.0-SNAPSHOT. Historical custom-token results
   are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below,
@@ -116,8 +116,577 @@ summary counts, current/next task and update date whenever status changes.
 | 079  | Log long-running unified release actions                                      | 078                | DONE   | Operator-visible progress precedes remote/history checks, both Maven modes, image/bundle builds, Git/registry pushes, GitHub operations, and Mastodon posting. Command-start ordering, both build modes, failure paths, exact notes, secrets, and recovery are covered; Java 25.0.5.1, Maven 3.10.2, shell syntax, unified regression, docs, and whitespace checks passed. No live release published; see execution log. |
 | 080  | Equalize version cards in the About dialog                                    | 074                | DONE   | About version cards have equal widths and matching font sizes at 1440px and 320px; an extended SNAPSHOT value wraps without overflow, and an unrelated dialog retains its prior grid. `git diff --check` passed; Maven and automated suites were not run for this CSS-only change. See execution log. |
 | 081  | Adopt Strolch 2.9.0-SNAPSHOT for OIDC development                              | —                  | DONE   | Root/probe resolve `2.9.0-SNAPSHOT` from the official snapshot repository. PostgreSQL reactor: 72/72; runtime probe: 2/2; packaged About metadata and Strolch agent JAR show the snapshot version. Java 25.0.5.1, Maven 3.10.2, and `git diff --check` passed; see execution log. |
+| 082  | Secure optional OpenID Connect login                                          | 081                | DONE   | Collision-safe Strolch identity/session binding, `strolch-oidc`, Intruvia login/pending flow, explicit group mappings, admin overrides/blocking and deployment/upgrade documentation. Full local Strolch reactor 1046 tests (0 failures, 20 skipped); clean PostgreSQL Intruvia reactor 120 unit + 77 integration; web 109/109; real Chromium + Keycloak 26.4 cross-site run 26/26 plus restart 3/3; tarball regression passed. See execution log. |
+| 083  | Add configurable OIDC scopes                                               | 082                | DONE   | Strolch and Intruvia accept ordered, bounded, validated scope lists; `openid` remains mandatory/default and is prepended by Intruvia when omitted. Requested scopes appear in authorization only (Nimbus disallows repeating scope for authorization-code token requests). Strolch OIDC 12/12; Intruvia unit 78/78; PostgreSQL `OidcSessionIT` 5/5 and `ViewerSessionIT` 5/5; offline local-artifact verification and whitespace checks passed. See execution log. |
+| 084  | Verify Pocket ID and document OIDC provider limits                          | 083                | DONE   | Real Chromium + Pocket ID 3.1.0 over HTTPS (no `allowHttpLoopback`): browser suite 31/32 in each of two topologies (sole failure a topology-dependent test assertion, explained in the log), consent variant 4/4, restart 5/5, signing-algorithm matrix 6/6, AKP-key coexistence 1/1, and non-loopback HTTP `INTERNAL_APP_URL` rejected before any token request. Deployment guide documents internal endpoints, algorithm limits/ML-DSA status and Pocket ID/Keycloak notes; logs secret-free; `git diff --check` passed. See execution log. |
+| 085 | Harden OIDC administration and sign-in | 084 | DONE | Atomic version checks, startup validation, stale callbacks, display fixes and shorter guidance. 124 unit, 13 integration and 110 web tests passed. |
+| 086 | Preserve monolithic privilege data and support OIDC with per-element XML | 085 | DONE | Checksum-verified migration backup and rollback, exclusive store locks, collision-safe external identities and revocation; new installations use per-element XML. Strolch PerElement 33/33; clean PostgreSQL reactor 80 integration tests; Compose startup/restart and offline recovery passed. See execution log. |
+| 087 | Extract shared XML persistence helpers | 086 | DONE | Shared external-identity validation/role policy, lock acquisition and durable atomic replacement; both handlers retain backend-specific openers/temp naming and lifecycle behavior. Strolch privilege 147 tests (0 failures/errors, 6 skipped), local install and PostgreSQL OIDC/viewer integrations 13/13 passed; Java 25.0.5.1, Maven 3.10.3, both whitespace checks passed. See execution log. |
+| 088 | Extract challenge expiration checks into a shared helper | — | DONE | Three challenge-expiry checks share one private helper; ordering, threshold, invalidation and error behavior preserved. Focused `CertificateTokenHashingTest` 7/7; complete privilege suite 149 tests, 0 failures/errors, 6 skipped; Java 25.0.5.1, Maven 3.10.3, both whitespace checks passed. See execution log. |
+| 089 | Serialize XML reloads and fail closed on persistence uncertainty | 086, 087 | DONE | Existing per-element stores fail startup/reload on missing or unavailable model directories without publishing partial state; fresh setup and migration remain supported. Monolithic external-identity user-write failures disable subsequent model/session lookups. Strolch privilege 153 tests (0 failures/errors, 6 skipped), per-element focused 38/38, PostgreSQL 18.7 OIDC/viewer integrations 13/13, Java 25.0.5.1, Maven 3.10.3, both whitespace checks passed. See execution log. |
+| 090 | Extract duplicated external-identity validation | 087, 089 | DONE | `PerElementXmlPersistenceHandler` now shares external-identity control and role validation between `replaceUser` and `updateUserState`; exact exception behavior and stale-version ordering are preserved. Focused per-element tests 39/39; full privilege install 154 tests (0 failures/errors, 6 skipped); Java 25.0.5.1, Maven 3.10.3, both whitespace checks passed. See execution log. |
+| 091 | Document third-party OIDC integration | 082, 083, 084 | DONE | Strolch OIDC README documents Pocket ID setup, browser and server requests, APIs, identity/session integration and security responsibilities. Reviewed against current sources; relative documentation link and `git diff --check` in both repositories pass. No tests run for documentation-only changes. See execution log. |
+| 092 | Document local Pocket ID and Intruvia setup | 082, 083, 084 | DONE | Added source-only loopback Pocket ID/host-run Intruvia walkthrough, with setup, manual approval, group mapping, recovery and networking limitations. Reviewed configuration, UI, provider documentation, links and whitespace; no new live run. See execution log. |
+| 093 | Add a reusable Strolch OIDC web module | 082, 089, 091 | DONE | Optional Strolch JAX-RS OIDC initiation/callback resource, verified-identity application hook, bounded browser-bound one-time transactions, safe request/audit logging, and Intruvia adapter preserving policy/cookies. Focused Strolch reactor install: 12 targeted tests passed; clean PostgreSQL 18.7 Intruvia reactor selected OIDC/viewer integrations 13/13; Java 25.0.5.1+2-zulu, Maven 3.10.3, both staged/unstaged whitespace checks passed. See execution log. |
+| 094 | Keep shared OIDC REST routes under the Strolch prefix | 093 | DONE | Shared OIDC routes now use `/strolch/oidc`; Intruvia uses the prefixed login/callback and cookie path while retaining `/api/v1/oidc/config`. Strolch focused install 22/22; PostgreSQL 18.7 OIDC/viewer integrations 13/13; Java 25.0.5.1, Maven 3.10.3, Node 26.14.0 and both repositories' whitespace checks passed. See execution log. |
+| 095 | Share XML session persistence implementation | — | DONE | `addSession` and `updateSession` delegate to a private shared upsert preserving open-store checks, disabled-persistence behavior, synchronized replacement and dirty-state handling. Focused session/XML tests 31/31; full privilege reactor 156 tests (0 failures/errors, 6 skipped); Java 25.0.5.1+2-zulu, Maven 3.10.3, both repositories' staged/unstaged whitespace checks passed. See execution log. |
 
 ## Execution log
+
+### 2026-12-18 — task 095 completed
+
+- `XmlPersistenceHandler.addSession` and `updateSession` now delegate to private `upsertSession`; it retains validation
+  before the persistence-disabled no-op, synchronization on the session map, certificate-stub replacement and dirty
+  marking. Regressions cover update-as-insert, add-as-replacement, update of an existing entry, persistence/reload,
+  disabled persistence and closed-handler rejection.
+- Verified Java `25.0.5.1+2-zulu` and Maven `3.10.3`. Focused
+  `mvn -o -pl strolch-privilege -am -Dtest=XmlPersistenceHandlerTest,PersistSessionsTest
+  -Dsurefire.failIfNoSpecifiedTests=false test` passed 31/31; full `mvn -o -pl strolch-privilege -am test` passed 156 tests
+  with 0 failures/errors and 6 skipped. The first focused run exposed XML's millisecond timestamp precision in the test
+  expectation; the assertion now compares the persisted value at that precision, and the rerun passed.
+- Staged and unstaged `git diff --check` passed in both repositories. Maven emitted the existing repository-credential
+  scope warning for `repo.strolch.li`; it did not affect the builds. Intruvia tests were not run because no Intruvia code
+  changed. Counts: DONE 95 / 95; TODO 0; IN_PROGRESS 0; BLOCKED 0; no current/next task.
+
+### 2026-12-18 — task 095 started
+
+- Task 095 is IN_PROGRESS after confirming tasks 001–094 are DONE. Counts: DONE 94 / 95, TODO 0, IN_PROGRESS 1,
+  BLOCKED 0; current task 095, next task none. Scope: share the identical XML session insertion/replacement logic without
+  changing persistence, locking or lifecycle behavior.
+
+### 2026-12-18 — task 094 completed
+
+- The reusable Strolch resource now mounts at `strolch/oidc`; its fixed callback validator requires
+  `/strolch/oidc/callback`, and only the prefixed login/callback are exempted from the Strolch authentication filter.
+  Intruvia initiation and callback use `/api/v1/strolch/oidc`, the transaction cookie is scoped to the prefixed
+  callback, and `/api/v1/oidc/config` plus other application routes remain unchanged. Updated Strolch integration
+  guidance, Intruvia specification, deployment and Pocket ID guides, and the OIDC example; the deployment docs call
+  out the exact provider redirect-URI migration.
+- Java `25.0.5.1` and Maven `3.10.3` were verified. Offline Strolch install of the 12-module reactor passed all 22
+  focused tests: `OidcWebResourceTest` 5/5, `OidcWebTransactionsTest` 6/6, `AuthenticationRequestFilterTest` 9/9 and
+  `ServletRequestHelperTest` 2/2. This installed the modified local `2.9.0-SNAPSHOT` used by the Intruvia run.
+- `scripts/verify-postgresql.sh -o -Dit.test=OidcSessionIT,ViewerSessionIT` passed on PostgreSQL `18.7`; the selected
+  integration cases passed 13/13, including prefixed login/callback, exact redirect and cookie paths, rejection of old
+  routes, and the unchanged application OIDC config endpoint. Node `26.14.0` passed `node --check` for the modified
+  viewer API module. Both staged and unstaged `git diff --check` passed in Intruvia and Strolch.
+- The first focused Strolch run found five failures because the existing resource-test fixtures still used the old
+  callback path; those fixtures were updated and the complete focused rerun passed. The system-default Node 10.24.1
+  could not parse the ES module, so syntax validation was repeated successfully with installed Node 26.14.0. Existing
+  Maven credential/compiler warnings, GeoIP/Jersey warnings and the expected initial schema-creation log did not fail
+  checks. No real-browser or live-IdP check was run. Counts: DONE 94 / 94; TODO 0; IN_PROGRESS 0; BLOCKED 0; no
+  current/next task.
+
+### 2026-12-18 — task 094 started
+
+- Task 094 started with tasks 001–093 DONE. At start, counts were DONE 93 / 94, TODO 0, IN_PROGRESS 1, BLOCKED 0;
+  current task 094 and next task none. Scope: move reusable OIDC browser endpoints under `/strolch` while keeping
+  Intruvia's application API and other routes unchanged.
+
+### 2026-12-18 — task 093 completed
+
+- Added the Apache-licensed `strolch-oidc-web` module with JAX-RS `POST /oidc/login` and `GET /oidc/callback`, a required
+  application policy hook, fixed same-origin outcomes, a Secure/HttpOnly/SameSite=Lax transaction cookie, bounded
+  process-local one-time transactions, and tests for state/browser binding, duplicate/replay, expiry, capacity, outcomes,
+  cookie settings, and no session on pending/denied results. Strolch request/audit logging omits query values, cookies,
+  session IDs, and credential/OIDC-sensitive headers. Intruvia now registers the shared resource and keeps its CSRF,
+  identity mapping, group/manual role policy, local recovery, session issuance and PAT/WebSocket paths.
+- With SDKMAN Java `25.0.5.1+2-zulu` and Maven `3.10.3`, offline
+  `mvn -o -pl strolch-oidc-web -am -Dtest=OidcWebResourceTest,OidcWebTransactionsTest,ServletRequestHelperTest
+  -Dsurefire.failIfNoSpecifiedTests=false install` built/installed the 12-module Strolch reactor; all 12 targeted tests
+  passed (0 failures/errors/skips). `scripts/verify-postgresql.sh -o -Dit.test=OidcSessionIT,ViewerSessionIT` then
+  passed a clean five-module Intruvia reactor using local Strolch `2.9.0-SNAPSHOT` artifacts and PostgreSQL 18.7;
+  selected integration tests passed 13/13. Java and Maven versions were explicitly verified.
+- The first clean integration run found a real stale-tab issue: a state mismatch left the transaction intact but cleared
+  the newer browser-binding cookie. Cleanup now occurs only after a matching transaction is consumed; the stale-tab
+  regression and final rerun pass. Both repositories' staged and unstaged `git diff --check` passed.
+- Updated the Strolch protocol/web READMEs and Intruvia deployment/specification documentation with resource registration,
+  application hooks, single-process/in-memory limits, and reverse-proxy logging responsibilities. A real browser and live
+  identity-provider run against the new shared resource were not performed; existing test-provider HTTP integrations
+  passed. The full Strolch reactor test suite was not rerun; verification targeted the web module and logging changes.
+- Existing non-failing Maven repository-credential/compiler warnings, GeoIP/Jersey startup warnings, and the expected
+  first-database schema-creation log remain. Counts: DONE 93 / 93; TODO 0; IN_PROGRESS 0; BLOCKED 0; no current/next task.
+
+### 2026-12-18 — task 093 started
+
+- Task 093 is IN_PROGRESS; tasks 001–092 remain DONE. Counts: DONE 92 / 93, TODO 0, IN_PROGRESS 1, BLOCKED 0;
+  current task 093, next task none. Implement the optional reusable Strolch OIDC web module and adapt Intruvia to use it.
+
+### 2026-12-18 — task 092 completed
+
+- Added `docs/pocket-id/README.md` and links from the development and advanced OIDC guides. It documents the pinned
+  Pocket ID container, loopback networking, setup, Intruvia configuration, approval, role mappings and recovery.
+- Reviewed current Intruvia OIDC configuration, cookie security, role policy, external-identity UI and referenced
+  documentation anchors; checked Pocket ID's official installation, first-admin and client-setup documentation.
+  The historical task 084 HTTPS browser run used Pocket ID 3.1.0, but did not exercise this new HTTP walkthrough.
+- `git diff --check` and a no-index whitespace check of the new README passed, as did local link-target existence
+  checks. The first combined check returned 1 because `git diff --no-index` reports the new file differs from
+  `/dev/null`; repeating with that expected status accounted for passed with no whitespace output. Builds, tests and a
+  live Docker/browser run were not run for this documentation-only task. Counts: DONE 92 / 92; no current or next task.
+
+### 2026-12-18 — task 092 started
+
+- Task 092 is IN_PROGRESS; tasks 001–091 remain DONE. Counts: DONE 91 / 92, TODO 0, IN_PROGRESS 1, BLOCKED 0;
+  current task 092, next task none. Document a host-run Intruvia and loopback Pocket ID setup.
+
+### 2026-12-18 — task 091 completed
+
+- Expanded `strolch-oidc/README.md` in the attached Strolch checkout with Pocket ID configuration, a request sequence,
+  example client configuration and JavaScript initiation, callback and browser-bound transaction handling, Strolch
+  external identity/session examples, authorization and operational safeguards.
+- Reviewed API signatures and behavior against the current Strolch OIDC, privilege and session sources, and compared the
+  browser adapter with Intruvia's current implementation. Confirmed the linked local persistence guide exists and the
+  official Pocket ID documentation at `https://pocket-id.org/docs` is accessible. An initial guessed Pocket ID page at
+  `/docs/client-examples/overview` returned 404; the guide links to the verified documentation root instead.
+- `git -C /home/eitch/src/git/dev_temp/strolch diff --check` and `git -C /home/eitch/src/git/intruvia diff --check`
+  passed. Builds, automated tests and a new live Pocket ID run were not run because this task changes documentation only;
+  the examples are illustrative fragments, not a separately compiled or deployed application.
+
+### 2026-12-18 — task 091 started
+
+- Task 091 is IN_PROGRESS; tasks 001–090 remain DONE. Counts: DONE 90 / 91, TODO 0, IN_PROGRESS 1, BLOCKED 0;
+  current task 091, next task none. Document the existing OIDC API and Pocket ID flow; no behavior changes are planned.
+
+### 2026-12-18 — task 090 completed
+
+- Extracted the identical external-identity validation from `replaceUser` and `updateUserState` into
+  `validateExternalIdentityUserUpdate`. Both call sites retain their original location; the stale authorization-version
+  return in `updateUserState` still precedes validation. Exception types and messages, locking and persistence order are
+  unchanged.
+- Added an isolated regression covering valid external identity updates through both methods, exact failures for
+  changed controls and inconsistent roles, rejection of local groups, and the stale-version early return. Existing
+  local-user CRUD and concurrent history-update tests continue to cover valid local updates.
+- With SDKMAN Java `25.0.5.1+2-zulu` and Maven `3.10.3`, focused
+  `mvn -o -pl strolch-privilege -Dtest=PerElementXmlPersistenceHandlerTest test` passed 39 tests, 0 failures/errors, 0
+  skipped. Full `mvn -o -pl strolch-privilege install` passed 154 tests, 0 failures/errors, 6 skipped, and installed
+  `2.9.0-SNAPSHOT`. `git diff --check` passed in both Strolch and Intruvia.
+- The first focused run exposed a test-fixture setup error: migration was disabled, leaving `AppUser` unavailable; the
+  isolated test was corrected to migrate the fixture and the rerun passed. Intruvia integration tests were not run because
+  this change is confined to Strolch validation. Maven emitted its existing repository credential-scope warning.
+
+### 2026-12-18 — task 090 started
+
+- Task 090 is IN_PROGRESS; tasks 001–089 remain DONE. Counts: DONE 89 / 90, TODO 0, IN_PROGRESS 1, BLOCKED 0; current
+  task 090, next task none.
+- Scope: extract the duplicated per-element external-identity control and role validation into a helper without changing
+  validation order, errors, persistence or authorization-version behavior. Verification has not yet been run.
+
+### 2026-12-17 — task 089 completed
+
+- `PerElementXmlPersistenceHandler` serializes reload with model getters and mutations using the handler monitor.
+  Fresh stores and first monolithic migrations can create directories; an established store (persistent per-element lock,
+  migration state, or model/state directories) fails startup rather than recreating a missing required model directory.
+  Reload rejects missing, non-directory or unlistable required directories, parses a complete snapshot before publication,
+  and preserves prior indexes on failure. Regressions cover fresh initialization, missing-directory restart, registration
+  and access-state changes while reload waits, reader exclusion, duplicate binding resolution, and a non-directory path.
+- In external-identity mode, a failed durable monolithic users-file write marks `XmlPersistenceHandler` unavailable;
+  subsequent model, identity, token, session and user reads reject access, so stable-session validation cannot reuse stale
+  authorization. Failure tests cover create/update errors, rejected lookups and live-session validation, then restart and
+  verify the persisted state. The Strolch persistence guide documents reconciliation before restart.
+- Java `25.0.5.1+2-zulu` and Maven `3.10.3` were verified. Final `mvn -o -pl strolch-privilege install` passed 153
+  tests with 0 failures/errors and 6 skipped; the updated `2.9.0-SNAPSHOT` was installed locally. The focused
+  `PerElementXmlPersistenceHandlerTest` passed 38/38. `scripts/verify-postgresql.sh -o -Dit.test=OidcSessionIT,ViewerSessionIT`
+  passed offline with PostgreSQL `18.7`: all five Intruvia modules built and OIDC/viewer integration tests passed 13/13
+  against the local Strolch artifacts. Final `git diff --check` passed in both repositories.
+- An intermediate focused run had two errors because assertions expected reads to remain available after an uncertain
+  write; those assertions were updated to verify fail-closed behavior. One Maven invocation from the Intruvia root failed
+  before running tests because `strolch-privilege` is not in that reactor; the rerun from the Strolch root passed.
+  Maven's existing credential-scope warning and compile, GeoIP/Jersey initialization and expected authentication-status
+  logs did not fail checks. Physical power loss and OS permission-denied directory listing were not tested; deterministic
+  tests used an obstructed durable-write target and non-directory model path.
+
+### 2026-12-17 — task 089 reopened
+
+- Final review found `initialize()` still called `ensureDirectories()` before reload validation, so a deleted model
+  directory could be recreated empty during restart. Task 089 is IN_PROGRESS again; counts: DONE 88 / 89, TODO 0,
+  IN_PROGRESS 1, BLOCKED 0. Add a startup regression and distinguish a new store or migration from a missing directory
+  in an existing per-element model before marking the task complete.
+
+### 2026-12-17 — task 089 verification completed
+
+- `PerElementXmlPersistenceHandler` now serializes reload with model getters and mutations using the handler monitor.
+  Fresh stores and first monolithic migrations can create directories; an established store (identified by its persistent
+  store lock, migration state, or model/state directories) fails startup rather than recreating any missing required
+  model directory. Reload validates required directories, rejects failed listings, parses a complete snapshot before
+  publication, and preserves prior indexes on failure. Regressions cover fresh initialization, missing-directory restart,
+  reload/registration and access-state races, reader exclusion, duplicate binding resolution, and a non-directory path.
+- In external-identity mode, a failed durable monolithic users-file write marks `XmlPersistenceHandler` unavailable;
+  subsequent model, identity, token, session and user reads reject access, so stable-session validation cannot reuse stale
+  authorization. Failure tests cover create and access-update writes, rejected lookups and live-session validation, then
+  restart and verify the persisted state. The Strolch persistence guide documents reconciliation before restart.
+- Java `25.0.5.1+2-zulu` and Maven `3.10.3` were verified. Final `mvn -o -pl strolch-privilege install` passed the
+  complete privilege suite: 153 tests, 0 failures/errors, 6 skipped; updated `2.9.0-SNAPSHOT` installed locally.
+  Focused `PerElementXmlPersistenceHandlerTest` passed 38/38. Earlier focused XML suites passed 63/63 before the
+  startup refinement; the final full privilege run covers both handlers after that refinement.
+- `scripts/verify-postgresql.sh -o -Dit.test=OidcSessionIT,ViewerSessionIT` passed after final installation with
+  PostgreSQL `18.7`: all five
+  Intruvia reactor modules built and the selected OIDC/viewer integration tests passed 13/13. The offline run used the
+  locally installed Strolch snapshot. Maven emitted its repository credential-scope warning; existing compile warnings,
+  GeoIP/Jersey initialization warnings and expected authentication status logs did not fail tests. `git diff --check`
+  passed in both repositories before the final startup refinement and documentation update; final whitespace check remains
+  pending. One intermediate test run reported two errors because its old assertions expected reads after an uncertain
+  write and attempted resolution of a blocked identity; the tests were corrected to assert fail-closed behavior. A
+  targeted invocation from the Intruvia root did not run because `strolch-privilege` was not in that reactor, then passed
+  from the Strolch root. No physical power-loss or OS permission-denied directory test was run; deterministic failure
+  paths used an obstructed durable-write target and a non-directory model path.
+
+### 2026-12-17 — task 089 started
+
+- Task 089 is IN_PROGRESS; task 088 remains DONE. Counts: DONE 88 / 89, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task
+  089, next task none.
+- Scope: serialize per-element reloads with model operations, fail closed on required directory listing failures while
+  preserving the prior snapshot, and prevent subsequent monolithic external-identity authorization after durable user
+  write failure. Verification has not yet been run.
+
+### 2026-12-17 — task 088 completed
+
+- Extracted the one-hour `SINGLE` / `SET_PASSWORD` certificate expiration guard into a private helper in
+  `DefaultPrivilegeHandler`; all three callers retain their original ordering after stable-session validation and before
+  their existing source/session-update checks. Expired challenges still invalidate the session and throw
+  `NotAuthenticatedException("Certificate has already expired!")`; ordinary sessions remain unaffected.
+- `CertificateTokenHashingTest` passed 7/7. Its regressions cover both challenge usages via cached-token, cold-token and
+  certificate validation, expiry invalidation and unexpired challenges; aged `Usage.ANY` sessions also pass all three
+  validation paths. Tests backdate the immutable certificate login time and clear the token cache through reflection,
+  avoiding a production clock seam or one-hour wait.
+- With SDKMAN Java `25.0.5.1+2-zulu` and Maven `3.10.3`, the complete `strolch-privilege` suite passed: 149 tests,
+  0 failures, 0 errors, 6 skipped. The focused run also passed. An initial run command used a nonexistent SDKMAN Java
+  alias and stopped before Maven; it was rerun with the installed identifier. Maven reported its existing repository
+  credential-scope warning; focused compilation also showed existing serialization and possible `this`-escape warnings.
+- `git diff --check` passed in `/home/eitch/src/git/dev_temp/strolch/` and `/home/eitch/src/git/intruvia/`. No Intruvia
+  tests were run because this change is confined to Strolch validation and its tests.
+
+### 2026-12-17 — task 088 started
+
+- Task 088 is IN_PROGRESS; task 087 remains DONE. Counts: DONE 87 / 88, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task
+  088, next task none.
+- Scope: extract the shared one-hour expiration check for `SINGLE` and `SET_PASSWORD` certificates, preserving call-site
+  ordering, session invalidation, the existing exception message, and ordinary-session behavior.
+
+### 2026-12-16 — task 087 completed
+
+- Extracted shared external-identity candidate validation, exact binding lookup and effective-role calculation into
+  `ExternalIdentityPersistenceSupport`; both stores now reject registration with pre-populated mapped roles and
+  revalidate deleted roles even when a mapping is unchanged. Role overrides, blocking, authorization-version updates
+  and role-existence synchronization remain consistent.
+- Extracted common XML lock acquisition and durable atomic replacement into `XmlPersistenceSupport`. Each backend keeps
+  its own lock-channel opener, lock path policy and temporary-file naming; failure cleanup, atomic-move requirements,
+  release and storage-failure handling remain fail-closed.
+- Regression history: the first focused run reproduced the two planned divergences. An intermediate compile reported
+  three stale references to the removed role helper; those call sites were updated. Two later install attempts caught
+  remaining migration backup/finalization references to the local file-sync helpers (one `forceFile`, then three
+  `forceDirectory` calls); they now use the shared sync helpers, and the final install and test run passed.
+- Verified with Java `25.0.5.1` and Maven `3.10.3`: focused XML suites, 60 tests passed; the complete
+  `strolch-privilege` suite, 147 tests passed, 0 failures/errors, 6 skipped; `mvn -pl strolch-privilege install`
+  succeeded. Intruvia `scripts/verify-postgresql.sh -pl intruvia-app -am -Dit.test=OidcSessionIT,ViewerSessionIT`
+  passed 13 selected PostgreSQL 18.7 integration tests against the locally installed Strolch snapshot. Both
+  repositories passed `git diff --check`.
+- Non-fatal build diagnostics: Maven warned that repository credentials for `repo.strolch.li` were used without an
+  explicit origin declaration; the privilege compiler also reports pre-existing serialization and possible `this`
+  escape warnings. The selected OIDC/viewer integrations and privilege tests had no failures.
+
+### 2026-12-16 — task 087 started
+
+- Task 087 is IN_PROGRESS; task 086 remains DONE. Counts: DONE 86 / 87, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task
+  087, next task none.
+- Scope: extract shared XML persistence identity-policy, lock and durable-write helpers while preserving each
+  backend's store-specific behavior. Regression coverage will include pre-populated mapped roles and validation of
+  unchanged mappings, in addition to matching authorization/version behavior.
+
+### 2026-12-16 — task 086 completed
+
+- Strolch `/home/eitch/src/git/dev_temp/strolch/`: migration backs up all existing configured monolithic files to a
+  unique, checksum-verified archive before conversion; an on-disk journal detects incomplete conversion and delays
+  source removal until the converted model loads. Restoring the archived files and opening them with the monolithic
+  handler was tested. Source-filename collisions and incomplete conversions fail closed without deleting originals.
+- Per-element persistence supports exact external bindings, pending and mapped roles, overrides and blocks, stable
+  authorization versions, durable user/session writes and revocation. Local and OIDC account creation share a
+  serialization boundary; normalized-name and sanitized-filename conflicts cannot replace existing users. Stale
+  authorization versions and uncertain storage failures fail closed. The XML handlers coordinate store locks;
+  same-JVM and separate-process exclusion, release and restart were tested.
+- Fresh Intruvia installations select per-element persistence. First start, migration-aware runtime validation, feed
+  role provisioning, offline administrator password recovery, Compose verification and upgrade/rollback guidance were
+  updated; existing installations are not silently reconfigured.
+- Java 25.0.5.1 and Maven 3.10.3: Strolch `mvn -o -pl strolch-agent,strolch-oidc -am install -B` passed;
+  `mvn -o -pl strolch-privilege -am -Dtest=PerElementXmlPersistenceHandlerTest
+  -Dsurefire.failIfNoSpecifiedTests=false test -B` passed 33/33. During development, collision, stale-version and
+  storage-failure regressions reproduced failures before their fixes; earlier first-start and deployment-template
+  assumptions were corrected and rerun.
+- `scripts/verify-postgresql.sh -o` passed the clean Intruvia reactor against PostgreSQL 18.7 (80 integration tests,
+  including OIDC 8/8, viewer 5/5, firewall feeds 4/4 and first-start/recovery 3/3). The built, installed and packaged
+  `strolch-privilege-2.9.0-SNAPSHOT.jar` all had SHA-256
+  `3e64b5cbc97f8b551ecee17f6cea482b09bfd507fe402741f82bc4505b3d6ecf`.
+- `scripts/verify-compose-startup.sh` passed its image and bundle creation, database readiness, startup, restart,
+  private ownership/modes and offline password-reset checks. Shell syntax and `git diff --check` passed in both
+  repositories. Simulated storage and migration failures were tested; actual power loss, multi-host shared filesystems,
+  and a new real-IdP/browser run against this backend were not tested. Advisory locks require cooperating writers.
+
+### 2026-12-16 — task 086 started
+
+- Task 086 is IN_PROGRESS; task 085 remains DONE. Counts: DONE 85 / 86, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task
+  086, next task none.
+- Scope: preserve monolithic XML before migration, verify a recoverable restore path, and implement collision-safe
+  external identity persistence and authorization/session updates for the per-element backend. The default-handler
+  decision is gated on successful migration and OIDC compatibility evidence.
+
+### 2026-12-16 — task 085 completed
+
+- Strolch `../dev_temp/strolch` at `d59d86b8aeb9a7733bc02808dff5df2822adb8fe` plus local changes.
+  `PrivilegeHandler` and `DefaultPrivilegeHandler` check the authorization version under the user lock.
+  SDKMAN Java 25.0.5.1 and Maven 3.10.3. Initial interface-only `mvn -B -o -pl strolch-privilege -am install`
+  passed. After correcting the implementation file path, `mvn -B -o -pl strolch-privilege install` passed
+  (129 tests, 6 skipped). The first Intruvia build failed on inconsistent snapshot POMs missing JUnit management.
+  Full Strolch `mvn -B -o install -DskipTests` restored the matching modules. No stable release was published.
+- `bash scripts/verify-strolch-source.sh ../dev_temp/strolch` passed. The same script rejected the older
+  `../atx-dev/strolch` checkout as expected. See [verification](verification/README.md#oidc-development-baseline).
+- `scripts/verify-postgresql.sh -o -pl intruvia-app -am -Dit.test=OidcSessionIT,ViewerSessionIT` passed
+  (124 unit, 12 integration), then passed again with the simultaneous-write test (124 unit, 8 OIDC and
+  5 viewer integration, zero skips). One concurrent save succeeded, one returned 409 and only one version advanced.
+  Artifacts: `intruvia-app/target/failsafe-reports/TEST-li.intruvia.app.{OidcSessionIT,ViewerSessionIT}.xml`.
+- Sandboxed Node run stalled and was interrupted. Node 26.14.0
+  `node --test --test-reporter=spec intruvia-web/src/test/*.mjs` passed 110/110 outside the sandbox.
+  `git diff HEAD --check` passed in both repositories. Live IdP, browser, packaging and unrelated integration
+  suites were not rerun for this review.
+
+### 2026-12-16 — task 085 started
+
+- Review follow-up. Task 084 complete. 84 of 85 done, one in progress.
+
+### 2026-12-16 — task 084 completed: Pocket ID verification and OIDC provider limits
+
+- Environment: disposable scratch setup, not tracked. Pocket ID `ghcr.io/pocket-id/pocket-id:latest` reporting 3.1.0
+  (SQLite volume, `STATIC_API_KEY` for provisioning) behind Caddy 2.11.9 with its internal CA, at
+  `https://id.localhost:8443`. The packaged Intruvia jar from the task-083 build ran on Java 25.0.5.1 against
+  disposable PostgreSQL 18.7, behind Caddy over HTTPS, with a JVM truststore containing only the Caddy root and
+  `allowHttpLoopback` unset. Chromium 159.0.8154.58 headless was driven over CDP with Node 26.14.0; Maven 3.10.3 was
+  reported but not used. Pocket ID refuses IP-literal `APP_URL` values (WebAuthn RP ID), and its passkey-only login
+  was bypassed with admin-minted one-time access tokens exchanged in the browser.
+- Configuration: `scopes=openid profile groups`, `viewerGroups=intruvia-viewers`, `adminGroups=intruvia-admins`, empty
+  `tokenOperatorGroups`. The confidential client uses PKCE; users are alice (viewers), carol (admins), mallory (a group
+  literally named `Admin`) and bob (no groups). Discovery advertised RS256, PS256, ES256, ES384, ML-DSA-65 and ML-DSA-87.
+  The authorization request carried `scope=openid profile groups`, `S256` and the fixed HTTPS redirect URI.
+- Browser suite, run twice with fresh identity stores: Intruvia at `https://localhost:18443`, then at
+  `https://127.0.0.1:18443`. Each run passed 31/32: local admin recovery, copied pre-SSO cookie revocation, a
+  Strict/HttpOnly/Secure viewer cookie, groups-claim mapping, carol Admin+Viewer, no TokenOperator for anyone, mallory
+  and bob pending without a cookie or session, exact issuer and Pocket ID subjects, CSRF-less update rejected, bob
+  approved then blocked with immediate revocation and `#sso-denied`, and alice's removal from the Pocket ID group
+  leaving her pending at the next sign-in with her earlier session revoked.
+- Sole failure in both runs: the assertion that the callback carries no SameSite=Strict cookie. With an already
+  signed-in user and consent skipped, Pocket ID answers `GET /authorize` with 303. The whole navigation is then
+  initiated by the Intruvia page, so Chromium, which does not consider the redirect chain, sends Strict cookies on the
+  callback. This is harmless: the viewer cookie is revoked and cleared when sign-in starts, and the callback does not
+  use it. The consent variant (fresh user, consent page on Pocket ID's `/interaction`) passed 4/4: the callback carried
+  only `IntruviaOidcTransaction`, Strict cookies were blocked with `SchemefulSameSiteStrict`, and the mapped admin
+  signed in. The first consent attempt failed only on the harness's wrong `/authorize` path expectation and was rerun.
+- Restart after the first run: four persisted sessions were loaded. Carol's session (viewer and admin) and the local
+  admin session were restored; bob's blocked session and alice's revoked session returned 401.
+- Signing algorithms, switching the Pocket ID client and signing in as carol: ES256, PS256 and RS256 were accepted.
+  ES384, ML-DSA-65 and ML-DSA-87 were rejected cleanly with `#sso-failed`, no cookie and
+  `oidc_callback_rejected reason=OIDC ID token validation failed`, 6/6. RS256 sign-in also succeeded while the JWKS
+  contained `AKP/ML-DSA-65` for another client, 1/1, because Nimbus skips unsupported key types. ML-DSA for JOSE is
+  RFC 9964 (Standards Track); Nimbus JOSE+JWT 10.11.1, the latest release, has no ML-DSA algorithm. Strolch
+  `strolch-oidc` already supports ES384, while Intruvia currently allows only RS256, PS256, ES256 and EdDSA.
+- Internal address: with `INTERNAL_APP_URL=http://pocket-id:1411`, discovery advertised HTTP token and JWKS endpoints.
+  Intruvia logged `oidc_discovery_failed reason=OIDC token endpoint must use HTTPS`, returned 503 for sign-in
+  initiation, and Pocket ID received no token request.
+- Log review across all five Intruvia runs and `logs/intruvia.log`: no client secret, static API key, admin password,
+  session cookie value, `code=`/`state=` parameter or JWT. Recurring "Event read" `TX ROLLBACK` warnings, two per
+  browser page load, also occur for the local admin and in the task-082 Keycloak run, so they are not OIDC-specific.
+- Documentation: `docs/ADVANCED_DEPLOYMENT.md` now covers internal or back-channel discovery endpoints, rejected
+  algorithms with the ML-DSA status and AKP coexistence, and Pocket ID and Keycloak provider notes. `git diff --check`
+  passed. No Maven, unit or integration suites were rerun because no code changed.
+- Not run: Pocket ID with a real public CA certificate, a real passkey ceremony, a public client, and Pocket ID HA
+  mode. Counts: DONE 84 / 84, TODO 0, IN_PROGRESS 0, BLOCKED 0; no current or next task.
+
+### 2026-12-16 — task 084 started
+
+- Task 084 is IN_PROGRESS; tasks 082 and 083 remain DONE. Counts: DONE 83 / 84, TODO 0, IN_PROGRESS 1, BLOCKED 0;
+  current task 084, next task none. The Pocket ID checks recorded under the completion entry were run in a disposable
+  scratch environment immediately before the task was allocated; no tracked file changed before this entry.
+
+### 2026-12-16 — task 083 completed: configurable OIDC scopes
+
+- Strolch `strolch-oidc` now accepts an immutable ordered scope list through added constructor overloads; existing
+  constructors and `withDefaults` retain `openid` only. Scope validation requires `openid`, rejects duplicates and
+  non-RFC-6749 characters, and caps the list at 32 tokens of 256 characters. The configured list is serialized in the
+  authorization request. Token requests do not repeat it: Nimbus marks scope `NOT_ALLOWED` for authorization-code
+  grants; both confidential- and public-client paths are tested for its omission.
+- Intruvia accepts space-separated `scopes`; missing/blank values default to `openid`, and `openid` is prepended when
+  omitted. Invalid, duplicate, overlong, oversized, and unknown settings fail during configuration loading. Existing
+  convenience and prior canonical constructors remain source-compatible. Example config, deployment guidance,
+  specification, and Strolch OIDC README explain defaults, limits, authorization-only use, and that extra scopes do not
+  cause UserInfo calls or change identity/role sources.
+- Toolchain: SDKMAN Java `25.0.5.1`; Maven `3.10.3`.
+- Strolch `/home/eitch/src/git/dev_temp/strolch/`: full offline `mvn -B -o install` reactor (16 modules) passed and
+  installed the attached `2.9.0-SNAPSHOT`; focused `mvn -B -o -pl strolch-oidc test` passed 12/12.
+- Intruvia: offline `mvn -B -o -pl intruvia-rest -am test` passed all 78 tests (45 core, 33 REST). PostgreSQL 18.7
+  `scripts/verify-postgresql.sh -o -pl intruvia-app -am -Dit.test=OidcSessionIT,ViewerSessionIT` passed in the full
+  five-module reactor: 10 integration tests (5 OIDC, 5 viewer), no failures/errors/skips. The OIDC mock requests
+  `profile groups`; its authorization URI carries `openid profile groups` in order.
+- Verification issue and resolution: an intermediate offline compile failed with 14 missing external-identity symbols
+  and an invalid cached Strolch OIDC POM after a non-offline build had refreshed snapshot metadata/artifacts. The full
+  attached Strolch checkout was reinstalled offline; the privilege JAR then exposed the expected identity API and the
+  parent POM supplied Nimbus dependency management. Final Intruvia unit and integration checks were rerun offline
+  against those artifacts. No full browser or live IdP run was needed for this configuration-only change.
+- `git diff --check` and staged whitespace checks passed in both Intruvia and Strolch repositories.
+
+### 2026-12-16 — task 083 started
+
+- Task 083 is IN_PROGRESS; task 082 remains DONE. Counts: DONE 82 / 83, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task
+  083, no next task.
+- Scope: add bounded, validated scope configuration to Strolch `strolch-oidc` and Intruvia `oidc.properties`, keep
+  `openid` mandatory and the default, and document that extra scopes do not enable UserInfo fetching or role changes.
+  Following the operator decision on 2026-12-16, scopes are sent in the authorization request only: Nimbus marks scope
+  NOT_ALLOWED for its authorization-code token request, and the granted scope is carried by that code. Verification
+  will use the Strolch OIDC tests/install and Intruvia unit/integration checks stated in the task plan.
+
+### 2026-12-16 — task 082 completed: deployment guidance and compatibility evidence
+
+- Documentation: `docs/ADVANCED_DEPLOYMENT.md` gains *Optional OpenID Connect sign-in* (provider prerequisites, enabling
+  `externalIdentitiesEnabled` while stopped, role precedence, administration, revocation limits, one-time sign-out after
+  the session-format upgrade, disabling/recovery); `docs/DEPLOYMENT.md` links it; `docs/INTRUVIA_SPECIFICATION.md`
+  section 6 specifies the OIDC contract. The standalone distribution ships `runtime/config/oidc.properties.example`
+  (verified in `intruvia-app/target/intruvia/runtime/config`); the Compose bundle's reviewed template list and hashes
+  are unchanged, so the guide contains the same example inline. Strolch `strolch-privilege/docs/ExternalIdentityPersistence.md`
+  documents enabling, binding, access-control precedence, administration APIs and session binding/revocation.
+- Toolchain: SDKMAN Java `25.0.5.1`, Maven `3.10.2`, Node `v26.14.0`, Docker `29.10.1`, Chromium `/usr/bin/chromium`.
+- Strolch `/home/eitch/src/git/dev_temp/strolch/`: `mvn -B -o install` (whole reactor, 16 modules) BUILD SUCCESS;
+  1046 tests, 0 failures, 0 errors, 20 skipped (utils 341/7, privilege 129/6, oidc 10, model 143/1, agent 109/1,
+  xmlpers 21, soql 30, persistence-postgresql 89/3, persistence-xml 24/2, service 120, web-rest 30).
+- Intruvia `scripts/verify-postgresql.sh -o` (clean verify, PostgreSQL 18.7): BUILD SUCCESS; core 45, rest 30, app 45
+  unit tests and 77 integration tests (including `OidcSessionIT` 5/5, `ViewerSessionIT` 5/5), 0 failures. The packaged
+  `strolch-privilege`, `strolch-agent` and `strolch-oidc` JARs have the same SHA-256 as the attached checkout's builds.
+  `node --test intruvia-web/src/test/` 109/109. `scripts/test-deployment-tarball.sh` passed.
+- Real provider and browser: packaged distribution on `http://localhost:18080` with a throwaway PostgreSQL database and
+  Keycloak `26.4` (`start-dev`, `http://127.0.0.1:8180`, `allowHttpLoopback=true`, a different site), confidential
+  client with PKCE S256 and an ID-token `groups` mapper; `viewerGroups=intruvia-viewers`. Headless Chromium driven via
+  CDP, final clean run 26/26: local admin recovery; Strict/HttpOnly viewer cookies; every hop of the cross-site
+  callback chain withheld a Strict probe cookie and the viewer cookie and sent only the Lax transaction cookie; a copied
+  pre-SSO local admin cookie was revoked (401); a mapped viewer got Viewer only (admin API 403); users in a group
+  literally named `Admin` and without groups were pending with no cookie or session and saw the approval message;
+  unbound callbacks failed closed; the identity update without CSRF returned 403; approval allowed sign-in; blocking
+  revoked the live session immediately and later sign-ins went to `#sso-denied`. With `persistSessions=true`, a restart
+  restored the viewer's and local admin's sessions (200) but not the blocked user's (401). Application logs contained no
+  client secret, passwords, codes, state, verifier, ID token, transaction cookie or session-token secrets (only Strolch's
+  existing non-secret session IDs). Earlier runs had script defects (relative vs absolute redirect comparison,
+  redirect-chain cookie inspection, reused blocked state, empty admin hash after XML rewrite), which were corrected
+  before the clean run.
+- Limitations: no production HTTPS IdP was exercised (HTTPS enforcement is covered by `strolch-oidc` tests); Intruvia
+  requests only the `openid` scope, so group mappings need IdPs that emit the group claim without an extra scope
+  (documented); no power-loss or multi-host filesystem tests; the framework changes remain uncommitted in the attached
+  Strolch checkout and a release requires a reviewed stable Strolch version. `git diff --check` passed in both
+  repositories.
+
+### 2026-12-16 — task 082: role policy and external-identity administration
+
+- Strolch stores mapped roles separately from the nullable manual override and block flag; privilege-checked
+  `getExternalIdentities`, `getExternalIdentity` and `updateExternalIdentity(Certificate, …)` preserve bindings, lock on
+  the username and revoke sessions. Intruvia `OidcRolePolicy` adds default-empty exact-match `viewerGroups`,
+  `adminGroups` and `tokenOperatorGroups` (Admin implies Viewer; TokenOperator needs viewer access), administrator
+  REST endpoints with audit logging and the *External identities* administration UI.
+- Verification: Strolch modules 589 tests, 0 failures/errors, 14 skipped; PostgreSQL `OidcSessionIT` 5/5 and
+  `ViewerSessionIT` 5/5; Node syntax checks and `git diff --check` passed.
+
+### 2026-12-16 — task 082: Intruvia OIDC login and pending access
+
+- Strolch (`/home/eitch/src/git/dev_temp/strolch/`): `PrivilegeHandler.authenticateExternalIdentity` and the runtime
+  session/privilege adapters issue sessions only for registered external identities. `XmlPersistenceHandler`
+  atomically applies effective roles (blocked → none; manual override → exactly that set; otherwise mapped roles),
+  rejects unknown roles and increments the authorization version when roles change, which revokes live and persisted
+  sessions. Identities without effective roles raise `ExternalIdentityPendingException`; no session is issued. The
+  runtime privilege component now stops its handler on reconfiguration/destroy, releasing the XML store locks.
+- Intruvia: optional `config/oidc.properties` (`issuer`, `clientId`, optional `clientSecret`, `allowHttpLoopback`,
+  `displayName`); requires a viewer origin, and startup fails if the privilege store lacks
+  `externalIdentitiesEnabled=true`. `OidcResource` adds `GET /api/v1/oidc/config`, Origin/CSRF-protected
+  `POST /api/v1/oidc/login` (revokes and clears any existing Strict viewer session, stores a bounded 5-minute
+  single-use transaction server-side and sets a Secure/HttpOnly/SameSite=Lax cookie scoped to the callback path) and
+  `GET /api/v1/oidc/callback`, which atomically consumes the browser-bound transaction, verifies via `strolch-oidc`,
+  registers `oidc-<sha256(issuer, subject)>` users and redirects only to fixed `/`, `/#sso-pending`, `/#sso-denied` or
+  `/#sso-failed`. Provider names are display data only. Role mappings are not yet configurable: all identities are
+  pending until an administrator sets an override. The login page shows the SSO button only when enabled and the
+  outcome messages.
+- Toolchain: SDKMAN Java `25.0.5.1`, Maven `3.10.2`. Strolch `mvn -B -q -pl strolch-privilege,strolch-agent,strolch-oidc,strolch-bom -am install`
+  exit 0: utils 341 (7 skipped), privilege 127 (6 skipped), agent 109 (1 skipped), oidc 10; no failures/errors.
+  Intruvia was built offline (`-o`) against those locally installed artifacts.
+- `scripts/verify-postgresql.sh -o -q -pl intruvia-app -am -Dtest=NONE -Dit.test='OidcSessionIT,ViewerSessionIT' ...`:
+  first run 8/9 with one wrong test expectation (an unbound forged callback correctly does not consume the legitimate
+  transaction); after correcting the assertion, exit 0 with `OidcSessionIT` 4/4 and `ViewerSessionIT` 5/5. Covered:
+  initiation CSRF/Origin, pending identity with malicious `admin` names, no local-account linking, replay, missing and
+  duplicate binding cookies, wrong state, provider error, invalid audience, override approval to Viewer only (admin API
+  403), old-session revocation at initiation, block revocation/denial, disabled mode and local administrator
+  recovery. Test output contained no client secret, code, verifier, state, ID token or transaction cookie.
+- Node `v26.14.0 --check` passed for `app.js` and `api/viewer.js`; `git diff --check` passed in both repositories.
+- Not yet run: real browser cross-site redirects, real test IdP, full PostgreSQL reactor and web suite. Group mappings
+  and identity administration remain for the next delivery step.
+
+### 2026-12-15 — task 082 resumed
+
+- Task 082 moved from BLOCKED to IN_PROGRESS to address the XML-store concurrency blocker in the user-designated Strolch checkout. Counts: DONE 81 / 82, TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 082, no next task.
+- Before implementation, the prior correct-checkout test runs remain the baseline: focused `XmlPersistenceHandlerTest` 11/11, and Strolch privilege reactor 117 tests with 0 failures, 0 errors, 6 skipped. This work still must validate an all-writer serialization boundary; the current evidence does not establish cross-process exclusion or crash durability.
+- OIDC verification, Intruvia login/administration, browser/provider checks, PostgreSQL verification, local snapshot installation, and full task-082 acceptance remain incomplete. SDKMAN Java 25.0.5.1 and Maven 3.10.2 were previously verified; rerun/record versions with the next build as required.
+
+### 2026-12-15 — XML store serialization and durability follow-up
+
+- The attached Strolch `XmlPersistenceHandler` now acquires canonical per-data-file OS locks for users, groups, roles,
+  tokens and sessions before loading the store. This excludes overlapping ordinary and external-identity handlers in
+  either startup order and across processes; locks remain held until the handler closes. `DefaultPrivilegeHandler.stop()`
+  cancels deferred session persistence and closes its backend. `ExternalIdentityPersistence.md` documents the supported
+  single-local-writer boundary, stopping older/non-cooperating writers, persistent lock files, and filesystem needs.
+- External-identity-mode XML writes now sync the sibling temporary file, require atomic replacement, and sync the
+  containing directory; failed pre-move writes roll back identity creation/updates. Tests cover same-JVM and second-JVM
+  exclusion, both handler startup orders, lock release, post-close write rejection, local-account creation races,
+  storage-write rollback and reload after abrupt process termination following a completed commit.
+- Verification with SDKMAN Java `25.0.5.1` (Zulu) and Maven `3.10.2`: focused `XmlPersistenceHandlerTest` 19/19;
+  focused `PersistSessionsTest,PersonalAccessTokenTest` 25/25; `mvn -B -pl strolch-privilege -am test` 125 tests,
+  0 failures, 0 errors, 6 skipped. `git diff --check` passed in Intruvia and the attached Strolch checkout. Maven
+  emitted the existing repository credential-origin warning for `repo.strolch.li`.
+- An intermediate full run reported one `PersistSessionsTest` error because the fixture cleared its context during a
+  simulated restart; the helper now retains the original certificate while stopping the prior handler, and the final
+  full suite passes. No machine power-loss/interrupted-write test, multi-host filesystem test, OIDC protocol,
+  Intruvia integration, browser/provider verification, PostgreSQL reactor or local snapshot install was performed.
+
+### 2026-12-15 — Strolch OIDC protocol module
+
+- Added the Apache-2.0 `strolch-oidc` module using Nimbus `oauth2-oidc-sdk` `11.39.1`, managed the dependency in the
+  root POM, and exposed the module through the Strolch BOM. The protocol API creates server-side authorization-code
+  transactions with state, nonce and PKCE S256, then returns an unforgeable-by-callers `VerifiedOidcIdentity`; it does
+  not provision users or map application roles.
+- Discovery, authorization, token and JWKS endpoints require HTTPS, except explicit development mode restricted to
+  loopback HTTP. Redirects are disabled for discovery/JWKS and code exchange. The client enforces a configured
+  asymmetric algorithm allowlist, issuer, audience, `azp`, expiry, `iat`, `nbf` and nonce, and rejects absent ID tokens
+  and replayed/expired transactions. Server-side adapters must keep transactions bounded and browser-bound; documented
+  in `strolch-oidc/README.md`.
+- Toolchain: SDKMAN Java `25.0.5.1` (Zulu), Maven `3.10.2`. Initial `mvn -B -pl strolch-oidc -am compile` failed
+  because the implementation used a nonexistent Nimbus `IDToken` type; it was corrected to Nimbus `JWT`. Final
+  `mvn -B -pl strolch-oidc -am -Dtest=StrolchOidcClientTest -Dsurefire.failIfNoSpecifiedTests=false test` passed
+  10/10; `mvn -B -pl strolch-oidc -am test` passed 10/10; `mvn -B -pl strolch-bom -am validate` passed. Maven
+  emitted the existing `repo.strolch.li` credential-origin warning on each invocation.
+- Tests use a local mock provider; no real test IdP, browser/cross-site flow, Intruvia REST/UI integration, database
+  reactor, or production HTTPS provider check has run. OIDC implementation and remaining acceptance checks are still
+  incomplete, so task 082 remains IN_PROGRESS.
+
+### 2026-12-15 — task 082 blocked
+
+- The correct framework checkout is `/home/eitch/src/git/dev_temp/strolch/`; accidental changes in
+  `/home/eitch/src/git/atx-dev/strolch/` were removed. The partial framework changes are experimental and must not be
+  deployed or used for OIDC.
+- Blocker: the XML store marker and exclusive lock do not exclude an already-running non-OIDC handler that has passed
+  its write check. Establish and test a shared serialization boundary for all supported writers, including startup,
+  shutdown, cross-process access and storage failures; prove crash durability and session revocation before proceeding.
+  Complete the remaining step 1 tests and review other incomplete authorization and persistence paths.
+- SDKMAN Java `25.0.5.1` and Maven `3.10.2` were verified. In the attached checkout,
+  `mvn -B -pl strolch-privilege -am -Dtest=XmlPersistenceHandlerTest -Dsurefire.failIfNoSpecifiedTests=false test`
+  exited 0 (11 tests, no failures or skips); `mvn -B -pl strolch-privilege -am test` exited 0 (117 tests, 0 failures,
+  0 errors, 6 skipped). Both Maven runs warned about repository credential-origin configuration.
+- `git diff --check` passed in Intruvia and the attached Strolch checkout before this ledger update. OIDC protocol,
+  Intruvia login and administration, browser/provider checks, PostgreSQL verification and local snapshot installation
+  were not performed. Counts: DONE 81 / 82, TODO 0, IN_PROGRESS 0, BLOCKED 1.
+
+### 2026-12-15 — task 082 started
+
+- Task 082 is IN_PROGRESS; task 081 is DONE. Counts: DONE 81 / 82, TODO 0, IN_PROGRESS 1, BLOCKED 0.
+- The user specified `/home/eitch/src/git/dev_temp/strolch/` as the framework source. Earlier exploratory changes and
+  tests were mistakenly made in `/home/eitch/src/git/atx-dev/strolch/`; they are not evidence for the attached checkout.
+- OIDC implementation and all acceptance checks remain incomplete; framework changes must be adapted to the attached
+  checkout and verified before subsequent delivery steps.
 
 ### 2026-12-15 — task 081 completed
 

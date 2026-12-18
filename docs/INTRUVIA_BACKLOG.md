@@ -1,6 +1,6 @@
 # Intruvia — numbered implementation backlog
 
-Version: 2.0 · Date: 2026-12-15
+Version: 2.0 · Date: 2026-12-16
 
 Authoritative contract: [implementation specification](INTRUVIA_SPECIFICATION.md). Execution
 ledger: [backlog status](INTRUVIA_BACKLOG_STATUS.md).
@@ -1587,3 +1587,244 @@ when Docker or a dedicated test database is available, and record exact outcomes
 
 **Completion evidence:** Resolved framework coordinates, Java 25/Maven versions, clean reactor and probe results,
 PostgreSQL-backed verification status, documentation review, and `git diff --check` are recorded in the status ledger.
+
+## 082 — Secure optional OpenID Connect login
+
+**Dependencies:** 081
+
+**Scope:** Add optional OIDC verification in Strolch and browser integration in Intruvia, retaining local recovery,
+viewer authorization, machine tokens and WebSocket protection. Register verified, unmapped identities as pending;
+support administrator overrides and explicitly configured group mappings without implicit privileged grants.
+
+**Acceptance criteria:** Enforce collision-safe issuer/subject binding, durable session revocation and stable session
+identity. Verify the authorization-code flow, PKCE, tokens, endpoint security, browser-bound single-use transactions,
+and denial of unauthorized access. Provide administrator-only role and block controls, preserve existing authentication,
+and document deployment and upgrade behavior. Complete the security, concurrency, restart, browser, PostgreSQL, and
+provider checks in the execution plan; record exact results and unavailable checks in the ledger.
+
+**Completion evidence:** Framework, application, browser and provider verification against the locally built attached
+Strolch checkout, documentation review and whitespace checks are recorded in the status ledger.
+
+## 083 — Add configurable OIDC scopes
+
+**Dependencies:** 082
+
+**Scope:** Let operators request additional OAuth scopes from the configured OIDC provider while retaining a safe
+`openid`-only default. This changes authorization-request scopes only; it does not add UserInfo fetching or
+change identity and role sources.
+
+**Acceptance criteria:** Strolch `strolch-oidc` accepts an ordered, bounded list of valid RFC 6749 scope tokens, requires
+`openid`, rejects duplicates and invalid tokens, and uses configured scopes in the authorization request. Do not repeat
+scope in the token request: Nimbus declares it disallowed for the authorization-code grant, and the authorization code
+already represents the granted authorization scope. Existing constructors and defaults continue to request only
+`openid`. Intruvia accepts a whitespace-separated `scopes` property, defaults to `openid`, prepends `openid` when
+omitted, and rejects duplicate/invalid tokens or unknown properties at startup. Tests cover defaults, configured
+ordering, invalid/missing/duplicate cases, and authorization-request scope serialization. Update the example, deployment
+guide, specification and Strolch OIDC README; record exact tests and any unavailable checks in the status ledger.
+
+**Completion evidence:** Strolch OIDC tests and offline install, Intruvia configuration and PostgreSQL-backed OIDC/viewer
+integration checks, documentation review, and `git diff --check` are recorded in the status ledger.
+
+## 084 — Verify Pocket ID and document OIDC provider limits
+
+**Dependencies:** 083
+
+**Scope:** Verify the existing OIDC integration against a real Pocket ID instance and document provider limits operators
+can hit: discovery documents that advertise internal back-channel endpoints, and ID-token signing algorithms that
+Intruvia does not accept. No application or framework code changes.
+
+**Acceptance criteria:** A real browser signs in through Pocket ID over HTTPS without `allowHttpLoopback`, using
+`scopes=openid profile groups`. Group mappings for viewers and admins, a literal unmapped `Admin` group, pending
+approval, block revocation, group removal observed at the next sign-in, restart behavior, local administrator recovery
+and the cross-site callback cookie behavior are verified. Accepted and rejected Pocket ID signing algorithms, including
+ML-DSA, and rejection of a non-loopback HTTP `INTERNAL_APP_URL` are observed. The deployment guide documents internal
+endpoint requirements, the supported algorithm list with the ML-DSA status, and a Pocket ID example. Exact results and
+unrun checks are recorded in the status ledger.
+
+**Completion evidence:** Browser, restart, signing-algorithm and discovery checks against Pocket ID, documentation review
+and `git diff --check` are recorded in the status ledger.
+
+## 085 — Harden OIDC administration and sign-in
+
+**Dependencies:** 084
+
+**Scope and acceptance:** Reject stale access updates atomically, validate endpoint configuration before serving
+requests, preserve the latest browser transaction across stale callbacks, and correct Unicode and UI handling.
+Add regression tests, shorten deployment guidance and identify the compatible Strolch sources for offline builds.
+Verify with the PostgreSQL OIDC/viewer suites, web tests and whitespace checks.
+
+## 086 — Preserve monolithic privilege data and support OIDC with per-element XML
+
+**Dependencies:** 085
+
+**Scope:** Make migration from monolithic XML recoverable and enable the collision-safe OIDC identity, role, block,
+revocation and session persistence behavior with `PerElementXmlPersistenceHandler`. Evaluate making this handler the
+default only after migration and OIDC compatibility checks pass.
+
+**Acceptance criteria:** Before migration changes or removes any monolithic source file, preserve every existing source
+file in a non-overwriting backup that is documented and sufficient to restore the previous store. A failed or partial
+migration leaves the backup intact and does not report completion. The per-element backend atomically enforces exact
+issuer/subject and normalized username uniqueness against local account creation and other external identities,
+persists external identity metadata and nullable role override/block state, applies role changes with durable session
+revocation, and fails closed on unsupported or corrupted data. Restart, migration rollback, concurrency, role changes,
+session revocation, local authentication, PAT and ordinary per-element behavior are tested. Switch the default handler
+only if these criteria pass; document single-writer limits and the restore procedure. Record exact checks and any
+unavailable tests in the status ledger.
+
+**Completion evidence:** Migration backup/recovery, per-element external identity and session tests, applicable Intruvia
+OIDC/viewer integration checks, configuration/documentation review and whitespace checks are recorded in the ledger.
+
+## 087 — Extract shared XML persistence helpers
+
+**Dependencies:** 086
+
+**Scope:** Reduce duplicated identity-policy, store-lock and durable-write mechanics shared by the monolithic and
+per-element XML persistence handlers. Preserve backend-specific locking, migration, lifecycle, commit ordering and
+failure behavior.
+
+**Acceptance criteria:** Both handlers delegate shared external-identity validation and effective-role calculation to
+common helpers. New or unchanged mappings cannot bypass role validation, pre-populated mapped roles are rejected at
+registration, and control/mapping precedence, blocking and authorization-version behavior remain equivalent. Common
+lock acquisition and durable atomic replacement mechanics are extracted without weakening each backend's lock-file
+opening policy, partial-acquisition cleanup, release behavior, atomicity or fail-closed storage handling. Focused tests
+cover both stores and the known divergences; exact checks, failures and unavailable checks are recorded in the status
+ledger.
+
+**Completion evidence:** Strolch XML persistence tests, relevant privilege verification and repository whitespace
+checks are recorded in the status ledger.
+
+## 088 — Extract challenge expiration checks into a shared helper
+
+**Dependencies:** —
+
+**Scope:** Replace the repeated one-hour challenge-certificate expiration logic in Strolch's token and certificate
+validation paths with one private helper. Preserve each call site's position relative to stable-session validation,
+session invalidation, and subsequent source checks.
+
+**Acceptance criteria:** `SINGLE` and `SET_PASSWORD` certificates expire only when their login time plus one hour is
+before the current time; expired certificates invalidate their session and throw the existing
+`NotAuthenticatedException` message. Ordinary sessions remain unaffected. Tests cover expired and unexpired challenges
+through cached-token, cold-token, and certificate validation paths, as well as ordinary-session behavior.
+
+**Completion evidence:** Focused certificate-token tests, the Strolch privilege suite, Java/Maven versions, and
+`git diff --check` in both repositories are recorded in the status ledger.
+
+## 089 — Serialize XML reloads and fail closed on persistence uncertainty
+
+**Dependencies:** 086, 087
+
+**Scope:** Prevent per-element XML reload from overlapping in-process model reads or mutations, reject unreadable model
+directories instead of loading empty indexes, and fail closed after monolithic external-identity user writes fail.
+
+**Acceptance criteria:** Reload is serialized with the handler's model operations and publishes a complete snapshot only
+after every required directory has been read successfully. A failed reload leaves the last valid indexes intact. In
+external-identity mode, a failed durable monolithic user write marks the store unusable for subsequent user lookups,
+authentication and session validation until restart/recovery; no caller can interpret an uncertain write as a successful
+authorization change. Deterministic regressions cover registration and authorization updates racing reload, readers,
+directory listing failures, write failures and subsequent session validation. Record exact tests, failures, unavailable
+checks, Java/Maven versions and whitespace results in the status ledger.
+
+**Completion evidence:** Focused XML-handler regressions, the Strolch privilege suite, applicable Intruvia OIDC/viewer
+integration checks and `git diff --check` in both repositories are recorded in the status ledger.
+
+## 090 — Extract duplicated external-identity validation
+
+**Dependencies:** 087, 089
+
+**Scope:** Extract the duplicated external-identity control and role validation in Strolch's per-element XML
+`replaceUser` and `updateUserState` methods into one private helper.
+
+**Acceptance criteria:** Both call sites use the shared helper without changing validation order, exception types or
+messages, locking, persistence, or authorization-version behavior. In particular, `updateUserState` retains its stale
+authorization-version early return before validation. Focused tests cover valid local/external updates, mismatched
+controls, invalid roles/groups, and the stale-version path. Exact test outcomes, Java/Maven versions, and whitespace
+checks in both repositories are recorded in the status ledger.
+
+**Completion evidence:** Focused per-element persistence tests, the Strolch privilege suite, Java/Maven versions, and
+`git diff --check` in both repositories are recorded in the status ledger.
+
+## 091 — Document third-party OIDC integration
+
+**Dependencies:** 082, 083, 084
+
+**Scope:** Expand the Strolch OIDC module README with an application-facing authorization-code integration guide and a
+Pocket ID configuration example. No application or framework behavior changes.
+
+**Acceptance criteria:** Describe the application's initiation and callback endpoints, browser redirects and back-channel
+requests; demonstrate the actual client API and transaction lifecycle; explain identity authorization, session handling,
+security boundaries, failure cases and Pocket ID configuration. Review examples against the current implementation and
+record checks and unrun tests in the status ledger.
+
+**Completion evidence:** Source and documentation review and whitespace checks in both repositories are recorded in the
+status ledger.
+
+## 092 — Document local Pocket ID and Intruvia setup
+
+**Dependencies:** 082, 083, 084
+
+**Scope:** Provide a local-development README for running Pocket ID and configuring Intruvia OIDC sign-in without
+changing application behavior.
+
+**Acceptance criteria:** Explain prerequisites, isolated local networking, Pocket ID initialization and client setup,
+Intruvia configuration, pending approval, optional group mappings, troubleshooting and safe shutdown. Review examples
+against current configuration and provider documentation; record exact checks and unrun live tests in the status ledger.
+
+**Completion evidence:** Documentation/source review and whitespace checks are recorded in the status ledger.
+
+## 093 — Add a reusable Strolch OIDC web module
+
+**Dependencies:** 082, 089, 091
+
+**Scope:** Provide optional Strolch JAX-RS browser endpoints over `strolch-oidc` so applications can reuse a secure
+authorization-code + PKCE flow and supply their own verified-identity authorization/session policy. Adapt Intruvia to
+use the shared flow while retaining its identity binding, role policy, local recovery, viewer cookie and REST/WebSocket
+authorization.
+
+**Acceptance criteria:** Applications can register the optional resource and provide a hook that receives only a
+verified identity; the default hook grants no roles or application access. The module uses bounded, short-lived,
+server-side, browser-bound, single-use transactions; a separate Secure/HttpOnly/SameSite=Lax transaction cookie;
+duplicate/replay rejection; fixed clean outcome redirects; and safe handling of OAuth errors. Strolch request/audit
+logging does not expose callback query strings, cookies, authorization headers, codes, state, tokens or secrets. Intruvia
+reuses the module without changing its callback URLs, CSRF policy, initiation-time old-session revocation, strict viewer
+cookie, pending-user behavior, identity/role policy, local recovery or PAT/WebSocket protections. Document module
+registration, hooks, single-process/in-memory transaction limitations and proxy logging responsibilities. Tests cover
+transaction binding, capacity, expiry, replay, cookie attributes, outcomes, no-default-grants and sensitive-log redaction;
+relevant Strolch and Intruvia integration checks and unavailable browser/provider checks are recorded in the status
+ledger.
+
+**Completion evidence:** Strolch web-module and logging tests, locally installed-artifact Intruvia OIDC/viewer checks,
+documentation review, Java/Maven versions, and whitespace checks in both repositories are recorded in the ledger.
+
+## 094 — Keep shared OIDC REST routes under the Strolch prefix
+
+**Dependencies:** 093
+
+**Scope:** Mount the reusable Strolch OIDC browser API below the framework's `/strolch` prefix so it remains separate
+from application APIs. Update Intruvia's fixed callback and initiation URLs without changing its other `/api/v1` routes.
+
+**Acceptance criteria:** The shared login and callback endpoints are only available below `/strolch/oidc`; old
+unprefixed routes are not registered or exempted from authentication. Intruvia's configured callback URI, browser
+initiation request and transaction-cookie path use the prefixed route; `GET /api/v1/oidc/config` and unrelated
+application APIs remain unchanged. Tests assert resource/filter routing, callback URI validation, cookie path, old-route
+rejection and unchanged application endpoints. Deployment examples explain the exact IdP redirect-URI update required
+for existing deployments. Record exact Java/Maven versions, Strolch and PostgreSQL-backed Intruvia checks, JavaScript
+syntax, whitespace results and any unavailable checks in the status ledger.
+
+**Completion evidence:** Focused Strolch web/filter tests, locally installed-artifact Intruvia OIDC/viewer integration
+tests, documentation review, and whitespace checks in both repositories are recorded in the ledger.
+
+## 095 — Share XML session persistence implementation
+
+**Dependencies:** —
+
+**Scope:** Remove duplicate session-map update logic in Strolch's `XmlPersistenceHandler.addSession` and
+`updateSession` by delegating both methods to one private helper.
+
+**Acceptance criteria:** Preserve store-open validation, disabled-persistence no-op behavior, synchronization on the
+session map, certificate-stub replacement, dirty-state handling, and public method behavior. Tests cover add of a new
+session, add replacing an existing session, update of an existing or missing session, persistence/reload, disabled
+session persistence and closed-handler rejection. Record exact Strolch test outcomes, Java/Maven versions and
+whitespace checks in both repositories.
+
+**Completion evidence:** Focused `XmlPersistenceHandlerTest`, `PersistSessionsTest`, the Strolch privilege suite, and
+whitespace checks in both repositories are recorded in the status ledger.

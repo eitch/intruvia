@@ -20,11 +20,14 @@ import li.intruvia.rest.ingest.IngestHttp;
 import li.intruvia.rest.ops.RequestIds;
 import li.strolch.agent.api.StrolchAgent;
 import li.strolch.exception.StrolchException;
+import li.strolch.privilege.base.AccessDeniedException;
 import li.strolch.privilege.handler.PrivilegeHandler;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PersonalAccessTokenRep;
 import li.strolch.privilege.model.UserRep;
 import li.strolch.privilege.model.UserState;
+import li.strolch.privilege.model.internal.ExternalIdentity;
+import li.strolch.privilege.model.internal.User;
 import li.strolch.persistence.api.StrolchPersistenceException;
 import li.strolch.persistence.api.StrolchTransactionException;
 import li.strolch.utils.concurrent.ElementLockingException;
@@ -510,6 +513,94 @@ public final class AdministrationResource {
 	}
 
 	@GET
+	@Path("external-identities")
+	public Response externalIdentities(@Context SecurityContext security) {
+		Certificate certificate = administrator(security);
+		try {
+			List<Map<String, Object>> identities = this.handlers.get()
+					.getExternalIdentities(certificate)
+					.stream()
+					.map(AdministrationResource::externalIdentityView)
+					.toList();
+			return IngestHttp.json(200, Map.of("identities", identities));
+		} catch (ViewerException e) {
+			throw e;
+		} catch (AccessDeniedException e) {
+			throw ViewerHttp.failure(403);
+		} catch (RuntimeException e) {
+			String requestId = logUnexpectedFailure("list external identities", e);
+			throw ViewerHttp.failure(503, "external_identity_list_unavailable",
+					"External identities could not be loaded. Check application logs using the request ID.", requestId);
+		}
+	}
+
+	@PUT
+	@Path("external-identities/{userId}/access")
+	public Response updateExternalIdentity(@PathParam("userId") String userId, @Context HttpHeaders headers,
+			@Context SecurityContext security, java.io.InputStream body) {
+		Certificate certificate = administrator(headers, security);
+		if (userId == null || userId.isBlank() || userId.length() > 128
+				|| userId.chars().anyMatch(Character::isISOControl))
+			throw ViewerHttp.failure(404);
+		Set<String> required = Set.of("authorizationVersion", "blocked", "override", "viewer", "admin", "tokenOperator");
+		Map<String, String> fields = AdminRequest.read(headers, body, required,
+				Set.of("blocked", "override", "viewer", "admin", "tokenOperator"));
+		AdminRequest.requireFields(fields, required);
+		long version;
+		try {
+			version = Long.parseLong(fields.get("authorizationVersion"));
+			if (version < 0)
+				throw new NumberFormatException();
+		} catch (NumberFormatException e) {
+			throw ViewerHttp.failure(400, "Invalid authorization version. Refresh the identity and retry.");
+		}
+		boolean blocked = settingBoolean(fields, "blocked");
+		boolean hasOverride = settingBoolean(fields, "override");
+		Set<String> requestedRoles = new HashSet<>();
+		if (settingBoolean(fields, "viewer"))
+			requestedRoles.add(VIEWER);
+		if (settingBoolean(fields, "admin"))
+			requestedRoles.add(ADMIN_ROLE);
+		if (settingBoolean(fields, "tokenOperator"))
+			requestedRoles.add(TOKEN_OPERATOR);
+		if (!hasOverride && !requestedRoles.isEmpty())
+			throw ViewerHttp.failure(400, "Role checkboxes must be clear when the role override is disabled.");
+		Set<String> override;
+		try {
+			override = hasOverride ? OidcRolePolicy.normalizeOverride(requestedRoles) : null;
+		} catch (IllegalArgumentException e) {
+			throw ViewerHttp.failure(400, e.getMessage());
+		}
+		PrivilegeHandler handler = this.handlers.get();
+		try {
+			User current = handler.getExternalIdentity(certificate, userId);
+			if (current == null)
+				throw ViewerHttp.failure(404);
+			ExternalIdentity updatedIdentity = current.getExternalIdentity()
+					.withBlocked(blocked)
+					.withRoleOverride(override);
+			User updated = handler.updateExternalIdentity(certificate, userId, updatedIdentity, version);
+			if (updated == null)
+				throw ViewerHttp.failure(404);
+			logger.info("oidc_admin_access_changed actor={} userId={} issuer={} subject={} blocked={} override={} roles={}",
+					certificate.getUsername(), updated.getUserId(), updatedIdentity.issuer(), updatedIdentity.subject(),
+					blocked, override == null ? "mapped" : override.stream().sorted().toList(),
+					updated.getRoles().stream().sorted().toList());
+			return IngestHttp.json(200, externalIdentityView(updated));
+		} catch (java.util.ConcurrentModificationException e) {
+			throw ViewerHttp.failure(409, "Access changed. Refresh the identity and review its current settings.");
+		} catch (ViewerException e) {
+			throw e;
+		} catch (AccessDeniedException e) {
+			throw ViewerHttp.failure(403);
+		} catch (RuntimeException e) {
+			String requestId = logUnexpectedFailure("update external identity access", e);
+			throw ViewerHttp.failure(409, "external_identity_update_conflict",
+					"The external identity could not be updated. Reload the identity and try again.", requestId);
+		}
+	}
+
+	@GET
 	@Path("machines")
 	public Response machines(@Context SecurityContext security) {
 		Certificate certificate = administrator(security);
@@ -892,6 +983,23 @@ public final class AdministrationResource {
 	private static Map<String, Object> userView(UserRep user) {
 		return Map.of("username", user.getUsername(), "firstName", user.getFirstname(), "lastName", user.getLastname(),
 				"state", user.getUserState().name(), "roles", user.getRoles().stream().sorted().toList());
+	}
+
+	private static Map<String, Object> externalIdentityView(User user) {
+		ExternalIdentity identity = user.getExternalIdentity();
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("userId", user.getUserId());
+		result.put("username", user.getUsername());
+		result.put("displayName", (user.getFirstname() + " " + user.getLastname()).strip());
+		result.put("authorizationVersion", Long.toString(user.getAuthorizationVersion()));
+		result.put("issuer", identity.issuer());
+		result.put("subject", identity.subject());
+		result.put("blocked", identity.blocked());
+		result.put("override", identity.roleOverride() == null ? null : identity.roleOverride().stream().sorted().toList());
+		result.put("roles", user.getRoles().stream().sorted().toList());
+		result.put("lastLogin", user.getHistory().isLastLoginEmpty() ? null :
+				user.getHistory().getLastLogin().toInstant().toString());
+		return result;
 	}
 
 	private static String logUnexpectedFailure(String operation, Throwable exception) {

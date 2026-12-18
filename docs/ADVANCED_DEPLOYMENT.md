@@ -277,6 +277,9 @@ the same exact-origin/CSRF checks as other session-changing requests. Viewer-onl
 accounts cannot manage users, machines, or tokens. The `admin` account created on a
 fresh install also has viewer access, so it can immediately sign in to the map.
 
+When [OpenID Connect sign-in](#optional-openid-connect-sign-in) is enabled, the **Users** tab additionally lists
+verified **External identities** for approval, manual role overrides and blocking.
+
 #### Backup and restore
 
 ##### Create a coordinated backup
@@ -381,6 +384,133 @@ update procedure in the source/Java distribution. Without one, GeoIP remains deg
 Install the bundled `integrations/fail2ban/` helper on each reporting host as an additive action; preserve the existing
 firewall action. Delivery is best effort (three attempts within 15 seconds, no persistent queue). Review the packaged
 integration guide before use.
+
+## Optional OpenID Connect sign-in
+
+Intruvia supports one provider using the authorization-code flow with PKCE. Local password login remains available
+for recovery. Machine PATs and firewall-feed tokens are unaffected. Without a mapping or manual grant, a verified
+identity stays pending and receives no session.
+
+Strolch's optional `strolch-oidc-web` module provides the shared JAX-RS initiation and callback endpoints over the
+`strolch-oidc` protocol verifier. Intruvia supplies its own identity-linking and role/session policy through the module's
+application hook; other applications can reuse the browser flow without copying Intruvia's AGPL-licensed code.
+
+For a source-checkout, loopback-only development walkthrough, see [local Pocket ID setup](pocket-id/README.md); this
+development guide is not included in the release bundle.
+
+### Configure the provider
+
+- Register a confidential client or a public PKCE client. Set the exact redirect URI to the origin in
+  `viewer.properties` plus `/api/v1/strolch/oidc/callback`, for example
+  `https://intruvia.example.org/api/v1/strolch/oidc/callback`. The shared Strolch OIDC endpoints use this framework
+  prefix so they remain separate from application APIs.
+- Use HTTPS for the viewer, issuer, discovery, authorization, token and JWKS endpoints. Development HTTP requires
+  `allowHttpLoopback=true` and a loopback address or `localhost` for each HTTP endpoint.
+- Choose `RS256`, `PS256`, `ES256` or `EdDSA` for ID tokens. Other algorithms, including ML-DSA, are rejected.
+  The JWKS may contain additional key types.
+- For automatic access, include groups as a JSON string array in the **signed ID token**. Intruvia discards access
+  and refresh tokens and never calls UserInfo. Only map groups managed by trusted administrators.
+
+**Pocket ID 3.1.0** — Keep PKCE enabled and request `groups` as shown below to receive group names.
+**Keycloak 26.4** — Add a Group Membership mapper with *Add to ID token* enabled. Disable *Full group path*
+to match names such as `intruvia-viewers` without a leading slash.
+
+### Enable OIDC while stopped
+
+1. Stop the app and all offline privilege writers. Take a [coordinated backup](#backup-and-restore) before
+   enabling the external-identity store. New installations use `PerElementXmlPersistenceHandler`; existing
+   installations that still use `XmlPersistenceHandler` must switch deliberately while stopped. On the first
+   per-element startup, monolithic files are copied to `config/monolithic-backups/migration-*/` with a SHA-256 manifest.
+   The migration journal is `config/.per-element-migration.properties`; original files are removed only after the new
+   model has loaded successfully and only when they still match the archive.
+2. In `config/PrivilegeConfig.xml`, update the persistence handler and enable external identities.
+
+   ```xml
+   <PersistenceHandler class="li.strolch.privilege.handler.PerElementXmlPersistenceHandler">
+       <Parameters>
+           <Parameter name="modelDir" value="model"/>
+           <Parameter name="stateDir" value="state"/>
+           <Parameter name="autoMigrateMonolithic" value="true"/>
+           <Parameter name="externalIdentitiesEnabled" value="true"/>
+       </Parameters>
+   </PersistenceHandler>
+   ```
+
+   Use a local filesystem with one writer. Keep `PrivilegeUsers.xml.external-identities.lock` and
+   `.per-element.strolch-store.lock` in place. The automatic archive allows restoration to the pre-migration point,
+   not recovery of changes made after migration; retain a separate current backup before reverting. If conversion fails
+   or source identifiers collide after filename sanitization, startup stops without deleting the sources; resolve the
+   conflict before retrying. If an authorization write or sync fails, stop and reconcile the stored access state before
+   restarting, because the failed change may not have been committed.
+3. Create `config/oidc.properties` owned by the app user with mode `0600`. Standalone installations include
+   `config/oidc.properties.example`. This Pocket ID example grants access to the listed groups.
+
+   ```properties
+   issuer=https://id.example.org
+   clientId=intruvia
+   clientSecret=CHANGE-ME
+   displayName=Pocket ID
+   scopes=openid profile groups
+   groupsClaim=groups
+   viewerGroups=intruvia-viewers,intruvia-support
+   adminGroups=intruvia-admins
+   tokenOperatorGroups=
+   ```
+
+   Omit `clientSecret` for a public client. Use just the provider name for `displayName`. Scopes are space-separated
+   and unique (32 maximum, 256 characters each). Intruvia always includes `openid`, the default scope.
+   Group lists are comma-separated, case-sensitive and empty by default. Omit all three lists for manual approval.
+4. Restart and verify readiness, local administrator login and **Sign in with Pocket ID**. Invalid local settings
+   fail startup. Provider discovery runs on the first sign-in attempt.
+
+The web module keeps short-lived, single-use browser transactions in memory in the registered resource instance. This
+is a single-process boundary: do not run multiple application nodes or rely on load-balancer stickiness for failover.
+Strolch diagnostics and audit records omit callback query values and redact cookie and credential headers, but ingress
+and reverse-proxy access logs are outside that control; configure them not to record OIDC callback queries or credentials.
+
+### Manage access
+
+Under **Administration → Users → External identities**, verify the exact issuer and subject before selecting
+**Manage access**. Names and emails never link accounts. A block denies access. Otherwise a manual override,
+including an empty role set, takes precedence over group mappings. Clear the override to use the latest mappings.
+If a save conflicts, refresh the list and review the changes before retrying. Updates are logged as
+`oidc_admin_access_changed`.
+
+| Group setting | Granted roles |
+| --- | --- |
+| `viewerGroups` | Viewer |
+| `adminGroups` | Admin and Viewer |
+| `tokenOperatorGroups` | TokenOperator only when a viewer or admin group also matches |
+
+Local access changes revoke live and persisted sessions immediately. WebSockets close on revalidation.
+Provider group changes apply at the next sign-in and revoke older sessions if effective roles change.
+Until then, sessions can last until normal expiry. Block the identity locally for immediate removal.
+
+### Sign-in and recovery
+
+- **Upgrade the callback URI:** update the provider's registered redirect URI from
+  `<origin>/api/v1/oidc/callback` to `<origin>/api/v1/strolch/oidc/callback` before enabling this build. The old shared
+  login and callback routes are no longer available; any in-flight sign-in must be started again.
+- Starting sign-in revokes the current browser session even if cancelled. Complete the latest attempt when using
+  multiple tabs. Signing out of Intruvia leaves the provider session active.
+- **Discovery fails (HTTP 503)** — Check `oidc_discovery_failed`. Internal token and JWKS URLs advertised through
+  Pocket ID's `INTERNAL_APP_URL` or Keycloak's back-channel hostname must be reachable and trusted by the JVM.
+  Plain HTTP on a container hostname is rejected before code exchange. Use the public HTTPS endpoints or provide
+  trusted internal HTTPS. Retry after 30 seconds or use local login.
+- **Upgrade to Strolch 2.9** — Older persisted sessions lack stable user IDs and authorization versions.
+  All users sign in again once, even with OIDC disabled.
+- **Disable sign-in** — Block identities whose existing sessions must end, stop the app, remove
+  `config/oidc.properties` and restart. Keep `externalIdentitiesEnabled=true`. This preserves the store.
+
+### Revert a privilege-store migration
+
+Stop Intruvia and every writer before restoring an archive. Use the `manifest.properties` in the matching
+`config/monolithic-backups/migration-*` directory to copy each preserved `Privilege*.xml` file back to its recorded
+source path, then restore the previous `<PersistenceHandler>` configuration. The archive is a point-in-time copy from
+before conversion: it does not contain local user, PAT, role or session changes made afterwards. Restoring it discards
+those later changes; preserve a separate backup and reconcile them first. Keep the migration archive until the new store
+has been backed up and verified. An archive containing OIDC identities requires a Strolch version that supports them;
+restoring it does not make an older incompatible version safe.
 
 ## Optional HTTP alerting
 
@@ -562,8 +692,8 @@ never a browser user or PAT owner for ingestion.
 #### Firewall feed role on upgraded installations
 
 The runtime creates its dedicated `intruvia-firewall-feed` identity the first time an administrator issues a feed token.
-At startup, Intruvia adds the missing feed-only `FirewallFeed` role to the configured `PrivilegeRoles.xml` without
-replacing the file or changing other roles. If a role with that name already exists but grants anything other than
+At startup, Intruvia adds the missing feed-only `FirewallFeed` role to the configured `PrivilegeRoles.xml` or the
+per-element `model/roles/FirewallFeed.xml` without changing other roles. If a role with that name already exists but grants anything other than
 `firewall-feed:read`, startup fails with a safe diagnostic; reconcile that role manually rather than broadening its
 privileges. Other runtime privilege changes are not automatically merged, and the application never copies templates
 over an initialized runtime.

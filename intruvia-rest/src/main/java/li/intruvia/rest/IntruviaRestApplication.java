@@ -9,10 +9,14 @@ import li.intruvia.rest.ingest.*;
 import li.intruvia.rest.read.EventsResource;
 import li.intruvia.rest.session.*;
 import li.strolch.agent.api.StrolchAgent;
+import li.strolch.oidc.web.OidcWebConfiguration;
+import li.strolch.oidc.web.OidcWebResource;
 import li.strolch.privilege.handler.PrivilegeHandler;
 import li.strolch.service.api.ServiceHandler;
 import org.glassfish.jersey.server.ResourceConfig;
 
+import java.net.URI;
+import java.time.Duration;
 import java.util.function.Supplier;
 
 public class IntruviaRestApplication extends ResourceConfig {
@@ -65,6 +69,28 @@ public class IntruviaRestApplication extends ResourceConfig {
 			MachineIdentities identities, li.intruvia.rest.session.AlertingSettingsService alertingSettings) {
 		viewers(sessions);
 		register(new AdministrationResource(sessions, handler, identities, alertingSettings, this.agents));
+		return this;
+	}
+
+	/**
+	 * Registers OIDC browser login; a {@code null} configuration keeps it disabled. The role mapper must only grant
+	 * explicitly configured roles; enabling OIDC alone grants nothing.
+	 */
+	public IntruviaRestApplication oidc(ViewerSessions sessions, Supplier<PrivilegeHandler> handler,
+			OidcConfiguration configuration,
+			java.util.function.Function<li.strolch.oidc.VerifiedOidcIdentity, java.util.Set<String>> roleMapper,
+			java.time.Clock clock) {
+		OidcResource application = new OidcResource(sessions, handler, configuration, roleMapper, clock);
+		register(application);
+		if (configuration != null) {
+			String origin = sessions.configuration().origin();
+			var webConfiguration = new OidcWebConfiguration(configuration.redirectUri(sessions.configuration()),
+					URI.create(origin + "/"), URI.create(origin + "/#sso-pending"),
+					URI.create(origin + "/#sso-denied"), URI.create(origin + "/#sso-failed"),
+					"IntruviaOidcTransaction", sessions.configuration().secure(), configuration.allowHttpLoopback(),
+					Duration.ofMinutes(5), OidcWebConfiguration.DEFAULT_MAX_PENDING_TRANSACTIONS);
+			register(new OidcWebResource(webConfiguration, application::webClient, application));
+		}
 		return this;
 	}
 }

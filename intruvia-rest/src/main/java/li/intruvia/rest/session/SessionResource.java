@@ -39,15 +39,7 @@ public final class SessionResource {
 			throw ViewerHttp.failure(415);
 		Map<String, String> fields = credentials(body);
 		// Rotate by invalidating an existing authenticated session; never reuse a caller-supplied ID.
-		String old = ViewerSessions.cookie(headers);
-		if (old != null) {
-			try {
-				this.sessions.logout(this.sessions.validateToken(old));
-			} catch (ViewerException e) {
-				if (e.getResponse().getStatus() != 401 && e.getResponse().getStatus() != 403)
-					throw e;
-			}
-		}
+		this.sessions.revokeExisting(headers);
 		var certificate = this.sessions.login(fields.get("username"), fields.get("password").toCharArray());
 		return Response
 				.fromResponse(IngestHttp.json(200, Map.of("username", certificate.getUsername())))
@@ -69,14 +61,7 @@ public final class SessionResource {
 	}
 
 	private NewCookie cookie(String value, boolean clear) {
-		return new NewCookie.Builder(ViewerSessions.COOKIE)
-				.value(value)
-				.path("/api/v1")
-				.httpOnly(true)
-				.secure(this.sessions.configuration().secure())
-				.sameSite(NewCookie.SameSite.STRICT)
-				.maxAge(clear ? 0 : NewCookie.DEFAULT_MAX_AGE)
-				.build();
+		return this.sessions.viewerCookie(value, clear);
 	}
 
 	private static Map<String, String> credentials(InputStream body) {

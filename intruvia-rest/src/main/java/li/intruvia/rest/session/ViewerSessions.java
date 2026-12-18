@@ -77,6 +77,46 @@ public final class ViewerSessions {
 		}
 	}
 
+	/**
+	 * Issues a viewer session for a verified, registered external identity. Throws the Strolch
+	 * {@link li.strolch.privilege.base.ExternalIdentityPendingException} when no effective roles exist.
+	 */
+	public Certificate loginExternalIdentity(String userId, java.util.Set<String> mappedRoles) {
+		Certificate certificate = this.handler.get().authenticateExternalIdentity(userId, mappedRoles, SOURCE);
+		try {
+			return authorize(certificate);
+		} catch (jakarta.ws.rs.WebApplicationException e) {
+			this.handler.get().invalidate(certificate);
+			throw e;
+		}
+	}
+
+	/**
+	 * Revokes the caller's current viewer session, if any. Invalid or expired cookies are ignored.
+	 */
+	public void revokeExisting(HttpHeaders headers) {
+		String old = cookie(headers);
+		if (old == null)
+			return;
+		try {
+			logout(validateToken(old));
+		} catch (ViewerException e) {
+			if (e.getResponse().getStatus() != 401 && e.getResponse().getStatus() != 403)
+				throw e;
+		}
+	}
+
+	public jakarta.ws.rs.core.NewCookie viewerCookie(String value, boolean clear) {
+		return new jakarta.ws.rs.core.NewCookie.Builder(COOKIE)
+				.value(value)
+				.path("/api/v1")
+				.httpOnly(true)
+				.secure(this.configuration.secure())
+				.sameSite(jakarta.ws.rs.core.NewCookie.SameSite.STRICT)
+				.maxAge(clear ? 0 : jakarta.ws.rs.core.NewCookie.DEFAULT_MAX_AGE)
+				.build();
+	}
+
 	public Certificate validate(HttpHeaders headers) {
 		checkRequest(headers, false);
 		return validateToken(cookie(headers));
