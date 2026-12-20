@@ -17,6 +17,7 @@ import java.nio.channels.UnresolvedAddressException;
 import java.security.cert.CertificateException;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 public class OidcDiscoveryFailureTest {
 	@Test
@@ -46,6 +47,15 @@ public class OidcDiscoveryFailureTest {
 		assertEquals("unknown", OidcResource.discoveryFailureReason(
 				new IllegalArgumentException("secret=do-not-log")));
 		assertEquals("unknown", OidcResource.discoveryFailureReason(null));
+	}
+
+	@Test
+	public void httpStatusIsAvailableWithoutChangingTheSafeReasonOrDiagnostic() {
+		var failure = new OidcException("OIDC metadata endpoint returned an unexpected status", null, 403);
+		assertEquals(403, failure.httpStatus().orElseThrow());
+		assertEquals("metadata_http_status", OidcResource.discoveryFailureReason(failure));
+		assertEquals("unknown", OidcResource.discoveryFailureDiagnostic(failure));
+		assertFalse(new OidcException("OIDC metadata endpoint returned an unexpected status").httpStatus().isPresent());
 	}
 
 	@Test

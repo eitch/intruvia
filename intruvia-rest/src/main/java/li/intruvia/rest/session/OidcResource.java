@@ -271,8 +271,13 @@ public final class OidcResource implements OidcWebApplication {
 			return this.client;
 		} catch (OidcException | IllegalArgumentException e) {
 			this.lastDiscoveryFailure = now;
-			logger.warn("oidc_discovery_failed reason={} diagnostic={}", discoveryFailureReason(e),
-					discoveryFailureDiagnostic(e));
+			if (e instanceof OidcException oidc && oidc.httpStatus().isPresent()) {
+				logger.warn("oidc_discovery_failed reason={} diagnostic={} discovery_http_status={}",
+						discoveryFailureReason(e), discoveryFailureDiagnostic(e), oidc.httpStatus().getAsInt());
+			} else {
+				logger.warn("oidc_discovery_failed reason={} diagnostic={}", discoveryFailureReason(e),
+						discoveryFailureDiagnostic(e));
+			}
 			throw ViewerHttp.failure(503);
 		}
 	}

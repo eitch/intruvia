@@ -58,6 +58,7 @@ public class AdmissionTest {
 		assertEquals(503, oidcResponse.getStatus());
 		assertTrue(oidcResponse.getEntity().toString().contains("sso_unavailable"));
 		assertTrue(oidcResponse.getEntity().toString().contains("Single sign-on"));
+		assertTrue(oidcResponse.getEntity().toString().contains("contact an administrator"));
 		assertFalse(oidcResponse.getEntity().toString().contains("sensitive-provider-data"));
 
 		var ingestionResponse = mapper.toResponse(new jakarta.ws.rs.WebApplicationException(

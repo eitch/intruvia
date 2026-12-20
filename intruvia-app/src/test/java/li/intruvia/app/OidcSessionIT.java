@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.app;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.google.gson.JsonParser;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -18,6 +21,7 @@ import li.strolch.privilege.model.internal.User;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -54,6 +58,7 @@ public class OidcSessionIT {
 	private static final String ORIGIN = "https://intruvia.example.org";
 	private static final String CLIENT_ID = "intruvia-test";
 	private static final String CLIENT_SECRET = "oidc-test-client-secret";
+	private static final String PROVIDER_DENIAL_BODY = "private-proxy-response-detail";
 
 	private HttpServer provider;
 	private String issuer;
@@ -64,6 +69,7 @@ public class OidcSessionIT {
 	private final AtomicReference<String> lastTokenRequest = new AtomicReference<>();
 	private final AtomicReference<String> discoveryMetadata = new AtomicReference<>();
 	private final AtomicInteger discoveryRequests = new AtomicInteger();
+	private final AtomicInteger discoveryStatus = new AtomicInteger(200);
 
 	@Before
 	public void startProvider() throws Exception {
@@ -83,7 +89,8 @@ public class OidcSessionIT {
 				""".formatted(this.issuer));
 		this.provider.createContext("/issuer/.well-known/openid-configuration", exchange -> {
 			this.discoveryRequests.incrementAndGet();
-			respond(exchange, this.discoveryMetadata.get());
+			int status = this.discoveryStatus.get();
+			respond(exchange, status, status == 200 ? this.discoveryMetadata.get() : PROVIDER_DENIAL_BODY);
 		});
 		this.provider.createContext("/issuer/jwks",
 				exchange -> respond(exchange, new JWKSet(this.key.toPublicJWK()).toString()));
@@ -416,6 +423,50 @@ public class OidcSessionIT {
 	}
 
 	@Test(timeout = 60000)
+	public void discoveryHttpFailureLogsStatusButReturnsSafeSsoResponseAndIsThrottled() throws Exception {
+		try (var database = oidcDatabase(); var client = HttpClient.newHttpClient()) {
+			this.discoveryStatus.set(403);
+			Logger logger = (Logger) LoggerFactory.getLogger(OidcResource.class);
+			var appender = new ListAppender<ILoggingEvent>();
+			appender.start();
+			logger.addAppender(appender);
+			try {
+				try (var app = new IntruviaApplication(database.runtime, 0)) {
+					app.start();
+
+					var failed = post(client, app, "/strolch/oidc/login", csrf());
+					assertEquals(503, failed.statusCode());
+					var error = JsonParser.parseString(failed.body()).getAsJsonObject().getAsJsonObject("error");
+					assertEquals("sso_unavailable", error.get("code").getAsString());
+					assertTrue(error.get("message").getAsString().contains("contact an administrator"));
+					assertFalse(failed.body().contains(PROVIDER_DENIAL_BODY));
+					assertFalse(failed.body().contains(CLIENT_SECRET));
+					assertFalse(failed.body().contains(this.issuer));
+					assertEquals(1, this.discoveryRequests.get());
+
+					String log = appender.list.stream()
+							.map(ILoggingEvent::getFormattedMessage)
+							.filter(message -> message.startsWith("oidc_discovery_failed"))
+							.findFirst()
+							.orElseThrow();
+					assertTrue(log, log.contains("reason=metadata_http_status"));
+					assertTrue(log, log.contains("discovery_http_status=403"));
+					assertFalse(log.contains(PROVIDER_DENIAL_BODY));
+					assertFalse(log.contains(CLIENT_SECRET));
+					assertFalse(log.contains(this.issuer));
+
+					var throttled = post(client, app, "/strolch/oidc/login", csrf());
+					assertEquals(503, throttled.statusCode());
+					assertEquals(1, this.discoveryRequests.get());
+				}
+			} finally {
+				logger.detachAppender(appender);
+				appender.stop();
+			}
+		}
+	}
+
+	@Test(timeout = 60000)
 	public void discoveryFailureHasSafeSsoResponseAndIsThrottled() throws Exception {
 		try (var database = oidcDatabase(); var client = HttpClient.newHttpClient()) {
 			int unavailablePort;
@@ -669,9 +720,13 @@ public class OidcSessionIT {
 	}
 
 	private static void respond(HttpExchange exchange, String body) throws IOException {
+		respond(exchange, 200, body);
+	}
+
+	private static void respond(HttpExchange exchange, int status, String body) throws IOException {
 		byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
 		exchange.getResponseHeaders().set("Content-Type", "application/json");
-		exchange.sendResponseHeaders(200, bytes.length);
+		exchange.sendResponseHeaders(status, bytes.length);
 		try (var output = exchange.getResponseBody()) {
 			output.write(bytes);
 		}

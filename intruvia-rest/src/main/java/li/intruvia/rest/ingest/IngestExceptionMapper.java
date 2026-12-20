@@ -42,6 +42,6 @@ public final class IngestExceptionMapper implements ExceptionMapper<Exception> {
 
 	private static Response ssoUnavailable(int status) {
 		return IngestHttp.error(status, "sso_unavailable",
-				"Single sign-on is temporarily unavailable. Try again later or use local sign-in.");
+				"Single sign-on is temporarily unavailable. Try again later, contact an administrator, or use local sign-in.");
 	}
 }

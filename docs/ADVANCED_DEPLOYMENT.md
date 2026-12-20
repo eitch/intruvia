@@ -520,8 +520,13 @@ Until then, sessions can last until normal expiry. Block the identity locally fo
   | `authorization_code_unsupported`, `pkce_s256_unsupported` | The provider must advertise authorization-code flow and PKCE S256. |
   | `client_auth_method_unsupported` | The provider must support the configured confidential or public client authentication method. |
   | `signing_algorithm_unsupported` | Enable an ID-token signing algorithm allowed by Intruvia. |
-  | `metadata_http_status`, `metadata_too_large`, `metadata_interrupted`, `metadata_request_failed`, `metadata_invalid` | Check provider availability, discovery response size and format, connectivity, TLS trust and timeouts. |
+  | `metadata_http_status` | Check the logged `discovery_http_status` and the provider or reverse-proxy access policy; the response may come from an intermediary. |
+  | `metadata_too_large`, `metadata_interrupted`, `metadata_request_failed`, `metadata_invalid` | Check provider availability, discovery response size and format, connectivity, TLS trust and timeouts. |
   | `unknown` | An unclassified failure; inspect provider and host health without sharing credentials or response contents. |
+
+  `discovery_http_status` is the upstream discovery response status, not the browser response status. Intruvia continues to
+  return a generic HTTP 503 for unavailable sign-in; it never logs the upstream response body or headers. The sign-in
+  error advises users to contact an administrator.
 
   For `metadata_request_failed`, `diagnostic` describes the JVM-side cause without logging exception text:
   `dns_failure` indicates hostname resolution, `tls_certificate_failure` or `tls_failure` indicates TLS setup,
