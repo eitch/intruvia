@@ -395,8 +395,11 @@ Strolch's optional `strolch-oidc-web` module provides the shared JAX-RS initiati
 `strolch-oidc` protocol verifier. Intruvia supplies its own identity-linking and role/session policy through the module's
 application hook; other applications can reuse the browser flow without copying Intruvia's AGPL-licensed code.
 
-For a source-checkout, loopback-only development walkthrough, see [local Pocket ID setup](pocket-id/README.md); this
-development guide is not included in the release bundle.
+For administrators connecting an existing Pocket ID instance, see the
+[Pocket ID integration runbook](https://github.com/eitch/intruvia/blob/main/docs/pocket-id/README.md). The runbook is
+maintained in the source repository and is not included in the release bundle. Its separate
+[local development walkthrough](https://github.com/eitch/intruvia/blob/main/docs/pocket-id/README.md#local-development-walkthrough)
+is loopback-only and is not for production.
 
 ### Configure the provider
 

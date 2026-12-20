@@ -1,4 +1,165 @@
-# Run Pocket ID locally with Intruvia
+# Connect Pocket ID to Intruvia
+
+Use the administrator runbook below to connect an **already-running** Intruvia deployment to an **already-running**
+Pocket ID instance. The local Docker walkthrough is retained at the end for isolated development only. For new Intruvia
+installations, start with the [deployment guide](../DEPLOYMENT.md).
+
+## Configure an existing deployment
+
+These steps enable Pocket ID sign-in; they do not install or initialize either service. They assume an administrator can
+manage the Pocket ID client and can stop Intruvia, back up its runtime, edit protected configuration and start it again.
+
+Before starting, confirm:
+
+- Intruvia is running a release with OIDC support and you can still sign in with a local Intruvia administrator account.
+- Both public services use HTTPS with certificates trusted by users' browsers. The Intruvia server must also reach
+  Pocket ID's discovery, token and JWKS endpoints over HTTPS, with certificates trusted by the Java runtime.
+- The browser can reach both public origins. `INTRUVIA_ORIGIN` below must be the exact origin configured in Intruvia,
+  without a path or trailing slash; `POCKET_ID_ORIGIN` is Pocket ID's public origin.
+- Intruvia runs as a single application process. OIDC browser transactions are held in memory and do not support
+  multiple application nodes or failover between them.
+
+```text
+INTRUVIA_ORIGIN=https://intruvia.example.org
+POCKET_ID_ORIGIN=https://id.example.org
+```
+
+Do not use the development-only HTTP exception described later for a network deployment.
+
+### 1. Check Pocket ID's issuer and endpoints
+
+Open the Pocket ID discovery document:
+
+```text
+https://id.example.org/.well-known/openid-configuration
+```
+
+Use the exact value of its `issuer` field for Intruvia's `issuer` setting. For a standard Pocket ID deployment this is
+`https://id.example.org`; it is **not** the discovery-document URL. Check that the discovery, token and JWKS endpoint
+URLs advertised in the document are reachable from the Intruvia host and have a certificate trusted by its JVM.
+
+If Pocket ID uses `INTERNAL_APP_URL`, check the endpoint URLs it advertises: an internal hostname or plain HTTP endpoint
+that the Intruvia host cannot reach will prevent sign-in even when both web pages open in a browser. Use reachable,
+trusted HTTPS endpoints. Avoid changing `APP_URL` on an initialized Pocket ID instance without planning the impact;
+Pocket ID binds passkeys to its domain. See [Pocket ID's installation guidance](https://pocket-id.org/docs/setup/installation)
+and Intruvia's [OIDC troubleshooting notes](../ADVANCED_DEPLOYMENT.md#sign-in-and-recovery).
+
+### 2. Register Intruvia in Pocket ID
+
+1. In Pocket ID, open **Administration → Clients → Add client**. Create a confidential client for Intruvia; the server
+   stores its secret. Keep PKCE enabled where the client settings offer it.
+2. Set the callback URL to the exact Intruvia origin followed by
+   `/api/v1/strolch/oidc/callback`. For example:
+   `https://intruvia.example.org/api/v1/strolch/oidc/callback`. This callback belongs to Intruvia, not Pocket ID.
+3. Save the client ID and client secret in protected storage. Pocket ID displays the secret only once; if it is lost,
+   generate a replacement and update Intruvia's configuration. Do not put secrets in shell commands, tickets or Git.
+4. Open the client's **Access** tab and allow only the intended users or groups. A new client allows nobody by default,
+   so explicitly select who may sign in. Pocket ID client access controls who can authenticate; Intruvia role grants are
+   a separate decision below.
+
+Use `RS256`, `PS256`, `ES256` or `EdDSA` for ID-token signing; Intruvia rejects other algorithms, including ML-DSA.
+Pocket ID's current [client setup guide](https://pocket-id.org/docs/setup/connect-an-app) describes its UI.
+
+### 3. Configure Intruvia while stopped
+
+Stop Intruvia and all other privilege-store writers before changing its runtime. Take a coordinated backup first. Do not
+replace an existing runtime configuration or persistence handler with a template. Follow the detailed
+[OIDC enablement, migration and backup procedure](../ADVANCED_DEPLOYMENT.md#enable-oidc-while-stopped), especially when
+the existing handler is the legacy monolithic XML handler.
+
+Runtime configuration paths are:
+
+| Installation | Host path to the runtime configuration |
+| --- | --- |
+| Compose bundle | `state/runtime/config/` from the directory containing `compose.yaml` (mounted in the app as `/var/lib/intruvia/runtime/config/`) |
+| Standalone distribution | `$RUNTIME/config/`, where `RUNTIME` is the runtime directory used by the Intruvia service |
+
+For Compose, confirm `origin` in `state/runtime/config/viewer.properties` matches `INTRUVIA_PUBLIC_ORIGIN` in the bundle's
+`.env` exactly. For standalone, confirm `origin` in `$RUNTIME/config/viewer.properties`. If the origin needs changing,
+update it using the procedure for that deployment, then update Pocket ID's callback to match. Compose operators should
+follow the [public-origin procedure](../ADVANCED_DEPLOYMENT.md#change-the-public-origin).
+
+In the existing `PrivilegeConfig.xml` under that configuration directory, ensure the active persistence handler has
+`externalIdentitiesEnabled=true`. Add that parameter to the existing handler; do not replace the handler blindly. The
+application will not start with OIDC enabled if external identities are disabled. Keep the store on a supported local
+filesystem with one writer, and preserve its lock files.
+
+Create or carefully update `config/oidc.properties` in the runtime directory. Preserve any existing settings and protect
+the file so only the Intruvia service account can read it (mode `0600`). In a Compose bundle, preserve the configured
+application UID/GID and private directory ownership. Use values from the Pocket ID client you just created:
+
+```properties
+issuer=https://id.example.org
+clientId=PASTE_CLIENT_ID
+clientSecret=PASTE_CLIENT_SECRET
+displayName=Pocket ID
+scopes=openid profile groups
+groupsClaim=groups
+viewerGroups=
+adminGroups=
+tokenOperatorGroups=
+```
+
+The issuer must match Pocket ID's discovery metadata exactly. Do not append `/.well-known/openid-configuration`. Empty
+group mappings are intentional for first-time manual approval. Leave `allowHttpLoopback` unset; its default is `false`
+and it is only for local development. Keep the client secret private. If using a public PKCE client instead, omit
+`clientSecret`.
+
+For Compose, run `docker compose stop app` from the bundle directory before editing, then start the app with
+`docker compose start app` after the configuration is saved. For a standalone systemd installation, use its service
+controls, for example `sudo systemctl stop intruvia` before editing and `sudo systemctl start intruvia` afterward.
+Follow the deployment's normal procedure if it uses a different service manager.
+
+Check readiness and local password login before testing OIDC. For a public Compose installation, for example:
+
+```bash
+curl --fail --silent --show-error https://intruvia.example.org/health/ready
+```
+
+### 4. Sign in and grant Intruvia access
+
+1. In a separate browser profile or private window, open Intruvia and choose **Sign in with Pocket ID**. Authenticate
+   with an account allowed by the Pocket ID client and approve consent if requested. On first successful verification,
+   Intruvia records the external identity as **pending**; authentication alone grants no Intruvia role or event access.
+2. In a local Intruvia administrator session, open **Administration → Users → External identities**. Find the pending
+   identity and verify its exact issuer and subject. Do not identify or link it by email or display name. Choose
+   **Manage access**, enable a manual override, grant **Viewer**, and save.
+3. Sign out of the test session and sign in with Pocket ID again. Verify the account can open Intruvia. Keep the local
+   administrator password for recovery; starting OIDC sign-in revokes the current Intruvia browser session, even if the
+   attempt is cancelled.
+
+### Optional automatic group mapping
+
+Instead of manual approval, map trusted Pocket ID groups in `oidc.properties`. Add the exact, case-sensitive group names
+to `viewerGroups`, `adminGroups` or `tokenOperatorGroups`, then restart Intruvia to load the change. Pocket ID must allow
+the user to access this client, and the `groups` scope must put group names in a JSON string array in the **signed ID
+token**. Intruvia does not call UserInfo. Check the first sign-in and the resulting identity in Intruvia before relying
+on a mapping operationally.
+
+`viewerGroups` grants Viewer; `adminGroups` grants Admin and Viewer; `tokenOperatorGroups` grants TokenOperator only when
+a viewer or admin mapping also matches. A local manual override, including an empty override, takes precedence over
+group mappings; clear it to test mappings. A block always denies access. Group changes take effect at the next sign-in;
+block an identity locally to revoke access immediately. Only trusted administrators should manage mapped group
+membership. See [access and recovery details](../ADVANCED_DEPLOYMENT.md#manage-access).
+
+### Troubleshooting and disablement
+
+- **Provider unavailable / HTTP 503:** Check the configured issuer against the discovery document's `issuer` value,
+  then verify the advertised discovery, token and JWKS URLs are reachable from the Intruvia host over trusted HTTPS.
+  Review `INTERNAL_APP_URL` if Pocket ID advertises internal endpoints. Intruvia retries discovery after 30 seconds.
+- **Callback rejected:** Compare Pocket ID's registered callback with the configured Intruvia origin plus
+  `/api/v1/strolch/oidc/callback`, including scheme, hostname and port. Check that the latest login attempt is used and
+  PKCE and a supported signing algorithm are enabled.
+- **Sign-in succeeds but the account is pending:** This is the expected first-login behavior with empty group mappings.
+  Grant a role through **External identities**, or check the user's Pocket ID client access and exact group claim and
+  mapping. No match grants no role.
+- **Client secret lost or rotated:** Store the replacement in `oidc.properties`, protect the file, and restart Intruvia.
+- **Disable Pocket ID sign-in:** Keep the local Intruvia administrator account. Stop Intruvia, remove
+  `config/oidc.properties` from its runtime directory and restart it. Keep `externalIdentitiesEnabled=true`; removing
+  OIDC settings does not require deleting external-identity data. For immediate access revocation, block the identity in
+  Intruvia first. See [sign-in and recovery](../ADVANCED_DEPLOYMENT.md#sign-in-and-recovery).
+
+## Local development walkthrough
 
 This walkthrough connects a **host-run** Intruvia to Pocket ID in Docker on the same machine. It uses
 `http://localhost:8080` for Intruvia and `http://localhost:1411` for Pocket ID; the browser must also run on that host.
@@ -9,7 +170,7 @@ do not expose either service to a network, reuse real credentials, or enable thi
 production use trusted HTTPS, the [OIDC deployment guidance](../ADVANCED_DEPLOYMENT.md#optional-openid-connect-sign-in)
 and [Pocket ID's installation guide](https://pocket-id.org/docs/setup/installation).
 
-## Prerequisites
+### Prerequisites
 
 - Docker with Compose, OpenSSL, and a browser capable of registering a passkey on `localhost`. Ports `8080` and `1411`
   must be available for these services.
@@ -25,7 +186,7 @@ Intruvia Compose app is in another network namespace: its `localhost:1411` is **
 service name using plain HTTP is also rejected by Intruvia's loopback-only exception; use a deliberately configured
 trusted HTTPS topology instead. Merely changing the issuer to a container hostname is not a solution.
 
-## Start Pocket ID
+### Start Pocket ID
 
 Create a new private directory outside the repository. The command creates a new `.env` only in that fresh directory;
 keep its encryption key with the data volume if you want to restart or restore the same Pocket ID instance.
@@ -77,7 +238,7 @@ Open `http://localhost:1411` immediately: the first visitor can create the admin
 register a passkey; without one, later sign-in requires the [account recovery procedure](https://pocket-id.org/docs/setup/first-admin).
 The literal `localhost` is important for browser passkey support; do not substitute a LAN address.
 
-## Create an Intruvia client
+### Create an Intruvia client
 
 1. In Pocket ID, open **Administration → Clients → Add client**. Choose a confidential client named `Intruvia`.
 2. Register exactly `http://localhost:8080/api/v1/strolch/oidc/callback` as the callback URL and create the client.
@@ -90,7 +251,7 @@ The literal `localhost` is important for browser passkey support; do not substit
 Pocket ID's current [client setup instructions](https://pocket-id.org/docs/setup/connect-an-app) describe its UI.
 Names and screens can change between versions. Do not use the discovery URL as Intruvia's issuer.
 
-## Configure Intruvia while stopped
+### Configure Intruvia while stopped
 
 Use the initialized host-run Intruvia runtime, not the distribution's example templates. Below `RUNTIME` denotes its
 actual runtime directory. It and its configuration must remain private and writable/readable by the Intruvia service
@@ -141,7 +302,7 @@ user as appropriate.
    curl --fail http://localhost:8080/health/ready
    ```
 
-## Sign in and approve access
+### Sign in and approve access
 
 1. Open `http://localhost:8080` in the same browser and choose **Sign in with Pocket ID**. Authenticate with the
    Pocket ID passkey and approve any consent screen. The first successful verification returns to Intruvia as **pending**:
@@ -152,7 +313,7 @@ user as appropriate.
 3. Sign out locally, choose **Sign in with Pocket ID** again, and verify that the viewer can open Intruvia. Starting
    OIDC sign-in revokes the existing Intruvia session; keep the local administrator password for recovery.
 
-### Optional automatic group mapping
+#### Optional automatic group mapping
 
 In Pocket ID, create an `intruvia-viewers` group and add a test user. Ensure the client allows that user and consent
 includes the `groups` scope. Stop Intruvia, set `viewerGroups=intruvia-viewers` in `oidc.properties`, and restart it.
@@ -164,7 +325,7 @@ to test mapping. A block always denies access. If needed, separately configure `
 administrators should be able to change mapped memberships. Existing sessions can last until expiry; updated mappings
 are evaluated at the next sign-in. Local blocks and role changes revoke sessions immediately.
 
-## Troubleshooting and shutdown
+### Troubleshooting and shutdown
 
 - **Provider unavailable / 503:** Check Pocket ID is running, the discovery issuer is exact, and both discovery and its
   token/JWKS URLs use reachable `localhost` HTTP endpoints. `allowHttpLoopback` must be `true`; container hostnames and
