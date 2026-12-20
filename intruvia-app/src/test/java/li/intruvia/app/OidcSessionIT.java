@@ -22,6 +22,7 @@ import org.junit.Test;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.net.http.HttpClient;
@@ -416,26 +417,49 @@ public class OidcSessionIT {
 
 	@Test(timeout = 60000)
 	public void discoveryFailureHasSafeSsoResponseAndIsThrottled() throws Exception {
-		try (var database = oidcDatabase(); var app = new IntruviaApplication(database.runtime, 0);
-			 var client = HttpClient.newHttpClient()) {
-			app.start();
-			String unreachableEndpoint = "http://pocket-id.internal/token";
-			this.discoveryMetadata.set(this.discoveryMetadata.get().replace(this.issuer + "/token", unreachableEndpoint));
-			assertTrue(this.discoveryMetadata.get().contains(unreachableEndpoint));
+		try (var database = oidcDatabase(); var client = HttpClient.newHttpClient()) {
+			int unavailablePort;
+			try (ServerSocket socket = new ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"))) {
+				unavailablePort = socket.getLocalPort();
+			}
+			String unreachableIssuer = "http://127.0.0.1:" + unavailablePort + "/issuer";
+			Path privilege = database.runtime.resolve("config/PrivilegeConfig.xml");
+			String config = Files.readString(privilege);
+			String unavailableConfig = config.replace("issuer=\"" + this.issuer + "\"",
+					"issuer=\"" + unreachableIssuer + "\"");
+			assertNotEquals(config, unavailableConfig);
+			Files.writeString(privilege, unavailableConfig);
 
-			var failed = post(client, app, "/strolch/oidc/login", csrf());
-			assertEquals(503, failed.statusCode());
-			var error = JsonParser.parseString(failed.body()).getAsJsonObject().getAsJsonObject("error");
-			assertEquals("sso_unavailable", error.get("code").getAsString());
-			assertTrue(error.get("message").getAsString().contains("Single sign-on"));
-			assertFalse(failed.body().contains("Ingestion unavailable"));
-			assertFalse(failed.body().contains(CLIENT_SECRET));
-			assertFalse(failed.body().contains(unreachableEndpoint));
-			assertEquals(1, this.discoveryRequests.get());
+			try (var app = new IntruviaApplication(database.runtime, 0)) {
+				app.start();
 
-			var throttled = post(client, app, "/strolch/oidc/login", csrf());
-			assertEquals(503, throttled.statusCode());
-			assertEquals(1, this.discoveryRequests.get());
+				var failed = post(client, app, "/strolch/oidc/login", csrf());
+				assertEquals(503, failed.statusCode());
+				var error = JsonParser.parseString(failed.body()).getAsJsonObject().getAsJsonObject("error");
+				assertEquals("sso_unavailable", error.get("code").getAsString());
+				assertTrue(error.get("message").getAsString().contains("Single sign-on"));
+				assertFalse(failed.body().contains("Ingestion unavailable"));
+				assertFalse(failed.body().contains(CLIENT_SECRET));
+				assertFalse(failed.body().contains(unreachableIssuer));
+				assertEquals(0, this.discoveryRequests.get());
+
+				var restoredProvider = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),
+						unavailablePort), 0);
+				AtomicInteger restoredProviderRequests = new AtomicInteger();
+				String restoredMetadata = this.discoveryMetadata.get().replace(this.issuer, unreachableIssuer);
+				restoredProvider.createContext("/issuer/.well-known/openid-configuration", exchange -> {
+					restoredProviderRequests.incrementAndGet();
+					respond(exchange, restoredMetadata);
+				});
+				restoredProvider.start();
+				try {
+					var throttled = post(client, app, "/strolch/oidc/login", csrf());
+					assertEquals(503, throttled.statusCode());
+					assertEquals(0, restoredProviderRequests.get());
+				} finally {
+					restoredProvider.stop(0);
+				}
+			}
 		}
 	}
 

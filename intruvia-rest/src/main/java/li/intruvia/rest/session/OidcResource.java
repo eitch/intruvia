@@ -26,17 +26,30 @@ import li.strolch.privilege.model.internal.UserHistory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.nio.channels.UnresolvedAddressException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.cert.CertificateException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.HexFormat;
+import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
+
+import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLPeerUnverifiedException;
 
 /**
  * Browser OIDC initiation and callback. Strolch verifies the protocol and persists the identity binding; this resource
@@ -49,6 +62,7 @@ public final class OidcResource implements OidcWebApplication {
 	private static final Logger logger = LoggerFactory.getLogger(OidcResource.class);
 	private static final Duration TRANSACTION_LIFETIME = Duration.ofMinutes(5);
 	private static final Duration DISCOVERY_RETRY = Duration.ofSeconds(30);
+	private static final int MAX_CAUSE_DEPTH = 16;
 
 	private final ViewerSessions sessions;
 	private final Supplier<PrivilegeHandler> privilege;
@@ -201,6 +215,51 @@ public final class OidcResource implements OidcWebApplication {
 		};
 	}
 
+	static String discoveryFailureDiagnostic(Throwable failure) {
+		Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+		boolean dnsFailure = false;
+		boolean certificateFailure = false;
+		boolean tlsFailure = false;
+		boolean connectTimeout = false;
+		boolean requestTimeout = false;
+		boolean connectionFailure = false;
+		boolean ioFailure = false;
+		Throwable cause = failure;
+		for (int depth = 0; cause != null && depth < MAX_CAUSE_DEPTH && visited.add(cause); depth++) {
+			if (cause instanceof UnknownHostException || cause instanceof UnresolvedAddressException)
+				dnsFailure = true;
+			if (cause instanceof CertificateException || cause instanceof SSLPeerUnverifiedException)
+				certificateFailure = true;
+			if (cause instanceof SSLException)
+				tlsFailure = true;
+			if (cause instanceof HttpConnectTimeoutException)
+				connectTimeout = true;
+			else if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException)
+				requestTimeout = true;
+			if (cause instanceof ConnectException)
+				connectionFailure = true;
+			if (cause instanceof IOException)
+				ioFailure = true;
+			cause = cause.getCause();
+		}
+
+		if (dnsFailure)
+			return "dns_failure";
+		if (certificateFailure)
+			return "tls_certificate_failure";
+		if (tlsFailure)
+			return "tls_failure";
+		if (connectTimeout)
+			return "connect_timeout";
+		if (requestTimeout)
+			return "request_timeout";
+		if (connectionFailure)
+			return "connection_failed";
+		if (ioFailure)
+			return "io_failure";
+		return "unknown";
+	}
+
 	private synchronized StrolchOidcClient client() {
 		if (this.client != null)
 			return this.client;
@@ -212,7 +271,8 @@ public final class OidcResource implements OidcWebApplication {
 			return this.client;
 		} catch (OidcException | IllegalArgumentException e) {
 			this.lastDiscoveryFailure = now;
-			logger.warn("oidc_discovery_failed reason={}", discoveryFailureReason(e));
+			logger.warn("oidc_discovery_failed reason={} diagnostic={}", discoveryFailureReason(e),
+					discoveryFailureDiagnostic(e));
 			throw ViewerHttp.failure(503);
 		}
 	}

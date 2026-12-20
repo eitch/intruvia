@@ -504,8 +504,9 @@ Until then, sessions can last until normal expiry. Block the identity locally fo
   login and callback routes are no longer available; any in-flight sign-in must be started again.
 - Starting sign-in revokes the current browser session even if cancelled. Complete the latest attempt when using
   multiple tabs. Signing out of Intruvia leaves the provider session active.
-- **Discovery fails (HTTP 503)** — Check `oidc_discovery_failed reason=...`; the reason is a fixed safe code and
-  exception messages are not logged. The configured issuer must exactly match the discovery document's `issuer` value.
+- **Discovery fails (HTTP 503)** — Check `oidc_discovery_failed reason=... diagnostic=...`; both fields are fixed safe
+  codes, and exception messages are not logged. The configured issuer must exactly match the discovery document's
+  `issuer` value.
   The discovery, authorization, token and JWKS endpoints must be reachable from the Intruvia host, and their TLS
   certificates trusted by the JVM. Internal token or JWKS URLs advertised through Pocket ID's `INTERNAL_APP_URL` or
   Keycloak's back-channel hostname must also meet those requirements. Plain HTTP on a non-loopback hostname is rejected
@@ -521,6 +522,14 @@ Until then, sessions can last until normal expiry. Block the identity locally fo
   | `signing_algorithm_unsupported` | Enable an ID-token signing algorithm allowed by Intruvia. |
   | `metadata_http_status`, `metadata_too_large`, `metadata_interrupted`, `metadata_request_failed`, `metadata_invalid` | Check provider availability, discovery response size and format, connectivity, TLS trust and timeouts. |
   | `unknown` | An unclassified failure; inspect provider and host health without sharing credentials or response contents. |
+
+  For `metadata_request_failed`, `diagnostic` describes the JVM-side cause without logging exception text:
+  `dns_failure` indicates hostname resolution, `tls_certificate_failure` or `tls_failure` indicates TLS setup,
+  `connect_timeout` or `request_timeout` indicates a network/provider timeout, `connection_failed` indicates a refused
+  or unreachable connection, and `io_failure` is another transport error. `unknown` means the cause was not
+  classified.
+  Check DNS, routing, provider health and the JVM trust store from the app container; a successful host-side `curl` does
+  not prove the container JVM can reach or trust the same endpoint.
 
 - **Upgrade to Strolch 2.9** — Older persisted sessions lack stable user IDs and authorization versions.
   All users sign in again once, even with OIDC disabled.

@@ -3,7 +3,7 @@
 # Fingerprint development POMs and production sources, including local OIDC changes.
 set -euo pipefail
 cd "${1:?Pass the Strolch checkout directory}"
-expected=200044dc69e445ad001d97ee48b9a0f15ed84979086305b7f3c9c2e1cdf9b94b
+expected=2575aa813e1ce995631848c490c9553bdf205808bc2967222f5c55618535e834
 actual=$(git ls-files --cached --others --exclude-standard -z -- 'pom.xml' '*/pom.xml' '*/src/main/*' |
     LC_ALL=C sort -zu | xargs -0 sha256sum | sha256sum)
 if [[ ${actual%% *} != "$expected" ]]; then
