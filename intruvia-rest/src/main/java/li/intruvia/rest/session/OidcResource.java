@@ -177,6 +177,30 @@ public final class OidcResource implements OidcWebApplication {
 				.strip();
 	}
 
+	static String discoveryFailureReason(Throwable failure) {
+		String message = failure == null ? null : failure.getMessage();
+		if (message == null)
+			return "unknown";
+		return switch (message) {
+			case "OIDC discovery issuer did not match the configured issuer" -> "issuer_mismatch";
+			case "OIDC authorization endpoint must use HTTPS" -> "authorization_endpoint_https_required";
+			case "OIDC token endpoint must use HTTPS" -> "token_endpoint_https_required";
+			case "OIDC JWKS endpoint must use HTTPS" -> "jwks_endpoint_https_required";
+			case "OIDC provider does not advertise the authorization-code response type" ->
+					"authorization_code_unsupported";
+			case "OIDC provider does not advertise PKCE S256 support" -> "pkce_s256_unsupported";
+			case "OIDC provider does not support the configured client authentication method" ->
+					"client_auth_method_unsupported";
+			case "OIDC provider has no configured ID-token signing algorithm" -> "signing_algorithm_unsupported";
+			case "OIDC metadata endpoint returned an unexpected status" -> "metadata_http_status";
+			case "OIDC metadata response exceeded the size limit" -> "metadata_too_large";
+			case "OIDC metadata request was interrupted" -> "metadata_interrupted";
+			case "OIDC metadata request failed" -> "metadata_request_failed";
+			case "Unable to retrieve valid OIDC discovery metadata" -> "metadata_invalid";
+			default -> "unknown";
+		};
+	}
+
 	private synchronized StrolchOidcClient client() {
 		if (this.client != null)
 			return this.client;
@@ -188,7 +212,7 @@ public final class OidcResource implements OidcWebApplication {
 			return this.client;
 		} catch (OidcException | IllegalArgumentException e) {
 			this.lastDiscoveryFailure = now;
-			logger.warn("oidc_discovery_failed type={}", e.getClass().getSimpleName());
+			logger.warn("oidc_discovery_failed reason={}", discoveryFailureReason(e));
 			throw ViewerHttp.failure(503);
 		}
 	}

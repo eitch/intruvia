@@ -151,9 +151,11 @@ membership. See [access and recovery details](../ADVANCED_DEPLOYMENT.md#manage-a
 
 ### Troubleshooting and disablement
 
-- **Provider unavailable / HTTP 503:** Check the configured issuer against the discovery document's `issuer` value,
-  then verify the advertised discovery, token and JWKS URLs are reachable from the Intruvia host over trusted HTTPS.
-  Review `INTERNAL_APP_URL` if Pocket ID advertises internal endpoints. Intruvia retries discovery after 30 seconds.
+- **Provider unavailable / HTTP 503:** Check Intruvia's `oidc_discovery_failed reason=...` log; the fixed reason code
+  identifies what to check without logging provider response details. The configured issuer must exactly match the
+  discovery document's `issuer`; verify the discovery, authorization, token and JWKS endpoints are reachable from the
+  Intruvia host over JVM-trusted HTTPS. Review `INTERNAL_APP_URL` if Pocket ID advertises internal endpoints. Intruvia
+  retries after 30 seconds. See the [discovery reason-code guide](../ADVANCED_DEPLOYMENT.md#sign-in-and-recovery).
 - **Callback rejected:** Compare Pocket ID's registered callback with the configured Intruvia origin plus
   `/api/v1/strolch/oidc/callback`, including scheme, hostname and port. Check that the latest login attempt is used and
   PKCE and a supported signing algorithm are enabled.

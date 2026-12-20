@@ -50,6 +50,23 @@ public class AdmissionTest {
 	}
 
 	@Test
+	public void oidcLoginFailuresUseSsoErrorWithoutChangingOtherUnavailableResponses() {
+		var mapper = new IngestExceptionMapper();
+		var oidcResponse = mapper.toResponse(new jakarta.ws.rs.WebApplicationException(
+				jakarta.ws.rs.core.Response.status(503).entity("sensitive-provider-data").build()),
+				"api/v1/strolch/oidc/login");
+		assertEquals(503, oidcResponse.getStatus());
+		assertTrue(oidcResponse.getEntity().toString().contains("sso_unavailable"));
+		assertTrue(oidcResponse.getEntity().toString().contains("Single sign-on"));
+		assertFalse(oidcResponse.getEntity().toString().contains("sensitive-provider-data"));
+
+		var ingestionResponse = mapper.toResponse(new jakarta.ws.rs.WebApplicationException(
+				jakarta.ws.rs.core.Response.status(503).build()), "api/v1/fail2ban/events");
+		assertEquals(503, ingestionResponse.getStatus());
+		assertTrue(ingestionResponse.getEntity().toString().contains("Ingestion unavailable"));
+	}
+
+	@Test
 	public void externalConfigurationDefaultsAndInvalidBounds() throws Exception {
 		var file = Files.createTempFile("ingestion", ".properties");
 		try {
