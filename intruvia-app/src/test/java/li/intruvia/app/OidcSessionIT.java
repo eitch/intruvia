@@ -39,6 +39,7 @@ import java.util.*;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.*;
@@ -60,6 +61,8 @@ public class OidcSessionIT {
 	private final AtomicReference<String> subject = new AtomicReference<>("subject-1");
 	private final AtomicReference<Map<String, Object>> extraClaims = new AtomicReference<>(Map.of());
 	private final AtomicReference<String> lastTokenRequest = new AtomicReference<>();
+	private final AtomicReference<String> discoveryMetadata = new AtomicReference<>();
+	private final AtomicInteger discoveryRequests = new AtomicInteger();
 
 	@Before
 	public void startProvider() throws Exception {
@@ -72,11 +75,15 @@ public class OidcSessionIT {
 				.build();
 		this.provider = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0);
 		this.issuer = "http://127.0.0.1:" + this.provider.getAddress().getPort() + "/issuer";
-		this.provider.createContext("/issuer/.well-known/openid-configuration", exchange -> respond(exchange, """
+		this.discoveryMetadata.set("""
 				{"issuer":"%1$s","authorization_endpoint":"%1$s/authorize","token_endpoint":"%1$s/token",
 				"jwks_uri":"%1$s/jwks","response_types_supported":["code"],"subject_types_supported":["public"],
 				"id_token_signing_alg_values_supported":["RS256"],"code_challenge_methods_supported":["S256"]}
-				""".formatted(this.issuer)));
+				""".formatted(this.issuer));
+		this.provider.createContext("/issuer/.well-known/openid-configuration", exchange -> {
+			this.discoveryRequests.incrementAndGet();
+			respond(exchange, this.discoveryMetadata.get());
+		});
 		this.provider.createContext("/issuer/jwks",
 				exchange -> respond(exchange, new JWKSet(this.key.toPublicJWK()).toString()));
 		this.provider.createContext("/issuer/token", this::token);
@@ -404,6 +411,31 @@ public class OidcSessionIT {
 			ViewerSessionIT.check(post(client, app, "/strolch/oidc/login", csrf()), 404);
 			assertEquals(404, get(client, app, "/strolch/oidc/callback?state=a&code=b", Map.of()).statusCode());
 			assertLegacyOidcRoutesRejected(client, app);
+		}
+	}
+
+	@Test(timeout = 60000)
+	public void discoveryFailureHasSafeSsoResponseAndIsThrottled() throws Exception {
+		try (var database = oidcDatabase(); var app = new IntruviaApplication(database.runtime, 0);
+			 var client = HttpClient.newHttpClient()) {
+			app.start();
+			String unreachableEndpoint = "http://pocket-id.internal/token";
+			this.discoveryMetadata.set(this.discoveryMetadata.get().replace(this.issuer + "/token", unreachableEndpoint));
+			assertTrue(this.discoveryMetadata.get().contains(unreachableEndpoint));
+
+			var failed = post(client, app, "/strolch/oidc/login", csrf());
+			assertEquals(503, failed.statusCode());
+			var error = JsonParser.parseString(failed.body()).getAsJsonObject().getAsJsonObject("error");
+			assertEquals("sso_unavailable", error.get("code").getAsString());
+			assertTrue(error.get("message").getAsString().contains("Single sign-on"));
+			assertFalse(failed.body().contains("Ingestion unavailable"));
+			assertFalse(failed.body().contains(CLIENT_SECRET));
+			assertFalse(failed.body().contains(unreachableEndpoint));
+			assertEquals(1, this.discoveryRequests.get());
+
+			var throttled = post(client, app, "/strolch/oidc/login", csrf());
+			assertEquals(503, throttled.statusCode());
+			assertEquals(1, this.discoveryRequests.get());
 		}
 	}
 
