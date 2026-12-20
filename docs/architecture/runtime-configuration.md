@@ -7,9 +7,10 @@ not trusted. No management/write API is exposed.
 ## Configuration
 
 Copy the packaged runtime outside target and provision the four canonical config XML files.
-`RuntimeConfiguration` rejects missing files, malformed privilege XML, and missing, blank,
-duplicate, or placeholder `secretKey`/`secretSalt`; XML external entities and DOCTYPE are
-disabled during this check.
+`RuntimeConfiguration` rejects missing files and malformed privilege XML; XML external
+entities and DOCTYPE are disabled during this check. The configured default encryption
+handler does not use `secretKey` or `secretSalt`, so these parameters are not required;
+existing legacy values are left unchanged.
 
 Errors expose fixed setting/file names only. Existing Strolch configuration and schema
 validation still run. `PersistenceConfiguration` requires the existing

@@ -1828,3 +1828,21 @@ whitespace checks in both repositories.
 
 **Completion evidence:** Focused `XmlPersistenceHandlerTest`, `PersistSessionsTest`, the Strolch privilege suite, and
 whitespace checks in both repositories are recorded in the status ledger.
+
+## 096 — Remove obsolete privilege secret requirements
+
+**Dependencies:** —
+
+**Scope:** Remove Intruvia's first-start generation/requirement and existing-install validation of Strolch privilege
+`secretKey`/`secretSalt`, which are no longer used by the configured default encryption handler. Preserve any legacy
+parameters already present in custom runtime templates/configurations; do not rewrite existing installations.
+
+**Acceptance criteria:** Keyless privilege configuration passes runtime validation while malformed XML and DOCTYPE remain
+rejected with safe diagnostics, and existing role/user checks remain effective. First-start provisioning neither creates
+nor requires the obsolete parameters, leaves legacy values unchanged, and continues enabling session persistence.
+The packaged template, deployment-image smoke check, and runtime/backup guidance no longer require these secrets.
+Focused unit and PostgreSQL-backed first-start tests, shell syntax, exact Java/Maven versions, and whitespace results
+are recorded in the status ledger; unavailable checks and failures are recorded without claiming completion.
+
+**Completion evidence:** Runtime/provisioner regressions, first-start integration, deployment smoke verification where
+available, documentation review, Java/Maven versions, and `git diff --check` are recorded in the status ledger.

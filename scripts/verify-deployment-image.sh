@@ -59,9 +59,13 @@ fi
 umask 077
 test_data=$(mktemp -d "$root/intruvia-app/target/image-smoke.XXXXXXXX")
 mkdir "$test_data/config"
-sed -e 's/secretKey" value="CHANGE-ME"/secretKey" value="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"/' \
-	-e 's/secretSalt" value="CHANGE-ME"/secretSalt" value="fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"/' \
-	"$distribution/runtime/config/PrivilegeConfig.xml.example" > "$test_data/config/PrivilegeConfig.xml"
+privilege_template="$distribution/runtime/config/PrivilegeConfig.xml.example"
+template_contents=$(<"$privilege_template")
+if [[ "$template_contents" == *secretKey* || "$template_contents" == *secretSalt* ]]; then
+	printf 'Packaged PrivilegeConfig.xml.example contains obsolete encryption parameters\n' >&2
+	exit 1
+fi
+cp "$privilege_template" "$test_data/config/PrivilegeConfig.xml"
 for name in PrivilegeRoles PrivilegeUsers; do
 	cp "$distribution/runtime/config/$name.xml.example" "$test_data/config/$name.xml"
 done

@@ -10,7 +10,7 @@ import static org.junit.Assert.*;
 
 public class RuntimeConfigurationTest {
 	@Test
-	public void requiredFilesSecretsAndMalformedXmlFailWithoutEchoingValues() throws Exception {
+	public void requiredFilesMalformedXmlAndDoctypeFailWithoutEchoingValues() throws Exception {
 		Path runtime = Files.createTempDirectory(Path.of("target"), "config-validation-");
 		Path config = Files.createDirectories(runtime.resolve("config"));
 		assertTrue(assertThrows(IllegalArgumentException.class, () -> RuntimeConfiguration.validate(runtime))
@@ -18,16 +18,28 @@ public class RuntimeConfigurationTest {
 				.contains("StrolchConfiguration.xml"));
 		for (String file : new String[]{"StrolchConfiguration.xml", "PrivilegeRoles.xml", "PrivilegeUsers.xml"})
 			Files.writeString(config.resolve(file), "<test/>");
-		for (String content : new String[]{"<Privilege/>", "<Parameter name='secretKey' value='CHANGE-ME'/>",
-				"<malformed secret-CANARY", "<!DOCTYPE x SYSTEM 'file:///etc/passwd'><x/>"}) {
+		for (String content : new String[]{"<malformed secret-CANARY",
+				"<!DOCTYPE x SYSTEM 'file:///etc/passwd'><x/>"}) {
 			Files.writeString(config.resolve("PrivilegeConfig.xml"), content);
-			String error = assertThrows(IllegalArgumentException.class,
+			String error = assertThrows(ConfigurationFailure.class,
 					() -> RuntimeConfiguration.validate(runtime)).getMessage();
+			assertTrue(error.contains("Invalid PrivilegeConfig.xml"));
 			assertFalse(error.contains("CANARY"));
 		}
-		Files.writeString(config.resolve("PrivilegeConfig.xml"),
-				"<Parameters><Parameter name='secretKey' value='synthetic-key'/><Parameter name='secretSalt' value='synthetic-salt'/></Parameters>");
+		Files.writeString(config.resolve("PrivilegeConfig.xml"), "<Privilege/>");
 		RuntimeConfiguration.validate(runtime);
+		Files.writeString(config.resolve("PrivilegeConfig.xml"), """
+				<Parameters><Parameter name="secretKey" value="legacy-key"/>
+				<Parameter name="secretSalt" value="legacy-salt"/></Parameters>
+				""");
+		RuntimeConfiguration.validate(runtime);
+		Files.delete(config.resolve("PrivilegeRoles.xml"));
+		assertEquals("Missing required runtime config/PrivilegeRoles.xml",
+				assertThrows(ConfigurationFailure.class, () -> RuntimeConfiguration.validate(runtime)).getMessage());
+		Files.writeString(config.resolve("PrivilegeRoles.xml"), "<test/>");
+		Files.delete(config.resolve("PrivilegeUsers.xml"));
+		assertEquals("Missing required runtime config/PrivilegeUsers.xml",
+				assertThrows(ConfigurationFailure.class, () -> RuntimeConfiguration.validate(runtime)).getMessage());
 	}
 
 	@Test
@@ -41,10 +53,7 @@ public class RuntimeConfigurationTest {
 				<Privilege><Container><EncryptionHandler/><PersistenceHandler
 				class="li.strolch.privilege.handler.PerElementXmlPersistenceHandler"><Parameters>
 				<Parameter name="modelDir" value="model"/>
-				</Parameters></PersistenceHandler><Parameters>
-				<Parameter name="secretKey" value="synthetic-key"/>
-				<Parameter name="secretSalt" value="synthetic-salt"/>
-				</Parameters></Container></Privilege>
+				</Parameters></PersistenceHandler></Container></Privilege>
 				""");
 		RuntimeConfiguration.validate(runtime);
 

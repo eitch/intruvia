@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-18 · Task 095 done
+Updated: 2026-12-20 · Task 096 done
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **95 / 95**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **96 / 96**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the previously verified
   PAT persistence fixes, and task 081 moved the development baseline to 2.9.0-SNAPSHOT. Historical custom-token results
   are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below,
@@ -130,8 +130,34 @@ summary counts, current/next task and update date whenever status changes.
 | 093 | Add a reusable Strolch OIDC web module | 082, 089, 091 | DONE | Optional Strolch JAX-RS OIDC initiation/callback resource, verified-identity application hook, bounded browser-bound one-time transactions, safe request/audit logging, and Intruvia adapter preserving policy/cookies. Focused Strolch reactor install: 12 targeted tests passed; clean PostgreSQL 18.7 Intruvia reactor selected OIDC/viewer integrations 13/13; Java 25.0.5.1+2-zulu, Maven 3.10.3, both staged/unstaged whitespace checks passed. See execution log. |
 | 094 | Keep shared OIDC REST routes under the Strolch prefix | 093 | DONE | Shared OIDC routes now use `/strolch/oidc`; Intruvia uses the prefixed login/callback and cookie path while retaining `/api/v1/oidc/config`. Strolch focused install 22/22; PostgreSQL 18.7 OIDC/viewer integrations 13/13; Java 25.0.5.1, Maven 3.10.3, Node 26.14.0 and both repositories' whitespace checks passed. See execution log. |
 | 095 | Share XML session persistence implementation | — | DONE | `addSession` and `updateSession` delegate to a private shared upsert preserving open-store checks, disabled-persistence behavior, synchronized replacement and dirty-state handling. Focused session/XML tests 31/31; full privilege reactor 156 tests (0 failures/errors, 6 skipped); Java 25.0.5.1+2-zulu, Maven 3.10.3, both repositories' staged/unstaged whitespace checks passed. See execution log. |
+| 096 | Remove obsolete privilege secret requirements | — | DONE | Keyless privilege XML validates; malformed XML/DOCTYPE and missing monolithic/per-element roles/users remain rejected. First-start preserves legacy parameters and enables session persistence; the packaged template omits obsolete fields. Focused 13/13; clean PostgreSQL verify: 50 unit tests and `FirstStartProvisionerIT` 3/3 on PostgreSQL 18.7; Docker image smoke, shell syntax and whitespace checks passed. Java 25.0.5.1+2-zulu, Maven 3.10.3. See execution log. |
 
 ## Execution log
+
+### 2026-12-20 — task 096 completed
+
+- Removed Intruvia's `secretKey`/`secretSalt` startup checks and first-start generation/requirement. Keyless configurations
+  validate while secure XML parsing, malformed XML/DOCTYPE rejection, and privilege role/user validation remain intact.
+  Provisioning leaves legacy template values unchanged and still enables `persistSessions`; the packaged template and
+  deployment smoke check now require no obsolete encryption parameters. Runtime and backup guidance were corrected.
+- Regression-first verification reproduced the old failure: the initial focused run had 3 errors with the obsolete
+  `configure secretKey and secretSalt` diagnostic. After the change, focused
+  `mvn -o -pl intruvia-app -am -Dtest=RuntimeConfigurationTest,FirstStartProvisionerTest
+  -Dsurefire.failIfNoSpecifiedTests=false test` passed 13/13 (0 failures/errors).
+- Verified Java `25.0.5.1+2-zulu` and Maven `3.10.3`. Clean
+  `scripts/verify-postgresql.sh -o -pl intruvia-app -am -Dit.test=FirstStartProvisionerIT` passed all five reactor
+  modules, 50 unit tests, and `FirstStartProvisionerIT` 3/3 against PostgreSQL `18.7`. The packaged Docker deployment
+  smoke `bash scripts/verify-deployment-image.sh` passed, including the no-obsolete-parameters template assertion;
+  `bash -n scripts/verify-deployment-image.sh` and `git diff --check` passed. No required checks remain unrun.
+- The pre-fix regression run intentionally failed as expected; GeoIP warnings and deliberately exercised alerting/logging
+  error output during passing tests were non-failing. Counts: DONE 96 / 96; TODO 0; IN_PROGRESS 0; BLOCKED 0; no
+  current/next task.
+
+### 2026-12-20 — task 096 started
+
+- Task 096 is IN_PROGRESS after confirming tasks 001–095 are DONE. Counts: DONE 95 / 96, TODO 0, IN_PROGRESS 1,
+  BLOCKED 0; current task 096, next task none. Scope: remove obsolete privilege secret requirements without rewriting
+  existing installations or changing legacy values.
 
 ### 2026-12-18 — task 095 completed
 

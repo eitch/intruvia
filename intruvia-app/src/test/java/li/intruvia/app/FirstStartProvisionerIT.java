@@ -94,9 +94,7 @@ public class FirstStartProvisionerIT {
 				}
 				assertEquals(1, persistSessionsCount);
 				String[] secretsValues = privilegeSecrets(config.resolve("PrivilegeConfig.xml"));
-				assertNotEquals(secretsValues[0], secretsValues[1]);
-				assertEquals(64, secretsValues[0].length());
-				assertEquals(64, secretsValues[1].length());
+				assertEquals(0, secretsValues.length);
 				String users = Files.readString(usersFile);
 				assertFalse(users.contains(PASSWORD));
 				assertFalse(users.contains(initialPassword));
@@ -428,17 +426,14 @@ public class FirstStartProvisionerIT {
 
 	private static String[] privilegeSecrets(Path file) throws Exception {
 		var parameters = ProvisioningFiles.xml(Files.readAllBytes(file)).getElementsByTagName("Parameter");
-		String[] values = new String[2];
+		List<String> values = new ArrayList<>();
 		for (int i = 0; i < parameters.getLength(); i++) {
 			Element parameter = (Element) parameters.item(i);
-			if (parameter.getAttribute("name").equals("secretKey"))
-				values[0] = parameter.getAttribute("value");
-			if (parameter.getAttribute("name").equals("secretSalt"))
-				values[1] = parameter.getAttribute("value");
+			if (parameter.getAttribute("name").equals("secretKey")
+					|| parameter.getAttribute("name").equals("secretSalt"))
+				values.add(parameter.getAttribute("value"));
 		}
-		assertNotNull(values[0]);
-		assertNotNull(values[1]);
-		return values;
+		return values.toArray(String[]::new);
 	}
 
 	private static void assertNoSecrets(Path log, Map<String, String> database, String[] secrets) throws Exception {

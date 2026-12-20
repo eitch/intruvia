@@ -8,7 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Validate required files and privilege secrets before the framework opens components. No values in errors.
+ * Validate required files and privilege XML before the framework opens components. No values in errors.
  */
 final class RuntimeConfiguration {
 	record PrivilegeRoleFile(Path path, boolean perElement) {
@@ -37,20 +37,6 @@ final class RuntimeConfiguration {
 				throw new ConfigurationFailure("Missing required runtime config/" + name);
 		try {
 			var document = parsePrivilegeConfig(config.resolve("PrivilegeConfig.xml"));
-			var parameters = document.getElementsByTagName("Parameter");
-			for (String key : new String[]{"secretKey", "secretSalt"}) {
-				String value = null;
-				for (int index = 0; index < parameters.getLength(); index++) {
-					var parameter = (org.w3c.dom.Element) parameters.item(index);
-					if (key.equals(parameter.getAttribute("name"))) {
-						if (value != null)
-							throw new IllegalArgumentException();
-						value = parameter.getAttribute("value");
-					}
-				}
-				if (value == null || value.isBlank() || value.equals("CHANGE-ME"))
-					throw new IllegalArgumentException();
-			}
 			Path roles = config.resolve("PrivilegeRoles.xml");
 			Path users = config.resolve("PrivilegeUsers.xml");
 			if (usesPerElementPersistence(document)) {
@@ -69,7 +55,7 @@ final class RuntimeConfiguration {
 			throw e;
 		} catch (IOException | org.xml.sax.SAXException | javax.xml.parsers.ParserConfigurationException |
 		         IllegalArgumentException e) {
-			throw new ConfigurationFailure("Invalid PrivilegeConfig.xml; configure secretKey and secretSalt");
+			throw new ConfigurationFailure("Invalid PrivilegeConfig.xml");
 		}
 	}
 

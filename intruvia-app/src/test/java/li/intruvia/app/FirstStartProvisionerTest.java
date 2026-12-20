@@ -162,29 +162,67 @@ public class FirstStartProvisionerTest {
 	}
 
 	@Test
-	public void provisionedPrivilegeConfigEnablesSessionPersistence() throws Exception {
+	public void provisionedPrivilegeConfigPreservesLegacyParametersAndEnablesSessionPersistence() throws Exception {
 		Path templates = temporary.newFolder("templates").toPath();
 		Path config = Files.createDirectory(templates.resolve("config"));
-		for (String value : new String[]{null, "false"}) {
-			String persistenceParameter = value == null ? "" :
-					"<Parameter name=\"persistSessions\" value=\"" + value + "\"/>";
-			Files.writeString(config.resolve("PrivilegeConfig.xml.example"),
-					"<Privilege><Container><Parameters><Parameter name=\"secretKey\" value=\"CHANGE-ME\"/>"
-							+ "<Parameter name=\"secretSalt\" value=\"CHANGE-ME\"/>"
-							+ persistenceParameter
-							+ "</Parameters></Container></Privilege>");
-			var provisioned = ProvisioningFiles.xml(FirstStartProvisioner.privilegeConfig(templates));
-			var parameters = provisioned.getElementsByTagName("Parameter");
-			int persistSessionsCount = 0;
-			for (int i = 0; i < parameters.getLength(); i++) {
-				var parameter = (org.w3c.dom.Element) parameters.item(i);
-				if (parameter.getAttribute("name").equals("persistSessions")) {
+		for (boolean includeLegacyParameters : new boolean[]{false, true}) {
+			for (String value : new String[]{null, "false"}) {
+				String legacyParameters = includeLegacyParameters
+						? "<Parameter name=\"secretKey\" value=\"legacy-key\"/>"
+								+ "<Parameter name=\"secretSalt\" value=\"legacy-salt\"/>"
+						: "";
+				String persistenceParameter = value == null ? "" :
+						"<Parameter name=\"persistSessions\" value=\"" + value + "\"/>";
+				Files.writeString(config.resolve("PrivilegeConfig.xml.example"),
+						"<Privilege><Container><Parameters>" + legacyParameters + persistenceParameter
+								+ "</Parameters></Container></Privilege>");
+				var provisioned = ProvisioningFiles.xml(FirstStartProvisioner.privilegeConfig(templates));
+				var parameters = provisioned.getElementsByTagName("Parameter");
+				int persistSessionsCount = 0;
+				int secretCount = 0;
+				for (int i = 0; i < parameters.getLength(); i++) {
+					var parameter = (org.w3c.dom.Element) parameters.item(i);
+					switch (parameter.getAttribute("name")) {
+						case "persistSessions" -> {
+							assertEquals("true", parameter.getAttribute("value"));
+							persistSessionsCount++;
+						}
+						case "secretKey" -> {
+							assertTrue(includeLegacyParameters);
+							assertEquals("legacy-key", parameter.getAttribute("value"));
+							secretCount++;
+						}
+						case "secretSalt" -> {
+							assertTrue(includeLegacyParameters);
+							assertEquals("legacy-salt", parameter.getAttribute("value"));
+							secretCount++;
+						}
+					}
+				}
+				assertEquals(1, persistSessionsCount);
+				assertEquals(includeLegacyParameters ? 2 : 0, secretCount);
+			}
+		}
+	}
+
+	@Test
+	public void packagedPrivilegeConfigDoesNotRequireObsoleteParameters() throws Exception {
+		var provisioned = ProvisioningFiles.xml(FirstStartProvisioner.privilegeConfig(Path.of("src/main/runtime")));
+		var parameters = provisioned.getElementsByTagName("Parameter");
+		int obsoleteParameterCount = 0;
+		int persistSessionsCount = 0;
+		for (int i = 0; i < parameters.getLength(); i++) {
+			var parameter = (org.w3c.dom.Element) parameters.item(i);
+			switch (parameter.getAttribute("name")) {
+				case "secretKey", "secretSalt" -> obsoleteParameterCount++;
+				case "persistSessions" -> {
 					assertEquals("true", parameter.getAttribute("value"));
 					persistSessionsCount++;
 				}
 			}
-			assertEquals(1, persistSessionsCount);
 		}
+		assertEquals(0, obsoleteParameterCount);
+		assertEquals(1, persistSessionsCount);
 	}
 
 	@Test

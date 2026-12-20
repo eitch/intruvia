@@ -178,29 +178,18 @@ final class FirstStartProvisioner {
 
 	static byte[] privilegeConfig(Path templates) throws Exception {
 		Document document = ProvisioningFiles.xml(ProvisioningFiles.template(templates, "PrivilegeConfig.xml.example"));
-		String key = secret();
-		String salt;
-		do
-			salt = secret(); while (key.equals(salt));
-		Set<String> required = new java.util.HashSet<>(Set.of("secretKey", "secretSalt"));
 		boolean persistSessionsFound = false;
 		var parameters = document.getElementsByTagName("Parameter");
 		for (int i = 0; i < parameters.getLength(); i++) {
 			Element parameter = (Element) parameters.item(i);
 			String name = parameter.getAttribute("name");
-			if (name.equals("secretKey") || name.equals("secretSalt")) {
-				if (!required.remove(name) || !parameter.getAttribute("value").equals("CHANGE-ME"))
-					throw ProvisioningFiles.failure();
-				parameter.setAttribute("value", name.equals("secretKey") ? key : salt);
-			} else if (name.equals("persistSessions")) {
+			if (name.equals("persistSessions")) {
 				if (persistSessionsFound)
 					throw ProvisioningFiles.failure();
 				parameter.setAttribute("value", "true");
 				persistSessionsFound = true;
 			}
 		}
-		if (!required.isEmpty())
-			throw ProvisioningFiles.failure();
 		if (!persistSessionsFound) {
 			var containers = document.getElementsByTagName("Container");
 			if (containers.getLength() != 1)
@@ -241,16 +230,6 @@ final class FirstStartProvisioner {
 		if (matches != 1)
 			throw ProvisioningFiles.failure();
 		return ProvisioningFiles.xml(document);
-	}
-
-	private static String secret() {
-		byte[] bytes = new byte[32];
-		RANDOM.nextBytes(bytes);
-		try {
-			return HexFormat.of().formatHex(bytes);
-		} finally {
-			Arrays.fill(bytes, (byte) 0);
-		}
 	}
 
 	static char[] generateInitialPassword() {

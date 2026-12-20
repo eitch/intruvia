@@ -917,8 +917,8 @@ the exact release tree and checksum manifest as part of the backup set.
 
    Preserve protected DB/service/proxy settings, TLS key/certificate and the release
    separately in the encrypted backup set. runtime.tar.gz includes users/roles,
-   PrivilegeConfig secretKey/secretSalt, PrivilegeTokens.xml, mappings, configuration,
-   templates/migrations and any staged updates. An external MMDB must be backed up
+   PrivilegeConfig.xml, PrivilegeTokens.xml, mappings, configuration, templates/migrations
+   and any staged updates. An external MMDB must be backed up
    separately subject to its license or reprovisioned. Never commit these backups.
 3. Record UTC time, release/JDK/Strolch binary hashes and the last observed
    snapshot cursor/minAfter with the backup. Restart, verify ready and unpause.
@@ -936,7 +936,7 @@ the exact release tree and checksum manifest as part of the backup set.
    Use [pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html), inspect its
    exit status, and keep a failed restore isolated. Extract the runtime archive into
    a new protected directory, preserve owner/modes, restore the matching release and
-   privilege secrets, and point DB_URL at the new database. Keep all schema flags
+   runtime configuration, and point DB_URL at the new database. Keep all schema flags
    false; restoring does not require schema creation/drop/migration. Do not merge
    live and restored event tables or restore only events without receipts/state.
 5. Start one application process. Verify ready, viewer login, snapshot IDs/sequences,
