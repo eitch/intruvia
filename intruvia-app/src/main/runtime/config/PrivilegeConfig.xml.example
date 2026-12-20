@@ -16,6 +16,21 @@
   -->
 
 <Privilege>
+	<!-- OIDC is disabled unless this optional element is present. Uncomment and configure every placeholder to enable it.
+	     XML attribute values must be escaped (for example, write & as &amp;). Protect this file because it may
+	     contain the OIDC client secret. -->
+	<!--
+	<Oidc issuer="https://idp.example.org/realms/intruvia"
+		clientId="PASTE_CLIENT_ID"
+		clientSecret="CHANGE-ME"
+		displayName="Example IdP"
+		scopes="openid profile groups"
+		allowHttpLoopback="false"
+		groupsClaim="groups"
+		viewerGroups=""
+		adminGroups=""
+		tokenOperatorGroups="" />
+	-->
 	<Container>
 		<Parameters>
 			<Parameter name="autoPersistOnUserChangesData" value="true" />

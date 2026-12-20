@@ -29,6 +29,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
@@ -193,7 +194,7 @@ public class OidcSessionIT {
 
 	@Test(timeout = 60000)
 	public void simultaneousUpdatesOfOneVersionHaveOneWinner() throws Exception {
-		try (var database = oidcDatabase("adminGroups=admins"); var app = new IntruviaApplication(database.runtime, 0);
+		try (var database = oidcDatabase("adminGroups=\"admins\""); var app = new IntruviaApplication(database.runtime, 0);
 			 var client = HttpClient.newHttpClient(); var executor = Executors.newVirtualThreadPerTaskExecutor()) {
 			app.start();
 			var pending = begin(client, app, Map.of());
@@ -224,8 +225,8 @@ public class OidcSessionIT {
 
 	@Test(timeout = 120000)
 	public void explicitGroupMappingsAndAdministratorOverridesControlAccess() throws Exception {
-		try (var database = oidcDatabase("viewerGroups=intruvia-viewers\nadminGroups=intruvia-admins\n"
-				+ "tokenOperatorGroups=intruvia-token-operators\n");
+		try (var database = oidcDatabase("viewerGroups=\"intruvia-viewers\" adminGroups=\"intruvia-admins\" "
+				+ "tokenOperatorGroups=\"intruvia-token-operators\"");
 			 var app = new IntruviaApplication(database.runtime, 0); var client = HttpClient.newHttpClient()) {
 			app.start();
 			var handler = app.agent().getPrivilegeHandler().getPrivilegeHandler();
@@ -409,12 +410,27 @@ public class OidcSessionIT {
 	@Test
 	public void rejectsInvalidEndpointsBeforeServingRequests() throws Exception {
 		try (var database = oidcDatabase()) {
-			var config = database.runtime.resolve("config/oidc.properties");
-			Files.writeString(config, "issuer=http://id.example.org\nclientId=test\n");
+			var privilege = database.runtime.resolve("config/PrivilegeConfig.xml");
+			String config = Files.readString(privilege);
+			String validOidc = oidcElement("");
+			String invalidOidc = validOidc.replace("issuer=\"" + this.issuer + "\"", "issuer=\"http://id.example.org\"");
+			Files.writeString(privilege, config.replace(validOidc, invalidOidc));
 			assertThrows(IllegalArgumentException.class, () -> new IntruviaApplication(database.runtime, 0));
-			writeOidcProperties(database);
+			writeOidcConfiguration(database);
 			Files.writeString(database.runtime.resolve("config/viewer.properties"), "origin=http://app.example.org\n");
 			assertThrows(IllegalArgumentException.class, () -> new IntruviaApplication(database.runtime, 0));
+		}
+	}
+
+	@Test
+	public void rejectsLegacyOidcPropertiesWithMigrationGuidance() throws Exception {
+		try (var database = oidcDatabase()) {
+			Files.writeString(database.runtime.resolve("config/oidc.properties"),
+					"issuer=" + this.issuer + "\nclientId=" + CLIENT_ID + "\nclientSecret=" + CLIENT_SECRET + "\n");
+			var error = assertThrows(IllegalArgumentException.class,
+					() -> new IntruviaApplication(database.runtime, 0));
+			assertTrue(error.getMessage().contains("PrivilegeConfig.xml"));
+			assertFalse(error.getMessage().contains(CLIENT_SECRET));
 		}
 	}
 
@@ -438,7 +454,7 @@ public class OidcSessionIT {
 	@Test(timeout = 60000)
 	public void refusesToStartWithoutExternalIdentityStore() throws Exception {
 		try (var database = ViewerSessionIT.database(ORIGIN)) {
-			writeOidcProperties(database);
+			writeOidcConfiguration(database);
 			try (var app = new IntruviaApplication(database.runtime, 0)) {
 				var error = assertThrows(IllegalStateException.class, app::start);
 				assertTrue(error.getMessage().contains("externalIdentitiesEnabled"));
@@ -460,24 +476,32 @@ public class OidcSessionIT {
 		if (oidcConfig.equals(config))
 			throw new IllegalStateException("Test privilege config does not use PerElementXmlPersistenceHandler");
 		Files.writeString(privilege, oidcConfig);
-		writeOidcProperties(database, groupConfiguration);
+		writeOidcConfiguration(database, groupConfiguration);
 		return database;
 	}
 
-	private void writeOidcProperties(DatabaseFixture database) throws IOException {
-		writeOidcProperties(database, "");
+	private void writeOidcConfiguration(DatabaseFixture database) throws IOException {
+		writeOidcConfiguration(database, "");
 	}
 
-	private void writeOidcProperties(DatabaseFixture database, String groupConfiguration) throws IOException {
-		Files.writeString(database.runtime.resolve("config/oidc.properties"), """
-				issuer=%s
-				clientId=%s
-				clientSecret=%s
-				allowHttpLoopback=true
-				displayName=Test IdP
-				scopes=profile groups
-				%s
-				""".formatted(this.issuer, CLIENT_ID, CLIENT_SECRET, groupConfiguration));
+	private void writeOidcConfiguration(DatabaseFixture database, String groupConfiguration) throws IOException {
+		Path privilege = database.runtime.resolve("config/PrivilegeConfig.xml");
+		String config = Files.readString(privilege);
+		int start = config.indexOf("<Oidc ");
+		if (start >= 0) {
+			int end = config.indexOf("/>", start);
+			if (end < 0)
+				throw new IllegalStateException("Test OIDC element is not self-closing");
+			config = config.substring(0, start) + config.substring(end + 2);
+		}
+		String updated = config.replace("</Privilege>", "\t" + oidcElement(groupConfiguration) + "\n</Privilege>");
+		Files.writeString(privilege, updated);
+	}
+
+	private String oidcElement(String groupConfiguration) {
+		return "<Oidc issuer=\"" + this.issuer + "\" clientId=\"" + CLIENT_ID + "\" clientSecret=\"" + CLIENT_SECRET
+				+ "\" allowHttpLoopback=\"true\" displayName=\"Test IdP\" scopes=\"profile groups\" "
+				+ groupConfiguration + " />";
 	}
 
 	private static Set<String> sessionRoles(li.strolch.privilege.handler.PrivilegeHandler handler, String cookie) {

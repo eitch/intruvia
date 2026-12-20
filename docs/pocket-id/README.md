@@ -86,27 +86,30 @@ In the existing `PrivilegeConfig.xml` under that configuration directory, ensure
 application will not start with OIDC enabled if external identities are disabled. Keep the store on a supported local
 filesystem with one writer, and preserve its lock files.
 
-Create or carefully update `config/oidc.properties` in the runtime directory. Preserve any existing settings and protect
-the file so only the Intruvia service account can read it (mode `0600`). In a Compose bundle, preserve the configured
-application UID/GID and private directory ownership. Set `clientId` to the Pocket ID client's generated UUID, not its
-name `Intruvia`, and use the matching client secret:
+Update the existing `config/PrivilegeConfig.xml`; do not replace its privilege-store configuration. OIDC is disabled
+when no top-level `<Oidc>` element is present. If migrating an installation from `config/oidc.properties`, copy all
+settings into the XML element and remove the old file while Intruvia is stopped; startup rejects a leftover properties
+file. Keep `PrivilegeConfig.xml` owned by the Intruvia service account with mode `0600`, since it now contains the
+client secret. In a Compose bundle, preserve the configured application UID/GID and private directory ownership. Set
+`clientId` to the Pocket ID client's generated UUID, not its name `Intruvia`, and use the matching client secret:
 
-```properties
-issuer=https://id.example.org
-clientId=PASTE_CLIENT_ID
-clientSecret=PASTE_CLIENT_SECRET
-displayName=Pocket ID
-scopes=openid profile groups
-groupsClaim=groups
-viewerGroups=
-adminGroups=
-tokenOperatorGroups=
+```xml
+<Oidc issuer="https://id.example.org"
+    clientId="PASTE_CLIENT_ID"
+    clientSecret="PASTE_CLIENT_SECRET"
+    displayName="Pocket ID"
+    scopes="openid profile groups"
+    groupsClaim="groups"
+    viewerGroups=""
+    adminGroups=""
+    tokenOperatorGroups="" />
 ```
 
 The issuer must match Pocket ID's discovery metadata exactly. Do not append `/.well-known/openid-configuration`. Empty
 group mappings are intentional for first-time manual approval. Leave `allowHttpLoopback` unset; its default is `false`
-and it is only for local development. Keep the client secret private. If using a public PKCE client instead, omit
-`clientSecret`.
+and it is only for local development. Put the element directly inside the existing `<Privilege>` root. XML-special
+characters in attribute values must be escaped (for example, `&` becomes `&amp;`). If using a public PKCE client instead,
+omit the `clientSecret` attribute.
 
 For Compose, run `docker compose stop app` from the bundle directory before editing, then start the app with
 `docker compose start app` after the configuration is saved. For a standalone systemd installation, use its service
@@ -133,8 +136,9 @@ curl --fail --silent --show-error https://intruvia.example.org/health/ready
 
 ### Optional automatic group mapping
 
-Instead of manual approval, map trusted Pocket ID groups in `oidc.properties`. Add the exact, case-sensitive group names
-to `viewerGroups`, `adminGroups` or `tokenOperatorGroups`, then restart Intruvia to load the change. Pocket ID must allow
+Instead of manual approval, map trusted Pocket ID groups in `PrivilegeConfig.xml`. Set the exact, case-sensitive group
+names in the `viewerGroups`, `adminGroups` or `tokenOperatorGroups` attributes of `<Oidc>`, then restart Intruvia to load
+the change. Pocket ID must allow
 the user to access this client, and the `groups` scope must put group names in a JSON string array in the **signed ID
 token**. Intruvia does not call UserInfo. Check the first sign-in and the resulting identity in Intruvia before relying
 on a mapping operationally.
@@ -156,11 +160,12 @@ membership. See [access and recovery details](../ADVANCED_DEPLOYMENT.md#manage-a
 - **Sign-in succeeds but the account is pending:** This is the expected first-login behavior with empty group mappings.
   Grant a role through **External identities**, or check the user's Pocket ID client access and exact group claim and
   mapping. No match grants no role.
-- **Client secret lost or rotated:** Store the replacement in `oidc.properties`, protect the file, and restart Intruvia.
-- **Disable Pocket ID sign-in:** Keep the local Intruvia administrator account. Stop Intruvia, remove
-  `config/oidc.properties` from its runtime directory and restart it. Keep `externalIdentitiesEnabled=true`; removing
-  OIDC settings does not require deleting external-identity data. For immediate access revocation, block the identity in
-  Intruvia first. See [sign-in and recovery](../ADVANCED_DEPLOYMENT.md#sign-in-and-recovery).
+- **Client secret lost or rotated:** Replace the `clientSecret` attribute in `PrivilegeConfig.xml` while Intruvia is
+  stopped, keep the file protected, and restart Intruvia.
+- **Disable Pocket ID sign-in:** Keep the local Intruvia administrator account. Stop Intruvia, remove the `<Oidc>`
+  element from `config/PrivilegeConfig.xml` and restart it. Keep `externalIdentitiesEnabled=true`; removing OIDC settings
+  does not require deleting external-identity data. For immediate access revocation, block the identity in Intruvia
+  first. See [sign-in and recovery](../ADVANCED_DEPLOYMENT.md#sign-in-and-recovery).
 
 ## Local development walkthrough
 
@@ -279,23 +284,25 @@ user as appropriate.
 
    Do not replace an existing handler blindly: review the [migration and backup instructions](../ADVANCED_DEPLOYMENT.md#enable-oidc-while-stopped)
    first. Use a single writer and a supported local filesystem.
-3. Create `$RUNTIME/config/oidc.properties` with mode `0600`, owned by the application user, using a protected editor.
-   Replace the placeholders with the generated UUID client ID and secret; do not put real secrets in shell history or Git.
+3. Add a top-level `<Oidc>` element to the existing `$RUNTIME/config/PrivilegeConfig.xml`; do not replace the rest of
+   the configuration. Keep the file owned by the application user with mode `0600`. Replace the placeholders with the
+   generated UUID client ID and secret; do not put real secrets in shell history or Git.
 
-   ```properties
-   issuer=http://localhost:1411
-   clientId=PASTE_CLIENT_ID
-   clientSecret=PASTE_CLIENT_SECRET
-   displayName=Pocket ID
-   allowHttpLoopback=true
-   scopes=openid profile groups
-   groupsClaim=groups
-   viewerGroups=
-   adminGroups=
-   tokenOperatorGroups=
+   ```xml
+   <Oidc issuer="http://localhost:1411"
+       clientId="PASTE_CLIENT_ID"
+       clientSecret="PASTE_CLIENT_SECRET"
+       displayName="Pocket ID"
+       allowHttpLoopback="true"
+       scopes="openid profile groups"
+       groupsClaim="groups"
+       viewerGroups=""
+       adminGroups=""
+       tokenOperatorGroups="" />
    ```
 
-   `allowHttpLoopback=true` is a development-only exception. With empty mappings, no Pocket ID user gets an Intruvia
+   Put the element directly inside the existing `<Privilege>` root. `allowHttpLoopback="true"` is a development-only
+   exception. With empty mappings, no Pocket ID user gets an Intruvia
    role automatically, even a Pocket ID administrator. The extra `groups` scope requests groups in the signed ID token;
    Intruvia does not call UserInfo.
 4. Start Intruvia using its usual host service or startup command, then check readiness and the local administrator
@@ -320,8 +327,9 @@ user as appropriate.
 #### Optional automatic group mapping
 
 In Pocket ID, create an `intruvia-viewers` group and add a test user. Ensure the client allows that user and consent
-includes the `groups` scope. Stop Intruvia, set `viewerGroups=intruvia-viewers` in `oidc.properties`, and restart it.
-The next sign-in maps that exact, case-sensitive group to Viewer when the verified ID token contains it.
+includes the `groups` scope. Stop Intruvia, set `viewerGroups="intruvia-viewers"` on the `<Oidc>` element in
+`PrivilegeConfig.xml`, and restart it. The next sign-in maps that exact, case-sensitive group to Viewer when the verified
+ID token contains it.
 
 A manual override, including an empty override, takes precedence over group mappings; clear it under **Manage access**
 to test mapping. A block always denies access. If needed, separately configure `adminGroups` or

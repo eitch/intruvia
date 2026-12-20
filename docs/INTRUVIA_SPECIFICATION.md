@@ -375,13 +375,17 @@ later page, return `410 resync_required` so the client starts a fresh search rat
 
 ### Optional OpenID Connect sign-in
 
-Deployments may enable one OIDC provider with `config/oidc.properties` (`issuer`, `clientId`, optional `clientSecret`,
-`displayName`, `allowHttpLoopback`, `scopes`, `groupsClaim`, `viewerGroups`, `adminGroups`, `tokenOperatorGroups`; unknown
-keys fail startup). `scopes` is a space-separated ordered list of valid, unique OAuth scope tokens, defaults to `openid`,
-and has `openid` prepended if omitted; at most 32 tokens of up to 256 characters each are accepted. The full list is sent
-in the authorization request; it is not repeated in the authorization-code token request. Additional scopes do not
-trigger UserInfo calls or change identity/role sources; access and refresh tokens are discarded. OIDC requires a
-configured viewer origin and either the monolithic or per-element Strolch XML privilege store with
+Deployments may enable one OIDC provider with an optional top-level `<Oidc>` element in `config/PrivilegeConfig.xml`.
+Its allowed attributes are `issuer`, `clientId`, optional `clientSecret`, `displayName`, `allowHttpLoopback`, `scopes`,
+`groupsClaim`, `viewerGroups`, `adminGroups` and `tokenOperatorGroups`; `issuer` and `clientId` are required, and unknown
+attributes, duplicate or nested elements, and malformed XML fail startup. OIDC is disabled when the element is absent.
+The legacy `config/oidc.properties` is rejected at startup and must be explicitly migrated and removed. Since the XML
+contains the optional client secret, deployments must protect `PrivilegeConfig.xml` accordingly. `scopes` is a
+space-separated ordered list of valid, unique OAuth scope tokens, defaults to `openid`, and has `openid` prepended if
+omitted; at most 32 tokens of up to 256 characters each are accepted. The full list is sent in the authorization
+request; it is not repeated in the authorization-code token request. Additional scopes do not trigger UserInfo calls or
+change identity/role sources; access and refresh tokens are discarded. OIDC requires a configured viewer origin and
+either the monolithic or per-element Strolch XML privilege store with
 `externalIdentitiesEnabled=true`. Local password login, the local administrator recovery path, machine PATs and
 firewall-feed tokens remain unchanged.
 

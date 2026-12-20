@@ -1,20 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package li.intruvia.rest.session;
 
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
+import org.xml.sax.helpers.DefaultHandler;
+
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Properties;
 import java.util.Set;
 
 /**
- * Optional single-provider OIDC settings from {@code config/oidc.properties}. The callback URI is always derived from
- * the configured viewer origin, never from request headers. Enabling OIDC grants no roles by itself.
+ * Optional single-provider OIDC settings from {@code config/PrivilegeConfig.xml}. The callback URI is always derived
+ * from the configured viewer origin, never from request headers. Enabling OIDC grants no roles by itself.
  */
 public record OidcConfiguration(URI issuer, String clientId, String clientSecret, boolean allowHttpLoopback,
 		String displayName, String groupsClaim, Set<String> viewerGroups, Set<String> adminGroups,
@@ -91,35 +99,92 @@ public record OidcConfiguration(URI issuer, String clientId, String clientSecret
 	}
 
 	/**
-	 * @return {@code null} when the file does not exist, i.e. OIDC is disabled
+	 * @return {@code null} when {@code PrivilegeConfig.xml} has no top-level {@code Oidc} element
 	 */
 	public static OidcConfiguration load(Path path) throws IOException {
-		if (!Files.exists(path))
-			return null;
-		Properties properties = new Properties();
-		try (var reader = Files.newBufferedReader(path)) {
-			properties.load(reader);
+		Document document = parsePrivilegeConfig(path);
+		Element root = document.getDocumentElement();
+		if (root == null || !root.getTagName().equals("Privilege"))
+			throw invalidConfiguration();
+
+		List<Element> directOidcElements = new ArrayList<>();
+		for (Node child = root.getFirstChild(); child != null; child = child.getNextSibling()) {
+			if (child.getNodeType() == Node.ELEMENT_NODE && child.getNodeName().equals("Oidc"))
+				directOidcElements.add((Element) child);
 		}
-		Set<String> names = properties.stringPropertyNames();
+		if (document.getElementsByTagName("Oidc").getLength() == 0)
+			return null;
+		if (directOidcElements.size() != 1 || document.getElementsByTagName("Oidc").getLength() != 1)
+			throw invalidConfiguration();
+
+		Element oidc = directOidcElements.getFirst();
+		Set<String> names = new HashSet<>();
+		var attributes = oidc.getAttributes();
+		for (int index = 0; index < attributes.getLength(); index++)
+			names.add(attributes.item(index).getNodeName());
 		if (!names.containsAll(REQUIRED) || !ALLOWED.containsAll(names))
 			throw new IllegalArgumentException(
-					"oidc.properties requires issuer and clientId and allows only documented OIDC, scope and group-mapping settings");
-		String loopback = properties.getProperty("allowHttpLoopback", "false").strip();
+					"PrivilegeConfig.xml Oidc requires issuer and clientId and allows only documented OIDC, scope and group-mapping attributes");
+		for (Node child = oidc.getFirstChild(); child != null; child = child.getNextSibling()) {
+			if (child.getNodeType() != Node.COMMENT_NODE
+					&& (child.getNodeType() != Node.TEXT_NODE || !child.getNodeValue().isBlank()))
+				throw invalidConfiguration();
+		}
+
+		String loopback = attribute(oidc, "allowHttpLoopback", "false").strip();
 		if (!loopback.equals("true") && !loopback.equals("false"))
-			throw new IllegalArgumentException("oidc.properties allowHttpLoopback must be true or false");
+			throw new IllegalArgumentException("PrivilegeConfig.xml Oidc allowHttpLoopback must be true or false");
 		URI issuer;
 		try {
-			issuer = URI.create(properties.getProperty("issuer").strip());
+			issuer = URI.create(attribute(oidc, "issuer", null).strip());
 		} catch (IllegalArgumentException e) {
 			throw new IllegalArgumentException("Invalid OIDC issuer");
 		}
-		String secret = properties.getProperty("clientSecret");
-		return new OidcConfiguration(issuer, properties.getProperty("clientId").strip(),
+		String secret = attribute(oidc, "clientSecret", null);
+		return new OidcConfiguration(issuer, attribute(oidc, "clientId", null).strip(),
 				secret == null ? null : secret.strip(), Boolean.parseBoolean(loopback),
-				properties.getProperty("displayName"), properties.getProperty("groupsClaim", "groups").strip(),
-				parseGroups(properties.getProperty("viewerGroups")), parseGroups(properties.getProperty("adminGroups")),
-				parseGroups(properties.getProperty("tokenOperatorGroups")),
-				parseScopes(properties.getProperty("scopes")));
+				attribute(oidc, "displayName", null), attribute(oidc, "groupsClaim", "groups").strip(),
+				parseGroups(attribute(oidc, "viewerGroups", null)), parseGroups(attribute(oidc, "adminGroups", null)),
+				parseGroups(attribute(oidc, "tokenOperatorGroups", null)),
+				parseScopes(attribute(oidc, "scopes", null)));
+	}
+
+	private static Document parsePrivilegeConfig(Path path) throws IOException {
+		try {
+			var factory = DocumentBuilderFactory.newInstance();
+			factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+			factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+			factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+			factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+			factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+			factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+			factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+			factory.setXIncludeAware(false);
+			factory.setExpandEntityReferences(false);
+			var builder = factory.newDocumentBuilder();
+			builder.setErrorHandler(new DefaultHandler() {
+				@Override
+				public void error(SAXParseException exception) throws SAXException {
+					throw exception;
+				}
+
+				@Override
+				public void fatalError(SAXParseException exception) throws SAXException {
+					throw exception;
+				}
+			});
+			return builder.parse(path.toFile());
+		} catch (ParserConfigurationException | SAXException | IllegalArgumentException e) {
+			throw invalidConfiguration();
+		}
+	}
+
+	private static String attribute(Element element, String name, String defaultValue) {
+		return element.hasAttribute(name) ? element.getAttribute(name) : defaultValue;
+	}
+
+	private static IllegalArgumentException invalidConfiguration() {
+		return new IllegalArgumentException("Invalid OIDC configuration in PrivilegeConfig.xml");
 	}
 
 	private static List<String> parseScopes(String value) {

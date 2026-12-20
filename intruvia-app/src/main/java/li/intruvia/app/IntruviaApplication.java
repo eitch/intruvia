@@ -31,6 +31,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Properties;
@@ -63,6 +65,9 @@ public final class IntruviaApplication implements AutoCloseable {
 		this.bindAddress = BindAddress.parse(System.getenv("INTRUVIA_BIND_ADDRESS"));
 		installJulLoggingBridge();
 		RuntimeConfiguration.validate(runtime);
+		if (Files.exists(runtime.resolve("config/oidc.properties"), LinkOption.NOFOLLOW_LINKS))
+			throw new IllegalArgumentException(
+					"Legacy config/oidc.properties is no longer supported; migrate its settings to config/PrivilegeConfig.xml and remove the old file");
 		var firewallRoleFile = RuntimeConfiguration.privilegeRoleFile(runtime);
 		FirewallFeedRoleProvisioner.ensure(firewallRoleFile.path(), firewallRoleFile.perElement());
 		MachineIdentities identities;
@@ -74,14 +79,14 @@ public final class IntruviaApplication implements AutoCloseable {
 		try {
 			identities = MachineIdentities.load(identityFile);
 			viewer = ViewerConfiguration.load(runtime.resolve("config/viewer.properties"));
-			oidc = OidcConfiguration.load(runtime.resolve("config/oidc.properties"));
+			oidc = OidcConfiguration.load(runtime.resolve("config/PrivilegeConfig.xml"));
 			limits = IngestionLimits.load(runtime.resolve("config/ingestion.properties"));
 			alertingConfiguration = AlertingConfiguration.load(runtime.resolve("config/alerts.properties"));
 		} catch (IOException e) {
 			throw new IllegalArgumentException("Cannot load external identity/viewer/ingestion/alert configuration");
 		}
 		if (oidc != null && viewer.origin() == null)
-			throw new IllegalArgumentException("oidc.properties requires viewer.properties with an origin");
+			throw new IllegalArgumentException("PrivilegeConfig.xml Oidc requires viewer.properties with an origin");
 		this.oidcEnabled = oidc != null;
 		Properties version = new Properties();
 		version.setProperty("groupId", "li.intruvia");
