@@ -15,7 +15,8 @@
 
 # Exact issuer URL as published in the provider's discovery document (HTTPS required).
 issuer=https://idp.example.org/realms/intruvia
-clientId=intruvia
+# Exact client ID assigned by the provider; Pocket ID supplies a UUID, not the client name.
+clientId=PASTE_CLIENT_ID
 # Omit for a public client (PKCE only). Keep this file private when a secret is set.
 clientSecret=CHANGE-ME
 # Provider name shown after "Sign in with".

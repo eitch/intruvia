@@ -51,8 +51,10 @@ and Intruvia's [OIDC troubleshooting notes](../ADVANCED_DEPLOYMENT.md#sign-in-an
 2. Set the callback URL to the exact Intruvia origin followed by
    `/api/v1/strolch/oidc/callback`. For example:
    `https://intruvia.example.org/api/v1/strolch/oidc/callback`. This callback belongs to Intruvia, not Pocket ID.
-3. Save the client ID and client secret in protected storage. Pocket ID displays the secret only once; if it is lost,
-   generate a replacement and update Intruvia's configuration. Do not put secrets in shell commands, tickets or Git.
+3. Save Pocket ID's generated client ID and client secret in protected storage. The client ID is a UUID; the client
+   name `Intruvia` is not the ID. Use the UUID as `clientId` in Intruvia's configuration. Pocket ID displays the secret
+   only once; if it is lost, generate a replacement and update Intruvia's configuration. Do not put secrets in shell
+   commands, tickets or Git.
 4. Open the client's **Access** tab and allow only the intended users or groups. A new client allows nobody by default,
    so explicitly select who may sign in. Pocket ID client access controls who can authenticate; Intruvia role grants are
    a separate decision below.
@@ -86,7 +88,8 @@ filesystem with one writer, and preserve its lock files.
 
 Create or carefully update `config/oidc.properties` in the runtime directory. Preserve any existing settings and protect
 the file so only the Intruvia service account can read it (mode `0600`). In a Compose bundle, preserve the configured
-application UID/GID and private directory ownership. Use values from the Pocket ID client you just created:
+application UID/GID and private directory ownership. Set `clientId` to the Pocket ID client's generated UUID, not its
+name `Intruvia`, and use the matching client secret:
 
 ```properties
 issuer=https://id.example.org
@@ -243,8 +246,9 @@ The literal `localhost` is important for browser passkey support; do not substit
 1. In Pocket ID, open **Administration → Clients → Add client**. Choose a confidential client named `Intruvia`.
 2. Register exactly `http://localhost:8080/api/v1/strolch/oidc/callback` as the callback URL and create the client.
    This is the Intruvia origin plus `/api/v1/strolch/oidc/callback`; it is not a Pocket ID endpoint.
-3. Copy the generated client ID and one-time client secret to protected storage. Enable PKCE in the client security
-   settings and use `RS256` for ID-token signing. Intruvia also accepts `PS256`, `ES256` and `EdDSA`, not ML-DSA.
+3. Copy the generated client ID and one-time client secret to protected storage. The client ID is a UUID; `Intruvia` is
+   only its name. Enable PKCE in the client security settings and use `RS256` for ID-token signing. Intruvia also accepts
+   `PS256`, `ES256` and `EdDSA`, not ML-DSA.
 4. On the client **Access** tab, permit your test account, either through a selected group or **All users** for this
    disposable instance. Pocket ID's client access and Intruvia's role grants are separate decisions.
 
@@ -276,7 +280,7 @@ user as appropriate.
    Do not replace an existing handler blindly: review the [migration and backup instructions](../ADVANCED_DEPLOYMENT.md#enable-oidc-while-stopped)
    first. Use a single writer and a supported local filesystem.
 3. Create `$RUNTIME/config/oidc.properties` with mode `0600`, owned by the application user, using a protected editor.
-   Replace the placeholders with the actual client ID and secret; do not put real secrets in shell history or Git.
+   Replace the placeholders with the generated UUID client ID and secret; do not put real secrets in shell history or Git.
 
    ```properties
    issuer=http://localhost:1411
