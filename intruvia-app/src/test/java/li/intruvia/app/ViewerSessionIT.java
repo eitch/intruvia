@@ -49,12 +49,14 @@ public class ViewerSessionIT {
 			check(send(client, app, "POST", LOGIN.replace("viewer\"", "policydenied\""), headers()), 403);
 			var login = check(send(client, app, "POST", LOGIN, headers()), 200);
 			String setCookie = login.headers().firstValue("Set-Cookie").orElseThrow();
+			var loginSession = JsonParser.parseString(login.body()).getAsJsonObject();
+			assertEquals(Set.of("username", "displayName"), loginSession.keySet());
+			assertEquals("viewer", loginSession.get("displayName").getAsString());
 			for (String flag : List.of("HttpOnly", "Secure", "SameSite=Strict", "Path=/api/v1"))
 				assertTrue(setCookie, setCookie.contains(flag));
 			assertFalse(setCookie.contains("Domain="));
 			String cookie = setCookie.split(";", 2)[0];
 			String token = cookie.substring(cookie.indexOf('=') + 1);
-			assertEquals(Set.of("username"), JsonParser.parseString(login.body()).getAsJsonObject().keySet());
 			assertFalse(login.body().contains(token));
 			var sessions = new ViewerSessions(
 					() -> app.agent().getContainer().getComponent(StrolchSessionHandler.class),
@@ -63,7 +65,9 @@ public class ViewerSessionIT {
 			assertEquals("viewer", certificate.getUsername());
 			assertEquals(Set.of("event:read"),
 					app.agent().getPrivilegeHandler().validate(certificate).getPrivileges().keySet());
-			check(send(client, app, "GET", "", Map.of("Cookie", cookie)), 200);
+			var current = check(send(client, app, "GET", "", Map.of("Cookie", cookie)), 200);
+			assertEquals("viewer", JsonParser.parseString(current.body()).getAsJsonObject()
+					.get("displayName").getAsString());
 			check(send(client, app, "GET", "", Map.of("Cookie", cookie, "Origin", "https://evil.example")), 403);
 			check(send(client, app, "GET", "", Map.of("Cookie", cookie + "; " + cookie)), 401);
 			check(send(client, app, "GET", "", Map.of("Cookie", "IntruviaSession=" + certificate.getSessionId())), 401);

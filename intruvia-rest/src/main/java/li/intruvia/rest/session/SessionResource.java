@@ -10,6 +10,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.*;
 import li.intruvia.rest.ingest.IngestHttp;
+import li.strolch.privilege.model.Certificate;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,9 +41,9 @@ public final class SessionResource {
 		Map<String, String> fields = credentials(body);
 		// Rotate by invalidating an existing authenticated session; never reuse a caller-supplied ID.
 		this.sessions.revokeExisting(headers);
-		var certificate = this.sessions.login(fields.get("username"), fields.get("password").toCharArray());
+		Certificate certificate = this.sessions.login(fields.get("username"), fields.get("password").toCharArray());
 		return Response
-				.fromResponse(IngestHttp.json(200, Map.of("username", certificate.getUsername())))
+				.fromResponse(IngestHttp.json(200, sessionView(certificate)))
 				.cookie(cookie(certificate.getAuthToken(), false))
 				.build();
 	}
@@ -50,7 +51,12 @@ public final class SessionResource {
 	@GET
 	@ViewerRead
 	public Response current(@Context SecurityContext context) {
-		return IngestHttp.json(200, Map.of("username", context.getUserPrincipal().getName()));
+		ViewerAuthenticationFilter.Identity identity = (ViewerAuthenticationFilter.Identity) context.getUserPrincipal();
+		return IngestHttp.json(200, sessionView(identity.certificate()));
+	}
+
+	private static Map<String, String> sessionView(Certificate certificate) {
+		return Map.of("username", certificate.getUsername(), "displayName", SessionDisplayName.forCertificate(certificate));
 	}
 
 	@DELETE

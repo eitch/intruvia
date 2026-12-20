@@ -135,8 +135,13 @@ public final class OidcResource implements OidcWebApplication {
 	 */
 	private User register(VerifiedOidcIdentity identity) {
 		ExternalIdentity binding = new ExternalIdentity(identity.issuer(), identity.subject(), false, null);
-		String name = identity.stringClaim("name").or(() -> identity.stringClaim("preferred_username"))
-				.map(OidcResource::displayText).filter(value -> !value.isBlank()).orElse("External identity");
+		String name = identity.stringClaim("name")
+				.map(OidcResource::displayText)
+				.filter(value -> !value.isBlank())
+				.or(() -> identity.stringClaim("preferred_username")
+						.map(OidcResource::displayText)
+						.filter(value -> !value.isBlank()))
+				.orElse("External identity");
 		User candidate = new User(null, username(identity.issuer(), identity.subject()), null, name, "",
 				UserState.REMOTE, Set.of(), Set.of(), Locale.ROOT, Map.of(), false, UserHistory.EMPTY, binding, 0);
 		try {

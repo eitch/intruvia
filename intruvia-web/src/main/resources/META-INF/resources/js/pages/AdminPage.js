@@ -13,7 +13,7 @@ import {renderAllowlistedIps} from './admin/AllowlistedIps.js';
 export default class AdminPage {
     constructor(root, username, sessionEnded, showError = () => {
     }, showMachineSearch = () => {
-    }) {
+    }, tokenManagementAvailable = false) {
         this.root = root;
         this.username = username;
         this.sessionEnded = sessionEnded;
@@ -41,8 +41,12 @@ export default class AdminPage {
         this.createMachineDialog = root.querySelector('#create-machine-dialog');
         this.detailDialog = root.querySelector('#admin-detail-dialog');
         this.confirmDialog = new ConfirmDialog(root);
+        this.usersTab = root.querySelector('#users-tab');
+        this.machinesTab = root.querySelector('#machines-tab');
+        this.machinesPanel = root.querySelector('#machines-panel');
         this.geoIpTab = root.querySelector('#geoip-tab');
         this.firewallFeedsTab = root.querySelector('#firewall-feeds-tab');
+        this.firewallFeedsPanel = root.querySelector('#firewall-feeds-panel');
         this.allowlistTab = root.querySelector('#allowlist-tab');
         this.allowlistStatus = root.querySelector('#allowlist-status');
         this.allowlistedIps = root.querySelector('#allowlisted-ips');
@@ -75,8 +79,8 @@ export default class AdminPage {
         this.geoIpPanel = new GeoIpPanel(root.querySelector('#geoip-panel'));
         this.geoIpLoaded = false;
         this.geoIpLoading = false;
-        this.tabs = [root.querySelector('#users-tab'), root.querySelector('#machines-tab'), this.firewallFeedsTab,
-            this.allowlistTab, this.alertsTab, this.geoIpTab];
+        this.setTokenManagementAvailable(tokenManagementAvailable);
+        this.selectTab(this.usersTab);
         this.userData = [];
         this.machineData = [];
         this.machineSources = new Map();
@@ -158,7 +162,25 @@ export default class AdminPage {
         root.querySelector('#dismiss-token').addEventListener('click', () => this.hideSecret(), {signal: this.controller.signal});
     }
 
+    setTokenManagementAvailable(available) {
+        this.tokenManagementAvailable = available === true;
+        this.machinesTab.hidden = !this.tokenManagementAvailable;
+        this.firewallFeedsTab.hidden = !this.tokenManagementAvailable;
+        if (!this.tokenManagementAvailable) {
+            this.machinesTab.setAttribute('aria-selected', 'false');
+            this.machinesTab.tabIndex = -1;
+            this.firewallFeedsTab.setAttribute('aria-selected', 'false');
+            this.firewallFeedsTab.tabIndex = -1;
+            this.machinesPanel.hidden = true;
+            this.firewallFeedsPanel.hidden = true;
+        }
+        this.tabs = [this.usersTab,
+            ...(this.tokenManagementAvailable ? [this.machinesTab, this.firewallFeedsTab] : []),
+            this.allowlistTab, this.alertsTab, this.geoIpTab];
+    }
+
     selectTab(selected, focus = false) {
+        if (!this.tabs.includes(selected)) return;
         for (const tab of this.tabs) {
             const active = tab === selected;
             tab.setAttribute('aria-selected', String(active));
@@ -404,12 +426,13 @@ export default class AdminPage {
         this.status.textContent = 'Loading administration settings…';
         try {
             const [users, machines, alerting] = await Promise.all([
-                api.getUsers(this.controller.signal), api.getMachines(this.controller.signal),
+                api.getUsers(this.controller.signal),
+                this.tokenManagementAvailable ? api.getMachines(this.controller.signal) : Promise.resolve(null),
                 api.getAlertingSettings(this.controller.signal)
             ]);
             if (this.controller.signal.aborted) return;
             this.renderUsers(users.users);
-            this.renderMachines(machines.machines);
+            if (this.tokenManagementAvailable) this.renderMachines(machines.machines);
             this.renderAlerting(alerting);
             await this.loadExternalIdentities();
             if (this.controller.signal.aborted) return;

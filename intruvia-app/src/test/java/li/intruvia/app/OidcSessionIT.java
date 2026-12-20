@@ -12,6 +12,8 @@ import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import li.intruvia.rest.session.OidcResource;
+import li.strolch.privilege.model.UserRep;
+import li.strolch.privilege.model.UserState;
 import li.strolch.privilege.model.internal.User;
 import org.junit.After;
 import org.junit.Before;
@@ -227,6 +229,11 @@ public class OidcSessionIT {
 			 var app = new IntruviaApplication(database.runtime, 0); var client = HttpClient.newHttpClient()) {
 			app.start();
 			var handler = app.agent().getPrivilegeHandler().getPrivilegeHandler();
+			var localAdmin = handler.authenticate("admin", ViewerSessionIT.ADMIN_PASSWORD.toCharArray(), false);
+			handler.addUser(localAdmin,
+					new UserRep("", "managed-machine", "Managed", "Machine", UserState.ENABLED, Set.of(),
+							Set.of("Producer"), Locale.UK, Map.of(), null),
+					"machine-test-password".toCharArray());
 
 			this.subject.set("unmatched-groups");
 			this.extraClaims.set(Map.of("groups", List.of("Admin", "TokenOperator")));
@@ -236,12 +243,18 @@ public class OidcSessionIT {
 			assertNoViewerSession(pending);
 
 			this.subject.set("group-viewer");
-			this.extraClaims.set(Map.of("groups", List.of("intruvia-viewers", "Admin", "TokenOperator")));
+			this.extraClaims.set(Map.of("name", "Robert von Burg", "preferred_username", "robvburg",
+					"groups", List.of("intruvia-viewers", "Admin", "TokenOperator")));
 			var viewerFlow = begin(client, app, Map.of());
 			var viewerLogin = callback(client, app, viewerFlow.state, "code-viewer", viewerFlow.transactionCookie);
 			assertRedirect(viewerLogin, "/");
 			String viewerCookie = viewerCookie(viewerLogin);
 			assertEquals(Set.of("Viewer"), sessionRoles(handler, viewerCookie));
+			String viewerUsername = OidcResource.username(this.issuer, "group-viewer");
+			var viewerSession = ViewerSessionIT.check(get(client, app, "/session", Map.of("Cookie", viewerCookie)), 200);
+			var viewerSessionJson = JsonParser.parseString(viewerSession.body()).getAsJsonObject();
+			assertEquals(viewerUsername, viewerSessionJson.get("username").getAsString());
+			assertEquals("Robert von Burg", viewerSessionJson.get("displayName").getAsString());
 			ViewerSessionIT.check(get(client, app, "/admin/external-identities", Map.of("Cookie", viewerCookie)), 403);
 			ViewerSessionIT.check(updateAccess(client, app, viewerCookie, "missing-user",
 					"{\"blocked\":false,\"override\":true,\"viewer\":true,\"admin\":false,\"tokenOperator\":false}"),
@@ -257,11 +270,34 @@ public class OidcSessionIT {
 			assertRedirect(adminLogin, "/");
 			String adminCookie = viewerCookie(adminLogin);
 			assertEquals(Set.of("Admin", "Viewer"), sessionRoles(handler, adminCookie));
+			var adminAccess = ViewerSessionIT.check(get(client, app, "/admin/users", Map.of("Cookie", adminCookie)), 200);
+			assertFalse(JsonParser.parseString(adminAccess.body()).getAsJsonObject()
+					.get("tokenManagementAvailable").getAsBoolean());
+			ViewerSessionIT.check(get(client, app, "/admin/machines", Map.of("Cookie", adminCookie)), 403);
 			var identityList = get(client, app, "/admin/external-identities", Map.of("Cookie", adminCookie));
 			assertEquals(200, identityList.statusCode());
 			assertTrue(identityList.body().contains(this.issuer));
 			assertTrue(identityList.body().contains("group-viewer"));
 			assertTrue(identityList.body().contains("authorizationVersion"));
+			var listedViewer = JsonParser.parseString(identityList.body()).getAsJsonObject().getAsJsonArray("identities")
+					.asList().stream().map(value -> value.getAsJsonObject())
+					.filter(value -> viewerUsername.equals(value.get("username").getAsString()))
+					.findFirst().orElseThrow();
+			assertEquals("Robert von Burg", listedViewer.get("displayName").getAsString());
+
+			this.subject.set("group-viewer-name-fallback");
+			this.extraClaims.set(Map.of("name", "  ", "preferred_username", "Robert von Burg",
+					"groups", List.of("intruvia-viewers")));
+			var fallbackFlow = begin(client, app, Map.of());
+			var fallbackLogin = callback(client, app, fallbackFlow.state, "code-name-fallback",
+					fallbackFlow.transactionCookie);
+			assertRedirect(fallbackLogin, "/");
+			var fallbackSession = ViewerSessionIT.check(get(client, app, "/session",
+					Map.of("Cookie", viewerCookie(fallbackLogin))), 200);
+			var fallbackJson = JsonParser.parseString(fallbackSession.body()).getAsJsonObject();
+			assertEquals(OidcResource.username(this.issuer, "group-viewer-name-fallback"),
+					fallbackJson.get("username").getAsString());
+			assertEquals("Robert von Burg", fallbackJson.get("displayName").getAsString());
 
 			var tokenOperatorAlone = updateAccess(client, app, adminCookie, viewer.getUserId(),
 					viewer.getAuthorizationVersion(),
@@ -274,6 +310,20 @@ public class OidcSessionIT {
 			assertEquals(Set.of("Admin", "Viewer"), sessionRoles(handler, adminCookie));
 			assertEquals(Set.of("Admin", "Viewer"), new HashSet<>(JsonParser.parseString(manualAdmin.body())
 					.getAsJsonObject().getAsJsonArray("roles").asList().stream().map(value -> value.getAsString()).toList()));
+
+			this.subject.set("group-token-admin");
+			this.extraClaims.set(Map.of("groups", List.of("intruvia-admins", "intruvia-token-operators")));
+			var tokenAdminFlow = begin(client, app, Map.of());
+			var tokenAdminLogin = callback(client, app, tokenAdminFlow.state, "code-token-admin",
+					tokenAdminFlow.transactionCookie);
+			String tokenAdminCookie = viewerCookie(tokenAdminLogin);
+			var tokenAdminAccess = ViewerSessionIT.check(
+					get(client, app, "/admin/users", Map.of("Cookie", tokenAdminCookie)), 200);
+			assertTrue(JsonParser.parseString(tokenAdminAccess.body()).getAsJsonObject()
+					.get("tokenManagementAvailable").getAsBoolean());
+			var machines = ViewerSessionIT.check(
+					get(client, app, "/admin/machines", Map.of("Cookie", tokenAdminCookie)), 200);
+			assertTrue(machines.body().contains("managed-machine"));
 
 			var emptyOverride = updateAccess(client, app, adminCookie, viewer.getUserId(),
 					version(manualAdmin),

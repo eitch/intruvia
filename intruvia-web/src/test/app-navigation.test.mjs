@@ -126,7 +126,7 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
             if (type === 'popstate') history.onPopState = (state) => listener({state});
         }
     };
-    const instances = {ipSearch: [], machineSearch: [], viewer: []};
+    const instances = {ipSearch: [], machineSearch: [], viewer: [], admin: []};
     const api = {
         getSession,
         getUsers,
@@ -180,6 +180,13 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
     }
 
     class FakeAdminPage extends FakeViewerPage {
+        constructor(...args) {
+            super();
+            this.username = args[1];
+            this.tokenManagementAvailable = args[5];
+            instances.admin.push(this);
+        }
+
         hideSecret() {
         }
     }
@@ -237,6 +244,25 @@ function createApp({getUsers = () => Promise.resolve(), getSession = () => Promi
     });
     return {elements, history, instances, windowListeners};
 }
+
+test('external display name is shown while the internal username remains available to administration', async () => {
+    const externalUsername = 'oidc-abcdef0123456789abcdef012345';
+    const {elements, instances} = createApp({getSession: () => Promise.resolve({
+        username: externalUsername,
+        displayName: 'Robert von Burg'
+    })});
+    await settle();
+
+    assert.equal(elements.get('#username').textContent, 'Robert von Burg');
+    assert.equal(instances.admin[0].username, externalUsername);
+});
+
+test('local session without a display name continues to show its username', async () => {
+    const {elements} = createApp({getSession: () => Promise.resolve({username: 'local-viewer'})});
+    await settle();
+
+    assert.equal(elements.get('#username').textContent, 'local-viewer');
+});
 
 async function settle() {
     for (let index = 0; index < 5; index++)
@@ -373,7 +399,7 @@ test('brand home records the map view without following its hash link', async ()
 
 test('admin history waits for authorization and restores only after the check succeeds', async () => {
     let resolveUsers;
-    const {elements, history} = createApp({getUsers: () => new Promise((resolve) => {
+    const {elements, history, instances} = createApp({getUsers: () => new Promise((resolve) => {
         resolveUsers = resolve;
     })});
     await settle();
@@ -383,10 +409,11 @@ test('admin history waits for authorization and restores only after the check su
     assert.equal(elements.get('#admin').hidden, true);
     assert.equal(elements.get('#viewer').hidden, false);
 
-    resolveUsers([]);
+    resolveUsers({users: [], tokenManagementAvailable: false});
     await settle();
     assert.equal(elements.get('#admin').hidden, false);
     assert.equal(viewState(history)?.view, 'admin');
+    assert.equal(instances.admin[0].tokenManagementAvailable, false);
 
     elements.get('#nav-dashboard').click();
     elements.get('#manage').click();
@@ -396,6 +423,13 @@ test('admin history waits for authorization and restores only after the check su
     assert.equal(elements.get('#admin').hidden, true);
     history.forward();
     assert.equal(elements.get('#admin').hidden, false);
+});
+
+test('admin capability from the authorization response reaches the page', async () => {
+    const {instances} = createApp({getUsers: () => Promise.resolve({users: [], tokenManagementAvailable: true})});
+    await settle();
+
+    assert.equal(instances.admin[0].tokenManagementAvailable, true);
 });
 
 test('popstate during session validation waits for login and then for admin authorization', async () => {

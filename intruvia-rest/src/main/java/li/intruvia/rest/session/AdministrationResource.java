@@ -24,6 +24,7 @@ import li.strolch.privilege.base.AccessDeniedException;
 import li.strolch.privilege.handler.PrivilegeHandler;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PersonalAccessTokenRep;
+import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.privilege.model.UserRep;
 import li.strolch.privilege.model.UserState;
 import li.strolch.privilege.model.internal.ExternalIdentity;
@@ -40,6 +41,9 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.function.Supplier;
+
+import static li.strolch.privilege.handler.PrivilegeHandler.PRIVILEGE_PERSONAL_ACCESS_TOKEN;
+import static li.strolch.privilege.handler.PrivilegeHandler.PRIVILEGE_PERSONAL_ACCESS_TOKEN_USER;
 
 @Path("admin")
 @ViewerRead
@@ -372,6 +376,7 @@ public final class AdministrationResource {
 	public Response users(@Context SecurityContext security) {
 		Certificate certificate = administrator(security);
 		try {
+			PrivilegeContext context = this.handlers.get().validate(certificate);
 			List<Map<String, Object>> users = this.handlers
 					.get()
 					.getUsers(certificate)
@@ -381,7 +386,8 @@ public final class AdministrationResource {
 					.sorted(Comparator.comparing(UserRep::getUsername))
 					.map(AdministrationResource::userView)
 					.toList();
-			return IngestHttp.json(200, Map.of("users", users));
+			return IngestHttp.json(200,
+					Map.of("users", users, "tokenManagementAvailable", tokenManagementAvailable(context)));
 		} catch (RuntimeException e) {
 			logUnexpectedFailure("list users", e);
 			throw ViewerHttp.failure(503);
@@ -630,6 +636,8 @@ public final class AdministrationResource {
 				machines.add(Map.copyOf(machine));
 			}
 			return IngestHttp.json(200, Map.of("machines", machines));
+		} catch (AccessDeniedException e) {
+			throw ViewerHttp.failure(403);
 		} catch (RuntimeException e) {
 			logUnexpectedFailure("list machines", e);
 			throw ViewerHttp.failure(503);
@@ -990,7 +998,7 @@ public final class AdministrationResource {
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("userId", user.getUserId());
 		result.put("username", user.getUsername());
-		result.put("displayName", (user.getFirstname() + " " + user.getLastname()).strip());
+		result.put("displayName", SessionDisplayName.format(user.getFirstname(), user.getLastname()));
 		result.put("authorizationVersion", Long.toString(user.getAuthorizationVersion()));
 		result.put("issuer", identity.issuer());
 		result.put("subject", identity.subject());
@@ -1033,6 +1041,13 @@ public final class AdministrationResource {
 		result.put("lastUsed", token.lastUsed() == null ? "" : token.lastUsed().toInstant().toString());
 		result.put("privileges", token.privileges().stream().sorted().toList());
 		return Map.copyOf(result);
+	}
+
+	private static boolean tokenManagementAvailable(PrivilegeContext context) {
+		var privileges = context.getPrivileges();
+		var tokenCreation = privileges.get(PRIVILEGE_PERSONAL_ACCESS_TOKEN);
+		var otherUserTokenAccess = privileges.get(PRIVILEGE_PERSONAL_ACCESS_TOKEN_USER);
+		return tokenCreation != null && otherUserTokenAccess != null && otherUserTokenAccess.isAllAllowed();
 	}
 
 	private static int activeAdministrators(List<UserRep> users) {

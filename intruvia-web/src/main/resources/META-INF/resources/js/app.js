@@ -214,7 +214,8 @@ function showViewer(session, restoreHistory = false) {
     loginPanel.hidden = true;
     account.hidden = false;
     activateNavigation(mapNavigation);
-    document.querySelector('#username').textContent = session.username;
+    document.querySelector('#username').textContent =
+        typeof session.displayName === 'string' && session.displayName.trim() ? session.displayName : session.username;
     page = new ViewerPage(viewerRoot, status, () => showLogin('Your session ended. Please sign in.'), showError,
         (ip) => navigateTo('ip-search', ip), (machine) => navigateTo('machine-search', machine));
     dashboardPage = new DashboardPage(dashboardRoot, () => showLogin('Your session ended. Please sign in.'), showError,
@@ -233,12 +234,13 @@ function showViewer(session, restoreHistory = false) {
         writeNavigationState('map', '', true);
     if (initialNavigation.view === 'admin') showEvents();
     else renderNavigationState(initialNavigation);
-    api.getUsers(controller.signal).then(() => {
+    api.getUsers(controller.signal).then((adminAccess) => {
         if (attempt !== loginAttempt) return;
         adminAccessResolved = true;
         manageButton.hidden = false;
         adminPage = new AdminPage(adminRoot, session.username, () => showLogin('Your session ended. Please sign in.'),
-            showError, (machine) => navigateTo('machine-search', machine));
+            showError, (machine) => navigateTo('machine-search', machine),
+            adminAccess?.tokenManagementAvailable === true);
         ipSearchPage?.refreshIpManagement?.();
         const currentNavigation = readNavigationState();
         if (currentNavigation?.view === 'admin') renderNavigationState(currentNavigation);
