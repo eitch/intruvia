@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-20 · Task 096 done
+Updated: 2026-12-21 · Task 097 done
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,11 +12,12 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **96 / 96**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **97 / 97**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the previously verified
-  PAT persistence fixes, and task 081 moved the development baseline to 2.9.0-SNAPSHOT. Historical custom-token results
-  are superseded. Completed implementation and release follow-ups remain recorded in the ledger and execution log below,
-  including application UID/GID handling, first-start administration, version-qualified Docker tags, unified
+  PAT persistence fixes. Task 081 moved the development baseline to 2.9.0-SNAPSHOT; task 097 promoted it to the
+  published OIDC-capable 2.9.0 release. Historical custom-token results are superseded. Completed implementation and
+  release follow-ups remain recorded in the ledger and execution log below, including application UID/GID handling,
+  first-start administration, version-qualified Docker tags, unified
   release/Mastodon flow, metrics, optional HTTP alerting, alert administration, and responsive account controls.
 - Foundational decisions specify the MVP boundary, Strolch/Java/JAX-RS/embedded Jetty/Vanilla JS stack, module
   boundaries, generic event model, local MaxMind enrichment, authenticated ingestion/viewing, durable replay and map
@@ -131,8 +132,44 @@ summary counts, current/next task and update date whenever status changes.
 | 094 | Keep shared OIDC REST routes under the Strolch prefix | 093 | DONE | Shared OIDC routes now use `/strolch/oidc`; Intruvia uses the prefixed login/callback and cookie path while retaining `/api/v1/oidc/config`. Strolch focused install 22/22; PostgreSQL 18.7 OIDC/viewer integrations 13/13; Java 25.0.5.1, Maven 3.10.3, Node 26.14.0 and both repositories' whitespace checks passed. See execution log. |
 | 095 | Share XML session persistence implementation | — | DONE | `addSession` and `updateSession` delegate to a private shared upsert preserving open-store checks, disabled-persistence behavior, synchronized replacement and dirty-state handling. Focused session/XML tests 31/31; full privilege reactor 156 tests (0 failures/errors, 6 skipped); Java 25.0.5.1+2-zulu, Maven 3.10.3, both repositories' staged/unstaged whitespace checks passed. See execution log. |
 | 096 | Remove obsolete privilege secret requirements | — | DONE | Keyless privilege XML validates; malformed XML/DOCTYPE and missing monolithic/per-element roles/users remain rejected. First-start preserves legacy parameters and enables session persistence; the packaged template omits obsolete fields. Focused 13/13; clean PostgreSQL verify: 50 unit tests and `FirstStartProvisionerIT` 3/3 on PostgreSQL 18.7; Docker image smoke, shell syntax and whitespace checks passed. Java 25.0.5.1+2-zulu, Maven 3.10.3. See execution log. |
+| 097 | Adopt the released Strolch 2.9.0 baseline | 081, 082, 093, 094, 096 | DONE | Root/probe pin official `2.9.0`; stable-release and opt-in local snapshot guidance updated. Isolated-cache PostgreSQL reactor 83 tests, OIDC/viewer integrations 16/16, runtime probe 2/2, official POM/JAR checksums and packaged agent/OIDC JARs verified; Java 25.0.5.1, Maven 3.10.3, `git diff --check` passed. See execution log. |
 
 ## Execution log
+
+### 2026-12-21 — task 097 completed
+
+- Root and runtime-baseline POMs now pin released Strolch `2.9.0`; development, release and OIDC verification guides
+  describe the stable default and the explicit `-Dstrolch.version=2.9.0-SNAPSHOT` override for local framework work.
+  The release guide directs builds with untrusted user-local caches to a fresh Maven repository through `MAVEN_OPTS`.
+  No Intruvia release was published.
+- Verified OpenJDK `25.0.5.1` and Maven `3.10.3`. In the isolated repository
+  `target/strolch-2.9.0-release-check`, `scripts/verify-postgresql.sh
+  -Dmaven.repo.local="$PWD/target/strolch-2.9.0-release-check"` passed the clean five-module reactor: 83 tests, 0
+  failures/errors/skips, on PostgreSQL `18.7`. The same script with
+  `-Dit.test=OidcSessionIT,ViewerSessionIT` passed the selected 16 integration tests with 0 failures/errors/skips.
+  `mvn -B -f probes/runtime-baseline/pom.xml
+  -Dmaven.repo.local="$PWD/target/strolch-2.9.0-release-check" clean verify` passed 2/2 tests, including REST,
+  WebSocket and lifecycle checks. The isolated `mvn -B -pl intruvia-app -am dependency:tree -Dincludes=li.strolch:*
+  -Dmaven.repo.local="$PWD/target/strolch-2.9.0-release-check"` tree contains only Strolch `2.9.0` artifacts,
+  including `strolch-oidc` and `strolch-oidc-web`.
+- SHA-256 values for the isolated POM/JAR pairs matched direct downloads from the official release repository:
+  `strolch-agent` POM `21f869babd0fabcde1e3426fbe4282e568a82c53bb41f46acf39d51bf451022c`, JAR
+  `2479b83b73f0286957ac5fb55f7fadb59914a27d7defbfaae36c6b174660a134`; `strolch-oidc` POM
+  `bedd8d835afb0a4bfd0452df05a76c1c928e8aa9cdb56cc1f397ea5ea89c88e5`, JAR
+  `ebaaa2798cd9d749e0802c9387164b242c8195086a62712aa91c4395c5500cba`; `strolch-oidc-web` POM
+  `ccc4093d15d40cde3507e799ab42ab975b0c0a5c3deef61841ff75093fd62928`, JAR
+  `e931eb4d1b3af558e96e99bf0ea3e831cced0e713f4f169d2fc77aa034838d6d`. The three packaged runtime JARs have the
+  matching official hashes. The pre-existing `$HOME/.m2` `strolch-agent` JAR was a local install with a different hash;
+  it was left untouched, and all acceptance builds used the isolated repository. Use a fresh local repository for the
+  next release build if the user cache remains untrusted.
+- `git diff --check` passed. No live identity-provider/browser test was run against this release. Counts: DONE 97 / 97;
+  TODO 0; IN_PROGRESS 0; BLOCKED 0; current/next task none.
+
+### 2026-12-21 — task 097 started
+
+- Task 097 is IN_PROGRESS after confirming dependencies 081, 082, 093, 094 and 096 are DONE. Counts: DONE 96 / 97,
+  TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 097, next task none. Scope: make published Strolch 2.9.0 the default
+  dependency baseline without publishing an Intruvia release.
 
 ### 2026-12-20 — task 096 completed
 

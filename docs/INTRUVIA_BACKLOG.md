@@ -1846,3 +1846,24 @@ are recorded in the status ledger; unavailable checks and failures are recorded 
 
 **Completion evidence:** Runtime/provisioner regressions, first-start integration, deployment smoke verification where
 available, documentation review, Java/Maven versions, and `git diff --check` are recorded in the status ledger.
+
+## 097 — Adopt the released Strolch 2.9.0 baseline
+
+**Dependencies:** 081, 082, 093, 094, 096
+
+**Scope:** Upgrade the root application and standalone runtime-baseline probe from `2.9.0-SNAPSHOT` to the published
+Strolch `2.9.0` release, which includes the OIDC features used by Intruvia. Update development, release, and verification
+guidance so routine builds and release candidates use the stable version while local framework development remains an
+explicit opt-in override. Do not publish an Intruvia release.
+
+**Acceptance criteria:** Both POMs resolve the same stable `2.9.0` release, including `strolch-oidc` and
+`strolch-oidc-web`; resolved release artifacts match the official repository, and no Strolch snapshot appears in the
+resolved application dependency tree or packaged runtime. The clean runtime-baseline probe and PostgreSQL-backed
+`OidcSessionIT`/`ViewerSessionIT` pass against the released artifacts. Updated guidance describes stable release use,
+local source-checkout verification/overrides, and the fact that dependency upgrade does not itself publish or approve an
+Intruvia release. Record exact Java/Maven versions, commands/results, unrun checks, and whitespace validation in the
+status ledger.
+
+**Completion evidence:** Official-versus-resolved artifact checksums, dependency tree and packaged-version checks,
+runtime-baseline probe, PostgreSQL OIDC/viewer integrations, documentation review, Java/Maven versions, and
+`git diff --check` are recorded in the status ledger.

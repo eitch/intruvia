@@ -28,14 +28,26 @@ bash scripts/test-deployment-tarball.sh
 bash scripts/test-unified-release.sh
 ```
 
-Intruvia's development POMs use the mutable Strolch `2.9.0-SNAPSHOT`. Do not release
-Intruvia against a snapshot. Before release approval, select a reviewed stable Strolch
-version, set that exact version in both `strolch.version` properties in the root and
-runtime-baseline POMs, and run the applicable verification against it. Confirm the
-release commit and packaged dependency tree use the stable version; the release script
-updates Intruvia project versions but does not pin Strolch. After the release, restore
-`2.9.0-SNAPSHOT` in both development POMs in a separate development change if work is
-continuing.
+The root and runtime-baseline POMs pin the published Strolch `2.9.0` release, including
+the OIDC modules used by Intruvia. Keep this stable dependency baseline for development
+and release candidates; do not override it with a snapshot during release verification.
+Before approval, confirm the resolved and packaged dependency tree contains only the
+reviewed stable Strolch version, verify release artifact provenance, and run the
+applicable tests. The release script updates Intruvia project versions but does not
+select or approve framework dependencies. An upgrade or successful build does not by
+itself approve or publish an Intruvia release. For local framework development, use the
+explicit snapshot override documented in the [development guide](DEVELOPMENT.md).
+
+Maven can reuse a locally installed JAR even when it has a published release version. If the user-local Maven cache may
+contain such artifacts, run the release with a fresh, empty Maven repository under the ignored project `target/` directory
+so the build does not reuse `~/.m2`:
+
+```bash
+MAVEN_OPTS="-Dmaven.repo.local=$PWD/target/strolch-release-m2" scripts/release.sh --with-tests
+```
+
+Use a new empty directory for each release verification; omit `--with-tests` only when intentionally using the package-only
+release path. Confirm the resolved and packaged Strolch checksums against the official release repository before approval.
 
 The bundle builder pins the exact bytes of each packaged runtime template, including comments. If it rejects a template,
 review the complete diff, confirm the role grants and configuration contain no unintended permissions or secrets, and

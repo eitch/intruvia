@@ -84,15 +84,19 @@ deployment validation; the browser suites here focus on application UI regressio
 
 ## OIDC development baseline
 
-The OIDC build requires the Strolch 2.9 development checkout with versioned external-identity updates.
-The snapshot name alone cannot identify this build. With dependencies cached, run from Intruvia:
+The default OIDC integration baseline is the published Strolch `2.9.0` release. To test
+uncommitted framework changes from a Strolch source checkout, explicitly build and
+install that complete reactor first; the snapshot name alone cannot identify its source.
+With dependencies cached, run from Intruvia:
 
 ```bash
 STROLCH=/path/to/strolch
 bash scripts/verify-strolch-source.sh "$STROLCH" &&
   (cd "$STROLCH" && mvn -B -o install) &&
-  scripts/verify-postgresql.sh -o -pl intruvia-app -am -Dit.test=OidcSessionIT,ViewerSessionIT
+  scripts/verify-postgresql.sh -o -Dstrolch.version=2.9.0-SNAPSHOT \
+    -pl intruvia-app -am -Dit.test=OidcSessionIT,ViewerSessionIT
 ```
 
 The check fingerprints production sources and POMs. Install the complete reactor together to avoid mixing snapshot
-versions. For releases, follow the [stable dependency requirement](../RELEASE.md).
+versions; the explicit Maven property overrides the stable default only for this local check. Omit the override for
+verification against the published release. For releases, follow the [stable dependency requirement](../RELEASE.md).

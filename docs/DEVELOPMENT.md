@@ -97,12 +97,11 @@ scripts/verify-postgresql.sh
 
 ### Strolch framework version
 
-Intruvia pins Strolch `2.9.0-SNAPSHOT` for framework development. The root and runtime
-probe POMs resolve release artifacts from
-`https://repo.strolch.li/repository/strolch-releases/` and snapshots from
-`https://repo.strolch.li/repository/strolch-snapshots/`; Maven checks snapshot metadata
-on each build because snapshots are mutable. A local Strolch installation is not needed
-for routine builds.
+Intruvia and the runtime-baseline probe pin the published Strolch `2.9.0` release, which
+includes the OIDC modules used by the application. The POMs resolve release artifacts
+from `https://repo.strolch.li/repository/strolch-releases/`; a local Strolch installation
+is not needed for routine builds. The snapshot repository remains configured only for
+explicit local framework development.
 
 To build Intruvia against uncommitted changes in a sibling Strolch source checkout, use
 Java 25 and Maven 3.6 or newer. From the Strolch checkout root, install its reactor into
@@ -112,19 +111,20 @@ the local Maven repository:
 mvn -B clean install -DskipTests
 ```
 
-After the needed external dependencies have been resolved, run Intruvia in offline mode
-to use the locally installed `2.9.0-SNAPSHOT` artifacts rather than refreshing the
-published snapshot:
+After the needed external dependencies have been resolved, explicitly override the
+Strolch version to use the locally installed `2.9.0-SNAPSHOT` artifacts. Do not change
+the checked-in stable version pins for this purpose:
 
 ```bash
-mvn -o -B clean verify
+mvn -o -B -Dstrolch.version=2.9.0-SNAPSHOT clean verify
 ```
 
-For routine online development, run the commands below; the published snapshot can
-change between builds. Intruvia releases must instead be verified against a reviewed,
-stable Strolch release, as described in the [release procedure](./RELEASE.md).
-If provenance of a stable artifact is in question, use a fresh Maven local repository;
-a version string alone does not prove which bytes were resolved.
+Use the same `-Dstrolch.version=2.9.0-SNAPSHOT` override when invoking the PostgreSQL
+verification script or runtime probe against the local framework build. Routine online
+development and release candidates use the checked-in stable release. If artifact
+provenance is in question, compare resolved checksums with the official repository; a
+version string alone does not prove which bytes were resolved. See the
+[release procedure](./RELEASE.md) for release gates.
 
 `mvn verify` requires a disposable PostgreSQL service. `scripts/verify-postgresql.sh` starts a loopback Docker
 PostgreSQL
