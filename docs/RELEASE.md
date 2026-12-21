@@ -58,11 +58,11 @@ local
 branch must exactly match the remote branch.
 
 Confirm the Git remote identifies the intended GitHub.com repository. The command needs permission to push the branch
-and tag, push to `repo.strolch.li/intruvia`, and create GitHub releases. Authenticate `gh` to the intended account or
+and tag, push to `images.strolch.li/intruvia`, and create GitHub releases. Authenticate `gh` to the intended account or
 provide `GITHUB_TOKEN`; the script passes a configured GitHub token to `gh` through `GH_TOKEN`.
 
 Required tools are Bash, Git, Python 3, Java 25, Maven 3.10, Docker, `curl`, `sha256sum`, and GitHub CLI (`gh`). Docker
-must be running and logged in to `repo.strolch.li`; with `--with-tests`, it must also run the project's PostgreSQL 18
+must be running and logged in to `images.strolch.li`; with `--with-tests`, it must also run the project's PostgreSQL 18
 verification container.
 
 Configure the Git author and committer identity before starting. Serialize releases and keep full-version registry tags
@@ -192,7 +192,7 @@ It then:
 
 1. Sets all five Maven POM versions to the selected release version and rebuilds the distribution with
    `mvn clean package -DskipTests` by default, or runs `scripts/verify-postgresql.sh` when invoked with `--with-tests`.
-2. Builds `repo.strolch.li/intruvia:VERSION` once from the assembled distribution, tags the image with the major,
+2. Builds `images.strolch.li/intruvia:VERSION` once from the assembled distribution, tags the image with the major,
    major.minor and `latest` aliases, and creates `target/deployment-release/intruvia-deployment-VERSION.tar.gz` plus its
    `.sha256` file.
 3. Verifies the archive checksum, commits the release POM versions, creates an annotated `vVERSION` tag, and pushes the

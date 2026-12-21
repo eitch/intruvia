@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 
-INTRUVIA_IMAGE_REPOSITORY='repo.strolch.li/intruvia'
+INTRUVIA_IMAGE_REPOSITORY='images.strolch.li/intruvia'
 INTRUVIA_RELEASE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 if ! INTRUVIA_RELEASE_VERSION=$(python3 - "${INTRUVIA_RELEASE_ROOT}/pom.xml" <<'PY'
 import sys

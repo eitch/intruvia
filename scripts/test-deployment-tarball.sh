@@ -191,7 +191,7 @@ default_checksum=$default_archive.sha256
 tar -xOzf "$default_archive" ./docs/ADVANCED_DEPLOYMENT.md | cmp - "$root/docs/ADVANCED_DEPLOYMENT.md" ||
 	fail 'fixture archive changed the advanced deployment guide'
 tar -xOzf "$default_archive" ./.env > "$work/default-env"
-grep -Fx 'INTRUVIA_IMAGE=repo.strolch.li/intruvia:2.4.6-test' "$work/default-env" > /dev/null ||
+grep -Fx 'INTRUVIA_IMAGE=images.strolch.li/intruvia:2.4.6-test' "$work/default-env" > /dev/null ||
 	fail 'default image reference does not use the project repository and POM version'
 expect_failure "$fixture_builder"
 [[ -f $default_archive && -f $default_checksum ]] || fail 'refused default rebuild removed existing artifacts'

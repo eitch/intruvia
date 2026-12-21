@@ -335,7 +335,7 @@ limits and exact artifact/version.
 administrators. Support first-start runtime and schema provisioning from protected templates without replacing existing
 state; isolate the private app/database networks; retain a replaceable HTTPS/WSS proxy; and document lifecycle,
 credentials, offline PAT operations, upgrades and coordinated recovery. Preserve the Java distribution and standalone
-deployment path. Provide a no-argument build-and-push workflow for the changeable `repo.strolch.li/intruvia` image
+deployment path. Provide a no-argument build-and-push workflow for the changeable `images.strolch.li/intruvia` image
 constant, deriving the image and bundle version from the root Maven POM; registry login remains a prerequisite.
 
 **Acceptance criteria:** Jetty uses a validated `INTRUVIA_BIND_ADDRESS` with loopback default; a Java 25 unprivileged
@@ -347,7 +347,7 @@ uses PostgreSQL 18 with persistent storage, readiness-gated startup, separate da
 credentials and no published app/database ports. The bundle preserves TLS/WSS through a minimal replaceable proxy,
 protects persistent runtime/log/proxy state, and survives restart and image upgrade without replacing existing state.
 No-argument release scripts derive the version from the root POM and use the single changeable
-`repo.strolch.li/intruvia` constant; image building/pushing runs `mvn clean package -DskipTests` by default, while
+`images.strolch.li/intruvia` constant; image building/pushing runs `mvn clean package -DskipTests` by default, while
 `--with-tests` opts into the PostgreSQL-backed Maven verification, and prior registry login is required. Skipping tests
 is not release acceptance: full `scripts/verify-postgresql.sh` and required acceptance checks must pass before handoff.
 The tarball excludes deployed data/secrets, preserves executable modes and licenses, and emits a checksum; explicit
@@ -1867,3 +1867,17 @@ status ledger.
 **Completion evidence:** Official-versus-resolved artifact checksums, dependency tree and packaged-version checks,
 runtime-baseline probe, PostgreSQL OIDC/viewer integrations, documentation review, Java/Maven versions, and
 `git diff --check` are recorded in the status ledger.
+
+## 098 — Update the Intruvia Docker registry location
+
+**Dependencies:** —
+
+**Scope:** Update active release configuration, operator guidance, deployment-bundle defaults and isolated regression
+expectations to use `images.strolch.li/intruvia`. Preserve Strolch Maven repository URLs and historical execution records.
+
+**Acceptance criteria:** Release workflows and generated deployment bundles use the new image repository; Docker login
+and publication guidance names `images.strolch.li`; isolated release and tarball regressions pass without publishing
+images or changing deployed installations.
+
+**Completion evidence:** Exact focused regression, shell syntax, reference audit and whitespace-check results are
+recorded in the status ledger; external image publication remains unrun.

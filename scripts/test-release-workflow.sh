@@ -49,20 +49,20 @@ export PATH="$work/bin:$PATH"
 "$fixture/build-and-push-docker.sh" > "$work/build-output"
 printf '%s\n' \
 	"mvn -B -f $fixture/pom.xml clean package -DskipTests" \
-	"image repo.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2.3' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:latest' \
-	'push repo.strolch.li/intruvia:2' \
-	'push repo.strolch.li/intruvia:2.3' \
-	'push repo.strolch.li/intruvia:2.3.4' \
-	'push repo.strolch.li/intruvia:latest' > "$work/expected"
+	"image images.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2.3' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:latest' \
+	'push images.strolch.li/intruvia:2' \
+	'push images.strolch.li/intruvia:2.3' \
+	'push images.strolch.li/intruvia:2.3.4' \
+	'push images.strolch.li/intruvia:latest' > "$work/expected"
 cmp "$work/expected" "$log"
 printf '%s\n' \
-	'Pushed repo.strolch.li/intruvia:2' \
-	'Pushed repo.strolch.li/intruvia:2.3' \
-	'Pushed repo.strolch.li/intruvia:2.3.4' \
-	'Pushed repo.strolch.li/intruvia:latest' > "$work/expected-output"
+	'Pushed images.strolch.li/intruvia:2' \
+	'Pushed images.strolch.li/intruvia:2.3' \
+	'Pushed images.strolch.li/intruvia:2.3.4' \
+	'Pushed images.strolch.li/intruvia:latest' > "$work/expected-output"
 cmp "$work/expected-output" "$work/build-output"
 
 : > "$log"
@@ -70,17 +70,17 @@ sed -i 's/<version>2.3.4<\/version>/<version>2.3.4-SNAPSHOT<\/version>/' "$fixtu
 "$fixture/build-and-push-docker.sh" --with-tests > "$work/test-build-output"
 printf '%s\n' \
 	'verify' \
-	"image repo.strolch.li/intruvia:2.3.4-SNAPSHOT $fixture/intruvia-app/target/intruvia" \
-	'tag repo.strolch.li/intruvia:2.3.4-SNAPSHOT repo.strolch.li/intruvia:2-SNAPSHOT' \
-	'tag repo.strolch.li/intruvia:2.3.4-SNAPSHOT repo.strolch.li/intruvia:2.3-SNAPSHOT' \
-	'push repo.strolch.li/intruvia:2-SNAPSHOT' \
-	'push repo.strolch.li/intruvia:2.3-SNAPSHOT' \
-	'push repo.strolch.li/intruvia:2.3.4-SNAPSHOT' > "$work/expected"
+	"image images.strolch.li/intruvia:2.3.4-SNAPSHOT $fixture/intruvia-app/target/intruvia" \
+	'tag images.strolch.li/intruvia:2.3.4-SNAPSHOT images.strolch.li/intruvia:2-SNAPSHOT' \
+	'tag images.strolch.li/intruvia:2.3.4-SNAPSHOT images.strolch.li/intruvia:2.3-SNAPSHOT' \
+	'push images.strolch.li/intruvia:2-SNAPSHOT' \
+	'push images.strolch.li/intruvia:2.3-SNAPSHOT' \
+	'push images.strolch.li/intruvia:2.3.4-SNAPSHOT' > "$work/expected"
 cmp "$work/expected" "$log"
 printf '%s\n' \
-	'Pushed repo.strolch.li/intruvia:2-SNAPSHOT' \
-	'Pushed repo.strolch.li/intruvia:2.3-SNAPSHOT' \
-	'Pushed repo.strolch.li/intruvia:2.3.4-SNAPSHOT' > "$work/expected-output"
+	'Pushed images.strolch.li/intruvia:2-SNAPSHOT' \
+	'Pushed images.strolch.li/intruvia:2.3-SNAPSHOT' \
+	'Pushed images.strolch.li/intruvia:2.3.4-SNAPSHOT' > "$work/expected-output"
 cmp "$work/expected-output" "$work/test-build-output"
 if grep -Fq 'latest' "$log" "$work/test-build-output"; then
 	printf 'FAIL: SNAPSHOT image workflow used the latest tag\n' >&2
@@ -92,12 +92,12 @@ sed -i 's/<version>2.3.4-SNAPSHOT<\/version>/<version>2.3.4-sNaPsHoT<\/version>/
 "$fixture/build-and-push-docker.sh" > "$work/mixed-snapshot-output"
 printf '%s\n' \
 	"mvn -B -f $fixture/pom.xml clean package -DskipTests" \
-	"image repo.strolch.li/intruvia:2.3.4-sNaPsHoT $fixture/intruvia-app/target/intruvia" \
-	'tag repo.strolch.li/intruvia:2.3.4-sNaPsHoT repo.strolch.li/intruvia:2-sNaPsHoT' \
-	'tag repo.strolch.li/intruvia:2.3.4-sNaPsHoT repo.strolch.li/intruvia:2.3-sNaPsHoT' \
-	'push repo.strolch.li/intruvia:2-sNaPsHoT' \
-	'push repo.strolch.li/intruvia:2.3-sNaPsHoT' \
-	'push repo.strolch.li/intruvia:2.3.4-sNaPsHoT' > "$work/expected"
+	"image images.strolch.li/intruvia:2.3.4-sNaPsHoT $fixture/intruvia-app/target/intruvia" \
+	'tag images.strolch.li/intruvia:2.3.4-sNaPsHoT images.strolch.li/intruvia:2-sNaPsHoT' \
+	'tag images.strolch.li/intruvia:2.3.4-sNaPsHoT images.strolch.li/intruvia:2.3-sNaPsHoT' \
+	'push images.strolch.li/intruvia:2-sNaPsHoT' \
+	'push images.strolch.li/intruvia:2.3-sNaPsHoT' \
+	'push images.strolch.li/intruvia:2.3.4-sNaPsHoT' > "$work/expected"
 cmp "$work/expected" "$log"
 if grep -Fq 'latest' "$log" "$work/mixed-snapshot-output"; then
 	printf 'FAIL: case-insensitive SNAPSHOT image workflow used the latest tag\n' >&2
@@ -109,14 +109,14 @@ sed -i 's/<version>2.3.4-sNaPsHoT<\/version>/<version>2.3.4-rc.1<\/version>/' "$
 "$fixture/build-and-push-docker.sh" > "$work/qualified-output"
 printf '%s\n' \
 	"mvn -B -f $fixture/pom.xml clean package -DskipTests" \
-	"image repo.strolch.li/intruvia:2.3.4-rc.1 $fixture/intruvia-app/target/intruvia" \
-	'tag repo.strolch.li/intruvia:2.3.4-rc.1 repo.strolch.li/intruvia:2-rc.1' \
-	'tag repo.strolch.li/intruvia:2.3.4-rc.1 repo.strolch.li/intruvia:2.3-rc.1' \
-	'tag repo.strolch.li/intruvia:2.3.4-rc.1 repo.strolch.li/intruvia:latest' \
-	'push repo.strolch.li/intruvia:2-rc.1' \
-	'push repo.strolch.li/intruvia:2.3-rc.1' \
-	'push repo.strolch.li/intruvia:2.3.4-rc.1' \
-	'push repo.strolch.li/intruvia:latest' > "$work/expected"
+	"image images.strolch.li/intruvia:2.3.4-rc.1 $fixture/intruvia-app/target/intruvia" \
+	'tag images.strolch.li/intruvia:2.3.4-rc.1 images.strolch.li/intruvia:2-rc.1' \
+	'tag images.strolch.li/intruvia:2.3.4-rc.1 images.strolch.li/intruvia:2.3-rc.1' \
+	'tag images.strolch.li/intruvia:2.3.4-rc.1 images.strolch.li/intruvia:latest' \
+	'push images.strolch.li/intruvia:2-rc.1' \
+	'push images.strolch.li/intruvia:2.3-rc.1' \
+	'push images.strolch.li/intruvia:2.3.4-rc.1' \
+	'push images.strolch.li/intruvia:latest' > "$work/expected"
 cmp "$work/expected" "$log"
 cp -p "$work/valid-pom.xml" "$fixture/pom.xml"
 
@@ -165,7 +165,7 @@ if RELEASE_TEST_FAIL=image "$fixture/build-and-push-docker.sh" > /dev/null 2>&1;
 fi
 printf '%s\n' \
 	"mvn -B -f $fixture/pom.xml clean package -DskipTests" \
-	"image repo.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" > "$work/expected"
+	"image images.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" > "$work/expected"
 cmp "$work/expected" "$log"
 
 : > "$log"
@@ -175,11 +175,11 @@ if RELEASE_TEST_FAIL=push "$fixture/build-and-push-docker.sh" > /dev/null 2>&1; 
 fi
 printf '%s\n' \
 	"mvn -B -f $fixture/pom.xml clean package -DskipTests" \
-	"image repo.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2.3' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:latest' \
-	'push repo.strolch.li/intruvia:2' > "$work/expected"
+	"image images.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2.3' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:latest' \
+	'push images.strolch.li/intruvia:2' > "$work/expected"
 cmp "$work/expected" "$log"
 
 : > "$log"
@@ -189,9 +189,9 @@ if RELEASE_TEST_FAIL=tag-minor "$fixture/build-and-push-docker.sh" > /dev/null 2
 fi
 printf '%s\n' \
 	"mvn -B -f $fixture/pom.xml clean package -DskipTests" \
-	"image repo.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2.3' > "$work/expected"
+	"image images.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2.3' > "$work/expected"
 cmp "$work/expected" "$log"
 
 : > "$log"
@@ -201,10 +201,10 @@ if RELEASE_TEST_FAIL=tag-latest "$fixture/build-and-push-docker.sh" > /dev/null 
 fi
 printf '%s\n' \
 	"mvn -B -f $fixture/pom.xml clean package -DskipTests" \
-	"image repo.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2.3' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:latest' > "$work/expected"
+	"image images.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2.3' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:latest' > "$work/expected"
 cmp "$work/expected" "$log"
 
 : > "$log"
@@ -214,12 +214,12 @@ if RELEASE_TEST_FAIL=push-minor "$fixture/build-and-push-docker.sh" > /dev/null 
 fi
 printf '%s\n' \
 	"mvn -B -f $fixture/pom.xml clean package -DskipTests" \
-	"image repo.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2.3' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:latest' \
-	'push repo.strolch.li/intruvia:2' \
-	'push repo.strolch.li/intruvia:2.3' > "$work/expected"
+	"image images.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2.3' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:latest' \
+	'push images.strolch.li/intruvia:2' \
+	'push images.strolch.li/intruvia:2.3' > "$work/expected"
 cmp "$work/expected" "$log"
 
 : > "$log"
@@ -229,19 +229,19 @@ if RELEASE_TEST_FAIL=push-latest "$fixture/build-and-push-docker.sh" > "$work/la
 fi
 printf '%s\n' \
 	"mvn -B -f $fixture/pom.xml clean package -DskipTests" \
-	"image repo.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:2.3' \
-	'tag repo.strolch.li/intruvia:2.3.4 repo.strolch.li/intruvia:latest' \
-	'push repo.strolch.li/intruvia:2' \
-	'push repo.strolch.li/intruvia:2.3' \
-	'push repo.strolch.li/intruvia:2.3.4' \
-	'push repo.strolch.li/intruvia:latest' > "$work/expected"
+	"image images.strolch.li/intruvia:2.3.4 $fixture/intruvia-app/target/intruvia" \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:2.3' \
+	'tag images.strolch.li/intruvia:2.3.4 images.strolch.li/intruvia:latest' \
+	'push images.strolch.li/intruvia:2' \
+	'push images.strolch.li/intruvia:2.3' \
+	'push images.strolch.li/intruvia:2.3.4' \
+	'push images.strolch.li/intruvia:latest' > "$work/expected"
 cmp "$work/expected" "$log"
 printf '%s\n' \
-	'Pushed repo.strolch.li/intruvia:2' \
-	'Pushed repo.strolch.li/intruvia:2.3' \
-	'Pushed repo.strolch.li/intruvia:2.3.4' > "$work/expected-output"
+	'Pushed images.strolch.li/intruvia:2' \
+	'Pushed images.strolch.li/intruvia:2.3' \
+	'Pushed images.strolch.li/intruvia:2.3.4' > "$work/expected-output"
 cmp "$work/expected-output" "$work/latest-push-output"
 
 printf 'Release workflow tests passed\n'

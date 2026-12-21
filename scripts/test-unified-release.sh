@@ -241,9 +241,9 @@ case "${1:-} ${2:-}" in
 		read_count=$((read_count + 1))
 		printf '%s\n' "$read_count" > "$read_count_file"
 		if ((read_count == 1)); then
-			expected_progress="Checking registry availability for Docker image repo.strolch.li/intruvia:$RELEASE_TEST_VERSION"
+			expected_progress="Checking registry availability for Docker image images.strolch.li/intruvia:$RELEASE_TEST_VERSION"
 		else
-			expected_progress="Rechecking registry availability for Docker image repo.strolch.li/intruvia:$RELEASE_TEST_VERSION"
+			expected_progress="Rechecking registry availability for Docker image images.strolch.li/intruvia:$RELEASE_TEST_VERSION"
 		fi
 		[[ $(<"$RELEASE_TEST_OUTPUT") == *"$expected_progress"* ]] || {
 			printf '%s\n' "$expected_progress" > "$RELEASE_TEST_LOG.registry-progress-failed"
@@ -621,7 +621,7 @@ assert_success() {
 		fail 'Docker/GitHub access progress was not shown'
 	assert_progress_before "Checking whether GitHub release $tag already exists..." \
 		'test-command-start: GitHub release listing' || fail 'GitHub release-check progress was not shown before the check'
-	[[ $(<"$output") == *"Checking registry availability for Docker image repo.strolch.li/intruvia:$release_version..."* ]] ||
+	[[ $(<"$output") == *"Checking registry availability for Docker image images.strolch.li/intruvia:$release_version..."* ]] ||
 		fail 'registry-check progress was not shown'
 	expected_notes=$(expected_release_notes "$expected_previous_release_tag" "$github_repository" "$release_head")
 	printf '%s\n' "$expected_notes" > "$work/expected-release-notes"
@@ -650,7 +650,7 @@ assert_success() {
 		[[ $(<"$output") == *'Maven build: clean package -DskipTests (tests skipped)'* ]] ||
 			fail 'release plan did not identify the default package-only build'
 	fi
-	assert_progress_before "Building Docker image repo.strolch.li/intruvia:$release_version..." \
+	assert_progress_before "Building Docker image images.strolch.li/intruvia:$release_version..." \
 		'test-command-start: Docker image build' || fail 'image-build progress was not shown before the build'
 	assert_progress_before "Creating deployment bundle intruvia-deployment-$release_version.tar.gz and checksum..." \
 		'test-command-start: deployment bundle build' || fail 'bundle progress was not shown before the build'
@@ -659,8 +659,8 @@ assert_success() {
 	assert_progress_before "Pushing release tag $tag..." \
 		'test-command-start: git push release tag' || fail 'release tag progress was not shown before the push'
 	for pushed_tag in "${release_version%%.*}" "${release_version%.*}" "$release_version" latest; do
-		assert_progress_before "Pushing Docker image repo.strolch.li/intruvia:$pushed_tag..." \
-			"test-command-start: Docker image push repo.strolch.li/intruvia:$pushed_tag" ||
+		assert_progress_before "Pushing Docker image images.strolch.li/intruvia:$pushed_tag..." \
+			"test-command-start: Docker image push images.strolch.li/intruvia:$pushed_tag" ||
 			fail "Docker push progress was not shown before pushing tag $pushed_tag"
 	done
 	assert_progress_before "Creating GitHub release $tag with the reviewed notes and assets..." \
@@ -673,7 +673,7 @@ assert_success() {
 		'test-command-start: Mastodon post' || fail 'Mastodon progress was not shown before the request'
 	[[ $(<"$output") == *"Commit release versions, create annotated tag $tag, and push the release branch and tag"* ]] ||
 		fail 'release plan did not describe the Git branch and tag publication'
-	[[ $(<"$output") == *"Push Docker image tags: repo.strolch.li/intruvia:${release_version%%.*}, repo.strolch.li/intruvia:${release_version%.*}, repo.strolch.li/intruvia:$release_version, repo.strolch.li/intruvia:latest"* ]] ||
+	[[ $(<"$output") == *"Push Docker image tags: images.strolch.li/intruvia:${release_version%%.*}, images.strolch.li/intruvia:${release_version%.*}, images.strolch.li/intruvia:$release_version, images.strolch.li/intruvia:latest"* ]] ||
 		fail 'release plan did not describe all Docker image pushes'
 	[[ $(<"$output") == *"Create GitHub release $tag with intruvia-deployment-$release_version.tar.gz and its checksum"* ]] ||
 		fail 'release plan did not describe the GitHub release assets'
@@ -690,17 +690,17 @@ assert_success() {
 	done
 	printf '%s\n' \
 		"$build_step" \
-		"image-build repo.strolch.li/intruvia:$release_version" \
-		"docker-tag repo.strolch.li/intruvia:$release_version repo.strolch.li/intruvia:${release_version%%.*}" \
-		"docker-tag repo.strolch.li/intruvia:$release_version repo.strolch.li/intruvia:${release_version%.*}" \
-		"docker-tag repo.strolch.li/intruvia:$release_version repo.strolch.li/intruvia:latest" \
-		"bundle $release_version repo.strolch.li/intruvia:$release_version" \
+		"image-build images.strolch.li/intruvia:$release_version" \
+		"docker-tag images.strolch.li/intruvia:$release_version images.strolch.li/intruvia:${release_version%%.*}" \
+		"docker-tag images.strolch.li/intruvia:$release_version images.strolch.li/intruvia:${release_version%.*}" \
+		"docker-tag images.strolch.li/intruvia:$release_version images.strolch.li/intruvia:latest" \
+		"bundle $release_version images.strolch.li/intruvia:$release_version" \
 		'git-push branch' \
 		'git-push tag' \
-		"docker-push repo.strolch.li/intruvia:${release_version%%.*}" \
-		"docker-push repo.strolch.li/intruvia:${release_version%.*}" \
-		"docker-push repo.strolch.li/intruvia:$release_version" \
-		'docker-push repo.strolch.li/intruvia:latest' \
+		"docker-push images.strolch.li/intruvia:${release_version%%.*}" \
+		"docker-push images.strolch.li/intruvia:${release_version%.*}" \
+		"docker-push images.strolch.li/intruvia:$release_version" \
+		'docker-push images.strolch.li/intruvia:latest' \
 		"gh-create $tag" \
 		"gh-asset intruvia-deployment-$release_version.tar.gz" \
 		"gh-asset intruvia-deployment-$release_version.tar.gz.sha256" \
@@ -1084,7 +1084,7 @@ expect_failure 'Remote Git tag v1.2.4 already exists'
 
 setup_project existing-image 1.2.3
 image_exists=true
-expect_failure 'Docker image repo.strolch.li/intruvia:1.2.4 already exists'
+expect_failure 'Docker image images.strolch.li/intruvia:1.2.4 already exists'
 image_exists=
 [[ ! -s $log ]] || fail 'existing image proceeded to build or publication'
 
@@ -1171,32 +1171,32 @@ assert_progress_before 'Building Maven release package at 1.2.4 (tests skipped).
 release_options=(--with-tests)
 test_fail=image-build
 setup_project image-build-failure 1.2.3
-expect_failure 'Failed to build Docker image repo.strolch.li/intruvia:1.2.4'
-[[ $(<"$log") == $'verify 1.2.4\nimage-build repo.strolch.li/intruvia:1.2.4' ]] ||
+expect_failure 'Failed to build Docker image images.strolch.li/intruvia:1.2.4'
+[[ $(<"$log") == $'verify 1.2.4\nimage-build images.strolch.li/intruvia:1.2.4' ]] ||
 	fail 'image build failure continued to bundle or Git publication'
 
 test_fail=docker-tag-minor
 setup_project image-tag-failure 1.2.3
-expect_failure 'Unable to tag Docker image repo.strolch.li/intruvia:1.2'
-[[ $(<"$log") == $'verify 1.2.4\nimage-build repo.strolch.li/intruvia:1.2.4\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1.2' ]] ||
+expect_failure 'Unable to tag Docker image images.strolch.li/intruvia:1.2'
+[[ $(<"$log") == $'verify 1.2.4\nimage-build images.strolch.li/intruvia:1.2.4\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:1\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:1.2' ]] ||
 	fail 'Docker tag failure continued to bundle or Git publication'
 
 test_fail=docker-tag-latest
 setup_project image-latest-tag-failure 1.2.3
-expect_failure 'Unable to tag Docker image repo.strolch.li/intruvia:latest'
-[[ $(<"$log") == $'verify 1.2.4\nimage-build repo.strolch.li/intruvia:1.2.4\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1.2\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:latest' ]] ||
+expect_failure 'Unable to tag Docker image images.strolch.li/intruvia:latest'
+[[ $(<"$log") == $'verify 1.2.4\nimage-build images.strolch.li/intruvia:1.2.4\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:1\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:1.2\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:latest' ]] ||
 	fail 'latest-tag failure continued to bundle or Git publication'
 
 test_fail=bundle
 setup_project bundle-failure 1.2.3
 expect_failure 'Failed to build the administrator deployment tarball and checksum'
-[[ $(<"$log") == $'verify 1.2.4\nimage-build repo.strolch.li/intruvia:1.2.4\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1.2\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:latest\nbundle 1.2.4 repo.strolch.li/intruvia:1.2.4' ]] ||
+[[ $(<"$log") == $'verify 1.2.4\nimage-build images.strolch.li/intruvia:1.2.4\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:1\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:1.2\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:latest\nbundle 1.2.4 images.strolch.li/intruvia:1.2.4' ]] ||
 	fail 'bundle failure continued to Git publication'
 
 test_fail=push-branch
 setup_project branch-push-failure 1.2.3
 expect_failure 'Unable to push release branch main'
-[[ $(<"$log") == $'verify 1.2.4\nimage-build repo.strolch.li/intruvia:1.2.4\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1.2\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:latest\nbundle 1.2.4 repo.strolch.li/intruvia:1.2.4\ngit-push branch' ]] || {
+[[ $(<"$log") == $'verify 1.2.4\nimage-build images.strolch.li/intruvia:1.2.4\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:1\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:1.2\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:latest\nbundle 1.2.4 images.strolch.li/intruvia:1.2.4\ngit-push branch' ]] || {
 	printf 'Observed release-boundary log:\n%s\n' "$(<"$log")" >&2
 	fail 'release branch push failure proceeded to tag or image publication'
 }
@@ -1204,7 +1204,7 @@ expect_failure 'Unable to push release branch main'
 test_fail=push-tag
 setup_project tag-push-failure 1.2.3
 expect_failure 'Unable to push release tag v1.2.4'
-[[ $(<"$log") == $'verify 1.2.4\nimage-build repo.strolch.li/intruvia:1.2.4\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:1.2\ndocker-tag repo.strolch.li/intruvia:1.2.4 repo.strolch.li/intruvia:latest\nbundle 1.2.4 repo.strolch.li/intruvia:1.2.4\ngit-push branch\ngit-push tag' ]] ||
+[[ $(<"$log") == $'verify 1.2.4\nimage-build images.strolch.li/intruvia:1.2.4\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:1\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:1.2\ndocker-tag images.strolch.li/intruvia:1.2.4 images.strolch.li/intruvia:latest\nbundle 1.2.4 images.strolch.li/intruvia:1.2.4\ngit-push branch\ngit-push tag' ]] ||
 	fail 'tag push failure proceeded to image or GitHub publication'
 
 test_fail=mastodon
@@ -1231,33 +1231,33 @@ fi
 
 test_fail=docker-push
 setup_project docker-push-failure 1.2.3
-expect_failure 'Unable to push Docker image repo.strolch.li/intruvia:1'
+expect_failure 'Unable to push Docker image images.strolch.li/intruvia:1'
 [[ -n $("$real_git" -C "$project" ls-remote --tags --refs origin refs/tags/v1.2.4) ]] ||
 	fail 'expected the source tag to have been published before the image failure'
 [[ $(<"$log") != *'gh-create'* ]] || fail 'GitHub release was created after image push failed'
 
 test_fail=docker-push-minor
 setup_project docker-push-minor-failure 1.2.3
-expect_failure 'Unable to push Docker image repo.strolch.li/intruvia:1.2'
-[[ $(<"$output") == *'Pushed Docker image repo.strolch.li/intruvia:1'* ]] ||
+expect_failure 'Unable to push Docker image images.strolch.li/intruvia:1.2'
+[[ $(<"$output") == *'Pushed Docker image images.strolch.li/intruvia:1'* ]] ||
 	fail 'partial image-push failure did not report the completed major tag'
-[[ $(<"$output") != *'Pushed Docker image repo.strolch.li/intruvia:1.2.4'* ]] ||
+[[ $(<"$output") != *'Pushed Docker image images.strolch.li/intruvia:1.2.4'* ]] ||
 	fail 'partial image-push failure incorrectly reported the patch tag as pushed'
-[[ $(<"$log") == *'docker-push repo.strolch.li/intruvia:1'* && $(<"$log") == *'docker-push repo.strolch.li/intruvia:1.2'* ]] ||
+[[ $(<"$log") == *'docker-push images.strolch.li/intruvia:1'* && $(<"$log") == *'docker-push images.strolch.li/intruvia:1.2'* ]] ||
 	fail 'partial image-push failure did not stop at the minor tag'
-[[ $(<"$log") != *'docker-push repo.strolch.li/intruvia:1.2.4'* ]] ||
+[[ $(<"$log") != *'docker-push images.strolch.li/intruvia:1.2.4'* ]] ||
 	fail 'partial image-push failure continued to the patch tag'
 
 test_fail=docker-push-latest
 setup_project docker-push-latest-failure 1.2.3
-expect_failure 'Unable to push Docker image repo.strolch.li/intruvia:latest'
+expect_failure 'Unable to push Docker image images.strolch.li/intruvia:latest'
 for pushed_tag in 1 1.2 1.2.4; do
-	[[ $(<"$output") == *"Pushed Docker image repo.strolch.li/intruvia:$pushed_tag"* ]] ||
+	[[ $(<"$output") == *"Pushed Docker image images.strolch.li/intruvia:$pushed_tag"* ]] ||
 		fail "latest-push failure did not report completed tag $pushed_tag"
 done
-[[ $(<"$output") != *'Pushed Docker image repo.strolch.li/intruvia:latest'* ]] ||
+[[ $(<"$output") != *'Pushed Docker image images.strolch.li/intruvia:latest'* ]] ||
 	fail 'latest-push failure incorrectly reported latest as pushed'
-[[ $(<"$log") == *'docker-push repo.strolch.li/intruvia:latest'* ]] ||
+[[ $(<"$log") == *'docker-push images.strolch.li/intruvia:latest'* ]] ||
 	fail 'latest-push failure was not reached after version pushes'
 [[ $(<"$log") != *'gh-create'* ]] || fail 'GitHub release was created after latest push failed'
 
@@ -1266,7 +1266,7 @@ setup_project github-failure 1.2.3
 expect_failure 'Unable to create GitHub release v1.2.4 with the deployment assets'
 [[ -n $("$real_git" -C "$project" ls-remote --tags --refs origin refs/tags/v1.2.4) ]] ||
 	fail 'expected the source tag to have been published before GitHub failure'
-[[ $(<"$log") == *'docker-push repo.strolch.li/intruvia:1.2.4'* ]] || fail 'full-version image push did not precede GitHub release failure'
+[[ $(<"$log") == *'docker-push images.strolch.li/intruvia:1.2.4'* ]] || fail 'full-version image push did not precede GitHub release failure'
 [[ $(python3 "$project/scripts/update-maven-reactor-version.py" check "$project") == 1.2.4 ]] ||
 	fail 'GitHub failure unexpectedly advanced the Maven version'
 

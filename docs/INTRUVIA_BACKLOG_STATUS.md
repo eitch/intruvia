@@ -1,6 +1,6 @@
 # Intruvia — backlog status
 
-Updated: 2026-12-21 · Task 097 done
+Updated: 2026-12-21 · Task 098 done
 
 Generated reports, logs, checksums, and screenshots have been removed from the current
 tree; runnable verification harnesses and the recorded outcomes below remain. Historical
@@ -12,7 +12,7 @@ Links: [specification](INTRUVIA_SPECIFICATION.md) · [numbered backlog](INTRUVIA
 
 - Current task: **None**.
 - Next task: **None**.
-- Completed: **97 / 97**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
+- Completed: **98 / 98**. TODO: **0**. IN_PROGRESS: **0**. BLOCKED: **0**.
 - Strolch PAT integration replaces the custom verifier; the published 2.8.0-1 release contains the previously verified
   PAT persistence fixes. Task 081 moved the development baseline to 2.9.0-SNAPSHOT; task 097 promoted it to the
   published OIDC-capable 2.9.0 release. Historical custom-token results are superseded. Completed implementation and
@@ -133,8 +133,33 @@ summary counts, current/next task and update date whenever status changes.
 | 095 | Share XML session persistence implementation | — | DONE | `addSession` and `updateSession` delegate to a private shared upsert preserving open-store checks, disabled-persistence behavior, synchronized replacement and dirty-state handling. Focused session/XML tests 31/31; full privilege reactor 156 tests (0 failures/errors, 6 skipped); Java 25.0.5.1+2-zulu, Maven 3.10.3, both repositories' staged/unstaged whitespace checks passed. See execution log. |
 | 096 | Remove obsolete privilege secret requirements | — | DONE | Keyless privilege XML validates; malformed XML/DOCTYPE and missing monolithic/per-element roles/users remain rejected. First-start preserves legacy parameters and enables session persistence; the packaged template omits obsolete fields. Focused 13/13; clean PostgreSQL verify: 50 unit tests and `FirstStartProvisionerIT` 3/3 on PostgreSQL 18.7; Docker image smoke, shell syntax and whitespace checks passed. Java 25.0.5.1+2-zulu, Maven 3.10.3. See execution log. |
 | 097 | Adopt the released Strolch 2.9.0 baseline | 081, 082, 093, 094, 096 | DONE | Root/probe pin official `2.9.0`; stable-release and opt-in local snapshot guidance updated. Isolated-cache PostgreSQL reactor 83 tests, OIDC/viewer integrations 16/16, runtime probe 2/2, official POM/JAR checksums and packaged agent/OIDC JARs verified; Java 25.0.5.1, Maven 3.10.3, `git diff --check` passed. See execution log. |
+| 098 | Update the Intruvia Docker registry location | — | DONE | Active release guidance, release/tarball regression expectations, and deployment-bundle image assertions use `images.strolch.li/intruvia`. Shell syntax, three focused regressions, reference audit, and `git diff --check` passed; historical execution records and unrelated Maven repository URLs are preserved. No image was published. See execution log. |
 
 ## Execution log
+
+### 2026-12-21 — task 098 completed
+
+- Junie: task 098 IN_PROGRESS → DONE after the focused acceptance checks passed. Counts: DONE 98 / 98, TODO 0,
+  IN_PROGRESS 0, BLOCKED 0; current and next task none.
+- Active Docker image references in the backlog, release guidance and isolated release/tarball expectations use
+  `images.strolch.li/intruvia`. The `scripts/release-config.sh` registry change was already present when work began and
+  remains unchanged. Historical status-log references and unrelated Strolch Maven repository URLs were preserved.
+- Initial `java -version && mvn -version` exited 127 because `java` was not on the shell PATH. After initializing SDKMAN,
+  OpenJDK `25.0.5.1+2-tem` and Maven `3.10.3` were selected and verified in the same shell as the checks.
+- Shell syntax: `bash -n` passed for `scripts/build-deployment-tarball.sh`, `scripts/test-deployment-tarball.sh`,
+  `scripts/release.sh`, `scripts/test-unified-release.sh`, and `scripts/test-release-workflow.sh`.
+- Regressions: `bash scripts/test-release-workflow.sh` and `bash scripts/test-unified-release.sh` both exited 0 with
+  their pass messages. `bash scripts/test-deployment-tarball.sh` exited 0; archive generation and SHA-256 checks passed.
+- The audit of the former image path found matches only in historical execution-log records; active image references use
+  the new host. `git diff --check` exited 0.
+- Unrun by design: no Maven build/test, registry login, image push/pull, live release or deployed-installation change was
+  performed. The task changes release documentation and isolated shell regression expectations only.
+
+### 2026-12-21 — task 098 started
+
+- Task 098 is IN_PROGRESS after confirming task 097 is DONE and no dependencies are required. Counts: DONE 97 / 98,
+  TODO 0, IN_PROGRESS 1, BLOCKED 0; current task 098, next task none. Scope: update the active Intruvia Docker image
+  repository to `images.strolch.li/intruvia` without changing deployed installations or publishing an image.
 
 ### 2026-12-21 — task 097 completed
 
